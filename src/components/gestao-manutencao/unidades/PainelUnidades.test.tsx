@@ -86,7 +86,7 @@ describe("PainelUnidades", () => {
     expect(within(linhaNiteroi).getByText("09/11/2026")).toBeInTheDocument();
     expect(within(linhaNiteroi).getByText("12/11/2026")).toBeInTheDocument();
     const linhaMacae = screen.getByRole("button", { name: "Macaé" }).closest("tr")!;
-    expect(within(linhaMacae).getByText("Perfil de manutenção não cadastrado")).toBeInTheDocument();
+    expect(within(linhaMacae).getByText("Sem perfil")).toBeInTheDocument();
     expect(screen.getByText("2 unidades")).toBeInTheDocument();
   });
 
