@@ -1,0 +1,136 @@
+# Planejamento Técnico — Frontend
+## Plataforma Web de Operações · Módulo Gestão de Manutenção (MP004)
+
+**Stack:** Next.js 15 · React · TypeScript · Tailwind · shadcn/ui (mesmo projeto dos outros módulos)
+**Repositório:** `QualidadeGestaoBRMED/operacoes-web-frontend`
+**Cronograma:** P2 a P7 de 12/11 a 27/11/2026 · homologação no celular até 04/12 · piloto na unidade Rio de Janeiro, Centro, de 07 a 09/12/2026
+**Fonte:** `Plano de Ação - Gestão de Manutenção.md` (raiz do repositório da Plataforma) §4/§6/§8, SRS `docs/Gestão de Manutenção/SRS - Gestão de Manutenção.md` §3.1 (Telas previstas, Modais, Regras de Interface), contrato de API em `backend/docs/PLANEJAMENTO_GESTAO_MANUTENCAO.md` e diagrama de navegação `docs/Gestão de Manutenção/diagramas/fluxo_navegacao_gestao_manutencao.mmd`.
+
+> **Visual: as telas reais do Atlas mandam.** O módulo não tem mockups; a SRS define conteúdo e regras, e o desenho segue as telas existentes: submenu e abas no topo como Legalização e Gestão RH, tabelas com borda e cabeçalho cinza em maiúsculas, ordenação por coluna (`CabecalhoOrdenavel`), modal com abas como o do colaborador da Gestão RH.
+
+> **Primeiro para o celular.** Ronda, Inspeção da Sala e a página aberta pelo QR Code são usadas em campo: tela cheia, botões grandes, sem modo offline. As demais telas seguem o padrão responsivo do Atlas.
+
+> **Não existe cargo de Gestor de Manutenção** (decisão de 09/11/2026, Plano de Ação §4; a SRS não muda). Onde a SRS diz "Gestor", vale **quem gere a manutenção da unidade**: coordenador por padrão, Admin Operações ou quem recebeu a permissão de gestão. **O frontend não decide isso pelo perfil**: a API devolve o que a pessoa pode fazer (ex.: `pode_gerir` por unidade, `alcance` do módulo em `/api/plataforma/modulos/`), e a tela só mostra ou esconde. Catálogo, Parâmetros de Manutenção e prestadores são só do Admin.
+
+### Situação por issue
+
+| Issue | Pacote | Situação |
+| --- | --- | --- |
+| STC-1031 Menu do módulo, tela Unidades e modal Detalhe da Unidade | P2 | Concluída na branch |
+| STC-1032 Parâmetros de Manutenção: aba Catálogo | P2 | A fazer (13/11) |
+| STC-1035 Tela Rondas e modais Nova ronda, Remarcar e Encerrar | P3 | A fazer (16/11) |
+| STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | A fazer (19/11) |
+| STC-1039 Fotografia no celular e aba Controles da ronda | P4 | A fazer (19/11) |
+| STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | A fazer (25/11) |
+| STC-1045 Aba Prestadores e login do prestador pelo QR Code | P6 | A fazer (26/11) |
+| STC-1048 Cartões de indicadores, filtro de duração suspeita e aba Recorrência | P7 | A fazer (27/11) |
+
+---
+
+## O que já está pronto e é reaproveitado
+
+- Layout, NextAuth, `lib/api.ts`, `useAuth()`, `useUnidades()`, `useNotificacoes()`.
+- **Entrada de módulo com subitens** em `config/modulos-futuros.ts` e página de Administração exibida como subitem (`/admin/permissoes/catalogo-legalizacao`, `/admin/permissoes/parametros-gestao-rh`). "Em breve" esconde o menu até `Modulo.status=ativo`; a rota direta abre a tela.
+- **Clique no card do Kanban** redireciona para `demanda.origem_url` (`components/kanban/KanbanBoard.tsx`): o card espelho da ocorrência não exige código novo no Kanban.
+- Ordenação de tabela (`lib/ordenacao.ts`, `CabecalhoOrdenavel`), filtros no padrão do Kanban e da Matriz, modal com abas e carga por aba (`components/gestao-rh/DetalheColaboradorModal.tsx`), upload de arquivo com envio direto ao R2 (anexos e evidências).
+- **Tela de permissões individuais**: lista os recursos do módulo vindos do backend; a permissão `gestao-manutencao.gestao` aparece nela sem código novo (conferir no P1/P2).
+
+---
+
+## Estrutura de diretórios (prevista)
+
+```
+frontend/src/
+├── config/modulos-futuros.ts                → "Gestão de Manutenção" com subitens Rondas, Ocorrências, Unidades (+ Parâmetros para Admin)
+├── app/(app)/modulos/gestao-manutencao/
+│   ├── page.tsx                             → Rondas
+│   ├── ocorrencias/page.tsx                 → Ocorrências (aba Recorrência); ?ocorrencia=<id> abre o Detalhe (destino do card espelho)
+│   ├── unidades/page.tsx                    → Unidades; ?unidade=<id> abre o Detalhe da Unidade
+│   ├── ronda/[id]/page.tsx                  → Ronda (tela cheia no celular)
+│   ├── inspecao/[id]/page.tsx               → Inspeção da Sala (execução ou consulta)
+│   └── sala/[codigo]/page.tsx               → página aberta pelo QR Code ("Iniciar inspeção da sala"; sem sessão, "É da BR MED?")
+├── app/(app)/admin/permissoes/parametros-manutencao/page.tsx  → abas Catálogo, Prestadores e Controles da ronda (só Admin)
+├── components/gestao-manutencao/
+│   ├── rondas/        → ListaRondas, CartoesRondasProfissional, ModalNovaRonda, ModalRemarcarRonda, ModalEncerrarRonda
+│   ├── ronda/         → TelaRonda, ModalLiberarSemQR
+│   ├── inspecao/      → InspecaoSala, ItemVerificacao (três respostas), AvisoOcorrenciaAberta
+│   ├── ocorrencias/   → ListaOcorrencias, ModalNovaOcorrencia, DetalheOcorrencia, ModalCancelarOcorrencia, AbaRecorrencia
+│   ├── unidades/      → TabelaUnidades, DetalheUnidadeModal (abas Salas e equipamentos · Perfil de manutenção)
+│   ├── indicadores/   → CartoesIndicadores (P7)
+│   └── CampoFotografia.tsx → câmera e galeria, até 5 fotos, redução no celular (1600 px, 1 MB)
+├── components/admin/gestao-manutencao/ → AbaCatalogo, AbaPrestadores (senha mostrada uma vez), AbaControlesRonda
+├── hooks/useRondas.ts · useInspecao.ts · useOcorrencias.ts · useUnidadesManutencao.ts · useParametrosManutencao.ts · usePrestadores.ts
+├── lib/gestaoManutencao.ts                  → chamadas, rótulos de situação e status, redução de imagem
+└── types/gestaoManutencao.ts
+```
+
+---
+
+## Contrato de API (prefixo `api/modulos/gestao-manutencao/`)
+
+Rotas e regras de acesso no `backend/docs/PLANEJAMENTO_GESTAO_MANUTENCAO.md` (P2 a P7). Pontos que o frontend precisa respeitar:
+
+- **Ação disponível vem da API.** A página da sala pergunta a `salas/qr/{codigo}/` o que mostrar (iniciar, continuar, finalizar, ronda não programada, consultar, sem permissão); nunca decide sozinha.
+- **Hora de início e de fim é a do servidor**: o toque em "Iniciar inspeção da sala" chama a API; a tela não envia horário.
+- **Resposta salva a cada item** (`inspecoes-sala/{id}/respostas/`, PUT); queda de conexão não perde o que já foi enviado; reenvio substitui.
+- **Marca de duração suspeita**: só aparece quando o campo vem na resposta (a API omite para o profissional e o prestador).
+- **Botões de gestão** (incluir, editar, reemitir QR, etiquetas, perfil, remarcar, liberar sem QR, validar, cancelar) seguem o `pode_gerir` que vem da API.
+
+---
+
+## Pacote P2 — Cadastros (STC-1031, STC-1032) · 13/11
+
+- **Menu do módulo** com subitens visíveis por alcance: profissional vê Rondas e Ocorrências; quem gere vê também Unidades; Admin vê Parâmetros de Manutenção.
+- **Unidades**: tabela com modelo de atendimento, responsável, frequência, última e próxima ronda, ocorrências abertas e duração suspeita; atalhos para Rondas e Ocorrências filtradas pela unidade.
+- **Detalhe da Unidade**: aba Salas e equipamentos (incluir, editar, desativar; equipamentos padrão sugeridos pelo tipo de sala; reemitir QR; gerar etiquetas da unidade ou da sala) e aba Perfil de manutenção (modelo, responsável, dias da semana ou a cada N dias).
+- **Parâmetros de Manutenção › Catálogo** (só Admin): tipos de sala com equipamentos padrão; tipos de equipamento com categoria e itens de verificação; versão do conjunto de itens como a data da última alteração.
+
+### Como ficou na STC-1031
+
+- **Menu**: "Gestão de Manutenção" (ícone `Wrench`) em `config/modulos-futuros.ts`, com `nomeCurto` "Manutenção" na barra inferior do celular (campo novo e opcional em `ModuloFuturo`; os outros módulos seguem com o nome). Sem `Modulo.status=ativo` o menu mostra "em breve", como os outros módulos; a rota direta abre a tela. Hoje o único subitem é **Unidades**, então o menu é um link direto; Rondas (STC-1035) e Ocorrências (STC-1043) entram como subitens quando as telas existirem, e aí a visibilidade por perfil passa a valer. `/modulos/gestao-manutencao` redireciona para Unidades até a tela Rondas existir. `layout.tsx` com `ExigeAcessoAoModulo codigo="gestao-manutencao"`; título na Topbar por `config/paginas.ts`.
+- **Base**: `types/gestaoManutencao.ts`, `lib/gestaoManutencao.ts` (chamadas, rótulos, `textoDaFrequencia`, `ordenarUnidades`) e `hooks/useGestaoManutencao.ts` (unidades, detalhe com salvar perfil, salas, equipamentos da sala e catálogo para os formulários). Salvar o perfil troca o detalhe pela resposta e atualiza a lista.
+- **Tela Unidades** (`unidades/page.tsx` → `PainelUnidades`, `TabelaUnidades`): unidade, modelo, responsável, frequência ("Seg e Qui", "A cada 3 dias", "Todos os dias"), última e próxima ronda, ocorrências abertas e, só para quem gere alguma unidade, duração suspeita. Unidade sem perfil mostra "Perfil de manutenção não cadastrado"; desativada, a marca embaixo do nome. Todas as colunas ordenam (`CabecalhoOrdenavel`; a frequência pelas rondas por semana). Busca por unidade ou responsável, sem acento. No celular a página rola inteira, com a coluna da unidade congelada (`colunaFixa` do Gestão RH).
+- **Atalhos para Rondas e Ocorrências filtradas pela unidade**: ficam para a STC-1035 e a STC-1043, junto com as telas de destino (sem elas o atalho levaria a uma página que não existe).
+- **Detalhe da Unidade** (`DetalheUnidadeModal`, aberto por `?unidade=<id>`): mesmo molde do modal do colaborador (resumo na coluna da esquerda, que some no celular; abas montadas na primeira visita e mantidas). Sem perfil, quem gere abre na aba Perfil.
+  - **Salas e equipamentos** (`AbaSalasEquipamentos`, `FormSala`, `EquipamentosDaSala`): salas ativas primeiro, em ordem de nome; cada sala abre os equipamentos por categoria. Sala nova sugere os equipamentos padrão do tipo, um por unidade da quantidade, que a pessoa tira, identifica ou completa. Editar muda nome e tipo (o tipo atual continua na lista mesmo desativado; trocar o tipo não mexe nos equipamentos). Equipamento: incluir, editar a identificação, desativar e reativar; o tipo não muda. Reemitir o QR Code pede confirmação (a etiqueta colada deixa de levar à sala). Etiquetas da unidade (salas ativas) ou da sala baixam o PDF da STC-1030.
+  - **Perfil de manutenção** (`AbaPerfilManutencao`): modelo, responsável (usuários vinculados no fixo e no itinerante, prestadores que atendem a unidade no terceirizado; trocar entre os dois esvazia a escolha) e frequência (dias da semana ou a cada N dias). Envia o perfil inteiro, com o campo do outro tipo nulo. Sem opção, diz onde cadastrar.
+  - **Quem não gere** (profissional) só consulta: sem botões e com o perfil em leitura. Unidade desativada fica só para consulta.
+- **Conferido no navegador** (localhost, sessão montada como na suíte e2e) com Admin, coordenador de Niterói e profissional do setor MAN, no computador e no celular (390 px): perfil salvo, sala criada com os sugeridos, equipamentos por categoria, PDF de etiquetas baixado ("Etiquetas - Niterói.pdf") e nenhum botão para o profissional.
+- **Testes** (20): `lib/gestaoManutencao.test.ts` (frequência e ordenação), `PainelUnidades.test.tsx`, `AbaPerfilManutencao.test.tsx` e `AbaSalasEquipamentos.test.tsx`.
+
+## Pacote P3 — Rondas (STC-1035) · 16/11
+
+- Rondas para quem gere (lista das unidades que gere, com filtros) e para o profissional (rondas do dia e da semana em cartões para celular).
+- Modais Nova ronda, Remarcar ronda e Encerrar ronda (lista as salas que ficarão Não inspecionada ou Interrompida).
+
+## Pacote P4 — Ronda no celular (STC-1038, STC-1039) · 19/11 (ponto de controle)
+
+- **Página da sala** (`/modulos/gestao-manutencao/sala/{codigo}`): botão "Iniciar inspeção da sala"; sem sessão, leva ao login e volta à sala (o "É da BR MED?" entra no P6).
+- **Tela Ronda**: salas com Pendente, Em inspeção, Finalizada, Interrompida, Não inspecionada; "Encerrar ronda"; salas liberadas sem QR iniciadas e finalizadas por aqui; modal Liberar sem QR para quem gere.
+- **Inspeção da Sala**: modo execução (equipamentos por categoria, três respostas, aviso de ocorrência aberta, pede a leitura do QR para finalizar) e modo consulta (última inspeção e ocorrências abertas).
+- **CampoFotografia**: câmera e galeria (só câmera com o controle ligado), até 5 fotos, redução no celular antes do envio; foto obrigatória no início libera os itens só depois do envio.
+- **Parâmetros › Controles da ronda** (só Admin): três chaves, tempo mínimo por sala, parâmetros da conclusão e horizonte das rondas.
+- Validação manual em Android e iPhone com QR impresso já neste pacote, não só no P8.
+
+## Pacote P5 — Ocorrências (STC-1043) · 25/11
+
+- Lista com filtros simultâneos (unidade, sala, categoria, status, classificação, responsável, período) e ordenação; "Nova ocorrência".
+- Modal Nova Ocorrência: a partir do item não conforme (preenchido) ou avulsa; "Vincular à ocorrência aberta" ou "Nova ocorrência"; "Já corrigi" na correção imediata.
+- Detalhe da Ocorrência: dados, fotos, tratativa, status, dados do terceiro, histórico, conclusão e validação; abre também pelo card espelho no Kanban (`origem_url`).
+- Modal Cancelar ocorrência (justificativa obrigatória), para quem gere.
+
+## Pacote P6 — Prestador (STC-1045) · 26/11
+
+- **Parâmetros › Prestadores** (só Admin): cadastro, unidades atendidas, gerar ou redefinir senha (mostrada uma vez, para o Admin repassar ao coordenador).
+- **"É da BR MED?"** na página da sala sem sessão: Sim, login Google; Não, código e senha, termo no primeiro acesso, volta à sala. Mensagem clara de bloqueio após tentativas erradas.
+- **Sessão do prestador** separada da sessão NextAuth, limitada às telas da ronda, sem menu do Atlas. Mecanismo definido junto com a STC-1044.
+
+## Pacote P7 — Indicadores (STC-1048) · 27/11
+
+- Cartões em Rondas para quem gere (cumprimento, salas não inspecionadas, duração suspeita) e cartões de resumo em Ocorrências.
+- Filtro próprio de duração suspeita; aba Recorrência por unidade, sala e equipamento, ordenada pela quantidade.
+
+## Pacote P8 — Homologação e piloto (STC-1050) · 30/11 a 09/12
+
+- Ronda completa em Android e iPhone com QR impresso, câmera e conexão móvel; os três controles ligados e desligados; acesso do prestador; medição manual da abertura da sala e do envio de fotos.
+- Piloto na unidade Rio de Janeiro, Centro, com o coordenador, os profissionais e a Nathalya.
