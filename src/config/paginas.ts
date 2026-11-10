@@ -10,6 +10,7 @@ export const PAGINAS: PaginaConfig[] = [
   { prefixo: "/modulos/gestao-demandas", titulo: "Gestão de Demandas" },
   { prefixo: "/modulos/legalizacao", titulo: "Legalização" },
   { prefixo: "/modulos/gestao-rh", titulo: "Gestão RH" },
+  { prefixo: "/modulos/gestao-manutencao", titulo: "Gestão de Manutenção" },
   { prefixo: "/novidades", titulo: "Novidades" },
   { prefixo: "/ajuda", titulo: "Ajuda" },
 ];

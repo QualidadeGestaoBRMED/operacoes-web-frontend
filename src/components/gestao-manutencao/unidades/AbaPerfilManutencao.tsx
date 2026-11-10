@@ -1,0 +1,275 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { extrairMensagemErro } from "@/lib/erros";
+import {
+  DESCRICAO_MODELO,
+  DIAS_DA_SEMANA,
+  ROTULO_MODELO,
+  textoDaFrequencia,
+} from "@/lib/gestaoManutencao";
+import { cn } from "@/lib/utils";
+import type {
+  ModeloAtendimento,
+  PerfilManutencaoPayload,
+  TipoFrequencia,
+  UnidadeManutencaoDetalhe,
+} from "@/types/gestaoManutencao";
+
+const MODELOS: ModeloAtendimento[] = ["fixo", "itinerante", "terceirizado"];
+
+interface Rascunho {
+  modelo: ModeloAtendimento | "";
+  responsavel: string;
+  tipoFrequencia: TipoFrequencia;
+  dias: number[];
+  intervalo: string;
+}
+
+function rascunhoDe(unidade: UnidadeManutencaoDetalhe): Rascunho {
+  const perfil = unidade.perfil;
+  if (!perfil) {
+    return { modelo: "", responsavel: "", tipoFrequencia: "dias_semana", dias: [], intervalo: "" };
+  }
+  return {
+    modelo: perfil.modelo_atendimento,
+    responsavel: String(perfil.responsavel_usuario ?? perfil.responsavel_prestador ?? ""),
+    tipoFrequencia: perfil.tipo_frequencia,
+    dias: perfil.dias_semana ?? [],
+    intervalo: perfil.intervalo_dias ? String(perfil.intervalo_dias) : "",
+  };
+}
+
+function CampoLeitura({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
+        {rotulo}
+      </span>
+      <div className="text-sm text-foreground">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Perfil de manutenção da unidade: modelo de atendimento, responsável e
+ * frequência das rondas. Quem não gere a unidade só consulta. As regras
+ * (responsável vinculado à unidade, prestador só no terceirizado) são da
+ * API; a tela oferece só as opções que ela devolve.
+ */
+export function AbaPerfilManutencao({
+  unidade,
+  onSalvar,
+}: {
+  unidade: UnidadeManutencaoDetalhe;
+  onSalvar: (payload: PerfilManutencaoPayload) => Promise<unknown>;
+}) {
+  const [rascunho, setRascunho] = useState(() => rascunhoDe(unidade));
+  const [salvando, setSalvando] = useState(false);
+  const perfil = unidade.perfil;
+
+  if (!unidade.pode_gerir) {
+    if (!perfil) {
+      return (
+        <p className="text-sm text-muted-foreground">
+          O perfil de manutenção desta unidade ainda não foi cadastrado.
+        </p>
+      );
+    }
+    return (
+      <div className="grid gap-4 sm:grid-cols-3">
+        <CampoLeitura rotulo="Modelo de atendimento">
+          {ROTULO_MODELO[perfil.modelo_atendimento]}
+        </CampoLeitura>
+        <CampoLeitura rotulo="Responsável">{unidade.responsavel?.nome ?? "—"}</CampoLeitura>
+        <CampoLeitura rotulo="Frequência">{textoDaFrequencia(perfil)}</CampoLeitura>
+      </div>
+    );
+  }
+
+  const terceirizado = rascunho.modelo === "terceirizado";
+  const opcoes = terceirizado
+    ? (unidade.opcoes_de_responsavel?.prestadores ?? [])
+    : (unidade.opcoes_de_responsavel?.usuarios ?? []);
+  const intervalo = Number(rascunho.intervalo);
+  const frequenciaValida =
+    rascunho.tipoFrequencia === "dias_semana"
+      ? rascunho.dias.length > 0
+      : Number.isInteger(intervalo) && intervalo >= 1;
+  const podeSalvar =
+    unidade.ativa && Boolean(rascunho.modelo) && Boolean(rascunho.responsavel) && frequenciaValida;
+
+  function atualizar(parcial: Partial<Rascunho>) {
+    setRascunho((atual) => ({ ...atual, ...parcial }));
+  }
+
+  function trocarModelo(modelo: ModeloAtendimento) {
+    // Usuário e prestador são listas diferentes: entrar ou sair do
+    // terceirizado esvazia o responsável escolhido.
+    const mudaLista = (modelo === "terceirizado") !== terceirizado;
+    atualizar({ modelo, ...(mudaLista ? { responsavel: "" } : {}) });
+  }
+
+  function alternarDia(dia: number) {
+    atualizar({
+      dias: rascunho.dias.includes(dia)
+        ? rascunho.dias.filter((item) => item !== dia)
+        : [...rascunho.dias, dia].sort((a, b) => a - b),
+    });
+  }
+
+  async function salvar(evento: React.FormEvent) {
+    evento.preventDefault();
+    if (!podeSalvar || !rascunho.modelo) return;
+    const responsavel = Number(rascunho.responsavel);
+    const porDias = rascunho.tipoFrequencia === "dias_semana";
+    setSalvando(true);
+    try {
+      await onSalvar({
+        modelo_atendimento: rascunho.modelo,
+        responsavel_usuario: terceirizado ? null : responsavel,
+        responsavel_prestador: terceirizado ? responsavel : null,
+        tipo_frequencia: rascunho.tipoFrequencia,
+        dias_semana: porDias ? rascunho.dias : null,
+        intervalo_dias: porDias ? null : intervalo,
+      });
+      toast.success(perfil ? "Perfil de manutenção atualizado." : "Perfil de manutenção cadastrado.");
+    } catch (falha) {
+      toast.error(extrairMensagemErro(falha));
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <form onSubmit={salvar} className="flex max-w-xl flex-col gap-5">
+      {!unidade.ativa && (
+        <p className="rounded-md border border-border bg-muted px-3 py-2 text-[12.5px] text-muted-foreground">
+          Unidade desativada: o perfil não pode ser alterado.
+        </p>
+      )}
+
+      <fieldset disabled={!unidade.ativa || salvando} className="flex flex-col gap-5">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="perfil-modelo">Modelo de atendimento</Label>
+          <Select value={rascunho.modelo} onValueChange={(valor) => trocarModelo(valor as ModeloAtendimento)}>
+            <SelectTrigger id="perfil-modelo" className="w-full sm:w-72">
+              <SelectValue placeholder="Escolha o modelo" />
+            </SelectTrigger>
+            <SelectContent position="popper">
+              {MODELOS.map((modelo) => (
+                <SelectItem key={modelo} value={modelo}>
+                  {ROTULO_MODELO[modelo]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {rascunho.modelo && (
+            <p className="text-[12px] text-muted-foreground">{DESCRICAO_MODELO[rascunho.modelo]}</p>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="perfil-responsavel">Responsável pelas rondas</Label>
+          {!rascunho.modelo ? (
+            <p className="text-[12.5px] text-muted-foreground">Escolha o modelo de atendimento primeiro.</p>
+          ) : opcoes.length === 0 ? (
+            <p className="text-[12.5px] text-muted-foreground">
+              {terceirizado
+                ? "Nenhum prestador atende esta unidade. O Admin cadastra os prestadores em Parâmetros de Manutenção."
+                : "Nenhum usuário ativo está vinculado a esta unidade."}
+            </p>
+          ) : (
+            <Select value={rascunho.responsavel} onValueChange={(valor) => atualizar({ responsavel: valor })}>
+              <SelectTrigger id="perfil-responsavel" className="w-full sm:w-72">
+                <SelectValue placeholder={terceirizado ? "Escolha o prestador" : "Escolha o profissional"} />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                {opcoes.map((opcao) => (
+                  <SelectItem key={opcao.id} value={String(opcao.id)}>
+                    {opcao.nome}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="perfil-frequencia">Frequência das rondas</Label>
+          <Select
+            value={rascunho.tipoFrequencia}
+            onValueChange={(valor) => atualizar({ tipoFrequencia: valor as TipoFrequencia })}
+          >
+            <SelectTrigger id="perfil-frequencia" className="w-full sm:w-72">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper">
+              <SelectItem value="dias_semana">Dias fixos da semana</SelectItem>
+              <SelectItem value="intervalo">A cada N dias</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {rascunho.tipoFrequencia === "dias_semana" ? (
+            <div role="group" aria-label="Dias da semana" className="flex flex-wrap gap-1.5 pt-1">
+              {DIAS_DA_SEMANA.map((dia) => {
+                const marcado = rascunho.dias.includes(dia.valor);
+                return (
+                  <button
+                    key={dia.valor}
+                    type="button"
+                    aria-pressed={marcado}
+                    aria-label={dia.nome}
+                    onClick={() => alternarDia(dia.valor)}
+                    className={cn(
+                      "h-9 min-w-11 rounded-md border px-2.5 text-[13px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none disabled:opacity-50",
+                      marcado
+                        ? "border-secondary bg-secondary text-secondary-foreground"
+                        : "border-input bg-background hover:bg-muted",
+                    )}
+                  >
+                    {dia.curto}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 pt-1 text-[13px]">
+              <span>A cada</span>
+              <Input
+                aria-label="Intervalo em dias"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                value={rascunho.intervalo}
+                onChange={(evento) => atualizar({ intervalo: evento.target.value })}
+                className="h-9 w-20"
+              />
+              <span>dias</span>
+            </div>
+          )}
+        </div>
+      </fieldset>
+
+      {unidade.ativa && (
+        <div>
+          <Button type="submit" disabled={!podeSalvar || salvando}>
+            {salvando ? "Salvando..." : perfil ? "Salvar perfil" : "Cadastrar perfil"}
+          </Button>
+        </div>
+      )}
+    </form>
+  );
+}
