@@ -163,9 +163,15 @@ export function TabelaUnidades({
                         <td className="px-3 py-2.5 text-[13px]">{textoDaFrequencia(unidade.perfil)}</td>
                       </>
                     ) : (
-                      <td colSpan={3} className="px-3 py-2.5 text-[13px] text-muted-foreground">
-                        Perfil de manutenção não cadastrado
-                      </td>
+                      <>
+                        <td className="px-3 py-2.5" title="Perfil de manutenção não cadastrado">
+                          <span className="rounded-full bg-muted px-1.5 py-px text-[10px] font-bold whitespace-nowrap text-muted-foreground uppercase">
+                            Sem perfil
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 text-[13px]">{SEM_VALOR}</td>
+                        <td className="px-3 py-2.5 text-[13px]">{SEM_VALOR}</td>
+                      </>
                     )}
                     <td className="px-3 py-2.5 text-[13px] tabular-nums">
                       {unidade.ultima_ronda ? formatarDataISO(unidade.ultima_ronda) : SEM_VALOR}

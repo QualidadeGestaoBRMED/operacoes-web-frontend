@@ -199,7 +199,7 @@ export function EquipamentosDaSala({ sala, podeGerir }: { sala: Sala; podeGerir:
             <h4 className="text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
               {ROTULO_CATEGORIA[grupo.categoria]}
             </h4>
-            <ul className="divide-y divide-border">
+            <ul>
               {grupo.itens.map((equipamento) => (
                 <LinhaEquipamento
                   key={equipamento.id}
