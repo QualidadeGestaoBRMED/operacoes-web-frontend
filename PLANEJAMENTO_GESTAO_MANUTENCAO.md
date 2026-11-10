@@ -96,7 +96,13 @@ Rotas e regras de acesso no `backend/docs/PLANEJAMENTO_GESTAO_MANUTENCAO.md` (P2
   - **Perfil de manutenção** (`AbaPerfilManutencao`): modelo, responsável (usuários vinculados no fixo e no itinerante, prestadores que atendem a unidade no terceirizado; trocar entre os dois esvazia a escolha) e frequência (dias da semana ou a cada N dias). Envia o perfil inteiro, com o campo do outro tipo nulo. Sem opção, diz onde cadastrar.
   - **Quem não gere** (profissional) só consulta: sem botões e com o perfil em leitura. Unidade desativada fica só para consulta.
 - **Conferido no navegador** (localhost, sessão montada como na suíte e2e) com Admin, coordenador de Niterói e profissional do setor MAN, no computador e no celular (390 px): perfil salvo, sala criada com os sugeridos, equipamentos por categoria, PDF de etiquetas baixado ("Etiquetas - Niterói.pdf") e nenhum botão para o profissional.
-- **Testes** (20): `lib/gestaoManutencao.test.ts` (frequência e ordenação), `PainelUnidades.test.tsx`, `AbaPerfilManutencao.test.tsx` e `AbaSalasEquipamentos.test.tsx`.
+- **Análise de falhas:**
+  - O tipo de sala continua listando um tipo de equipamento desativado no catálogo, e a API recusa esse equipamento numa sala nova. A sugestão o deixa de fora e avisa ("Cadeira está desativado no catálogo e ficou de fora"); o tipo de sala só é escolhido com os dois catálogos carregados.
+  - O erro da API para um item de lista vem aninhado (`{"equipamentos": {"0": {"tipo_equipamento": [...]}}}`) e chegava como "Request failed with status code 400". `lib/erros.ts` passou a ler mensagens em qualquer nível, para todos os módulos.
+  - Responsável que saiu das opções (mudou de unidade, foi desativado, prestador que deixou de atender): o campo começa vazio, com o aviso para escolher outro, em vez de aparecer em branco e o envio voltar com erro.
+  - Salvar o perfil não espera a lista de unidades recarregar.
+  - Perfil desativado (`ativo`, alterado só pelo Django Admin) aparece marcado na tabela e no modal.
+- **Testes** (23 do módulo, mais o do erro aninhado em `lib/erros.test.ts`): `lib/gestaoManutencao.test.ts` (frequência e ordenação), `PainelUnidades.test.tsx`, `AbaPerfilManutencao.test.tsx` e `AbaSalasEquipamentos.test.tsx`. Suíte completa: 1712 passando; 2 falhas fora do escopo (`ProcessoRenovacaoModal` da Legalização, que falha também sem as mudanças da branch, e `PainelAbsenteismo` do Gestão RH, por tempo).
 
 ## Pacote P3 — Rondas (STC-1035) · 16/11
 
