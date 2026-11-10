@@ -70,7 +70,9 @@ const ICONE_DO_CHECKLIST: Record<
 
 // Dica da célula (STC-866): os tipos do catálogo da categoria, com o que a
 // unidade cadastrou e o que falta. Só o ícone marca a situação, para a dica
-// ficar estreita; o rótulo vai para o leitor de tela.
+// ficar estreita; o rótulo vai para o leitor de tela. O título fica fixo e
+// só a lista rola: uma categoria com muitos tipos (os certificados de
+// calibração) não cabe na altura da janela.
 function DicaDoChecklist({
   unidade,
   categoria,
@@ -82,8 +84,8 @@ function DicaDoChecklist({
 }) {
   const percentual = percentualCadastrado(checklist);
   return (
-    <div className="w-64 space-y-1.5 py-1 text-left text-[11.5px] leading-snug">
-      <div>
+    <div className="flex min-h-0 w-64 flex-col gap-1.5 py-1 text-left text-[11.5px] leading-snug">
+      <div className="shrink-0">
         <p className="font-semibold">
           {unidade} · {LABEL_CATEGORIA[categoria]}
         </p>
@@ -93,9 +95,9 @@ function DicaDoChecklist({
         </p>
       </div>
       {checklist.itens.length === 0 ? (
-        <p className="opacity-80">Nenhum tipo desta categoria no catálogo.</p>
+        <p className="shrink-0 opacity-80">Nenhum tipo desta categoria no catálogo.</p>
       ) : (
-        <ul className="space-y-0.5 border-t border-background/20 pt-1.5">
+        <ul className="scrollbar-discreta min-h-0 space-y-0.5 overflow-y-auto overscroll-contain border-t border-background/20 pt-1.5 pr-1">
           {checklist.itens.map((item) => {
             const { Icone, rotulo, cor } = ICONE_DO_CHECKLIST[item.situacao];
             return (
@@ -118,6 +120,11 @@ function DicaDoChecklist({
     </div>
   );
 }
+
+// A dica só abre com o mouse parado na célula: sem isso, atravessar a grade
+// abre uma dica atrás da outra, e o caminho da célula até a dica (para rolar
+// a lista) passa por cima das células vizinhas.
+const ATRASO_DA_DICA_MS = 500;
 
 interface MatrizMapaGridProps {
   grade: GradeMapa | undefined;
@@ -232,9 +239,13 @@ export function MatrizMapaGrid({ grade, carregando, checklist }: MatrizMapaGridP
                     const aria = `${unidade.nome}, ${LABEL_CATEGORIA[categoria]}: ${LABEL_BUCKET_CELULA[celula.bucket]}${celula.contagem > 0 ? `, ${celula.contagem}` : ""}${doCatalogo ? `, ${textoDeCadastrados(doCatalogo)}` : ""}`;
                     const comDica = (elemento: React.ReactElement) =>
                       doCatalogo ? (
-                        <Tooltip key={categoria}>
+                        <Tooltip key={categoria} delayDuration={ATRASO_DA_DICA_MS}>
                           <TooltipTrigger asChild>{elemento}</TooltipTrigger>
-                          <TooltipContent side="bottom" className="max-w-none">
+                          <TooltipContent
+                            side="bottom"
+                            collisionPadding={8}
+                            className="flex max-h-(--radix-tooltip-content-available-height) max-w-none flex-col"
+                          >
                             <DicaDoChecklist
                               unidade={unidade.nome}
                               categoria={categoria}
