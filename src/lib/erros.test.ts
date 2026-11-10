@@ -21,6 +21,14 @@ describe("extrairMensagemErro", () => {
     expect(extrairMensagemErro(erro)).toBe("Este campo é obrigatório. Valor inválido.");
   });
 
+  it("extrai a mensagem de um erro aninhado em lista (item de uma lista enviada)", () => {
+    const erro = erroComResposta({
+      equipamentos: { "0": { tipo_equipamento: ["Pk inválido."] } },
+      itens: [{}, { descricao: ["Este campo é obrigatório."] }],
+    });
+    expect(extrairMensagemErro(erro)).toBe("Pk inválido. Este campo é obrigatório.");
+  });
+
   it("extrai non_field_errors", () => {
     const erro = erroComResposta({ non_field_errors: ["A demanda já está nesse status."] });
     expect(extrairMensagemErro(erro)).toBe("A demanda já está nesse status.");

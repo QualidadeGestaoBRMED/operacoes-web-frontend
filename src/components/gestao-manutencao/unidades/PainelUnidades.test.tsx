@@ -90,6 +90,12 @@ describe("PainelUnidades", () => {
     expect(screen.getByText("2 unidades")).toBeInTheDocument();
   });
 
+  it("perfil desativado aparece marcado", async () => {
+    renderizar([{ ...NITEROI, perfil: { ...NITEROI.perfil!, ativo: false } }]);
+    const linha = (await screen.findByRole("button", { name: "Niterói" })).closest("tr")!;
+    expect(within(linha).getByText("Perfil desativado")).toBeInTheDocument();
+  });
+
   it("a coluna da duração suspeita só aparece para quem gere alguma unidade", async () => {
     const { unmount } = renderizar([NITEROI]);
     await screen.findByRole("button", { name: "Niterói" });

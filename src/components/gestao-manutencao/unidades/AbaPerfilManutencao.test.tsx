@@ -126,6 +126,33 @@ describe("AbaPerfilManutencao", () => {
     expect(screen.getByText(/Nenhum prestador atende esta unidade/)).toBeInTheDocument();
   });
 
+  it("responsável que saiu da unidade: campo vazio e aviso para escolher outro", () => {
+    render(
+      <AbaPerfilManutencao
+        unidade={unidade({
+          perfil: {
+            modelo_atendimento: "fixo",
+            responsavel_usuario: 99,
+            responsavel_prestador: null,
+            tipo_frequencia: "dias_semana",
+            dias_semana: [0],
+            intervalo_dias: null,
+            ativo: true,
+          },
+          responsavel: { id: 99, nome: "Paula Lima" },
+        })}
+        onSalvar={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText("Paula Lima não está mais vinculado a esta unidade; escolha outro responsável."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Responsável pelas rondas" })).toHaveTextContent(
+      "Escolha o profissional",
+    );
+    expect(screen.getByRole("button", { name: "Salvar perfil" })).toBeDisabled();
+  });
+
   it("unidade desativada não altera o perfil", () => {
     render(<AbaPerfilManutencao unidade={unidade({ ativa: false })} onSalvar={vi.fn()} />);
     expect(screen.getByText(/Unidade desativada/)).toBeInTheDocument();

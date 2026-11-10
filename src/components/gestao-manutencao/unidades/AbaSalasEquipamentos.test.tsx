@@ -66,7 +66,10 @@ function renderizar(dados: Partial<UnidadeManutencaoDetalhe> = {}) {
 beforeEach(() => {
   vi.mocked(listarSalas).mockResolvedValue([SALA]);
   vi.mocked(listarTiposSala).mockResolvedValue([CONSULTORIO]);
-  vi.mocked(listarTiposEquipamento).mockResolvedValue([]);
+  vi.mocked(listarTiposEquipamento).mockResolvedValue([
+    { id: 10, nome: "Ar-condicionado", categoria: "infraestrutura", ativo: true, itens: [] },
+    { id: 11, nome: "Maca", categoria: "mobiliario", ativo: true, itens: [] },
+  ]);
   vi.mocked(listarEquipamentos).mockResolvedValue([
     {
       id: 20,
@@ -117,6 +120,21 @@ describe("AbaSalasEquipamentos", () => {
       ],
     });
     expect(await screen.findByRole("button", { name: /^Consultório 2/ })).toBeInTheDocument();
+  });
+
+  it("equipamento padrão desativado no catálogo fica de fora da sugestão, com aviso", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarTiposEquipamento).mockResolvedValue([
+      { id: 10, nome: "Ar-condicionado", categoria: "infraestrutura", ativo: true, itens: [] },
+      { id: 11, nome: "Maca", categoria: "mobiliario", ativo: false, itens: [] },
+    ]);
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: "Nova sala" }));
+    await user.click(await screen.findByRole("combobox", { name: "Tipo de sala" }));
+    await user.click(await screen.findByRole("option", { name: "Consultório" }));
+    expect(screen.getAllByLabelText("Identificação de Ar-condicionado")).toHaveLength(2);
+    expect(screen.queryByLabelText("Identificação de Maca")).not.toBeInTheDocument();
+    expect(screen.getByText("Maca está desativado no catálogo e ficou de fora.")).toBeInTheDocument();
   });
 
   it("reemitir o QR Code pede confirmação antes de invalidar a etiqueta", async () => {
