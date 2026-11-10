@@ -39,7 +39,12 @@ function ResumoDaUnidade({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
   const perfil = unidade.perfil;
   return (
     <>
-      <CampoMeta rotulo="Modelo">{perfil ? ROTULO_MODELO[perfil.modelo_atendimento] : "Não cadastrado"}</CampoMeta>
+      <CampoMeta rotulo="Modelo">
+        {perfil ? ROTULO_MODELO[perfil.modelo_atendimento] : "Não cadastrado"}
+        {perfil && !perfil.ativo && (
+          <span className="block text-[12px] font-normal text-muted-foreground">Perfil desativado</span>
+        )}
+      </CampoMeta>
       <CampoMeta rotulo="Responsável">{unidade.responsavel?.nome ?? "—"}</CampoMeta>
       <CampoMeta rotulo="Frequência">{perfil ? textoDaFrequencia(perfil) : "—"}</CampoMeta>
       <CampoMeta rotulo="Última ronda">
@@ -167,6 +172,11 @@ export function DetalheUnidadeModal({
               {!unidade.ativa && (
                 <span className="w-fit rounded-full bg-slate-500 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-white uppercase">
                   Unidade desativada
+                </span>
+              )}
+              {unidade.ativa && unidade.perfil && !unidade.perfil.ativo && (
+                <span className="w-fit rounded-full bg-slate-500 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-white uppercase">
+                  Perfil desativado
                 </span>
               )}
             </DialogHeader>

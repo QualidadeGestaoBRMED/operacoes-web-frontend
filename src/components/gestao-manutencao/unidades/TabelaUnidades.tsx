@@ -153,6 +153,9 @@ export function TabelaUnidades({
                       <>
                         <td className="px-3 py-2.5 text-[13px]">
                           {ROTULO_MODELO[unidade.perfil.modelo_atendimento]}
+                          {!unidade.perfil.ativo && (
+                            <span className="block text-[11.5px] text-muted-foreground">Perfil desativado</span>
+                          )}
                         </td>
                         <td className="truncate px-3 py-2.5 text-[13px]" title={unidade.responsavel?.nome}>
                           {unidade.responsavel?.nome ?? SEM_VALOR}

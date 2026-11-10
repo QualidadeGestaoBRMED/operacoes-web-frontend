@@ -37,6 +37,22 @@ interface Rascunho {
   intervalo: string;
 }
 
+/**
+ * O responsável atual saiu das opções (mudou de unidade, foi desativado, o
+ * prestador deixou de atender a unidade): o perfil ainda aponta para ele,
+ * mas a API não o aceita mais.
+ */
+function responsavelForaDasOpcoes(unidade: UnidadeManutencaoDetalhe): boolean {
+  const perfil = unidade.perfil;
+  if (!perfil || !unidade.opcoes_de_responsavel) return false;
+  const opcoes =
+    perfil.modelo_atendimento === "terceirizado"
+      ? unidade.opcoes_de_responsavel.prestadores
+      : unidade.opcoes_de_responsavel.usuarios;
+  const atual = perfil.responsavel_usuario ?? perfil.responsavel_prestador;
+  return !opcoes.some((opcao) => opcao.id === atual);
+}
+
 function rascunhoDe(unidade: UnidadeManutencaoDetalhe): Rascunho {
   const perfil = unidade.perfil;
   if (!perfil) {
@@ -44,7 +60,9 @@ function rascunhoDe(unidade: UnidadeManutencaoDetalhe): Rascunho {
   }
   return {
     modelo: perfil.modelo_atendimento,
-    responsavel: String(perfil.responsavel_usuario ?? perfil.responsavel_prestador ?? ""),
+    responsavel: responsavelForaDasOpcoes(unidade)
+      ? ""
+      : String(perfil.responsavel_usuario ?? perfil.responsavel_prestador ?? ""),
     tipoFrequencia: perfil.tipo_frequencia,
     dias: perfil.dias_semana ?? [],
     intervalo: perfil.intervalo_dias ? String(perfil.intervalo_dias) : "",
@@ -77,6 +95,10 @@ export function AbaPerfilManutencao({
 }) {
   const [rascunho, setRascunho] = useState(() => rascunhoDe(unidade));
   const [salvando, setSalvando] = useState(false);
+  // Nome de quem saiu das opções, para o aviso até outra pessoa ser escolhida.
+  const [responsavelQueSaiu] = useState(() =>
+    responsavelForaDasOpcoes(unidade) ? (unidade.responsavel?.nome ?? "O responsável atual") : null,
+  );
   const perfil = unidade.perfil;
 
   if (!unidade.pode_gerir) {
@@ -182,6 +204,11 @@ export function AbaPerfilManutencao({
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="perfil-responsavel">Responsável pelas rondas</Label>
+          {responsavelQueSaiu && !rascunho.responsavel && (
+            <p className="rounded-md border border-amber-600/25 bg-amber-600/5 px-3 py-2 text-[12px] text-foreground">
+              {responsavelQueSaiu} não está mais vinculado a esta unidade; escolha outro responsável.
+            </p>
+          )}
           {!rascunho.modelo ? (
             <p className="text-[12.5px] text-muted-foreground">Escolha o modelo de atendimento primeiro.</p>
           ) : opcoes.length === 0 ? (

@@ -56,7 +56,8 @@ export function useUnidadeManutencao(id: number | null) {
   async function salvarPerfil(payload: PerfilManutencaoPayload) {
     const atualizada = await salvarPerfilManutencao(id as number, payload);
     await mutate(atualizada, { revalidate: false });
-    await mutateGlobal(CHAVE_UNIDADES);
+    // A linha da tela Unidades se atualiza em segundo plano.
+    void mutateGlobal(CHAVE_UNIDADES);
     return atualizada;
   }
 

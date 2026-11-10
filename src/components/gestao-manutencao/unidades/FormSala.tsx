@@ -20,7 +20,7 @@ import {
 } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import { ROTULO_CATEGORIA } from "@/lib/gestaoManutencao";
-import type { NovaSalaPayload, Sala, TipoSala } from "@/types/gestaoManutencao";
+import type { NovaSalaPayload, Sala, TipoEquipamento, TipoSala } from "@/types/gestaoManutencao";
 
 interface LinhaEquipamento {
   chave: number;
@@ -31,16 +31,33 @@ interface LinhaEquipamento {
 
 let proximaChave = 0;
 
-/** Os equipamentos padrão do tipo de sala, um por unidade da quantidade. */
-function sugeridos(tipo: TipoSala | undefined): LinhaEquipamento[] {
-  return (tipo?.equipamentos_padrao ?? []).flatMap((padrao) =>
-    Array.from({ length: padrao.quantidade_padrao }, () => ({
-      chave: proximaChave++,
-      tipo_equipamento: padrao.tipo_equipamento,
-      nome: padrao.tipo_equipamento_nome,
-      identificacao: "",
-    })),
-  );
+/**
+ * Os equipamentos padrão do tipo de sala, um por unidade da quantidade. O
+ * tipo de sala continua listando um tipo de equipamento desativado no
+ * catálogo, que a API recusa numa sala nova: ele fica de fora, com o nome
+ * em `deFora` para a tela avisar.
+ */
+function sugeridos(
+  tipo: TipoSala | undefined,
+  tiposEquipamento: TipoEquipamento[],
+): { linhas: LinhaEquipamento[]; deFora: string[] } {
+  const ativos = new Set(tiposEquipamento.filter((item) => item.ativo).map((item) => item.id));
+  const padroes = tipo?.equipamentos_padrao ?? [];
+  return {
+    linhas: padroes
+      .filter((padrao) => ativos.has(padrao.tipo_equipamento))
+      .flatMap((padrao) =>
+        Array.from({ length: padrao.quantidade_padrao }, () => ({
+          chave: proximaChave++,
+          tipo_equipamento: padrao.tipo_equipamento,
+          nome: padrao.tipo_equipamento_nome,
+          identificacao: "",
+        })),
+      ),
+    deFora: padroes
+      .filter((padrao) => !ativos.has(padrao.tipo_equipamento))
+      .map((padrao) => padrao.tipo_equipamento_nome),
+  };
 }
 
 /**
@@ -63,10 +80,11 @@ export function FormSala({
   onVoltar: () => void;
 }) {
   const { tiposSala, mensagemErro: erroTiposSala } = useTiposSalaManutencao(true);
-  const { tiposEquipamento } = useTiposEquipamentoManutencao(!sala);
+  const { tiposEquipamento, mensagemErro: erroTiposEquipamento } = useTiposEquipamentoManutencao(!sala);
   const [nome, setNome] = useState(sala?.nome ?? "");
   const [tipoSala, setTipoSala] = useState(sala ? String(sala.tipo_sala) : "");
   const [equipamentos, setEquipamentos] = useState<LinhaEquipamento[]>([]);
+  const [deFora, setDeFora] = useState<string[]>([]);
   const [tipoParaIncluir, setTipoParaIncluir] = useState("");
   const [salvando, setSalvando] = useState(false);
 
@@ -78,7 +96,13 @@ export function FormSala({
 
   function escolherTipoSala(valor: string) {
     setTipoSala(valor);
-    if (!sala) setEquipamentos(sugeridos(tiposSala?.find((tipo) => String(tipo.id) === valor)));
+    if (sala) return;
+    const sugestao = sugeridos(
+      tiposSala?.find((tipo) => String(tipo.id) === valor),
+      tiposEquipamento ?? [],
+    );
+    setEquipamentos(sugestao.linhas);
+    setDeFora(sugestao.deFora);
   }
 
   function incluirEquipamento() {
@@ -137,9 +161,9 @@ export function FormSala({
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="sala-tipo">Tipo de sala</Label>
-          {erroTiposSala ? (
-            <p className="text-[12.5px] text-destructive">{erroTiposSala}</p>
-          ) : !tiposSala ? (
+          {erroTiposSala || (!sala && erroTiposEquipamento) ? (
+            <p className="text-[12.5px] text-destructive">{erroTiposSala ?? erroTiposEquipamento}</p>
+          ) : !tiposSala || (!sala && !tiposEquipamento) ? (
             <Skeleton className="h-9 w-full sm:w-72" />
           ) : opcoesTipoSala.length === 0 ? (
             <p className="text-[12.5px] text-muted-foreground">
@@ -173,6 +197,13 @@ export function FormSala({
               Sugeridos pelo tipo de sala. Tire o que a sala não tem, identifique cada um (ex.:
               número de patrimônio) e inclua o que faltar.
             </p>
+            {deFora.length > 0 && (
+              <p className="rounded-md border border-amber-600/25 bg-amber-600/5 px-3 py-2 text-[12px] text-foreground">
+                {deFora.length === 1
+                  ? `${deFora[0]} está desativado no catálogo e ficou de fora.`
+                  : `${deFora.join(", ")} estão desativados no catálogo e ficaram de fora.`}
+              </p>
+            )}
             {equipamentos.length === 0 ? (
               <p className="text-[12.5px] text-muted-foreground">Nenhum equipamento na lista.</p>
             ) : (
