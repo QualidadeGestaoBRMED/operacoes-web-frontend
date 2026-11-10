@@ -1,0 +1,134 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
+import { AbaPerfilManutencao } from "./AbaPerfilManutencao";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutencaoDetalhe {
+  return {
+    id: 1,
+    nome: "Niterói",
+    codigo: "NIT",
+    ativa: true,
+    perfil: null,
+    responsavel: null,
+    ultima_ronda: null,
+    proxima_ronda: null,
+    ocorrencias_abertas: 0,
+    salas_duracao_suspeita: 0,
+    pode_gerir: true,
+    opcoes_de_responsavel: {
+      usuarios: [{ id: 7, nome: "Carlos Souza" }],
+      prestadores: [{ id: 3, nome: "Clima Serviços" }],
+    },
+    ...dados,
+  };
+}
+
+async function escolher(user: ReturnType<typeof userEvent.setup>, campo: string, opcao: string) {
+  await user.click(screen.getByRole("combobox", { name: campo }));
+  await user.click(await screen.findByRole("option", { name: opcao }));
+}
+
+describe("AbaPerfilManutencao", () => {
+  it("quem não gere a unidade só consulta", () => {
+    render(
+      <AbaPerfilManutencao
+        unidade={unidade({
+          pode_gerir: false,
+          opcoes_de_responsavel: null,
+          perfil: {
+            modelo_atendimento: "itinerante",
+            responsavel_usuario: 7,
+            responsavel_prestador: null,
+            tipo_frequencia: "intervalo",
+            dias_semana: null,
+            intervalo_dias: 2,
+            ativo: true,
+          },
+          responsavel: { id: 7, nome: "Carlos Souza" },
+        })}
+        onSalvar={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Itinerante")).toBeInTheDocument();
+    expect(screen.getByText("Carlos Souza")).toBeInTheDocument();
+    expect(screen.getByText("A cada 2 dias")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /perfil/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  it("terceirizado escolhe entre os prestadores e envia o prestador, sem usuário", async () => {
+    const user = userEvent.setup();
+    const onSalvar = vi.fn().mockResolvedValue(undefined);
+    render(<AbaPerfilManutencao unidade={unidade()} onSalvar={onSalvar} />);
+
+    await escolher(user, "Modelo de atendimento", "Terceirizado");
+    await escolher(user, "Responsável pelas rondas", "Clima Serviços");
+    await user.click(screen.getByRole("button", { name: "segunda" }));
+    await user.click(screen.getByRole("button", { name: "sexta" }));
+    await user.click(screen.getByRole("button", { name: "Cadastrar perfil" }));
+
+    expect(onSalvar).toHaveBeenCalledWith({
+      modelo_atendimento: "terceirizado",
+      responsavel_usuario: null,
+      responsavel_prestador: 3,
+      tipo_frequencia: "dias_semana",
+      dias_semana: [0, 4],
+      intervalo_dias: null,
+    });
+  });
+
+  it("sair do terceirizado esvazia o responsável escolhido", async () => {
+    const user = userEvent.setup();
+    render(<AbaPerfilManutencao unidade={unidade()} onSalvar={vi.fn()} />);
+    await escolher(user, "Modelo de atendimento", "Terceirizado");
+    await escolher(user, "Responsável pelas rondas", "Clima Serviços");
+    await escolher(user, "Modelo de atendimento", "Fixo");
+    expect(screen.getByRole("combobox", { name: "Responsável pelas rondas" })).toHaveTextContent(
+      "Escolha o profissional",
+    );
+  });
+
+  it("a cada N dias envia o intervalo, sem dias da semana; sem dia nem intervalo, não salva", async () => {
+    const user = userEvent.setup();
+    const onSalvar = vi.fn().mockResolvedValue(undefined);
+    render(<AbaPerfilManutencao unidade={unidade()} onSalvar={onSalvar} />);
+    await escolher(user, "Modelo de atendimento", "Fixo");
+    await escolher(user, "Responsável pelas rondas", "Carlos Souza");
+    expect(screen.getByRole("button", { name: "Cadastrar perfil" })).toBeDisabled();
+
+    await escolher(user, "Frequência das rondas", "A cada N dias");
+    await user.type(screen.getByLabelText("Intervalo em dias"), "3");
+    await user.click(screen.getByRole("button", { name: "Cadastrar perfil" }));
+    expect(onSalvar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        responsavel_usuario: 7,
+        responsavel_prestador: null,
+        tipo_frequencia: "intervalo",
+        dias_semana: null,
+        intervalo_dias: 3,
+      }),
+    );
+  });
+
+  it("sem prestador que atenda a unidade, explica onde cadastrar", async () => {
+    const user = userEvent.setup();
+    render(
+      <AbaPerfilManutencao
+        unidade={unidade({ opcoes_de_responsavel: { usuarios: [], prestadores: [] } })}
+        onSalvar={vi.fn()}
+      />,
+    );
+    await escolher(user, "Modelo de atendimento", "Terceirizado");
+    expect(screen.getByText(/Nenhum prestador atende esta unidade/)).toBeInTheDocument();
+  });
+
+  it("unidade desativada não altera o perfil", () => {
+    render(<AbaPerfilManutencao unidade={unidade({ ativa: false })} onSalvar={vi.fn()} />);
+    expect(screen.getByText(/Unidade desativada/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /perfil/ })).not.toBeInTheDocument();
+  });
+});

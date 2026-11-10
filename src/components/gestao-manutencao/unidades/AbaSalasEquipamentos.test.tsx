@@ -1,0 +1,139 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { SWRConfig } from "swr";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Sala, TipoSala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
+import { AbaSalasEquipamentos } from "./AbaSalasEquipamentos";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/gestaoManutencao", async (original) => ({
+  ...(await original<typeof import("@/lib/gestaoManutencao")>()),
+  listarSalas: vi.fn(),
+  criarSala: vi.fn(),
+  listarEquipamentos: vi.fn(),
+  listarTiposSala: vi.fn(),
+  listarTiposEquipamento: vi.fn(),
+  reemitirQrCode: vi.fn(),
+}));
+
+import {
+  criarSala,
+  listarEquipamentos,
+  listarSalas,
+  listarTiposEquipamento,
+  listarTiposSala,
+  reemitirQrCode,
+} from "@/lib/gestaoManutencao";
+
+const CONSULTORIO: TipoSala = {
+  id: 1,
+  nome: "Consultório",
+  ativo: true,
+  equipamentos_padrao: [
+    { tipo_equipamento: 10, tipo_equipamento_nome: "Ar-condicionado", quantidade_padrao: 2 },
+    { tipo_equipamento: 11, tipo_equipamento_nome: "Maca", quantidade_padrao: 1 },
+  ],
+};
+
+const SALA: Sala = { id: 5, unidade: 1, tipo_sala: 1, tipo_sala_nome: "Consultório", nome: "Consultório 1", ativa: true };
+
+function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutencaoDetalhe {
+  return {
+    id: 1,
+    nome: "Niterói",
+    codigo: "NIT",
+    ativa: true,
+    perfil: null,
+    responsavel: null,
+    ultima_ronda: null,
+    proxima_ronda: null,
+    ocorrencias_abertas: 0,
+    salas_duracao_suspeita: 0,
+    pode_gerir: true,
+    opcoes_de_responsavel: { usuarios: [], prestadores: [] },
+    ...dados,
+  };
+}
+
+function renderizar(dados: Partial<UnidadeManutencaoDetalhe> = {}) {
+  return render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <AbaSalasEquipamentos unidade={unidade(dados)} />
+    </SWRConfig>,
+  );
+}
+
+beforeEach(() => {
+  vi.mocked(listarSalas).mockResolvedValue([SALA]);
+  vi.mocked(listarTiposSala).mockResolvedValue([CONSULTORIO]);
+  vi.mocked(listarTiposEquipamento).mockResolvedValue([]);
+  vi.mocked(listarEquipamentos).mockResolvedValue([
+    {
+      id: 20,
+      sala: 5,
+      tipo_equipamento: 11,
+      tipo_equipamento_nome: "Maca",
+      categoria: "mobiliario",
+      identificacao: "PAT-9",
+      ativo: true,
+    },
+  ]);
+});
+
+describe("AbaSalasEquipamentos", () => {
+  it("quem só vê a unidade consulta salas e equipamentos, sem botões de cadastro", async () => {
+    const user = userEvent.setup();
+    renderizar({ pode_gerir: false });
+    await user.click(await screen.findByRole("button", { name: /Consultório 1/ }));
+    expect(await screen.findByText("Maca")).toBeInTheDocument();
+    for (const rotulo of [/Nova sala/, /Etiquetas da unidade/, /Etiqueta$/, /Reemitir QR/, /Desativar/, /Editar/]) {
+      expect(screen.queryByRole("button", { name: rotulo })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole("combobox", { name: "Equipamento para incluir" })).not.toBeInTheDocument();
+  });
+
+  it("sala nova sugere os equipamentos padrão do tipo, um por unidade da quantidade", async () => {
+    const user = userEvent.setup();
+    vi.mocked(criarSala).mockResolvedValue({ ...SALA, id: 6, nome: "Consultório 2" });
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: "Nova sala" }));
+    await user.type(screen.getByLabelText("Nome da sala"), "Consultório 2");
+    await user.click(await screen.findByRole("combobox", { name: "Tipo de sala" }));
+    await user.click(await screen.findByRole("option", { name: "Consultório" }));
+
+    expect(screen.getAllByLabelText("Identificação de Ar-condicionado")).toHaveLength(2);
+    // Tira a maca e identifica um dos aparelhos de ar.
+    await user.click(screen.getByRole("button", { name: "Tirar Maca" }));
+    await user.type(screen.getAllByLabelText("Identificação de Ar-condicionado")[0], "AC-01");
+    await user.click(screen.getByRole("button", { name: "Cadastrar sala" }));
+
+    expect(criarSala).toHaveBeenCalledWith({
+      unidade: 1,
+      nome: "Consultório 2",
+      tipo_sala: 1,
+      equipamentos: [
+        { tipo_equipamento: 10, identificacao: "AC-01" },
+        { tipo_equipamento: 10, identificacao: "" },
+      ],
+    });
+    expect(await screen.findByRole("button", { name: /^Consultório 2/ })).toBeInTheDocument();
+  });
+
+  it("reemitir o QR Code pede confirmação antes de invalidar a etiqueta", async () => {
+    const user = userEvent.setup();
+    vi.mocked(reemitirQrCode).mockResolvedValue(SALA);
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: /Reemitir QR/ }));
+    const confirmacao = await screen.findByRole("alertdialog");
+    expect(within(confirmacao).getByText(/deixa de levar à sala/)).toBeInTheDocument();
+    expect(reemitirQrCode).not.toHaveBeenCalled();
+    await user.click(within(confirmacao).getByRole("button", { name: "Reemitir" }));
+    expect(reemitirQrCode).toHaveBeenCalledWith(5);
+  });
+
+  it("unidade desativada: salas só para consulta", async () => {
+    renderizar({ ativa: false });
+    expect(await screen.findByText(/as salas ficam só para consulta/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nova sala" })).not.toBeInTheDocument();
+  });
+});

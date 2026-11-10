@@ -1,0 +1,136 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useRouter, useSearchParams } from "next/navigation";
+import { SWRConfig } from "swr";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { UnidadeManutencao } from "@/types/gestaoManutencao";
+import { PainelUnidades } from "./PainelUnidades";
+
+vi.mock("next/navigation", () => ({
+  useRouter: vi.fn(),
+  usePathname: () => "/modulos/gestao-manutencao/unidades",
+  useSearchParams: vi.fn(),
+}));
+vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn(() => false) }));
+vi.mock("@/lib/gestaoManutencao", async (original) => ({
+  ...(await original<typeof import("@/lib/gestaoManutencao")>()),
+  listarUnidadesManutencao: vi.fn(),
+}));
+vi.mock("./DetalheUnidadeModal", () => ({
+  DetalheUnidadeModal: ({ unidadeId }: { unidadeId: number | null }) => (
+    <div data-testid="modal">{unidadeId ?? "fechado"}</div>
+  ),
+}));
+
+import { listarUnidadesManutencao } from "@/lib/gestaoManutencao";
+
+const replace = vi.fn();
+
+function unidade(id: number, nome: string, dados: Partial<UnidadeManutencao> = {}): UnidadeManutencao {
+  return {
+    id,
+    nome,
+    codigo: nome.slice(0, 3).toUpperCase(),
+    ativa: true,
+    perfil: null,
+    responsavel: null,
+    ultima_ronda: null,
+    proxima_ronda: null,
+    ocorrencias_abertas: 0,
+    salas_duracao_suspeita: null,
+    pode_gerir: false,
+    ...dados,
+  };
+}
+
+const NITEROI = unidade(1, "Niterói", {
+  perfil: {
+    modelo_atendimento: "fixo",
+    responsavel_usuario: 7,
+    responsavel_prestador: null,
+    tipo_frequencia: "dias_semana",
+    dias_semana: [0, 3],
+    intervalo_dias: null,
+    ativo: true,
+  },
+  responsavel: { id: 7, nome: "Carlos Souza" },
+  ultima_ronda: "2026-11-09",
+  proxima_ronda: "2026-11-12",
+  ocorrencias_abertas: 2,
+});
+
+function renderizar(unidades: UnidadeManutencao[], busca = "") {
+  vi.mocked(listarUnidadesManutencao).mockResolvedValue(unidades);
+  vi.mocked(useSearchParams).mockReturnValue(
+    new URLSearchParams(busca) as unknown as ReturnType<typeof useSearchParams>,
+  );
+  return render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <PainelUnidades />
+    </SWRConfig>,
+  );
+}
+
+beforeEach(() => {
+  replace.mockReset();
+  vi.mocked(useRouter).mockReturnValue({ replace } as unknown as ReturnType<typeof useRouter>);
+});
+
+describe("PainelUnidades", () => {
+  it("mostra o perfil, as rondas e as ocorrências; unidade sem perfil diz que falta cadastrar", async () => {
+    renderizar([NITEROI, unidade(2, "Macaé")]);
+    const linhaNiteroi = (await screen.findByRole("button", { name: "Niterói" })).closest("tr")!;
+    expect(within(linhaNiteroi).getByText("Fixo")).toBeInTheDocument();
+    expect(within(linhaNiteroi).getByText("Carlos Souza")).toBeInTheDocument();
+    expect(within(linhaNiteroi).getByText("Seg e Qui")).toBeInTheDocument();
+    expect(within(linhaNiteroi).getByText("09/11/2026")).toBeInTheDocument();
+    expect(within(linhaNiteroi).getByText("12/11/2026")).toBeInTheDocument();
+    const linhaMacae = screen.getByRole("button", { name: "Macaé" }).closest("tr")!;
+    expect(within(linhaMacae).getByText("Perfil de manutenção não cadastrado")).toBeInTheDocument();
+    expect(screen.getByText("2 unidades")).toBeInTheDocument();
+  });
+
+  it("a coluna da duração suspeita só aparece para quem gere alguma unidade", async () => {
+    const { unmount } = renderizar([NITEROI]);
+    await screen.findByRole("button", { name: "Niterói" });
+    expect(screen.queryByRole("columnheader", { name: /Duração suspeita/ })).not.toBeInTheDocument();
+    unmount();
+
+    renderizar([{ ...NITEROI, pode_gerir: true, salas_duracao_suspeita: 3 }]);
+    await screen.findByRole("button", { name: "Niterói" });
+    expect(screen.getByRole("columnheader", { name: /Duração suspeita/ })).toBeInTheDocument();
+  });
+
+  it("a busca filtra pelo nome da unidade ou do responsável, sem acento", async () => {
+    const user = userEvent.setup();
+    renderizar([NITEROI, unidade(2, "Macaé")]);
+    await screen.findByRole("button", { name: "Niterói" });
+    await user.type(screen.getByLabelText("Buscar unidade"), "macae");
+    expect(screen.queryByRole("button", { name: "Niterói" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Macaé" })).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Buscar unidade"));
+    await user.type(screen.getByLabelText("Buscar unidade"), "carlos");
+    expect(screen.getByRole("button", { name: "Niterói" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Macaé" })).not.toBeInTheDocument();
+  });
+
+  it("ordena pela coluna clicada", async () => {
+    const user = userEvent.setup();
+    renderizar([NITEROI, unidade(2, "Macaé", { ocorrencias_abertas: 5 })]);
+    await screen.findByRole("button", { name: "Niterói" });
+    await user.click(screen.getByRole("button", { name: /Ocorrências abertas/ }));
+    await user.click(screen.getByRole("button", { name: /Ocorrências abertas/ }));
+    const nomes = screen.getAllByRole("row").slice(1).map((linha) => within(linha).getAllByRole("button")[0].textContent);
+    expect(nomes).toEqual(["Macaé", "Niterói"]);
+  });
+
+  it("a linha abre o detalhe pela URL, e a URL abre o detalhe", async () => {
+    const user = userEvent.setup();
+    renderizar([NITEROI], "unidade=1");
+    expect(screen.getByTestId("modal")).toHaveTextContent("1");
+    await user.click(await screen.findByRole("button", { name: "Niterói" }));
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades?unidade=1", {
+      scroll: false,
+    });
+  });
+});
