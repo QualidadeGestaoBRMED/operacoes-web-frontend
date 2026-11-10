@@ -135,6 +135,25 @@ describe("MatrizMapaGrid -- dica com o checklist do catálogo (STC-866)", () => 
     expect(await dicaAberta()).toBeInTheDocument();
   });
 
+  it("a dica fica limitada à altura da tela e só a lista rola, com o título fixo", async () => {
+    // O jsdom não calcula layout: o teste garante as classes que fazem a dica
+    // caber na janela. A altura real foi conferida no navegador.
+    const user = userEvent.setup();
+    renderComDica();
+    await user.hover(screen.getByRole("link", { name: /Niterói, Regulariza/ }));
+    await dicaAberta();
+    const conteudo = document.querySelector<HTMLElement>('[data-slot="tooltip-content"]');
+    expect(conteudo).not.toBeNull();
+    expect(conteudo).toHaveClass("max-h-(--radix-tooltip-content-available-height)", "flex", "flex-col");
+    // Só a parte visível: o Radix guarda dentro da dica uma cópia oculta
+    // para o leitor de tela.
+    const titulo = conteudo!.querySelector<HTMLElement>(":scope > div > div");
+    const lista = conteudo!.querySelector<HTMLElement>(":scope > div > ul");
+    expect(lista).toHaveClass("min-h-0", "overflow-y-auto");
+    expect(titulo).toHaveClass("shrink-0");
+    expect(within(titulo!).getByText("2 de 3 cadastrados")).toBeInTheDocument();
+  });
+
   it("depois de uma dica fechar, a da célula vizinha também espera", async () => {
     const user = userEvent.setup();
     renderComDica();
