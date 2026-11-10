@@ -1519,3 +1519,13 @@ Os quatro usam o avatar compartilhado `AvatarUsuario` (STC-746): foto quando exi
 - **Análise de falhas:** reativação automática só vale para quem o Atlas desligou; "seletor de rede" no lugar de "seletor **Rede**" (rótulo que não aparece na tela) na Novidade de 05/11 e em dois tópicos da Legalização.
 - **Animação regravada:** "Como cadastrar um tipo de documento" mostrava o formulário de antes do campo **Usado em** (STC-894); regravada com dados fictícios, com o tipo novo salvo em "As duas redes" (11,5 s). As demais imagens dos tópicos conferidas: continuam valendo.
 - **Testes:** conteúdo da Ajuda e das Novidades: 55 passando. Os dois artigos novos conferidos no localhost.
+
+### 7.60 STC-1059 — Dica do Mapa de Conformidade cortada com lista longa
+
+✅ **Concluído na branch.** Relato da Fernanda Fortino (10/11/2026): em Rio de Janeiro (Barra) › Infraestrutura e sanitário, os primeiros certificados de calibração ficavam fora da tela. A dica da célula (7.34) não tinha altura máxima: virava para cima por falta de espaço embaixo e passava do topo da janela.
+
+- **Altura** (`MatrizMapaGrid`): a dica vai até a altura disponível do lado em que abre (`--radix-tooltip-content-available-height`), com 8 px de folga da borda (`collisionPadding`). O título (unidade, categoria, "N de M cadastrados") fica fixo e só a lista rola (`scrollbar-discreta`, `overscroll-contain` para a rolagem no fim da lista não passar para a grade, o que fecharia a dica). Lista curta continua do mesmo tamanho, sem barra.
+- **Abertura com 0,5 s** só no Mapa (`ATRASO_DA_DICA_MS`, `delayDuration` no `<Tooltip>`): atravessar a grade não abre dica, e o caminho da célula até a dica, para rolar, não abre a das vizinhas. Pelo teclado (foco) continua abrindo na hora. Os outros tooltips do Atlas seguem o provider global, sem atraso.
+- **Ajuda:** "Como ler o Mapa de Conformidade" diz para levar o mouse até a dica e rolar quando a lista é longa.
+- **Testes:** `MatrizMapaGrid.test.tsx`, 11 passando; o teste do atraso falha com o atraso em zero. Altura e rolagem conferidas no Chromium com a mesma estrutura de classes (lista de 30 tipos limitada a 300 px, sem limite e lista curta); a tela real fica para o localhost.
+
