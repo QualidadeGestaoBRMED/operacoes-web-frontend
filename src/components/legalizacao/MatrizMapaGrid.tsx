@@ -3,7 +3,7 @@
 import { Building2, Check, Minus, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { LABEL_CATEGORIA, ORDEM_CATEGORIA } from "@/lib/legalizacaoMatriz";
 import {
   COR_BUCKET_CELULA,
@@ -123,7 +123,11 @@ function DicaDoChecklist({
 
 // A dica só abre com o mouse parado na célula: sem isso, atravessar a grade
 // abre uma dica atrás da outra, e o caminho da célula até a dica (para rolar
-// a lista) passa por cima das células vizinhas.
+// a lista) passa por cima das células vizinhas. Provider próprio para tirar
+// a janela de pulo do Radix: com ela, nos 300 ms depois de uma dica fechar a
+// próxima abria sem atraso, e levar o mouse para fora da grade depois de ler
+// uma dica abria as das células do caminho. Os outros tooltips do Atlas
+// seguem o provider do layout.
 const ATRASO_DA_DICA_MS = 500;
 
 interface MatrizMapaGridProps {
@@ -159,6 +163,7 @@ export function MatrizMapaGrid({ grade, carregando, checklist }: MatrizMapaGridP
     // grudando a legenda no rodapé da viewport, sem respiro embaixo, porque
     // só a própria legenda tinha padding, não o espaço da página como um
     // todo.
+    <TooltipProvider delayDuration={ATRASO_DA_DICA_MS} skipDelayDuration={0}>
     <div className="flex min-h-0 flex-1 flex-col px-7 pb-7">
       <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card">
         {/* overflow-y-hidden + scrollbar-gutter:stable -- achado no code
@@ -239,7 +244,7 @@ export function MatrizMapaGrid({ grade, carregando, checklist }: MatrizMapaGridP
                     const aria = `${unidade.nome}, ${LABEL_CATEGORIA[categoria]}: ${LABEL_BUCKET_CELULA[celula.bucket]}${celula.contagem > 0 ? `, ${celula.contagem}` : ""}${doCatalogo ? `, ${textoDeCadastrados(doCatalogo)}` : ""}`;
                     const comDica = (elemento: React.ReactElement) =>
                       doCatalogo ? (
-                        <Tooltip key={categoria} delayDuration={ATRASO_DA_DICA_MS}>
+                        <Tooltip key={categoria}>
                           <TooltipTrigger asChild>{elemento}</TooltipTrigger>
                           <TooltipContent
                             side="bottom"
@@ -329,5 +334,6 @@ export function MatrizMapaGrid({ grade, carregando, checklist }: MatrizMapaGridP
       </div>
       <LegendaMapa />
     </div>
+    </TooltipProvider>
   );
 }
