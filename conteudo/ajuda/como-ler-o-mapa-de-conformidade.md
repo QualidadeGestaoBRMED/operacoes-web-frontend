@@ -61,6 +61,8 @@ Passe o mouse numa célula para ver quantos documentos foram cadastrados do tota
 - **✓ verde**: já cadastrado.
 - **Traço**: não se aplica àquela unidade.
 
+Com muitos tipos na categoria, leve o mouse até a dica e role a lista.
+
 A cor da célula não muda por causa dos que faltam: ela mostra só a situação dos documentos já cadastrados. Por isso uma célula verde pode ter documentos faltando.
 
 ## Ir para a lista

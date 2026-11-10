@@ -3,7 +3,7 @@
 import { Building2, Check, Minus, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { LABEL_CATEGORIA, ORDEM_CATEGORIA } from "@/lib/legalizacaoMatriz";
 import {
   COR_BUCKET_CELULA,
@@ -70,7 +70,9 @@ const ICONE_DO_CHECKLIST: Record<
 
 // Dica da célula (STC-866): os tipos do catálogo da categoria, com o que a
 // unidade cadastrou e o que falta. Só o ícone marca a situação, para a dica
-// ficar estreita; o rótulo vai para o leitor de tela.
+// ficar estreita; o rótulo vai para o leitor de tela. O título fica fixo e
+// só a lista rola: uma categoria com muitos tipos (os certificados de
+// calibração) não cabe na altura da janela.
 function DicaDoChecklist({
   unidade,
   categoria,
@@ -82,8 +84,8 @@ function DicaDoChecklist({
 }) {
   const percentual = percentualCadastrado(checklist);
   return (
-    <div className="w-64 space-y-1.5 py-1 text-left text-[11.5px] leading-snug">
-      <div>
+    <div className="flex min-h-0 w-64 flex-col gap-1.5 py-1 text-left text-[11.5px] leading-snug">
+      <div className="shrink-0">
         <p className="font-semibold">
           {unidade} · {LABEL_CATEGORIA[categoria]}
         </p>
@@ -93,9 +95,9 @@ function DicaDoChecklist({
         </p>
       </div>
       {checklist.itens.length === 0 ? (
-        <p className="opacity-80">Nenhum tipo desta categoria no catálogo.</p>
+        <p className="shrink-0 opacity-80">Nenhum tipo desta categoria no catálogo.</p>
       ) : (
-        <ul className="space-y-0.5 border-t border-background/20 pt-1.5">
+        <ul className="scrollbar-discreta min-h-0 space-y-0.5 overflow-y-auto overscroll-contain border-t border-background/20 pt-1.5 pr-1">
           {checklist.itens.map((item) => {
             const { Icone, rotulo, cor } = ICONE_DO_CHECKLIST[item.situacao];
             return (
@@ -118,6 +120,15 @@ function DicaDoChecklist({
     </div>
   );
 }
+
+// A dica só abre com o mouse parado na célula: sem isso, atravessar a grade
+// abre uma dica atrás da outra, e o caminho da célula até a dica (para rolar
+// a lista) passa por cima das células vizinhas. Provider próprio para tirar
+// a janela de pulo do Radix: com ela, nos 300 ms depois de uma dica fechar a
+// próxima abria sem atraso, e levar o mouse para fora da grade depois de ler
+// uma dica abria as das células do caminho. Os outros tooltips do Atlas
+// seguem o provider do layout.
+const ATRASO_DA_DICA_MS = 500;
 
 interface MatrizMapaGridProps {
   grade: GradeMapa | undefined;
@@ -152,6 +163,7 @@ export function MatrizMapaGrid({ grade, carregando, checklist }: MatrizMapaGridP
     // grudando a legenda no rodapé da viewport, sem respiro embaixo, porque
     // só a própria legenda tinha padding, não o espaço da página como um
     // todo.
+    <TooltipProvider delayDuration={ATRASO_DA_DICA_MS} skipDelayDuration={0}>
     <div className="flex min-h-0 flex-1 flex-col px-7 pb-7">
       <div className="mt-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card">
         {/* overflow-y-hidden + scrollbar-gutter:stable -- achado no code
@@ -234,7 +246,11 @@ export function MatrizMapaGrid({ grade, carregando, checklist }: MatrizMapaGridP
                       doCatalogo ? (
                         <Tooltip key={categoria}>
                           <TooltipTrigger asChild>{elemento}</TooltipTrigger>
-                          <TooltipContent side="bottom" className="max-w-none">
+                          <TooltipContent
+                            side="bottom"
+                            collisionPadding={8}
+                            className="flex max-h-(--radix-tooltip-content-available-height) max-w-none flex-col"
+                          >
                             <DicaDoChecklist
                               unidade={unidade.nome}
                               categoria={categoria}
@@ -318,5 +334,6 @@ export function MatrizMapaGrid({ grade, carregando, checklist }: MatrizMapaGridP
       </div>
       <LegendaMapa />
     </div>
+    </TooltipProvider>
   );
 }

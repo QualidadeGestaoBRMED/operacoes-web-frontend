@@ -84,6 +84,11 @@ describe("MatrizMapaGrid -- link da célula leva a situação (STC-714)", () => 
   });
 });
 
+// A dica abre com 0,5 s (STC-1059): folga para o CI carregado.
+function dicaAberta() {
+  return screen.findByRole("tooltip", {}, { timeout: 2000 });
+}
+
 describe("MatrizMapaGrid -- dica com o checklist do catálogo (STC-866)", () => {
   const checklist = () => ({
     itens: [
@@ -111,7 +116,7 @@ describe("MatrizMapaGrid -- dica com o checklist do catálogo (STC-866)", () => 
     const celula = screen.getByRole("link", { name: /Niterói, Regulariza.*2 de 3 cadastrados/ });
 
     await user.hover(celula);
-    const dica = within(await screen.findByRole("tooltip"));
+    const dica = within(await dicaAberta());
     expect(dica.getByText("2 de 3 cadastrados")).toBeInTheDocument();
     expect(dica.getByText("67%")).toBeInTheDocument();
     expect(dica.getAllByRole("img", { name: "falta cadastrar" })).toHaveLength(1);
@@ -122,13 +127,55 @@ describe("MatrizMapaGrid -- dica com o checklist do catálogo (STC-866)", () => 
     expect(celula).toHaveAttribute("href", "/modulos/legalizacao?unidade=1&categoria=regularizacao");
   });
 
+  it("a dica só abre com o mouse parado na célula", async () => {
+    const user = userEvent.setup();
+    renderComDica();
+    await user.hover(screen.getByRole("link", { name: /Niterói, Regulariza/ }));
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(await dicaAberta()).toBeInTheDocument();
+  });
+
+  it("a dica fica limitada à altura da tela e só a lista rola, com o título fixo", async () => {
+    // O jsdom não calcula layout: o teste garante as classes que fazem a dica
+    // caber na janela. A altura real foi conferida no navegador.
+    const user = userEvent.setup();
+    renderComDica();
+    await user.hover(screen.getByRole("link", { name: /Niterói, Regulariza/ }));
+    await dicaAberta();
+    const conteudo = document.querySelector<HTMLElement>('[data-slot="tooltip-content"]');
+    expect(conteudo).not.toBeNull();
+    expect(conteudo).toHaveClass("max-h-(--radix-tooltip-content-available-height)", "flex", "flex-col");
+    // Só a parte visível: o Radix guarda dentro da dica uma cópia oculta
+    // para o leitor de tela.
+    const titulo = conteudo!.querySelector<HTMLElement>(":scope > div > div");
+    const lista = conteudo!.querySelector<HTMLElement>(":scope > div > ul");
+    expect(lista).toHaveClass("min-h-0", "overflow-y-auto");
+    expect(titulo).toHaveClass("shrink-0");
+    expect(within(titulo!).getByText("2 de 3 cadastrados")).toBeInTheDocument();
+  });
+
+  it("depois de uma dica fechar, a da célula vizinha também espera", async () => {
+    const user = userEvent.setup();
+    renderComDica();
+    await user.hover(screen.getByRole("link", { name: /Niterói, Regulariza/ }));
+    await dicaAberta();
+    // Fecha pelo Esc: no jsdom tudo mede zero, e o Radix trataria a ida para a
+    // vizinha como o caminho até a dica aberta.
+    await user.keyboard("{Escape}");
+    await user.hover(screen.getByLabelText(/Niterói, Registros/));
+    expect(screen.queryAllByText(/Niterói · Registros/)).toHaveLength(0);
+    expect(
+      (await screen.findAllByText(/Niterói · Registros/, {}, { timeout: 2000 })).length,
+    ).toBeGreaterThan(0);
+  });
+
   it("célula sem documento ganha foco pelo teclado para abrir a dica", async () => {
     const user = userEvent.setup();
     renderComDica();
     const vazia = screen.getByLabelText(/Niterói, Registros.*2 de 3 cadastrados/);
     expect(vazia).toHaveAttribute("tabindex", "0");
     await user.hover(vazia);
-    expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+    expect(await dicaAberta()).toBeInTheDocument();
   });
 
   it("categoria toda Não aplicável diz que nenhum se aplica, em vez de 0 de 0", async () => {
@@ -151,7 +198,7 @@ describe("MatrizMapaGrid -- dica com o checklist do catálogo (STC-866)", () => 
     // O nome acessível diz o mesmo que a dica.
     expect(celula).toHaveAccessibleName(/Nenhum se aplica a esta unidade$/);
     await user.hover(celula);
-    const dica = within(await screen.findByRole("tooltip"));
+    const dica = within(await dicaAberta());
     expect(dica.getByText("Nenhum se aplica a esta unidade")).toBeInTheDocument();
     expect(dica.queryByText("0 de 0 cadastrados")).not.toBeInTheDocument();
   });
