@@ -84,6 +84,11 @@ describe("MatrizMapaGrid -- link da célula leva a situação (STC-714)", () => 
   });
 });
 
+// A dica abre com 0,5 s (STC-1059): folga para o CI carregado.
+function dicaAberta() {
+  return screen.findByRole("tooltip", {}, { timeout: 2000 });
+}
+
 describe("MatrizMapaGrid -- dica com o checklist do catálogo (STC-866)", () => {
   const checklist = () => ({
     itens: [
@@ -111,7 +116,7 @@ describe("MatrizMapaGrid -- dica com o checklist do catálogo (STC-866)", () => 
     const celula = screen.getByRole("link", { name: /Niterói, Regulariza.*2 de 3 cadastrados/ });
 
     await user.hover(celula);
-    const dica = within(await screen.findByRole("tooltip"));
+    const dica = within(await dicaAberta());
     expect(dica.getByText("2 de 3 cadastrados")).toBeInTheDocument();
     expect(dica.getByText("67%")).toBeInTheDocument();
     expect(dica.getAllByRole("img", { name: "falta cadastrar" })).toHaveLength(1);
@@ -127,7 +132,22 @@ describe("MatrizMapaGrid -- dica com o checklist do catálogo (STC-866)", () => 
     renderComDica();
     await user.hover(screen.getByRole("link", { name: /Niterói, Regulariza/ }));
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-    expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+    expect(await dicaAberta()).toBeInTheDocument();
+  });
+
+  it("depois de uma dica fechar, a da célula vizinha também espera", async () => {
+    const user = userEvent.setup();
+    renderComDica();
+    await user.hover(screen.getByRole("link", { name: /Niterói, Regulariza/ }));
+    await dicaAberta();
+    // Fecha pelo Esc: no jsdom tudo mede zero, e o Radix trataria a ida para a
+    // vizinha como o caminho até a dica aberta.
+    await user.keyboard("{Escape}");
+    await user.hover(screen.getByLabelText(/Niterói, Registros/));
+    expect(screen.queryAllByText(/Niterói · Registros/)).toHaveLength(0);
+    expect(
+      (await screen.findAllByText(/Niterói · Registros/, {}, { timeout: 2000 })).length,
+    ).toBeGreaterThan(0);
   });
 
   it("célula sem documento ganha foco pelo teclado para abrir a dica", async () => {
@@ -136,7 +156,7 @@ describe("MatrizMapaGrid -- dica com o checklist do catálogo (STC-866)", () => 
     const vazia = screen.getByLabelText(/Niterói, Registros.*2 de 3 cadastrados/);
     expect(vazia).toHaveAttribute("tabindex", "0");
     await user.hover(vazia);
-    expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+    expect(await dicaAberta()).toBeInTheDocument();
   });
 
   it("categoria toda Não aplicável diz que nenhum se aplica, em vez de 0 de 0", async () => {
@@ -159,7 +179,7 @@ describe("MatrizMapaGrid -- dica com o checklist do catálogo (STC-866)", () => 
     // O nome acessível diz o mesmo que a dica.
     expect(celula).toHaveAccessibleName(/Nenhum se aplica a esta unidade$/);
     await user.hover(celula);
-    const dica = within(await screen.findByRole("tooltip"));
+    const dica = within(await dicaAberta());
     expect(dica.getByText("Nenhum se aplica a esta unidade")).toBeInTheDocument();
     expect(dica.queryByText("0 de 0 cadastrados")).not.toBeInTheDocument();
   });
