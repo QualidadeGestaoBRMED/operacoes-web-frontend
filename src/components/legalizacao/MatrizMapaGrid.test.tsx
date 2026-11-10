@@ -122,6 +122,14 @@ describe("MatrizMapaGrid -- dica com o checklist do catálogo (STC-866)", () => 
     expect(celula).toHaveAttribute("href", "/modulos/legalizacao?unidade=1&categoria=regularizacao");
   });
 
+  it("a dica só abre com o mouse parado na célula", async () => {
+    const user = userEvent.setup();
+    renderComDica();
+    await user.hover(screen.getByRole("link", { name: /Niterói, Regulariza/ }));
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+  });
+
   it("célula sem documento ganha foco pelo teclado para abrir a dica", async () => {
     const user = userEvent.setup();
     renderComDica();
