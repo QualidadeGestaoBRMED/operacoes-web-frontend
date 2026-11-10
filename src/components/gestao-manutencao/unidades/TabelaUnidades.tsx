@@ -49,20 +49,29 @@ export function TabelaUnidades({
   onAbrir,
 }: TabelaUnidadesProps) {
   const colunas: Coluna[] = [
-    { rotulo: "Unidade", largura: "w-[20%]", campo: "unidade" },
-    { rotulo: "Modelo", largura: "w-[11%]", campo: "modelo" },
-    { rotulo: "Responsável", largura: "w-[16%]", campo: "responsavel" },
+    { rotulo: "Unidade", largura: "w-[18%]", campo: "unidade" },
+    { rotulo: "Modelo", largura: "w-[10%]", campo: "modelo" },
+    { rotulo: "Responsável", largura: "w-[15%]", campo: "responsavel" },
     { rotulo: "Frequência", largura: "w-[13%]", campo: "frequencia" },
     { rotulo: "Última ronda", largura: "w-[10%]", campo: "ultima_ronda" },
     { rotulo: "Próxima ronda", largura: "w-[10%]", campo: "proxima_ronda" },
-    { rotulo: "Ocorrências abertas", largura: "w-[10%]", campo: "ocorrencias" },
+    // "Ocorrências" é a palavra mais longa dos cabeçalhos: a coluna precisa
+    // dela inteira numa linha.
+    { rotulo: "Ocorrências abertas", largura: "w-[12%]", campo: "ocorrencias" },
     ...(comDuracaoSuspeita
-      ? [{ rotulo: "Duração suspeita", largura: "w-[10%]", campo: "duracao_suspeita" as const }]
+      ? [{ rotulo: "Duração suspeita", largura: "w-[12%]", campo: "duracao_suspeita" as const }]
       : []),
   ];
 
   return (
-    <div className={cn("flex min-h-0 flex-col px-4 pb-6 sm:px-7 sm:pb-7", !rolagemNaPagina && "flex-1")}>
+    // No celular a tabela cresce inteira e a página rola; no computador ela
+    // ocupa o espaço que sobra e rola por dentro.
+    <div
+      className={cn(
+        "flex flex-col px-4 pb-6 sm:px-7 sm:pb-7",
+        rolagemNaPagina ? "shrink-0" : "min-h-0 flex-1",
+      )}
+    >
       <div
         aria-busy={atualizando || undefined}
         className={cn(
@@ -131,6 +140,7 @@ export function TabelaUnidades({
                           evento.stopPropagation();
                           onAbrir(unidade);
                         }}
+                        title={unidade.nome}
                         className="block w-full truncate rounded text-left text-sm font-semibold focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
                       >
                         {unidade.nome}
