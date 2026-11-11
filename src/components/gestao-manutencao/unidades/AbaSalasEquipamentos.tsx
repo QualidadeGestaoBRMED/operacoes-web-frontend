@@ -96,7 +96,17 @@ function ItemSala({
 
   return (
     <li className="rounded-lg border border-border bg-card">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2">
+      {/* Sala aberta: o cabeçalho fica preso no topo da área de rolagem
+          enquanto os equipamentos dela passam por baixo, e sai junto com o
+          fim da sala. Fundo opaco para a lista não aparecer por trás.
+          -top-5 compensa o p-5 da área da aba: o navegador prende o
+          elemento no limite do espaçamento interno, não na borda. */}
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-x-2 gap-y-1 rounded-t-lg bg-card px-3 py-2",
+          aberta && "sticky -top-5 z-10 border-b border-border",
+        )}
+      >
         <button
           type="button"
           aria-expanded={aberta}
@@ -189,7 +199,7 @@ function ItemSala({
       </div>
       {aberta && (
         // Recuo até o nome da sala (depois da seta): a lista fica "dentro" dela.
-        <div id={idConteudo} className="border-t border-border py-3 pr-4 pl-9">
+        <div id={idConteudo} className="py-3 pr-4 pl-9">
           <EquipamentosDaSala sala={sala} podeGerir={podeGerir} />
         </div>
       )}
