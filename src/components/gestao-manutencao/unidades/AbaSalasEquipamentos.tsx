@@ -103,8 +103,11 @@ function ItemSala({
           elemento no limite do espaçamento interno, não na borda. */}
       <div
         className={cn(
-          "flex flex-wrap items-center gap-x-2 gap-y-1 rounded-t-lg bg-card px-3 py-2",
-          aberta && "sticky -top-5 z-10 border-b border-border",
+          "flex flex-wrap items-center gap-x-2 gap-y-1 bg-card px-3 py-2",
+          // Fechada, o cabeçalho é a sala inteira: os quatro cantos seguem a
+          // borda do cartão (o cartão não pode cortar o excesso com
+          // overflow-hidden, que quebraria o sticky).
+          aberta ? "sticky -top-5 z-10 rounded-t-lg border-b border-border" : "rounded-lg",
         )}
       >
         <button
