@@ -1,17 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Pencil, Plus, X } from "lucide-react";
+import { Check, EllipsisVertical, Pencil, Power, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   useEquipamentosDaSala,
@@ -20,7 +19,8 @@ import {
 import { extrairMensagemErro } from "@/lib/erros";
 import { ORDEM_CATEGORIA, ROTULO_CATEGORIA } from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
-import type { Equipamento, Sala } from "@/types/gestaoManutencao";
+import type { Equipamento, Sala, TipoEquipamento } from "@/types/gestaoManutencao";
+import { MenuIncluirEquipamento } from "./MenuIncluirEquipamento";
 
 function LinhaEquipamento({
   equipamento,
@@ -67,7 +67,8 @@ function LinhaEquipamento({
   }
 
   return (
-    <li className="flex min-h-9 items-center gap-2 py-1">
+    // O fundo no hover liga o nome às ações, que ficam na outra ponta da linha.
+    <li className="-mx-2 flex min-h-9 items-center gap-2 rounded-md px-2 py-0.5 transition-colors hover:bg-muted/70">
       <div className={cn("min-w-0 flex-1", !equipamento.ativo && "text-muted-foreground")}>
         <span className="text-[13px]">{equipamento.tipo_equipamento_nome}</span>
         {editando ? null : equipamento.identificacao ? (
@@ -117,36 +118,61 @@ function LinhaEquipamento({
           </form>
         ) : (
           <div className="flex shrink-0 items-center gap-1">
-            {equipamento.ativo && (
+            {equipamento.ativo ? (
+              <>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Editar identificação de ${equipamento.tipo_equipamento_nome}`}
+                  onClick={() => setEditando(true)}
+                  className="size-8"
+                >
+                  <Pencil aria-hidden className="size-3.5" />
+                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Mais ações de ${equipamento.tipo_equipamento_nome}`}
+                      disabled={salvando}
+                      className="size-8"
+                    >
+                      <EllipsisVertical aria-hidden className="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        void enviar(
+                          { ativo: false },
+                          `${equipamento.tipo_equipamento_nome} desativado.`,
+                          { ativo: true },
+                        )
+                      }
+                    >
+                      <Power aria-hidden className="size-3.5" />
+                      Desativar equipamento
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            ) : (
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                aria-label={`Editar identificação de ${equipamento.tipo_equipamento_nome}`}
-                onClick={() => setEditando(true)}
-                className="size-8"
+                size="sm"
+                disabled={salvando}
+                onClick={() =>
+                  void enviar({ ativo: true }, `${equipamento.tipo_equipamento_nome} reativado.`)
+                }
+                className="h-8 text-[12.5px]"
               >
-                <Pencil aria-hidden className="size-3.5" />
+                Reativar
               </Button>
             )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={salvando}
-              onClick={() =>
-                void enviar(
-                  { ativo: !equipamento.ativo },
-                  equipamento.ativo
-                    ? `${equipamento.tipo_equipamento_nome} desativado.`
-                    : `${equipamento.tipo_equipamento_nome} reativado.`,
-                  equipamento.ativo ? { ativo: true } : undefined,
-                )
-              }
-              className="h-8 text-[12.5px]"
-            >
-              {equipamento.ativo ? "Desativar" : "Reativar"}
-            </Button>
           </div>
         ))}
     </li>
@@ -162,16 +188,13 @@ export function EquipamentosDaSala({ sala, podeGerir }: { sala: Sala; podeGerir:
   const { equipamentos, mensagemErro, recarregar, criar, atualizar } = useEquipamentosDaSala(sala.id);
   const podeIncluir = podeGerir && sala.ativa;
   const { tiposEquipamento } = useTiposEquipamentoManutencao(podeIncluir);
-  const [tipoParaIncluir, setTipoParaIncluir] = useState("");
   const [incluindo, setIncluindo] = useState(false);
 
-  async function incluir() {
-    if (!tipoParaIncluir) return;
+  async function incluir(tipo: TipoEquipamento) {
     setIncluindo(true);
     try {
-      await criar({ tipo_equipamento: Number(tipoParaIncluir) });
-      toast.success("Equipamento incluído.");
-      setTipoParaIncluir("");
+      await criar({ tipo_equipamento: tipo.id });
+      toast.success(`${tipo.nome} incluído.`);
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
     } finally {
@@ -235,32 +258,11 @@ export function EquipamentosDaSala({ sala, podeGerir }: { sala: Sala; podeGerir:
       )}
 
       {podeIncluir && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={tipoParaIncluir} onValueChange={setTipoParaIncluir}>
-            <SelectTrigger aria-label="Equipamento para incluir" size="sm" className="h-8 w-full sm:w-64">
-              <SelectValue placeholder="Incluir equipamento" />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              {(tiposEquipamento ?? [])
-                .filter((tipo) => tipo.ativo)
-                .map((tipo) => (
-                  <SelectItem key={tipo.id} value={String(tipo.id)}>
-                    {tipo.nome} · {ROTULO_CATEGORIA[tipo.categoria]}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!tipoParaIncluir || incluindo}
-            onClick={() => void incluir()}
-          >
-            <Plus aria-hidden className="size-3.5" />
-            {incluindo ? "Incluindo..." : "Incluir"}
-          </Button>
-        </div>
+        <MenuIncluirEquipamento
+          tipos={tiposEquipamento}
+          incluindo={incluindo}
+          onEscolher={(tipo) => void incluir(tipo)}
+        />
       )}
     </div>
   );

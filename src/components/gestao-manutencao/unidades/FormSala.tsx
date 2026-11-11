@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, X } from "lucide-react";
+import { X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,8 +19,8 @@ import {
   useTiposSalaManutencao,
 } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
-import { ROTULO_CATEGORIA } from "@/lib/gestaoManutencao";
 import type { NovaSalaPayload, Sala, TipoEquipamento, TipoSala } from "@/types/gestaoManutencao";
+import { MenuIncluirEquipamento } from "./MenuIncluirEquipamento";
 
 interface LinhaEquipamento {
   chave: number;
@@ -85,14 +85,12 @@ export function FormSala({
   const [tipoSala, setTipoSala] = useState(sala ? String(sala.tipo_sala) : "");
   const [equipamentos, setEquipamentos] = useState<LinhaEquipamento[]>([]);
   const [deFora, setDeFora] = useState<string[]>([]);
-  const [tipoParaIncluir, setTipoParaIncluir] = useState("");
   const [salvando, setSalvando] = useState(false);
 
   // Na edição, o tipo atual continua na lista mesmo desativado.
   const opcoesTipoSala = (tiposSala ?? []).filter(
     (tipo) => tipo.ativo || tipo.id === sala?.tipo_sala,
   );
-  const tiposAtivosEquipamento = (tiposEquipamento ?? []).filter((tipo) => tipo.ativo);
 
   function escolherTipoSala(valor: string) {
     setTipoSala(valor);
@@ -105,14 +103,11 @@ export function FormSala({
     setDeFora(sugestao.deFora);
   }
 
-  function incluirEquipamento() {
-    const tipo = tiposAtivosEquipamento.find((item) => String(item.id) === tipoParaIncluir);
-    if (!tipo) return;
+  function incluirEquipamento(tipo: TipoEquipamento) {
     setEquipamentos((atuais) => [
       ...atuais,
       { chave: proximaChave++, tipo_equipamento: tipo.id, nome: tipo.nome, identificacao: "" },
     ]);
-    setTipoParaIncluir("");
   }
 
   async function salvar(evento: React.FormEvent) {
@@ -245,29 +240,8 @@ export function FormSala({
                 ))}
               </ul>
             )}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Select value={tipoParaIncluir} onValueChange={setTipoParaIncluir}>
-                <SelectTrigger aria-label="Equipamento para incluir" size="sm" className="h-8 w-full sm:w-64">
-                  <SelectValue placeholder="Incluir equipamento" />
-                </SelectTrigger>
-                <SelectContent position="popper">
-                  {tiposAtivosEquipamento.map((tipo) => (
-                    <SelectItem key={tipo.id} value={String(tipo.id)}>
-                      {tipo.nome} · {ROTULO_CATEGORIA[tipo.categoria]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!tipoParaIncluir}
-                onClick={incluirEquipamento}
-              >
-                <Plus aria-hidden className="size-3.5" />
-                Incluir
-              </Button>
+            <div className="pt-1">
+              <MenuIncluirEquipamento tipos={tiposEquipamento} onEscolher={incluirEquipamento} />
             </div>
           </div>
         )}
