@@ -205,7 +205,7 @@ export function FormCadastrarDocumento({
   const { user, isCoordenacaoUnidade } = useAuth();
   const unidadesDoUsuario = unidadesDe(user);
   const { rede } = useRedeDaLegalizacao();
-  const { unidades: todasAsUnidades } = useUnidades(rede);
+  const { unidades: todasAsUnidades } = useUnidades(rede, "legalizacao");
   // STC-514: mesmo critério da STC-512 -- Coordenador só pode cadastrar na
   // própria unidade, o seletor abaixo oferece só essa opção.
   const unidades = isCoordenacaoUnidade

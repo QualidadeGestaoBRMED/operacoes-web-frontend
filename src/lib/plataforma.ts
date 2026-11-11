@@ -20,9 +20,18 @@ import type {
 // qualquer unidade que uma permissão aponte, inclusive OPEX). Toda tela
 // que lista/filtra unidade pra escolher pede rede="padrao" explicitamente,
 // pra não misturar unidades de Operações Especiais nela.
-export async function listarUnidades(rede?: Rede): Promise<Unidade[]> {
+// modulo (STC-1080): as telas da Legalização pedem "legalizacao", que tira
+// as unidades marcadas como fora da Legalização no backend (STC-1079). As
+// outras telas continuam com a lista inteira.
+export type ModuloDaListaDeUnidades = "legalizacao";
+
+export async function listarUnidades(
+  rede?: Rede,
+  modulo?: ModuloDaListaDeUnidades,
+): Promise<Unidade[]> {
+  const params = { ...(rede ? { rede } : {}), ...(modulo ? { modulo } : {}) };
   const { data } = await api.get<Unidade[]>("/plataforma/unidades/", {
-    params: rede ? { rede } : undefined,
+    params: Object.keys(params).length > 0 ? params : undefined,
   });
   return data;
 }

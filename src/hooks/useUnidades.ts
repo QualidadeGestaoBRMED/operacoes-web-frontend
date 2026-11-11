@@ -1,7 +1,7 @@
 "use client";
 
 import useSWR from "swr";
-import { listarUnidades } from "@/lib/plataforma";
+import { listarUnidades, type ModuloDaListaDeUnidades } from "@/lib/plataforma";
 import type { Rede, Unidade } from "@/types";
 
 // rede opcional (STC-510, mesmo critério de useSetores): quem já sabe que
@@ -10,9 +10,11 @@ import type { Rede, Unidade } from "@/types";
 // comportamento antigo (qualquer unidade), usado só por PermissoesAdmin.tsx
 // hoje. Rede entra na chave do SWR -- sem isso, as duas variantes
 // colidiriam no cache (mesma chave "unidades" pra listas diferentes).
-export function useUnidades(rede?: Rede) {
-  const { data, error, isLoading } = useSWR<Unidade[]>(["unidades", rede], () =>
-    listarUnidades(rede),
+// modulo (STC-1080): "legalizacao" nas telas da Legalização, também na
+// chave do SWR pelo mesmo motivo da rede.
+export function useUnidades(rede?: Rede, modulo?: ModuloDaListaDeUnidades) {
+  const { data, error, isLoading } = useSWR<Unidade[]>(["unidades", rede, modulo], () =>
+    listarUnidades(rede, modulo),
   );
 
   return {

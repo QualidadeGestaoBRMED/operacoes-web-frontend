@@ -165,7 +165,7 @@ export function FormCadastrarDocumentosEmLote({
   // Com mais de uma unidade (STC-862), nada vem preenchido: a pessoa escolhe.
   const unidadeUnica = unidadesDoUsuario.length === 1 ? unidadesDoUsuario[0] : undefined;
   const { rede } = useRedeDaLegalizacao();
-  const { unidades: todasAsUnidades } = useUnidades(rede);
+  const { unidades: todasAsUnidades } = useUnidades(rede, "legalizacao");
   // STC-514: mesmo critério de FormCadastrarDocumento.tsx -- Coordenador só
   // pode cadastrar em lote na própria unidade.
   const unidades = isCoordenacaoUnidade
