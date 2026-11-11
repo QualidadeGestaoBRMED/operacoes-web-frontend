@@ -23,7 +23,26 @@ interface Coluna {
   campo: CampoOrdenavelUnidades;
 }
 
-const SEM_VALOR = <span className="text-muted-foreground">—</span>;
+const SEM_VALOR = <span className="text-muted-foreground/70">—</span>;
+
+/**
+ * Contagem da linha: zero fica apagado e o que pede atenção vira etiqueta
+ * colorida, para o olho ir direto às unidades com problema.
+ */
+function Contagem({ valor, cor }: { valor: number | null; cor: "vermelho" | "ambar" }) {
+  if (valor === null) return SEM_VALOR;
+  if (valor === 0) return <span className="text-muted-foreground/70">0</span>;
+  return (
+    <span
+      className={cn(
+        "inline-flex min-w-6 justify-center rounded-full px-2 py-0.5 text-[12px] font-bold",
+        cor === "vermelho" ? "bg-red-600/10 text-red-700" : "bg-amber-600/15 text-amber-800",
+      )}
+    >
+      {valor}
+    </span>
+  );
+}
 
 interface TabelaUnidadesProps {
   unidades: UnidadeManutencao[];
@@ -129,7 +148,12 @@ export function TabelaUnidades({
                   <tr
                     key={unidade.id}
                     onClick={() => onAbrir(unidade)}
-                    className="group h-[54px] cursor-pointer transition-colors hover:bg-secondary/5 [&>td]:border-b [&>td]:border-border last:[&>td]:border-b-0"
+                    className={cn(
+                      "group h-[54px] cursor-pointer transition-colors hover:bg-secondary/5 [&>td]:border-b [&>td]:border-border last:[&>td]:border-b-0",
+                      // Desativada: esmaecida (só consulta), sem opacidade na
+                      // célula fixa, que precisa de fundo opaco ao rolar.
+                      !unidade.ativa && "[&>td]:text-muted-foreground",
+                    )}
                   >
                     {/* A <tr> segue como linha de tabela para o leitor de
                         tela; o teclado chega pelo botão com o nome. */}
@@ -157,8 +181,10 @@ export function TabelaUnidades({
                             <span className="block text-[11.5px] text-muted-foreground">Perfil desativado</span>
                           )}
                         </td>
-                        <td className="truncate px-3 py-2.5 text-[13px]" title={unidade.responsavel?.nome}>
-                          {unidade.responsavel?.nome ?? SEM_VALOR}
+                        <td className="px-3 py-2.5 text-[13px]" title={unidade.responsavel?.nome}>
+                          <span className="line-clamp-2 break-words">
+                            {unidade.responsavel?.nome ?? SEM_VALOR}
+                          </span>
                         </td>
                         <td className="px-3 py-2.5 text-[13px]">{textoDaFrequencia(unidade.perfil)}</td>
                       </>
@@ -179,23 +205,15 @@ export function TabelaUnidades({
                     <td className="px-3 py-2.5 text-[13px] tabular-nums">
                       {unidade.proxima_ronda ? formatarDataISO(unidade.proxima_ronda) : SEM_VALOR}
                     </td>
-                    <td
-                      className={cn(
-                        "px-3 py-2.5 text-[13px] tabular-nums",
-                        unidade.ocorrencias_abertas > 0 && "font-semibold",
-                      )}
-                    >
-                      {unidade.ocorrencias_abertas}
+                    <td className="px-3 py-2.5 text-[13px] tabular-nums">
+                      <Contagem valor={unidade.ocorrencias_abertas} cor="vermelho" />
                     </td>
                     {comDuracaoSuspeita && (
                       <td
-                        className={cn(
-                          "px-3 py-2.5 text-[13px] tabular-nums",
-                          (unidade.salas_duracao_suspeita ?? 0) > 0 && "font-semibold text-amber-700",
-                        )}
+                        className="px-3 py-2.5 text-[13px] tabular-nums"
                         title="Salas com inspeção de duração suspeita nos últimos 30 dias"
                       >
-                        {unidade.salas_duracao_suspeita ?? SEM_VALOR}
+                        <Contagem valor={unidade.salas_duracao_suspeita} cor="ambar" />
                       </td>
                     )}
                   </tr>

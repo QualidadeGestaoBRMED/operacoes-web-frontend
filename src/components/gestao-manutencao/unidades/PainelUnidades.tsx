@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Search } from "lucide-react";
+import { AlertTriangle, Search, Settings2, Timer } from "lucide-react";
+import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,18 +28,26 @@ function numeroDaUrl(valor: string | null): number | null {
   return Number(valor);
 }
 
-type Situacao = "todas" | "sem_perfil" | "com_ocorrencias";
+type Situacao = "todas" | "sem_perfil" | "com_ocorrencias" | "com_duracao_suspeita";
 
 const OPCOES_SITUACAO: { valor: Situacao; rotulo: string }[] = [
   { valor: "todas", rotulo: "Todas as unidades" },
   { valor: "sem_perfil", rotulo: "Sem perfil" },
   { valor: "com_ocorrencias", rotulo: "Com ocorrências abertas" },
+  { valor: "com_duracao_suspeita", rotulo: "Com duração suspeita" },
 ];
 
+// Cada filtro conta o mesmo que o cartão dele: "sem perfil" é o que falta
+// configurar, então só as unidades ativas.
 function naSituacao(unidade: UnidadeManutencao, situacao: Situacao): boolean {
-  if (situacao === "sem_perfil") return !unidade.perfil;
+  if (situacao === "sem_perfil") return unidade.ativa && !unidade.perfil;
   if (situacao === "com_ocorrencias") return unidade.ocorrencias_abertas > 0;
+  if (situacao === "com_duracao_suspeita") return (unidade.salas_duracao_suspeita ?? 0) > 0;
   return true;
+}
+
+function somar(unidades: UnidadeManutencao[], valor: (unidade: UnidadeManutencao) => number) {
+  return unidades.reduce((total, unidade) => total + valor(unidade), 0);
 }
 
 function normalizar(texto: string) {
@@ -69,14 +78,25 @@ export function PainelUnidades() {
           normalizar(unidade.nome).includes(termo) ||
           normalizar(unidade.responsavel?.nome ?? "").includes(termo)),
     );
-    return ordenarUnidades(filtradas, ordenacao);
+    // Unidade desativada fica no fim, em qualquer ordenação: é só consulta.
+    return ordenarUnidades(filtradas, ordenacao).toSorted(
+      (a, b) => Number(b.ativa) - Number(a.ativa),
+    );
   }, [unidades, busca, situacao, ordenacao]);
-  // Na implantação, o que falta configurar: unidades ativas com perfil.
-  const ativas = (unidades ?? []).filter((unidade) => unidade.ativa);
-  const comPerfil = ativas.filter((unidade) => unidade.perfil).length;
+  const lista = unidades ?? [];
+  const ativas = lista.filter((unidade) => unidade.ativa);
+  const semPerfil = ativas.filter((unidade) => !unidade.perfil).length;
+  const ocorrencias = somar(lista, (unidade) => unidade.ocorrencias_abertas);
+  const unidadesComOcorrencias = lista.filter((unidade) => unidade.ocorrencias_abertas > 0).length;
+  const salasSuspeitas = somar(lista, (unidade) => unidade.salas_duracao_suspeita ?? 0);
 
   const comDuracaoSuspeita = (unidades ?? []).some((unidade) => unidade.pode_gerir);
   const unidadeAberta = numeroDaUrl(searchParams.get("unidade"));
+
+  // Clicar no cartão já selecionado volta para todas.
+  function filtrarPeloCartao(alvo: Situacao) {
+    setSituacao((atual) => (atual === alvo ? "todas" : alvo));
+  }
 
   function abrir(unidade: UnidadeManutencao) {
     const params = new URLSearchParams(searchParams.toString());
@@ -103,6 +123,51 @@ export function PainelUnidades() {
         </div>
       ) : (
         <>
+          {unidades && (
+            <div
+              className={cn(
+                "grid grid-cols-2 gap-3 px-4 pt-4 sm:px-7",
+                comDuracaoSuspeita ? "sm:grid-cols-3" : "sm:grid-cols-2",
+              )}
+            >
+              <CardIndicador
+                rotulo="Sem perfil de manutenção"
+                valor={semPerfil}
+                legenda={`de ${ativas.length} ${ativas.length === 1 ? "unidade ativa" : "unidades ativas"}`}
+                cor={semPerfil > 0 ? "atencao" : "neutro"}
+                Icone={Settings2}
+                onClick={() => filtrarPeloCartao("sem_perfil")}
+                selecionado={situacao === "sem_perfil"}
+                dica="Sem perfil, a unidade não tem rondas"
+              />
+              <CardIndicador
+                rotulo="Ocorrências abertas"
+                valor={ocorrencias}
+                legenda={
+                  ocorrencias > 0
+                    ? `em ${unidadesComOcorrencias} ${unidadesComOcorrencias === 1 ? "unidade" : "unidades"}`
+                    : "nenhuma em aberto"
+                }
+                cor={ocorrencias > 0 ? "vencido" : "neutro"}
+                Icone={AlertTriangle}
+                onClick={() => filtrarPeloCartao("com_ocorrencias")}
+                selecionado={situacao === "com_ocorrencias"}
+              />
+              {comDuracaoSuspeita && (
+                <CardIndicador
+                  rotulo="Duração suspeita"
+                  valor={salasSuspeitas}
+                  legenda={`${salasSuspeitas === 1 ? "sala" : "salas"} nos últimos 30 dias`}
+                  cor={salasSuspeitas > 0 ? "atencao" : "neutro"}
+                  Icone={Timer}
+                  onClick={() => filtrarPeloCartao("com_duracao_suspeita")}
+                  selecionado={situacao === "com_duracao_suspeita"}
+                  dica="Inspeções mais curtas que o tempo mínimo por sala"
+                />
+              )}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-7">
             <div className="relative min-w-[180px] flex-1 sm:max-w-sm">
               <Label htmlFor="busca-unidades-manutencao" className="sr-only">
@@ -125,19 +190,15 @@ export function PainelUnidades() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent position="popper">
-                {OPCOES_SITUACAO.map((opcao) => (
+                {OPCOES_SITUACAO.filter(
+                  (opcao) => comDuracaoSuspeita || opcao.valor !== "com_duracao_suspeita",
+                ).map((opcao) => (
                   <SelectItem key={opcao.valor} value={opcao.valor}>
                     {opcao.rotulo}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {unidades && ativas.length > 0 && (
-              <p className="text-[12px] text-muted-foreground sm:ml-auto">
-                {comPerfil} de {ativas.length} {ativas.length === 1 ? "unidade ativa" : "unidades ativas"}{" "}
-                com perfil de manutenção
-              </p>
-            )}
           </div>
 
           {mensagemErro && (

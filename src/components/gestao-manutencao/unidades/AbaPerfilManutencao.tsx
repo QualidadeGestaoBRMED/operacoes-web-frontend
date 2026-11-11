@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Handshake, Route, UserRound, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +32,12 @@ import type {
 } from "@/types/gestaoManutencao";
 
 const MODELOS: ModeloAtendimento[] = ["fixo", "itinerante", "terceirizado"];
+
+const ICONE_MODELO: Record<ModeloAtendimento, LucideIcon> = {
+  fixo: UserRound,
+  itinerante: Route,
+  terceirizado: Handshake,
+};
 
 interface Rascunho {
   modelo: ModeloAtendimento | "";
@@ -211,22 +218,43 @@ export function AbaPerfilManutencao({
 
       <fieldset disabled={!unidade.ativa || salvando} className="flex flex-col gap-5">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="perfil-modelo">Modelo de atendimento</Label>
-          <Select value={rascunho.modelo} onValueChange={(valor) => trocarModelo(valor as ModeloAtendimento)}>
-            <SelectTrigger id="perfil-modelo" className="w-full sm:w-72">
-              <SelectValue placeholder="Escolha o modelo" />
-            </SelectTrigger>
-            <SelectContent position="popper">
-              {MODELOS.map((modelo) => (
-                <SelectItem key={modelo} value={modelo}>
-                  {ROTULO_MODELO[modelo]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {rascunho.modelo && (
-            <p className="text-[12px] text-muted-foreground">{DESCRICAO_MODELO[rascunho.modelo]}</p>
-          )}
+          <span id="perfil-modelo" className="text-sm leading-none font-medium">
+            Modelo de atendimento
+          </span>
+          {/* A escolha mais importante do perfil: os três modelos à vista,
+              cada um com o que significa. */}
+          <div role="radiogroup" aria-labelledby="perfil-modelo" className="grid gap-2 pt-0.5 sm:grid-cols-3">
+            {MODELOS.map((modelo) => {
+              const Icone = ICONE_MODELO[modelo];
+              const marcado = rascunho.modelo === modelo;
+              return (
+                <button
+                  key={modelo}
+                  type="button"
+                  role="radio"
+                  aria-checked={marcado}
+                  onClick={() => trocarModelo(modelo)}
+                  className={cn(
+                    "flex items-start gap-2.5 rounded-lg border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none disabled:opacity-50",
+                    marcado
+                      ? "border-secondary bg-secondary/10 ring-1 ring-secondary"
+                      : "border-input bg-background hover:bg-muted",
+                  )}
+                >
+                  <Icone
+                    aria-hidden
+                    className={cn("mt-0.5 size-4 shrink-0", marcado ? "text-secondary" : "text-muted-foreground")}
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-semibold">{ROTULO_MODELO[modelo]}</span>
+                    <span className="block text-[11.5px] leading-snug text-muted-foreground">
+                      {DESCRICAO_MODELO[modelo]}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <div className="flex flex-col gap-1.5">
