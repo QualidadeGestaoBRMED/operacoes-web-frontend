@@ -166,8 +166,8 @@ describe("MatrizFiltros -- rede escolhida (STC-894)", () => {
     } as never);
     renderFiltros();
 
-    expect(useUnidades).toHaveBeenCalledWith("opex");
-    expect(useUnidades).not.toHaveBeenCalledWith("padrao");
+    expect(useUnidades).toHaveBeenCalledWith("opex", "legalizacao");
+    expect(useUnidades).not.toHaveBeenCalledWith("padrao", "legalizacao");
     expect(filtrosDosDocumentos).toContainEqual({ rede: "opex" });
     expect(filtrosDosDocumentos).not.toContainEqual(undefined);
     window.localStorage.clear();

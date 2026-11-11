@@ -105,8 +105,8 @@ describe("CatalogoLegalizacaoAdmin -- rede (STC-894)", () => {
     renderTela();
 
     expect(await screen.findByText("Tipos de documento")).toBeInTheDocument();
-    expect(listarUnidades).toHaveBeenCalledWith("opex");
-    expect(listarUnidades).not.toHaveBeenCalledWith("padrao");
+    expect(listarUnidades).toHaveBeenCalledWith("opex", "legalizacao");
+    expect(listarUnidades).not.toHaveBeenCalledWith("padrao", "legalizacao");
     // STC-904: a tabela e os formulários usam o catálogo da rede.
     expect(listarTiposDocumento).toHaveBeenCalledWith("opex");
     expect(listarTiposDocumento).not.toHaveBeenCalledWith("padrao");

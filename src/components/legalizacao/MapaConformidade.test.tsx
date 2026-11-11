@@ -141,7 +141,7 @@ describe("MapaConformidade -- rede (STC-894)", () => {
 
     render(<MapaConformidade />);
 
-    expect(useUnidades).toHaveBeenCalledWith("opex");
+    expect(useUnidades).toHaveBeenCalledWith("opex", "legalizacao");
     expect(filtrosDosDocumentos).toContainEqual({ rede: "opex" });
   });
 });
