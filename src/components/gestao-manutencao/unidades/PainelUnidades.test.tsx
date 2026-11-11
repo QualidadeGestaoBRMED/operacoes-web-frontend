@@ -124,10 +124,45 @@ describe("PainelUnidades", () => {
     const user = userEvent.setup();
     renderizar([NITEROI, unidade(2, "Macaé", { ocorrencias_abertas: 5 })]);
     await screen.findByRole("button", { name: "Niterói" });
-    await user.click(screen.getByRole("button", { name: /Ocorrências abertas/ }));
-    await user.click(screen.getByRole("button", { name: /Ocorrências abertas/ }));
+    const cabecalho = within(screen.getByRole("columnheader", { name: /Ocorrências abertas/ }));
+    await user.click(cabecalho.getByRole("button"));
+    await user.click(cabecalho.getByRole("button"));
     const nomes = screen.getAllByRole("row").slice(1).map((linha) => within(linha).getAllByRole("button")[0].textContent);
     expect(nomes).toEqual(["Macaé", "Niterói"]);
+  });
+
+  it("cartões de resumo contam e filtram; clicar de novo volta para todas", async () => {
+    const user = userEvent.setup();
+    renderizar([
+      { ...NITEROI, pode_gerir: true, salas_duracao_suspeita: 1 },
+      unidade(2, "Macaé", { pode_gerir: true, salas_duracao_suspeita: 0 }),
+      unidade(3, "Angra", { ativa: false }),
+    ]);
+    const semPerfil = await screen.findByRole("button", { name: /Sem perfil de manutenção/ });
+    expect(semPerfil).toHaveTextContent("1");
+    expect(semPerfil).toHaveTextContent("de 2 unidades ativas");
+    expect(
+      screen.getByRole("button", { name: /^Ocorrências abertas\s*2\s*em 1 unidade/ }),
+    ).toBeInTheDocument();
+
+    await user.click(semPerfil);
+    expect(semPerfil).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Macaé" })).toBeInTheDocument();
+    // Desativada não conta como o que falta configurar.
+    expect(screen.queryByRole("button", { name: "Angra" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Niterói" })).not.toBeInTheDocument();
+    await user.click(semPerfil);
+    expect(screen.getByRole("button", { name: "Niterói" })).toBeInTheDocument();
+  });
+
+  it("unidade desativada vai para o fim da lista", async () => {
+    renderizar([unidade(3, "Angra", { ativa: false }), NITEROI, unidade(2, "Macaé")]);
+    await screen.findByRole("button", { name: "Niterói" });
+    const nomes = screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((linha) => within(linha).getAllByRole("button")[0].textContent);
+    expect(nomes.at(-1)).toBe("Angra");
   });
 
   it("a linha abre o detalhe pela URL, e a URL abre o detalhe", async () => {

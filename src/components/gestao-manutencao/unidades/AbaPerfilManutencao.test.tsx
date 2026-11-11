@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
@@ -28,6 +28,10 @@ function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutenc
 }
 
 async function escolher(user: ReturnType<typeof userEvent.setup>, campo: string, opcao: string) {
+  if (campo === "Modelo de atendimento") {
+    await user.click(screen.getByRole("radio", { name: new RegExp(`^${opcao}`) }));
+    return;
+  }
   await user.click(screen.getByRole("combobox", { name: campo }));
   await user.click(await screen.findByRole("option", { name: opcao }));
 }
@@ -58,6 +62,7 @@ describe("AbaPerfilManutencao", () => {
     expect(screen.getByText("A cada 2 dias")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /perfil/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
   });
 
   it("terceirizado escolhe entre os prestadores e envia o prestador, sem usuário", async () => {
@@ -79,6 +84,17 @@ describe("AbaPerfilManutencao", () => {
       dias_semana: [0, 4],
       intervalo_dias: null,
     });
+  });
+
+  it("os três modelos ficam à vista, com a descrição, e um só marcado", async () => {
+    const user = userEvent.setup();
+    render(<AbaPerfilManutencao unidade={unidade()} onSalvar={vi.fn()} />);
+    const grupo = screen.getByRole("radiogroup", { name: "Modelo de atendimento" });
+    expect(within(grupo).getAllByRole("radio")).toHaveLength(3);
+    expect(within(grupo).getByText("Prestador de serviço contratado.")).toBeInTheDocument();
+    await user.click(within(grupo).getByRole("radio", { name: /^Itinerante/ }));
+    expect(within(grupo).getByRole("radio", { name: /^Itinerante/ })).toHaveAttribute("aria-checked", "true");
+    expect(within(grupo).getByRole("radio", { name: /^Fixo/ })).toHaveAttribute("aria-checked", "false");
   });
 
   it("sair do terceirizado esvazia o responsável escolhido", async () => {
