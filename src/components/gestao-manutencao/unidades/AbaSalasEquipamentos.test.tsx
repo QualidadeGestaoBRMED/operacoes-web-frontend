@@ -12,13 +12,17 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   atualizarSala: vi.fn(),
   criarSala: vi.fn(),
   listarEquipamentos: vi.fn(),
+  criarEquipamento: vi.fn(),
+  atualizarEquipamento: vi.fn(),
   listarTiposSala: vi.fn(),
   listarTiposEquipamento: vi.fn(),
   reemitirQrCode: vi.fn(),
 }));
 
 import {
+  atualizarEquipamento,
   atualizarSala,
+  criarEquipamento,
   criarSala,
   listarEquipamentos,
   listarSalas,
@@ -94,7 +98,7 @@ describe("AbaSalasEquipamentos", () => {
     for (const rotulo of [/Nova sala/, /Etiquetas da unidade/, /Etiqueta$/, /Mais ações/, /Reativar/, /Editar/]) {
       expect(screen.queryByRole("button", { name: rotulo })).not.toBeInTheDocument();
     }
-    expect(screen.queryByRole("combobox", { name: "Equipamento para incluir" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Incluir equipamento" })).not.toBeInTheDocument();
   });
 
   it("sala nova sugere os equipamentos padrão do tipo, um por unidade da quantidade", async () => {
@@ -184,6 +188,42 @@ describe("AbaSalasEquipamentos", () => {
     expect(screen.queryByRole("button", { name: "Etiquetas da unidade" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cadastrar perfil" }));
     expect(onIrParaPerfil).toHaveBeenCalled();
+  });
+
+  it("equipamento: desativar fica no menu, e incluir é escolher o tipo no botão", async () => {
+    const user = userEvent.setup();
+    vi.mocked(atualizarEquipamento).mockResolvedValue({
+      id: 20,
+      sala: 5,
+      tipo_equipamento: 11,
+      tipo_equipamento_nome: "Maca",
+      categoria: "mobiliario",
+      identificacao: "PAT-9",
+      ativo: false,
+    });
+    vi.mocked(criarEquipamento).mockResolvedValue({
+      id: 21,
+      sala: 5,
+      tipo_equipamento: 10,
+      tipo_equipamento_nome: "Ar-condicionado",
+      categoria: "infraestrutura",
+      identificacao: "",
+      ativo: true,
+    });
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+    await screen.findByText("Maca");
+    expect(screen.queryByRole("button", { name: "Desativar" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Mais ações de Maca" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Desativar equipamento" }));
+    expect(atualizarEquipamento).toHaveBeenCalledWith(5, 20, { ativo: false });
+    expect(await screen.findByRole("button", { name: "Reativar" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Incluir equipamento" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Ar-condicionado" }));
+    expect(criarEquipamento).toHaveBeenCalledWith(5, { tipo_equipamento: 10 });
+    expect(await screen.findByText("Ar-condicionado")).toBeInTheDocument();
   });
 
   it("unidade desativada: salas só para consulta", async () => {
