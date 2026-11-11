@@ -35,11 +35,29 @@ function LinhaEquipamento({
   const [identificacao, setIdentificacao] = useState(equipamento.identificacao);
   const [salvando, setSalvando] = useState(false);
 
-  async function enviar(payload: Partial<Pick<Equipamento, "identificacao" | "ativo">>, sucesso: string) {
+  async function enviar(
+    payload: Partial<Pick<Equipamento, "identificacao" | "ativo">>,
+    sucesso: string,
+    desfazer?: Partial<Pick<Equipamento, "ativo">>,
+  ) {
     setSalvando(true);
     try {
       await onAtualizar(equipamento.id, payload);
-      toast.success(sucesso);
+      toast.success(
+        sucesso,
+        // Desativar é um clique, sem confirmação: o aviso permite voltar atrás.
+        desfazer
+          ? {
+              action: {
+                label: "Desfazer",
+                onClick: () =>
+                  void onAtualizar(equipamento.id, desfazer).catch((falha) =>
+                    toast.error(extrairMensagemErro(falha)),
+                  ),
+              },
+            }
+          : undefined,
+      );
       setEditando(false);
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
@@ -119,7 +137,10 @@ function LinhaEquipamento({
               onClick={() =>
                 void enviar(
                   { ativo: !equipamento.ativo },
-                  equipamento.ativo ? "Equipamento desativado." : "Equipamento reativado.",
+                  equipamento.ativo
+                    ? `${equipamento.tipo_equipamento_nome} desativado.`
+                    : `${equipamento.tipo_equipamento_nome} reativado.`,
+                  equipamento.ativo ? { ativo: true } : undefined,
                 )
               }
               className="h-8 text-[12.5px]"

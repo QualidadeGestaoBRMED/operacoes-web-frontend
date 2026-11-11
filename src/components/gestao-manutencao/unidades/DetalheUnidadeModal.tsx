@@ -96,7 +96,9 @@ function AbasDaUnidade({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
         </TabsTrigger>
       </TabsList>
       <TabsContent value="salas" forceMount hidden={abaAtiva !== "salas"} className={CLASSE_CONTEUDO}>
-        {visitadas.has("salas") && <AbaSalasEquipamentos unidade={unidade} />}
+        {visitadas.has("salas") && (
+          <AbaSalasEquipamentos unidade={unidade} onIrParaPerfil={() => trocar("perfil")} />
+        )}
       </TabsContent>
       <TabsContent value="perfil" forceMount hidden={abaAtiva !== "perfil"} className={CLASSE_CONTEUDO}>
         {visitadas.has("perfil") && <AbaPerfilManutencaoDaUnidade unidade={unidade} />}

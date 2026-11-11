@@ -1,10 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, DoorOpen, Pencil, Plus, Printer, QrCode } from "lucide-react";
+import { ChevronDown, DoorOpen, EllipsisVertical, Pencil, Plus, Power, Printer, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSalasManutencao } from "@/hooks/useGestaoManutencao";
 import { baixarArquivo } from "@/lib/download";
@@ -55,11 +61,17 @@ function ItemSala({
   const [ocupada, setOcupada] = useState(false);
   const chaveEtiqueta = `sala-${sala.id}`;
 
-  async function alternarAtiva() {
+  async function definirAtiva(ativa: boolean, comDesfazer = true) {
     setOcupada(true);
     try {
-      await onAtualizar({ ativa: !sala.ativa });
-      toast.success(sala.ativa ? "Sala desativada." : "Sala reativada.");
+      await onAtualizar({ ativa });
+      toast.success(
+        ativa ? `${sala.nome} reativada.` : `${sala.nome} desativada.`,
+        // Desativar é um clique, sem confirmação: o aviso permite voltar atrás.
+        comDesfazer
+          ? { action: { label: "Desfazer", onClick: () => void definirAtiva(!ativa, false) } }
+          : undefined,
+      );
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
     } finally {
@@ -109,8 +121,8 @@ function ItemSala({
           )}
         </button>
         {podeGerir && (
-          <div className="flex shrink-0 flex-wrap items-center gap-1">
-            {sala.ativa && (
+          <div className="flex shrink-0 items-center gap-1">
+            {sala.ativa ? (
               <>
                 <Button
                   type="button"
@@ -126,17 +138,6 @@ function ItemSala({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  disabled={ocupada}
-                  onClick={() => setConfirmarReemissao(true)}
-                  className="h-8 text-[12.5px]"
-                >
-                  <QrCode aria-hidden className="size-3.5" />
-                  Reemitir QR
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
                   size="icon"
                   aria-label={`Editar ${sala.nome}`}
                   onClick={onEditar}
@@ -144,18 +145,45 @@ function ItemSala({
                 >
                   <Pencil aria-hidden className="size-3.5" />
                 </Button>
+                {/* As ações que invalidam a etiqueta ou tiram a sala das
+                    rondas ficam no menu, longe de um clique por engano. */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Mais ações de ${sala.nome}`}
+                      disabled={ocupada}
+                      className="size-8"
+                    >
+                      <EllipsisVertical aria-hidden className="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setConfirmarReemissao(true)}>
+                      <QrCode aria-hidden className="size-3.5" />
+                      Reemitir QR Code
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => void definirAtiva(false)}>
+                      <Power aria-hidden className="size-3.5" />
+                      Desativar sala
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </>
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={ocupada}
+                onClick={() => void definirAtiva(true)}
+                className="h-8 text-[12.5px]"
+              >
+                Reativar
+              </Button>
             )}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={ocupada}
-              onClick={() => void alternarAtiva()}
-              className="h-8 text-[12.5px]"
-            >
-              {sala.ativa ? "Desativar" : "Reativar"}
-            </Button>
           </div>
         )}
       </div>
@@ -189,7 +217,14 @@ function ItemSala({
  * inclui, edita, desativa, reemite o QR Code e gera as etiquetas; quem só
  * vê a unidade consulta.
  */
-export function AbaSalasEquipamentos({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
+export function AbaSalasEquipamentos({
+  unidade,
+  onIrParaPerfil,
+}: {
+  unidade: UnidadeManutencaoDetalhe;
+  /** Leva à aba Perfil de manutenção, quando a unidade ainda não tem perfil. */
+  onIrParaPerfil?: () => void;
+}) {
   const { salas, mensagemErro, recarregar, criar, atualizar, reemitir } = useSalasManutencao(
     unidade.id,
   );
@@ -227,7 +262,15 @@ export function AbaSalasEquipamentos({ unidade }: { unidade: UnidadeManutencaoDe
           Unidade desativada: as salas ficam só para consulta.
         </p>
       )}
-      {podeGerir && (
+      {podeGerir && !unidade.perfil && onIrParaPerfil && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-600/25 bg-amber-600/5 px-3 py-2 text-[12.5px] text-foreground">
+          <span>Esta unidade ainda não tem perfil de manutenção: sem ele, não há rondas.</span>
+          <Button type="button" variant="outline" size="sm" onClick={onIrParaPerfil}>
+            Cadastrar perfil
+          </Button>
+        </div>
+      )}
+      {podeGerir && (salas?.length ?? 0) > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" size="sm" onClick={() => setTela({ modo: "nova" })}>
             <Plus aria-hidden className="size-3.5" />
@@ -264,6 +307,18 @@ export function AbaSalasEquipamentos({ unidade }: { unidade: UnidadeManutencaoDe
         <div className="flex flex-col items-center gap-2 py-10 text-center text-muted-foreground">
           <DoorOpen aria-hidden className="size-8" />
           <span className="text-sm font-medium">Nenhuma sala cadastrada</span>
+          {podeGerir && (
+            <>
+              <span className="max-w-sm text-[12.5px]">
+                Cada sala ganha um QR Code para a ronda. Os equipamentos padrão do tipo de sala já
+                vêm sugeridos.
+              </span>
+              <Button type="button" size="sm" className="mt-1" onClick={() => setTela({ modo: "nova" })}>
+                <Plus aria-hidden className="size-3.5" />
+                Cadastrar a primeira sala
+              </Button>
+            </>
+          )}
         </div>
       ) : (
         <ul className="flex flex-col gap-2">

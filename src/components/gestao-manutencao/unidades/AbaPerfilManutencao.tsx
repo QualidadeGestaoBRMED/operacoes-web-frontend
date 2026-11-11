@@ -16,10 +16,13 @@ import { extrairMensagemErro } from "@/lib/erros";
 import {
   DESCRICAO_MODELO,
   DIAS_DA_SEMANA,
+  DIAS_UTEIS,
   ROTULO_MODELO,
+  proximasDatasDaSemana,
+  rotuloCurtoDaData,
   textoDaFrequencia,
 } from "@/lib/gestaoManutencao";
-import { cn } from "@/lib/utils";
+import { cn, hojeISO } from "@/lib/utils";
 import type {
   ModeloAtendimento,
   PerfilManutencaoPayload,
@@ -67,6 +70,17 @@ function rascunhoDe(unidade: UnidadeManutencaoDetalhe): Rascunho {
     dias: perfil.dias_semana ?? [],
     intervalo: perfil.intervalo_dias ? String(perfil.intervalo_dias) : "",
   };
+}
+
+function mesmoRascunho(a: Rascunho, b: Rascunho): boolean {
+  return (
+    a.modelo === b.modelo &&
+    a.responsavel === b.responsavel &&
+    a.tipoFrequencia === b.tipoFrequencia &&
+    (a.tipoFrequencia === "dias_semana"
+      ? a.dias.join() === b.dias.join()
+      : Number(a.intervalo) === Number(b.intervalo))
+  );
 }
 
 function CampoLeitura({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
@@ -129,8 +143,17 @@ export function AbaPerfilManutencao({
     rascunho.tipoFrequencia === "dias_semana"
       ? rascunho.dias.length > 0
       : Number.isInteger(intervalo) && intervalo >= 1;
+  // Sem mudança, salvar só gravaria outra linha de auditoria igual.
+  const mudou = !perfil || !mesmoRascunho(rascunho, rascunhoDe(unidade));
   const podeSalvar =
-    unidade.ativa && Boolean(rascunho.modelo) && Boolean(rascunho.responsavel) && frequenciaValida;
+    unidade.ativa &&
+    mudou &&
+    Boolean(rascunho.modelo) &&
+    Boolean(rascunho.responsavel) &&
+    frequenciaValida;
+  const proximas =
+    rascunho.tipoFrequencia === "dias_semana" ? proximasDatasDaSemana(rascunho.dias, hojeISO()) : [];
+  const diasUteisMarcados = rascunho.dias.join() === DIAS_UTEIS.join();
 
   function atualizar(parcial: Partial<Rascunho>) {
     setRascunho((atual) => ({ ...atual, ...parcial }));
@@ -176,6 +199,10 @@ export function AbaPerfilManutencao({
 
   return (
     <form onSubmit={salvar} className="flex max-w-xl flex-col gap-5">
+      <p className="text-[12.5px] text-muted-foreground">
+        Define quem faz as rondas desta unidade e em quais dias. As rondas são geradas
+        automaticamente a partir daqui.
+      </p>
       {!unidade.ativa && (
         <p className="rounded-md border border-border bg-muted px-3 py-2 text-[12.5px] text-muted-foreground">
           Unidade desativada: o perfil não pode ser alterado.
@@ -270,6 +297,14 @@ export function AbaPerfilManutencao({
                   </button>
                 );
               })}
+              <button
+                type="button"
+                aria-pressed={diasUteisMarcados}
+                onClick={() => atualizar({ dias: diasUteisMarcados ? [] : [...DIAS_UTEIS] })}
+                className="h-9 rounded-md px-2.5 text-[12.5px] font-medium text-secondary hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+              >
+                Dias úteis
+              </button>
             </div>
           ) : (
             <div className="flex items-center gap-2 pt-1 text-[13px]">
@@ -286,6 +321,16 @@ export function AbaPerfilManutencao({
               />
               <span>dias</span>
             </div>
+          )}
+          {proximas.length > 0 && (
+            <p className="text-[12px] text-muted-foreground">
+              Próximas rondas: {proximas.map(rotuloCurtoDaData).join(", ")}
+            </p>
+          )}
+          {rascunho.tipoFrequencia === "intervalo" && (
+            <p className="text-[12px] text-muted-foreground">
+              Cada ronda é marcada esse número de dias depois da anterior.
+            </p>
           )}
         </div>
       </fieldset>

@@ -149,6 +149,33 @@ export const DIAS_DA_SEMANA = [
   { valor: 6, curto: "Dom", nome: "domingo" },
 ];
 
+export const DIAS_UTEIS = [0, 1, 2, 3, 4];
+
+const NOME_CURTO_DO_DIA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+/**
+ * As próximas datas (a partir de `hoje`, inclusive) que caem nos dias da
+ * semana escolhidos: a prévia do que a frequência vai gerar.
+ */
+export function proximasDatasDaSemana(dias: number[], hoje: string, quantidade = 4): string[] {
+  if (dias.length === 0) return [];
+  const [ano, mes, dia] = hoje.split("-").map(Number);
+  const datas: string[] = [];
+  for (let deslocamento = 0; datas.length < quantidade && deslocamento < 14; deslocamento++) {
+    const data = new Date(Date.UTC(ano, mes - 1, dia + deslocamento));
+    // getUTCDay: 0 = domingo; a API usa 0 = segunda.
+    if (dias.includes((data.getUTCDay() + 6) % 7)) datas.push(data.toISOString().slice(0, 10));
+  }
+  return datas;
+}
+
+/** "seg 16/11". */
+export function rotuloCurtoDaData(iso: string): string {
+  const [ano, mes, dia] = iso.split("-").map(Number);
+  const semana = NOME_CURTO_DO_DIA[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()];
+  return `${semana} ${String(dia).padStart(2, "0")}/${String(mes).padStart(2, "0")}`;
+}
+
 /** "Seg, Qua e Sex", "Todos os dias", "A cada 3 dias". */
 export function textoDaFrequencia(perfil: PerfilManutencao): string {
   if (perfil.tipo_frequencia === "intervalo") {

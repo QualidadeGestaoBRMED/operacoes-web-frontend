@@ -6,6 +6,13 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { ordenarUnidades, type CampoOrdenavelUnidades } from "@/lib/gestaoManutencao";
@@ -18,6 +25,20 @@ import { TabelaUnidades } from "./TabelaUnidades";
 function numeroDaUrl(valor: string | null): number | null {
   if (!valor || !/^\d+$/.test(valor)) return null;
   return Number(valor);
+}
+
+type Situacao = "todas" | "sem_perfil" | "com_ocorrencias";
+
+const OPCOES_SITUACAO: { valor: Situacao; rotulo: string }[] = [
+  { valor: "todas", rotulo: "Todas as unidades" },
+  { valor: "sem_perfil", rotulo: "Sem perfil" },
+  { valor: "com_ocorrencias", rotulo: "Com ocorrências abertas" },
+];
+
+function naSituacao(unidade: UnidadeManutencao, situacao: Situacao): boolean {
+  if (situacao === "sem_perfil") return !unidade.perfil;
+  if (situacao === "com_ocorrencias") return unidade.ocorrencias_abertas > 0;
+  return true;
 }
 
 function normalizar(texto: string) {
@@ -35,6 +56,7 @@ export function PainelUnidades() {
   const pathname = usePathname();
   const { unidades, carregandoPrimeiraVez, mensagemErro, recarregar } = useUnidadesManutencao();
   const [busca, setBusca] = useState("");
+  const [situacao, setSituacao] = useState<Situacao>("todas");
   const [ordenacao, setOrdenacao] = useState<Ordenacao<CampoOrdenavelUnidades> | null>(null);
   const ehMobile = useMediaQuery("(max-width: 639px)");
 
@@ -42,12 +64,16 @@ export function PainelUnidades() {
     const termo = normalizar(busca.trim());
     const filtradas = (unidades ?? []).filter(
       (unidade) =>
-        !termo ||
-        normalizar(unidade.nome).includes(termo) ||
-        normalizar(unidade.responsavel?.nome ?? "").includes(termo),
+        naSituacao(unidade, situacao) &&
+        (!termo ||
+          normalizar(unidade.nome).includes(termo) ||
+          normalizar(unidade.responsavel?.nome ?? "").includes(termo)),
     );
     return ordenarUnidades(filtradas, ordenacao);
-  }, [unidades, busca, ordenacao]);
+  }, [unidades, busca, situacao, ordenacao]);
+  // Na implantação, o que falta configurar: unidades ativas com perfil.
+  const ativas = (unidades ?? []).filter((unidade) => unidade.ativa);
+  const comPerfil = ativas.filter((unidade) => unidade.perfil).length;
 
   const comDuracaoSuspeita = (unidades ?? []).some((unidade) => unidade.pode_gerir);
   const unidadeAberta = numeroDaUrl(searchParams.get("unidade"));
@@ -94,6 +120,24 @@ export function PainelUnidades() {
                 className="h-9 pl-9"
               />
             </div>
+            <Select value={situacao} onValueChange={(valor) => setSituacao(valor as Situacao)}>
+              <SelectTrigger size="sm" className="h-8 w-full sm:w-auto" aria-label="Situação">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                {OPCOES_SITUACAO.map((opcao) => (
+                  <SelectItem key={opcao.valor} value={opcao.valor}>
+                    {opcao.rotulo}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {unidades && ativas.length > 0 && (
+              <p className="text-[12px] text-muted-foreground sm:ml-auto">
+                {comPerfil} de {ativas.length} {ativas.length === 1 ? "unidade ativa" : "unidades ativas"}{" "}
+                com perfil de manutenção
+              </p>
+            )}
           </div>
 
           {mensagemErro && (
