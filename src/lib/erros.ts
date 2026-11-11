@@ -11,6 +11,18 @@ const MENSAGEM_ARQUIVO_GRANDE =
   "Arquivo grande demais para este envio. Tente de novo; se persistir, avise o suporte.";
 
 /**
+ * Mensagens de um valor de erro do DRF em qualquer nível: lista aninhada
+ * (`{"equipamentos": {"0": {"tipo_equipamento": ["..."]}}}`) chega com a
+ * mensagem de dentro, não com o texto genérico do axios.
+ */
+function textosDe(valor: unknown): string[] {
+  if (typeof valor === "string") return valor.trim() ? [valor] : [];
+  if (Array.isArray(valor)) return valor.flatMap(textosDe);
+  if (valor && typeof valor === "object") return Object.values(valor).flatMap(textosDe);
+  return [];
+}
+
+/**
  * Normaliza o formato de erro do DRF -- `{"campo": ["msg"]}`,
  * `{"non_field_errors": ["msg"]}` ou `{"detail": "msg"}` -- numa string
  * exibível. Usado pelos hooks de mutação (criar/atualizar/transicionar
@@ -44,9 +56,7 @@ export function extrairMensagemErro(error: unknown): string {
       const mensagens = Object.entries(dados)
         // "codigo" do "ver como" (STC-789) é para o código, não para a tela.
         .filter(([campo, valor]) => !(campo === "codigo" && String(valor).startsWith("ver_como_")))
-        .map(([, valor]) => valor)
-        .flat()
-        .filter((valor): valor is string => typeof valor === "string" && valor.trim() !== "");
+        .flatMap(([, valor]) => textosDe(valor));
       if (mensagens.length > 0) {
         return mensagens.join(" ");
       }

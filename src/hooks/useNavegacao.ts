@@ -111,7 +111,7 @@ export function useNavegacao() {
       .map((modulo) => ({
         codigo: modulo.codigo as string,
         nome: modulo.nome,
-        nomeCurto: modulo.nome,
+        nomeCurto: modulo.nomeCurto ?? modulo.nome,
         rota: modulo.rota as string,
         icon: modulo.icon,
         subitens: subitensDoModulo(modulo.codigo, modulo.subitens ?? []),

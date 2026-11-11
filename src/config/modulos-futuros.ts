@@ -1,4 +1,4 @@
-import { BookOpen, Building2, FileText, Gauge, type LucideIcon, Users } from "lucide-react";
+import { BookOpen, Building2, FileText, Gauge, type LucideIcon, Users, Wrench } from "lucide-react";
 import { FERIAS_ATIVA } from "./gestaoRH";
 
 // Fonte única do roadmap de módulos -- Sidebar e Hub (ModuleTileMutado)
@@ -7,6 +7,8 @@ import { FERIAS_ATIVA } from "./gestaoRH";
 // nada garantia que ficassem sincronizadas.
 export interface ModuloFuturo {
   nome: string;
+  /** Rótulo da barra inferior do celular, quando o nome não cabe nela. */
+  nomeCurto?: string;
   icon: LucideIcon;
   descricao: string;
   larguras?: string[];
@@ -58,6 +60,20 @@ export const MODULOS_FUTUROS: ModuloFuturo[] = [
         ? [{ label: "Painel de Férias", rota: "/modulos/gestao-rh/ferias", curto: "Férias" }]
         : []),
       { label: "Horas Extras", rota: "/modulos/gestao-rh/horas-extras", curto: "Horas Extras" },
+    ],
+  },
+  {
+    nome: "Gestão de Manutenção",
+    nomeCurto: "Manutenção",
+    icon: Wrench,
+    descricao: "Rondas, inspeção das salas e ocorrências de manutenção.",
+    larguras: ["70%"],
+    codigo: "gestao-manutencao",
+    rota: "/modulos/gestao-manutencao",
+    // Rondas (P3) e Ocorrências (P5) entram aqui quando as telas existirem;
+    // com um subitem só, o menu é um link direto para Unidades.
+    subitens: [
+      { label: "Unidades", rota: "/modulos/gestao-manutencao/unidades", curto: "Unidades" },
     ],
   },
   {

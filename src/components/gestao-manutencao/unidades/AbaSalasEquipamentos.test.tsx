@@ -1,0 +1,280 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { SWRConfig } from "swr";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Sala, TipoSala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
+import { AbaSalasEquipamentos } from "./AbaSalasEquipamentos";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/gestaoManutencao", async (original) => ({
+  ...(await original<typeof import("@/lib/gestaoManutencao")>()),
+  listarSalas: vi.fn(),
+  atualizarSala: vi.fn(),
+  criarSala: vi.fn(),
+  listarEquipamentos: vi.fn(),
+  criarEquipamento: vi.fn(),
+  atualizarEquipamento: vi.fn(),
+  listarTiposSala: vi.fn(),
+  listarTiposEquipamento: vi.fn(),
+  reemitirQrCode: vi.fn(),
+}));
+
+import {
+  atualizarEquipamento,
+  atualizarSala,
+  criarEquipamento,
+  criarSala,
+  listarEquipamentos,
+  listarSalas,
+  listarTiposEquipamento,
+  listarTiposSala,
+  reemitirQrCode,
+} from "@/lib/gestaoManutencao";
+
+const CONSULTORIO: TipoSala = {
+  id: 1,
+  nome: "Consultório",
+  ativo: true,
+  equipamentos_padrao: [
+    { tipo_equipamento: 10, tipo_equipamento_nome: "Ar-condicionado", quantidade_padrao: 2 },
+    { tipo_equipamento: 11, tipo_equipamento_nome: "Maca", quantidade_padrao: 1 },
+  ],
+};
+
+const SALA: Sala = { id: 5, unidade: 1, tipo_sala: 1, tipo_sala_nome: "Consultório", nome: "Consultório 1", ativa: true };
+
+function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutencaoDetalhe {
+  return {
+    id: 1,
+    nome: "Niterói",
+    codigo: "NIT",
+    ativa: true,
+    perfil: null,
+    responsavel: null,
+    ultima_ronda: null,
+    proxima_ronda: null,
+    ocorrencias_abertas: 0,
+    salas_duracao_suspeita: 0,
+    pode_gerir: true,
+    opcoes_de_responsavel: { usuarios: [], prestadores: [] },
+    ...dados,
+  };
+}
+
+function renderizar(dados: Partial<UnidadeManutencaoDetalhe> = {}) {
+  return render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <AbaSalasEquipamentos unidade={unidade(dados)} />
+    </SWRConfig>,
+  );
+}
+
+beforeEach(() => {
+  vi.mocked(listarSalas).mockResolvedValue([SALA]);
+  vi.mocked(listarTiposSala).mockResolvedValue([CONSULTORIO]);
+  vi.mocked(listarTiposEquipamento).mockResolvedValue([
+    { id: 10, nome: "Ar-condicionado", categoria: "infraestrutura", ativo: true, itens: [] },
+    { id: 11, nome: "Maca", categoria: "mobiliario", ativo: true, itens: [] },
+  ]);
+  vi.mocked(listarEquipamentos).mockResolvedValue([
+    {
+      id: 20,
+      sala: 5,
+      tipo_equipamento: 11,
+      tipo_equipamento_nome: "Maca",
+      categoria: "mobiliario",
+      identificacao: "PAT-9",
+      ativo: true,
+    },
+  ]);
+});
+
+describe("AbaSalasEquipamentos", () => {
+  it("quem só vê a unidade consulta salas e equipamentos, sem botões de cadastro", async () => {
+    const user = userEvent.setup();
+    renderizar({ pode_gerir: false });
+    await user.click(await screen.findByRole("button", { name: /Consultório 1/ }));
+    expect(await screen.findByText("Maca")).toBeInTheDocument();
+    for (const rotulo of [/Nova sala/, /Etiquetas da unidade/, /Etiqueta$/, /Mais ações/, /Reativar/, /Editar/]) {
+      expect(screen.queryByRole("button", { name: rotulo })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole("button", { name: "Incluir equipamento" })).not.toBeInTheDocument();
+  });
+
+  it("sala nova sugere os equipamentos padrão do tipo, um por unidade da quantidade", async () => {
+    const user = userEvent.setup();
+    vi.mocked(criarSala).mockResolvedValue({ ...SALA, id: 6, nome: "Consultório 2" });
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: "Nova sala" }));
+    await user.type(screen.getByLabelText("Nome da sala"), "Consultório 2");
+    await user.click(await screen.findByRole("combobox", { name: "Tipo de sala" }));
+    await user.click(await screen.findByRole("option", { name: "Consultório" }));
+
+    expect(screen.getAllByLabelText("Identificação de Ar-condicionado")).toHaveLength(2);
+    // Tira a maca e identifica um dos aparelhos de ar.
+    await user.click(screen.getByRole("button", { name: "Tirar Maca" }));
+    await user.type(screen.getAllByLabelText("Identificação de Ar-condicionado")[0], "AC-01");
+    await user.click(screen.getByRole("button", { name: "Cadastrar sala" }));
+
+    expect(criarSala).toHaveBeenCalledWith({
+      unidade: 1,
+      nome: "Consultório 2",
+      tipo_sala: 1,
+      equipamentos: [
+        { tipo_equipamento: 10, identificacao: "AC-01" },
+        { tipo_equipamento: 10, identificacao: "" },
+      ],
+    });
+    expect(await screen.findByRole("button", { name: /^Consultório 2/ })).toBeInTheDocument();
+  });
+
+  it("equipamento padrão desativado no catálogo fica de fora da sugestão, com aviso", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarTiposEquipamento).mockResolvedValue([
+      { id: 10, nome: "Ar-condicionado", categoria: "infraestrutura", ativo: true, itens: [] },
+      { id: 11, nome: "Maca", categoria: "mobiliario", ativo: false, itens: [] },
+    ]);
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: "Nova sala" }));
+    await user.click(await screen.findByRole("combobox", { name: "Tipo de sala" }));
+    await user.click(await screen.findByRole("option", { name: "Consultório" }));
+    expect(screen.getAllByLabelText("Identificação de Ar-condicionado")).toHaveLength(2);
+    expect(screen.queryByLabelText("Identificação de Maca")).not.toBeInTheDocument();
+    expect(screen.getByText("Maca está desativado no catálogo e ficou de fora.")).toBeInTheDocument();
+  });
+
+  it("reemitir o QR Code pede confirmação antes de invalidar a etiqueta", async () => {
+    const user = userEvent.setup();
+    vi.mocked(reemitirQrCode).mockResolvedValue(SALA);
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: "Mais ações de Consultório 1" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Reemitir QR Code" }));
+    const confirmacao = await screen.findByRole("alertdialog");
+    expect(within(confirmacao).getByText(/deixa de levar à sala/)).toBeInTheDocument();
+    expect(reemitirQrCode).not.toHaveBeenCalled();
+    await user.click(within(confirmacao).getByRole("button", { name: "Reemitir" }));
+    expect(reemitirQrCode).toHaveBeenCalledWith(5);
+  });
+
+  it("desativar a sala fica no menu e o aviso permite desfazer", async () => {
+    const user = userEvent.setup();
+    const { toast } = await import("sonner");
+    vi.mocked(atualizarSala)
+      .mockResolvedValueOnce({ ...SALA, ativa: false })
+      .mockResolvedValueOnce(SALA);
+    renderizar();
+    expect(await screen.findByRole("button", { name: /^Consultório 1/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Desativar" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mais ações de Consultório 1" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Desativar sala" }));
+    expect(atualizarSala).toHaveBeenCalledWith(5, { ativa: false });
+    const [, opcoes] = vi.mocked(toast.success).mock.calls.at(-1)!;
+    const acao = (opcoes as { action: { label: string; onClick: () => void } }).action;
+    expect(acao.label).toBe("Desfazer");
+    acao.onClick();
+    await vi.waitFor(() => expect(atualizarSala).toHaveBeenLastCalledWith(5, { ativa: true }));
+  });
+
+  it("sem sala, quem gere vê o convite para cadastrar e o aviso do perfil", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarSalas).mockResolvedValue([]);
+    const onIrParaPerfil = vi.fn();
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <AbaSalasEquipamentos unidade={unidade()} onIrParaPerfil={onIrParaPerfil} />
+      </SWRConfig>,
+    );
+    expect(await screen.findByRole("button", { name: "Cadastrar a primeira sala" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Etiquetas da unidade" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cadastrar perfil" }));
+    expect(onIrParaPerfil).toHaveBeenCalled();
+  });
+
+  it("equipamento: desativar fica no menu, e incluir é escolher o tipo no botão", async () => {
+    const user = userEvent.setup();
+    vi.mocked(atualizarEquipamento).mockResolvedValue({
+      id: 20,
+      sala: 5,
+      tipo_equipamento: 11,
+      tipo_equipamento_nome: "Maca",
+      categoria: "mobiliario",
+      identificacao: "PAT-9",
+      ativo: false,
+    });
+    vi.mocked(criarEquipamento).mockResolvedValue({
+      id: 21,
+      sala: 5,
+      tipo_equipamento: 10,
+      tipo_equipamento_nome: "Ar-condicionado",
+      categoria: "infraestrutura",
+      identificacao: "",
+      ativo: true,
+    });
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+    await screen.findByText("Maca");
+    expect(screen.queryByRole("button", { name: "Desativar" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Ações de Maca" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Desativar equipamento" }));
+    expect(atualizarEquipamento).toHaveBeenCalledWith(5, 20, { ativo: false });
+    expect(await screen.findByRole("button", { name: "Reativar" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Incluir equipamento" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Ar-condicionado" }));
+    expect(criarEquipamento).toHaveBeenCalledWith(5, { tipo_equipamento: 10 });
+    expect(await screen.findByText("Ar-condicionado")).toBeInTheDocument();
+  });
+
+  it("editar a identificação pelo menu abre o campo já com o foco", async () => {
+    const user = userEvent.setup();
+    vi.mocked(atualizarEquipamento).mockResolvedValue({
+      id: 20,
+      sala: 5,
+      tipo_equipamento: 11,
+      tipo_equipamento_nome: "Maca",
+      categoria: "mobiliario",
+      identificacao: "PAT-10",
+      ativo: true,
+    });
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+    await user.click(await screen.findByRole("button", { name: "Ações de Maca" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Editar identificação" }));
+    const campo = await screen.findByLabelText("Identificação de Maca");
+    await vi.waitFor(() => expect(campo).toHaveFocus());
+    await user.clear(campo);
+    await user.type(campo, "PAT-10{Enter}");
+    expect(atualizarEquipamento).toHaveBeenCalledWith(5, 20, { identificacao: "PAT-10" });
+  });
+
+  it("equipamento mostra o patrimônio e o que a ronda verifica; categoria com a quantidade", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarTiposEquipamento).mockResolvedValue([
+      {
+        id: 11,
+        nome: "Maca",
+        categoria: "mobiliario",
+        ativo: true,
+        itens: [
+          { id: 1, descricao: "Estofado sem rasgos", criterio_conformidade: "Sem rasgo maior que 1 cm", created_at: "" },
+          { id: 2, descricao: "Rodízios travando", criterio_conformidade: "", created_at: "" },
+        ],
+      },
+    ]);
+    renderizar({ pode_gerir: false });
+    await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+    expect(await screen.findByRole("heading", { name: /Mobiliário\s*· 1/ })).toBeInTheDocument();
+    expect(screen.getByText("PAT-9")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "O que é verificado em Maca" }));
+    expect(await screen.findByText("Estofado sem rasgos")).toBeInTheDocument();
+    expect(screen.getByText("Sem rasgo maior que 1 cm")).toBeInTheDocument();
+    expect(screen.getByText("Rodízios travando")).toBeInTheDocument();
+  });
+
+  it("unidade desativada: salas só para consulta", async () => {
+    renderizar({ ativa: false });
+    expect(await screen.findByText(/as salas ficam só para consulta/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nova sala" })).not.toBeInTheDocument();
+  });
+});
