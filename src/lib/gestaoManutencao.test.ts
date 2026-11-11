@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { PerfilManutencao, UnidadeManutencao } from "@/types/gestaoManutencao";
-import { ordenarUnidades, textoDaFrequencia } from "./gestaoManutencao";
+import {
+  ordenarUnidades,
+  proximasDatasDaSemana,
+  rotuloCurtoDaData,
+  textoDaFrequencia,
+} from "./gestaoManutencao";
 
 function perfil(dados: Partial<PerfilManutencao>): PerfilManutencao {
   return {
@@ -72,5 +77,26 @@ describe("ordenarUnidades", () => {
   it("sem ordenação escolhida, a ordem da API", () => {
     const lista = [aCadaTresDias, semPerfil];
     expect(ordenarUnidades(lista, null)).toBe(lista);
+  });
+});
+
+describe("próximas rondas", () => {
+  it("a partir de hoje, inclusive, nos dias escolhidos (0 = segunda)", () => {
+    // 11/11/2026 é quarta-feira.
+    expect(proximasDatasDaSemana([0, 2], "2026-11-11", 3)).toEqual([
+      "2026-11-11",
+      "2026-11-16",
+      "2026-11-18",
+    ]);
+    expect(proximasDatasDaSemana([], "2026-11-11")).toEqual([]);
+  });
+
+  it("vira o mês e o ano", () => {
+    expect(proximasDatasDaSemana([3], "2026-12-30", 2)).toEqual(["2026-12-31", "2027-01-07"]);
+  });
+
+  it("rótulo curto com o dia da semana", () => {
+    expect(rotuloCurtoDaData("2026-11-16")).toBe("seg 16/11");
+    expect(rotuloCurtoDaData("2026-11-15")).toBe("dom 15/11");
   });
 });

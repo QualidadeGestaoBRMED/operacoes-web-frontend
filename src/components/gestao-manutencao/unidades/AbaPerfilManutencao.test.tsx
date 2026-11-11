@@ -153,6 +153,44 @@ describe("AbaPerfilManutencao", () => {
     expect(screen.getByRole("button", { name: "Salvar perfil" })).toBeDisabled();
   });
 
+  it("explica a aba, mostra as próximas rondas e marca os dias úteis num clique", async () => {
+    const user = userEvent.setup();
+    render(<AbaPerfilManutencao unidade={unidade()} onSalvar={vi.fn()} />);
+    expect(screen.getByText(/As rondas são geradas automaticamente a partir daqui/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Dias úteis" }));
+    for (const dia of ["segunda", "terça", "quarta", "quinta", "sexta"]) {
+      expect(screen.getByRole("button", { name: dia })).toHaveAttribute("aria-pressed", "true");
+    }
+    expect(screen.getByRole("button", { name: "sábado" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText(/^Próximas rondas: /)).toBeInTheDocument();
+  });
+
+  it("salvar só habilita quando o perfil mudou", async () => {
+    const user = userEvent.setup();
+    render(
+      <AbaPerfilManutencao
+        unidade={unidade({
+          perfil: {
+            modelo_atendimento: "fixo",
+            responsavel_usuario: 7,
+            responsavel_prestador: null,
+            tipo_frequencia: "dias_semana",
+            dias_semana: [0, 3],
+            intervalo_dias: null,
+            ativo: true,
+          },
+          responsavel: { id: 7, nome: "Carlos Souza" },
+        })}
+        onSalvar={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Salvar perfil" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "sexta" }));
+    expect(screen.getByRole("button", { name: "Salvar perfil" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "sexta" }));
+    expect(screen.getByRole("button", { name: "Salvar perfil" })).toBeDisabled();
+  });
+
   it("unidade desativada não altera o perfil", () => {
     render(<AbaPerfilManutencao unidade={unidade({ ativa: false })} onSalvar={vi.fn()} />);
     expect(screen.getByText(/Unidade desativada/)).toBeInTheDocument();

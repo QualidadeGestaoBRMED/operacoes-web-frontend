@@ -9,6 +9,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/gestaoManutencao")>()),
   listarSalas: vi.fn(),
+  atualizarSala: vi.fn(),
   criarSala: vi.fn(),
   listarEquipamentos: vi.fn(),
   listarTiposSala: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
 }));
 
 import {
+  atualizarSala,
   criarSala,
   listarEquipamentos,
   listarSalas,
@@ -89,7 +91,7 @@ describe("AbaSalasEquipamentos", () => {
     renderizar({ pode_gerir: false });
     await user.click(await screen.findByRole("button", { name: /Consultório 1/ }));
     expect(await screen.findByText("Maca")).toBeInTheDocument();
-    for (const rotulo of [/Nova sala/, /Etiquetas da unidade/, /Etiqueta$/, /Reemitir QR/, /Desativar/, /Editar/]) {
+    for (const rotulo of [/Nova sala/, /Etiquetas da unidade/, /Etiqueta$/, /Mais ações/, /Reativar/, /Editar/]) {
       expect(screen.queryByRole("button", { name: rotulo })).not.toBeInTheDocument();
     }
     expect(screen.queryByRole("combobox", { name: "Equipamento para incluir" })).not.toBeInTheDocument();
@@ -141,12 +143,47 @@ describe("AbaSalasEquipamentos", () => {
     const user = userEvent.setup();
     vi.mocked(reemitirQrCode).mockResolvedValue(SALA);
     renderizar();
-    await user.click(await screen.findByRole("button", { name: /Reemitir QR/ }));
+    await user.click(await screen.findByRole("button", { name: "Mais ações de Consultório 1" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Reemitir QR Code" }));
     const confirmacao = await screen.findByRole("alertdialog");
     expect(within(confirmacao).getByText(/deixa de levar à sala/)).toBeInTheDocument();
     expect(reemitirQrCode).not.toHaveBeenCalled();
     await user.click(within(confirmacao).getByRole("button", { name: "Reemitir" }));
     expect(reemitirQrCode).toHaveBeenCalledWith(5);
+  });
+
+  it("desativar a sala fica no menu e o aviso permite desfazer", async () => {
+    const user = userEvent.setup();
+    const { toast } = await import("sonner");
+    vi.mocked(atualizarSala)
+      .mockResolvedValueOnce({ ...SALA, ativa: false })
+      .mockResolvedValueOnce(SALA);
+    renderizar();
+    expect(await screen.findByRole("button", { name: /^Consultório 1/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Desativar" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mais ações de Consultório 1" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Desativar sala" }));
+    expect(atualizarSala).toHaveBeenCalledWith(5, { ativa: false });
+    const [, opcoes] = vi.mocked(toast.success).mock.calls.at(-1)!;
+    const acao = (opcoes as { action: { label: string; onClick: () => void } }).action;
+    expect(acao.label).toBe("Desfazer");
+    acao.onClick();
+    await vi.waitFor(() => expect(atualizarSala).toHaveBeenLastCalledWith(5, { ativa: true }));
+  });
+
+  it("sem sala, quem gere vê o convite para cadastrar e o aviso do perfil", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarSalas).mockResolvedValue([]);
+    const onIrParaPerfil = vi.fn();
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <AbaSalasEquipamentos unidade={unidade()} onIrParaPerfil={onIrParaPerfil} />
+      </SWRConfig>,
+    );
+    expect(await screen.findByRole("button", { name: "Cadastrar a primeira sala" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Etiquetas da unidade" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cadastrar perfil" }));
+    expect(onIrParaPerfil).toHaveBeenCalled();
   });
 
   it("unidade desativada: salas só para consulta", async () => {
