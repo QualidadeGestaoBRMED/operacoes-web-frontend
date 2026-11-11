@@ -248,6 +248,30 @@ describe("AbaSalasEquipamentos", () => {
     expect(atualizarEquipamento).toHaveBeenCalledWith(5, 20, { identificacao: "PAT-10" });
   });
 
+  it("equipamento mostra o patrimônio e o que a ronda verifica; categoria com a quantidade", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarTiposEquipamento).mockResolvedValue([
+      {
+        id: 11,
+        nome: "Maca",
+        categoria: "mobiliario",
+        ativo: true,
+        itens: [
+          { id: 1, descricao: "Estofado sem rasgos", criterio_conformidade: "Sem rasgo maior que 1 cm", created_at: "" },
+          { id: 2, descricao: "Rodízios travando", criterio_conformidade: "", created_at: "" },
+        ],
+      },
+    ]);
+    renderizar({ pode_gerir: false });
+    await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+    expect(await screen.findByRole("heading", { name: /Mobiliário\s*· 1/ })).toBeInTheDocument();
+    expect(screen.getByText("PAT-9")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "O que é verificado em Maca" }));
+    expect(await screen.findByText("Estofado sem rasgos")).toBeInTheDocument();
+    expect(screen.getByText("Sem rasgo maior que 1 cm")).toBeInTheDocument();
+    expect(screen.getByText("Rodízios travando")).toBeInTheDocument();
+  });
+
   it("unidade desativada: salas só para consulta", async () => {
     renderizar({ ativa: false });
     expect(await screen.findByText(/as salas ficam só para consulta/)).toBeInTheDocument();
