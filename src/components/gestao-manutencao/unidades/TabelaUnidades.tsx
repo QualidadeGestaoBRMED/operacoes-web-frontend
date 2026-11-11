@@ -55,6 +55,9 @@ interface TabelaUnidadesProps {
   rolagemNaPagina?: boolean;
   atualizando?: boolean;
   onAbrir: (unidade: UnidadeManutencao) => void;
+  /** De useAlturaSemLinhaCortada no painel: a moldura mostra só linhas inteiras. */
+  refTabela: React.RefObject<HTMLDivElement | null>;
+  maxHeight: number | undefined;
 }
 
 export function TabelaUnidades({
@@ -66,6 +69,8 @@ export function TabelaUnidades({
   rolagemNaPagina = false,
   atualizando = false,
   onAbrir,
+  refTabela,
+  maxHeight,
 }: TabelaUnidadesProps) {
   const colunas: Coluna[] = [
     { rotulo: "Unidade", largura: "w-[18%]", campo: "unidade" },
@@ -91,14 +96,19 @@ export function TabelaUnidades({
         rolagemNaPagina ? "shrink-0" : "min-h-0 flex-1",
       )}
     >
+      {/* Mesmo padrão das tabelas do Gestão RH e da Matriz: moldura travada
+          em linhas inteiras, rolagem por dentro e cabeçalho fixo. */}
       <div
+        style={{ maxHeight: rolagemNaPagina ? undefined : maxHeight }}
         aria-busy={atualizando || undefined}
         className={cn(
-          "flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card transition-opacity",
+          "flex flex-col overflow-hidden rounded-lg border border-border bg-card transition-opacity",
+          !rolagemNaPagina && "min-h-0 flex-1",
           atualizando && "opacity-60",
         )}
       >
         <div
+          ref={refTabela}
           className={cn(
             "scrollbar-discreta scroll-fade-x min-h-0 min-w-0 overflow-auto",
             CLASSE_ROLAGEM_SEM_FADE_INICIAL,
@@ -149,7 +159,7 @@ export function TabelaUnidades({
                     key={unidade.id}
                     onClick={() => onAbrir(unidade)}
                     className={cn(
-                      "group h-[54px] cursor-pointer transition-colors hover:bg-secondary/5 [&>td]:border-b [&>td]:border-border last:[&>td]:border-b-0",
+                      "group h-[58px] cursor-pointer transition-colors hover:bg-secondary/5 [&>td]:border-b [&>td]:border-border last:[&>td]:border-b-0",
                       // Desativada: esmaecida (só consulta), sem opacidade na
                       // célula fixa, que precisa de fundo opaco ao rolar.
                       !unidade.ativa && "[&>td]:text-muted-foreground",
@@ -182,7 +192,9 @@ export function TabelaUnidades({
                           )}
                         </td>
                         <td className="px-3 py-2.5 text-[13px]" title={unidade.responsavel?.nome}>
-                          <span className="line-clamp-2 break-words">
+                          {/* leading-tight: duas linhas cabem nos 58 px da linha,
+                              que o cálculo da moldura supõe iguais. */}
+                          <span className="line-clamp-2 leading-tight break-words">
                             {unidade.responsavel?.nome ?? SEM_VALOR}
                           </span>
                         </td>
@@ -224,7 +236,7 @@ export function TabelaUnidades({
         </div>
       </div>
       {!carregandoPrimeiraVez && (
-        <p className="pt-3 text-[12px] text-muted-foreground">
+        <p className="shrink-0 pt-3 text-[12px] text-muted-foreground">
           {unidades.length} {unidades.length === 1 ? "unidade" : "unidades"}
         </p>
       )}

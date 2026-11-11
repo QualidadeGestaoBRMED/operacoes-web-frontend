@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAlturaSemLinhaCortada } from "@/hooks/useAlturaSemLinhaCortada";
 import { useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { ordenarUnidades, type CampoOrdenavelUnidades } from "@/lib/gestaoManutencao";
@@ -50,6 +51,8 @@ function somar(unidades: UnidadeManutencao[], valor: (unidade: UnidadeManutencao
   return unidades.reduce((total, unidade) => total + valor(unidade), 0);
 }
 
+const ESPACO_ABAIXO_DA_TABELA = 12 + 18 + 28;
+
 function normalizar(texto: string) {
   return texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }
@@ -68,6 +71,10 @@ export function PainelUnidades() {
   const [situacao, setSituacao] = useState<Situacao>("todas");
   const [ordenacao, setOrdenacao] = useState<Ordenacao<CampoOrdenavelUnidades> | null>(null);
   const ehMobile = useMediaQuery("(max-width: 639px)");
+  // O hook mede até o fim do painel; abaixo da tabela ainda vêm o contador
+  // (pt-3 e uma linha de 12 px) e o pb-7: sem descontar, a moldura passa do
+  // espaço, encolhe e volta a cortar a última linha.
+  const { refPai, refTabela, maxHeight } = useAlturaSemLinhaCortada(-ESPACO_ABAIXO_DA_TABELA);
 
   const linhas = useMemo(() => {
     const termo = normalizar(busca.trim());
@@ -113,7 +120,7 @@ export function PainelUnidades() {
   }
 
   return (
-    <div className={cn("flex h-full min-h-0 flex-col", ehMobile && "overflow-y-auto")}>
+    <div ref={refPai} className={cn("flex h-full min-h-0 flex-col", ehMobile && "overflow-y-auto")}>
       {mensagemErro && !unidades ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-sm text-destructive">
           Não foi possível carregar as unidades: {mensagemErro}
@@ -221,6 +228,8 @@ export function PainelUnidades() {
             onOrdenar={(campo) => setOrdenacao((atual) => proximaOrdenacao(atual, campo))}
             rolagemNaPagina={ehMobile}
             onAbrir={abrir}
+            refTabela={refTabela}
+            maxHeight={maxHeight}
           />
         </>
       )}
