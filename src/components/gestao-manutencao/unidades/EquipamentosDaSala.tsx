@@ -1,10 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { Check, EllipsisVertical, Pencil, Power, X } from "lucide-react";
+import {
+  Armchair,
+  Check,
+  ClipboardCheck,
+  EllipsisVertical,
+  Package,
+  Pencil,
+  Power,
+  Stethoscope,
+  Wrench,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,15 +32,87 @@ import {
 import { extrairMensagemErro } from "@/lib/erros";
 import { ORDEM_CATEGORIA, ROTULO_CATEGORIA } from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
-import type { Equipamento, Sala, TipoEquipamento } from "@/types/gestaoManutencao";
+import type {
+  CategoriaEquipamento,
+  Equipamento,
+  ItemVerificacao,
+  Sala,
+  TipoEquipamento,
+} from "@/types/gestaoManutencao";
 import { MenuIncluirEquipamento } from "./MenuIncluirEquipamento";
+
+const ICONE_CATEGORIA: Record<CategoriaEquipamento, LucideIcon> = {
+  infraestrutura: Wrench,
+  equipamento_clinico: Stethoscope,
+  mobiliario: Armchair,
+  outros: Package,
+};
+
+function TituloDaCategoria({
+  categoria,
+  quantidade,
+}: {
+  categoria: CategoriaEquipamento;
+  quantidade: number;
+}) {
+  const Icone = ICONE_CATEGORIA[categoria];
+  return (
+    <h4 className="flex items-center gap-1.5 text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
+      <Icone aria-hidden className="size-3.5" />
+      {ROTULO_CATEGORIA[categoria]}
+      <span className="font-semibold text-muted-foreground/70">· {quantidade}</span>
+    </h4>
+  );
+}
+
+/**
+ * O que a ronda vai verificar no equipamento: os itens ativos do tipo, no
+ * catálogo. Liga o cadastro da sala ao checklist sem sair da tela.
+ */
+function ItensDeVerificacao({ nome, itens }: { nome: string; itens: ItemVerificacao[] }) {
+  if (itens.length === 0) {
+    return <span className="text-[12px] text-muted-foreground/80">Sem itens de verificação</span>;
+  }
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`O que é verificado em ${nome}`}
+          className="flex items-center gap-1 rounded px-1 text-[12px] text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+        >
+          <ClipboardCheck aria-hidden className="size-3.5" />
+          {itens.length} {itens.length === 1 ? "item de verificação" : "itens de verificação"}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-72 p-3">
+        <p className="text-[12px] font-semibold">Verificado na ronda · {nome}</p>
+        <ul className="mt-2 flex flex-col gap-1.5">
+          {itens.map((item) => (
+            <li key={item.id} className="text-[12.5px] leading-snug">
+              {item.descricao}
+              {item.criterio_conformidade && (
+                <span className="block text-[11.5px] text-muted-foreground">
+                  {item.criterio_conformidade}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 function LinhaEquipamento({
   equipamento,
+  itens,
   podeGerir,
   onAtualizar,
 }: {
   equipamento: Equipamento;
+  /** Itens de verificação do tipo; sem o catálogo carregado, nada aparece. */
+  itens: ItemVerificacao[] | undefined;
   podeGerir: boolean;
   onAtualizar: (id: number, payload: Partial<Pick<Equipamento, "identificacao" | "ativo">>) => Promise<unknown>;
 }) {
@@ -69,17 +154,28 @@ function LinhaEquipamento({
   return (
     // O fundo no hover liga o nome às ações, que ficam na outra ponta da linha.
     <li className="group/equipamento -mx-2 flex min-h-9 items-center gap-2 rounded-md px-2 py-0.5 transition-colors hover:bg-muted/70">
-      <div className={cn("min-w-0 flex-1", !equipamento.ativo && "text-muted-foreground")}>
+      <div
+        className={cn(
+          "flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5",
+          !equipamento.ativo && "text-muted-foreground",
+        )}
+      >
         <span className="text-[13px]">{equipamento.tipo_equipamento_nome}</span>
-        {editando ? null : equipamento.identificacao ? (
-          <span className="text-[12.5px] text-muted-foreground"> · {equipamento.identificacao}</span>
-        ) : null}
+        {/* Patrimônio ou número de série: um código, não texto corrido. */}
+        {!editando && equipamento.identificacao && (
+          <span className="rounded border border-border bg-background px-1.5 py-px font-mono text-[11px] text-muted-foreground">
+            {equipamento.identificacao}
+          </span>
+        )}
         {!equipamento.ativo && (
-          <span className="ml-2 rounded-full bg-muted px-2 py-px text-[10.5px] font-bold uppercase">
+          <span className="rounded-full bg-muted px-2 py-px text-[10.5px] font-bold uppercase">
             Desativado
           </span>
         )}
       </div>
+      {!editando && equipamento.ativo && itens && (
+        <ItensDeVerificacao nome={equipamento.tipo_equipamento_nome} itens={itens} />
+      )}
       {podeGerir &&
         (editando ? (
           <form
@@ -184,7 +280,9 @@ function LinhaEquipamento({
 export function EquipamentosDaSala({ sala, podeGerir }: { sala: Sala; podeGerir: boolean }) {
   const { equipamentos, mensagemErro, recarregar, criar, atualizar } = useEquipamentosDaSala(sala.id);
   const podeIncluir = podeGerir && sala.ativa;
-  const { tiposEquipamento } = useTiposEquipamentoManutencao(podeIncluir);
+  // O catálogo serve ao "Incluir" e aos itens de verificação de cada linha.
+  const { tiposEquipamento } = useTiposEquipamentoManutencao(true);
+  const itensPorTipo = new Map(tiposEquipamento?.map((tipo) => [tipo.id, tipo.itens]));
   const [incluindo, setIncluindo] = useState(false);
 
   async function incluir(tipo: TipoEquipamento) {
@@ -237,14 +335,13 @@ export function EquipamentosDaSala({ sala, podeGerir }: { sala: Sala; podeGerir:
       ) : (
         porCategoria.map((grupo) => (
           <div key={grupo.categoria}>
-            <h4 className="text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
-              {ROTULO_CATEGORIA[grupo.categoria]}
-            </h4>
+            <TituloDaCategoria categoria={grupo.categoria} quantidade={grupo.itens.length} />
             <ul>
               {grupo.itens.map((equipamento) => (
                 <LinhaEquipamento
                   key={equipamento.id}
                   equipamento={equipamento}
+                  itens={tiposEquipamento ? (itensPorTipo.get(equipamento.tipo_equipamento) ?? []) : undefined}
                   podeGerir={podeGerir}
                   onAtualizar={atualizar}
                 />
