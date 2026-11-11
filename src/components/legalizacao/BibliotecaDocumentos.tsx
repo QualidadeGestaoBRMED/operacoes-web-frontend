@@ -99,7 +99,7 @@ export function BibliotecaDocumentos() {
     unidades: todasAsUnidades,
     isLoading: carregandoUnidades,
     error: erroUnidades,
-  } = useUnidades(rede);
+  } = useUnidades(rede, "legalizacao");
   // STC-512: Coordenador só pode ver/selecionar a própria unidade -- o
   // backend já restringe o dado (_documentos_visiveis_para,
   // legalizacao/views.py) a Q(unidade_id=usuario.unidade_id), mas o Select

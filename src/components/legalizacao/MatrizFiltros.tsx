@@ -80,7 +80,7 @@ export function MatrizFiltros({
   const { user, isCoordenacaoUnidade } = useAuth();
   const unidadesDoUsuario = unidadesDe(user);
   const rede = useRedeDaListaDaLegalizacao();
-  const { unidades: todasAsUnidades } = useUnidades(rede);
+  const { unidades: todasAsUnidades } = useUnidades(rede, "legalizacao");
   // STC-512: mesmo critério de BibliotecaDocumentos.tsx -- Coordenador só
   // pode escolher a própria unidade no filtro. O backend já restringe o
   // dado de qualquer forma (_documentos_visiveis_para), mas o Select

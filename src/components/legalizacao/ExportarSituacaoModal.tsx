@@ -140,7 +140,7 @@ export function ExportarSituacaoModal({ aberto, aoFechar }: ExportarSituacaoModa
     unidades: todasAsUnidades,
     isLoading: carregandoUnidades,
     error: erroUnidades,
-  } = useUnidades(redeDaExportacao);
+  } = useUnidades(redeDaExportacao, "legalizacao");
   // Coordenação só exporta as próprias unidades (o backend também recusa).
   const minhas = unidadesDoUsuario(user);
   const unidades = isCoordenacaoUnidade

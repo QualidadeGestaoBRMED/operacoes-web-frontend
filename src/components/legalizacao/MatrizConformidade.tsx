@@ -119,7 +119,7 @@ export function MatrizConformidade() {
     unidades,
     isLoading: carregandoUnidades,
     error: erroUnidades,
-  } = useUnidades(rede);
+  } = useUnidades(rede, "legalizacao");
   useEffect(() => {
     if (carregandoUnidades || erroUnidades || !filtros.unidade) return;
     const existe = unidades.some((unidade) => unidade.id === filtros.unidade);

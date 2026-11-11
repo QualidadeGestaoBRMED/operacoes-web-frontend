@@ -54,7 +54,7 @@ export function MapaConformidade() {
     unidades: todasAsUnidades,
     isLoading: carregandoUnidades,
     error: erroUnidades,
-  } = useUnidades(rede);
+  } = useUnidades(rede, "legalizacao");
   // STC-513: Coordenação da Unidade só acompanha a própria unidade -- em vez
   // de redirecionar pra fora do Mapa (STC-451, revertido por pedido da
   // Solicitante), a grade passa a conter só a unidade dele. Filtrar aqui

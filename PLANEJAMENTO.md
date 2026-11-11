@@ -1531,3 +1531,20 @@ Os quatro usam o avatar compartilhado `AvatarUsuario` (STC-746): foto quando exi
 - **Testes:** `MatrizMapaGrid.test.tsx`, 13 passando; o teste do atraso falha com o atraso em zero, e o da célula vizinha falha com a janela de pulo de volta em 300 ms. As esperas pela dica vão até 2 s (`dicaAberta`), com folga para o CI. O teste da altura (achado do code review) confere as classes que fazem a dica caber na janela: limite de altura no conteúdo, `overflow-y-auto` e `min-h-0` na lista, título `shrink-0` fora dela; falha se qualquer uma sair. O jsdom não calcula layout: a altura real foi conferida no localhost com 35 tipos de teste numa categoria.
 - **Sem teste no Playwright** (decisão do code review): a suíte `e2e/` não roda em CI, faz `next build` na mesma `.next` do servidor de desenvolvimento e começa com o banco vazio; uma categoria com 30+ tipos pediria mudar o seed do backend (outra issue). O teste de estrutura cobre a regressão que importa (tirar o limite de altura ou a rolagem).
 
+
+### 7.61 STC-1080 — Telas da Legalização sem as unidades fora do módulo (STC-1078)
+
+✅ **Concluído na branch.** Parte frontend da STC-1078. Pedido da Nathalya na Semanal de 11/11: Campanhas OPEX, Docagem, TMO Ocupacional e TMO Operações Especiais saem da Legalização por enquanto. O backend (STC-1079) marca as unidades e as tira dos documentos, alertas e exportação; as telas da Legalização pegavam as unidades da lista geral da plataforma e continuariam mostrando as quatro, vazias.
+
+- **Lista por módulo:** `listarUnidades` e `useUnidades` ganharam o parâmetro opcional `modulo` (`"legalizacao"`), que vira `?modulo=legalizacao` e entra na chave do SWR, como a rede. As outras telas (Demandas, Gestão RH, Administração) seguem chamando sem ele e recebem a lista inteira.
+- **Onde:** Mapa, Matriz, filtros da Lista, Biblioteca, Exportar situação, cadastro de documento, cadastro em lote e nova versão de regra. As telas que cruzam com as unidades da pessoa (`unidadesDoUsuario`) partem da lista já filtrada, então a unidade fora também não aparece no seletor da coordenação.
+- **Deploy:** junto com a STC-1079 ou antes dela. Sozinho, este frontend não muda nada: o backend atual ignora o parâmetro e devolve a lista inteira.
+- **Análise de falhas** (sem mudança de código):
+  - Nenhuma tela da Legalização chama a lista de unidades por outro caminho: todas passam pelo `useUnidades` com o módulo.
+  - **Unidade única pré-escolhida:** nos formulários, a coordenação só tem a unidade pré-escolhida quando tem uma unidade só. Quem tem só unidade fora fica sem o módulo (STC-1079), então o formulário nunca abre já numa unidade fora.
+  - **Exportar situação:** "Todas as minhas" não manda ids; o backend recorta pelas unidades visíveis.
+  - **Caso aceito (Ponto focal com uma unidade fora e outra dentro):** o seletor de unidade da Lista fica aberto com uma opção só, em vez de travado (`unidadeTravada` conta as unidades do usuário). Os dados aparecem certos. Os pontos focais de Docagem e TMO foram criados só para essas unidades, então o caso não deve existir hoje.
+  - **Link antigo** com `?unidade=` de uma unidade fora, ou para um documento dela, abre a Lista vazia ou o aviso de documento não encontrado.
+  - **Cache:** o módulo entra na chave do SWR; a lista inteira das outras telas e a da Legalização não se misturam.
+- **Conferido no localhost** (backend da STC-1079, Admin Operações Especiais): o Mapa de Operações Especiais mostra só as sete aeroclínicas ("Sem pendência: 7 de 7 unidades").
+- **Testes:** `lib/plataforma.test.ts` (novo, 3: sem parâmetros, só a rede, rede e módulo). Os testes que conferem a rede pedida no Mapa, nos filtros e no Catálogo passaram a conferir também o módulo. Legalização, Administração da Legalização, hooks e lib: 1032 passando. ESLint e tsc sem erros.
