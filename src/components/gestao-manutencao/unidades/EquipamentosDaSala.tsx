@@ -68,7 +68,7 @@ function LinhaEquipamento({
 
   return (
     // O fundo no hover liga o nome às ações, que ficam na outra ponta da linha.
-    <li className="-mx-2 flex min-h-9 items-center gap-2 rounded-md px-2 py-0.5 transition-colors hover:bg-muted/70">
+    <li className="group/equipamento -mx-2 flex min-h-9 items-center gap-2 rounded-md px-2 py-0.5 transition-colors hover:bg-muted/70">
       <div className={cn("min-w-0 flex-1", !equipamento.ativo && "text-muted-foreground")}>
         <span className="text-[13px]">{equipamento.tipo_equipamento_nome}</span>
         {editando ? null : equipamento.identificacao ? (
@@ -117,48 +117,45 @@ function LinhaEquipamento({
             </Button>
           </form>
         ) : (
-          <div className="flex shrink-0 items-center gap-1">
+          // No computador, a ação aparece no hover e no foco (e fica com o
+          // menu aberto); no celular, sem hover, sempre. Mesmo padrão do
+          // filtro da linha nas Horas Extras.
+          <div className="flex shrink-0 items-center gap-1 transition-opacity sm:opacity-0 sm:group-hover/equipamento:opacity-100 sm:focus-within:opacity-100 sm:has-[[data-state=open]]:opacity-100">
             {equipamento.ativo ? (
-              <>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Editar identificação de ${equipamento.tipo_equipamento_nome}`}
-                  onClick={() => setEditando(true)}
-                  className="size-8"
-                >
-                  <Pencil aria-hidden className="size-3.5" />
-                </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Mais ações de ${equipamento.tipo_equipamento_nome}`}
-                      disabled={salvando}
-                      className="size-8"
-                    >
-                      <EllipsisVertical aria-hidden className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        void enviar(
-                          { ativo: false },
-                          `${equipamento.tipo_equipamento_nome} desativado.`,
-                          { ativo: true },
-                        )
-                      }
-                    >
-                      <Power aria-hidden className="size-3.5" />
-                      Desativar equipamento
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Ações de ${equipamento.tipo_equipamento_nome}`}
+                    disabled={salvando}
+                    className="size-8"
+                  >
+                    <EllipsisVertical aria-hidden className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                {/* Sem devolver o foco ao botão: ao editar, ele sai da tela
+                    e o foco vai para o campo da identificação. */}
+                <DropdownMenuContent align="end" onCloseAutoFocus={(evento) => evento.preventDefault()}>
+                  <DropdownMenuItem onSelect={() => setEditando(true)}>
+                    <Pencil aria-hidden className="size-3.5" />
+                    Editar identificação
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      void enviar(
+                        { ativo: false },
+                        `${equipamento.tipo_equipamento_nome} desativado.`,
+                        { ativo: true },
+                      )
+                    }
+                  >
+                    <Power aria-hidden className="size-3.5" />
+                    Desativar equipamento
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             ) : (
               <Button
                 type="button"

@@ -188,7 +188,8 @@ function ItemSala({
         )}
       </div>
       {aberta && (
-        <div id={idConteudo} className="border-t border-border px-4 py-3">
+        // Recuo até o nome da sala (depois da seta): a lista fica "dentro" dela.
+        <div id={idConteudo} className="border-t border-border py-3 pr-4 pl-9">
           <EquipamentosDaSala sala={sala} podeGerir={podeGerir} />
         </div>
       )}
