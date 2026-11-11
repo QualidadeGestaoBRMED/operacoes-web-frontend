@@ -215,7 +215,7 @@ describe("AbaSalasEquipamentos", () => {
     await screen.findByText("Maca");
     expect(screen.queryByRole("button", { name: "Desativar" })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Mais ações de Maca" }));
+    await user.click(screen.getByRole("button", { name: "Ações de Maca" }));
     await user.click(await screen.findByRole("menuitem", { name: "Desativar equipamento" }));
     expect(atualizarEquipamento).toHaveBeenCalledWith(5, 20, { ativo: false });
     expect(await screen.findByRole("button", { name: "Reativar" })).toBeInTheDocument();
@@ -224,6 +224,28 @@ describe("AbaSalasEquipamentos", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Ar-condicionado" }));
     expect(criarEquipamento).toHaveBeenCalledWith(5, { tipo_equipamento: 10 });
     expect(await screen.findByText("Ar-condicionado")).toBeInTheDocument();
+  });
+
+  it("editar a identificação pelo menu abre o campo já com o foco", async () => {
+    const user = userEvent.setup();
+    vi.mocked(atualizarEquipamento).mockResolvedValue({
+      id: 20,
+      sala: 5,
+      tipo_equipamento: 11,
+      tipo_equipamento_nome: "Maca",
+      categoria: "mobiliario",
+      identificacao: "PAT-10",
+      ativo: true,
+    });
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+    await user.click(await screen.findByRole("button", { name: "Ações de Maca" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Editar identificação" }));
+    const campo = await screen.findByLabelText("Identificação de Maca");
+    await vi.waitFor(() => expect(campo).toHaveFocus());
+    await user.clear(campo);
+    await user.type(campo, "PAT-10{Enter}");
+    expect(atualizarEquipamento).toHaveBeenCalledWith(5, 20, { identificacao: "PAT-10" });
   });
 
   it("unidade desativada: salas só para consulta", async () => {
