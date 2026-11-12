@@ -128,7 +128,10 @@ describe("Parâmetros de Manutenção · tipos de equipamento (STC-1032)", () =>
     await user.click(within(dialogo).getByRole("combobox", { name: /Categoria/ }));
     await user.click(await screen.findByRole("option", { name: "Mobiliário" }));
     await user.click(within(dialogo).getByRole("button", { name: /Adicionar item/ }));
-    await user.type(within(dialogo).getByLabelText("Descrição do item 1"), "Encosto firme");
+    await user.type(within(dialogo).getByLabelText("O que verificar no item 1"), "Encosto firme");
+    await user.click(
+      within(dialogo).getByRole("button", { name: "Incluir critério de conformidade no item 1" }),
+    );
     await user.type(within(dialogo).getByLabelText("Critério do item 1"), "Não balança");
     await user.click(within(dialogo).getByRole("button", { name: "Cadastrar tipo" }));
 
@@ -153,7 +156,7 @@ describe("Parâmetros de Manutenção · tipos de equipamento (STC-1032)", () =>
 
     expect(within(dialogo).getByText("Informe o nome.")).toBeInTheDocument();
     expect(within(dialogo).getByText("Escolha a categoria.")).toBeInTheDocument();
-    expect(within(dialogo).getByText("Informe a descrição do item.")).toBeInTheDocument();
+    expect(within(dialogo).getByText("Informe o que verificar.")).toBeInTheDocument();
     expect(criarTipoEquipamento).not.toHaveBeenCalled();
   });
 
@@ -168,8 +171,8 @@ describe("Parâmetros de Manutenção · tipos de equipamento (STC-1032)", () =>
     const salvar = within(dialogo).getByRole("button", { name: "Salvar alterações" });
     expect(salvar).toBeDisabled();
 
-    await user.clear(within(dialogo).getByLabelText("Descrição do item 1"));
-    await user.type(within(dialogo).getByLabelText("Descrição do item 1"), "Liga, resfria e drena");
+    await user.clear(within(dialogo).getByLabelText("O que verificar no item 1"));
+    await user.type(within(dialogo).getByLabelText("O que verificar no item 1"), "Liga, resfria e drena");
     await user.click(within(dialogo).getByRole("button", { name: "Tirar o item 2" }));
     await user.click(salvar);
 
