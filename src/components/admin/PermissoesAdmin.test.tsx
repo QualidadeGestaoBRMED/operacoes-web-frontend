@@ -2138,7 +2138,7 @@ describe("Parâmetros de Manutenção na Administração (STC-1032)", () => {
     renderTela();
 
     expect(await screen.findByLabelText("Seção")).toHaveTextContent("Parâmetros de Manutenção");
-    expect(await screen.findByRole("tab", { name: "Tipos de equipamento" })).toBeVisible();
+    expect(await screen.findByRole("tab", { name: "Equipamentos e estrutura" })).toBeVisible();
     await waitFor(() => expect(listarTiposEquipamento).toHaveBeenCalled());
     expect(replace).not.toHaveBeenCalled();
   });

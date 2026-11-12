@@ -90,7 +90,7 @@ describe("Parâmetros de Manutenção · tipos de equipamento (STC-1032)", () =>
     const user = userEvent.setup();
     renderizar();
 
-    const tabela = await screen.findByRole("table", { name: "Tipos de equipamento" });
+    const tabela = await screen.findByRole("table", { name: "Equipamentos e estrutura" });
     const linhaAr = within(tabela).getByRole("row", { name: /Ar-condicionado/ });
     expect(linhaAr).toHaveTextContent("Infraestrutura");
     expect(linhaAr).toHaveTextContent("2 itens");
@@ -110,7 +110,7 @@ describe("Parâmetros de Manutenção · tipos de equipamento (STC-1032)", () =>
     vi.mocked(criarTipoEquipamento).mockResolvedValue({ ...MACA, id: 20, nome: "Cadeira" });
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Novo tipo de equipamento/ }));
+    await user.click(await screen.findByRole("button", { name: /^Novo tipo$/ }));
     const dialogo = await screen.findByRole("dialog");
     await user.type(within(dialogo).getByLabelText(/Nome/), "Cadeira");
     await user.click(within(dialogo).getByRole("combobox", { name: /Categoria/ }));
@@ -134,7 +134,7 @@ describe("Parâmetros de Manutenção · tipos de equipamento (STC-1032)", () =>
     const user = userEvent.setup();
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /Novo tipo de equipamento/ }));
+    await user.click(await screen.findByRole("button", { name: /^Novo tipo$/ }));
     const dialogo = await screen.findByRole("dialog");
     await user.click(within(dialogo).getByRole("button", { name: /Adicionar item/ }));
     await user.click(within(dialogo).getByRole("button", { name: "Cadastrar tipo" }));
@@ -185,7 +185,7 @@ describe("Parâmetros de Manutenção · tipos de sala (STC-1032)", () => {
   it("lista os equipamentos padrão com a quantidade; o desativado no catálogo vem riscado", async () => {
     const user = userEvent.setup();
     renderizar();
-    await screen.findByRole("table", { name: "Tipos de equipamento" });
+    await screen.findByRole("table", { name: "Equipamentos e estrutura" });
 
     const tabela = await abrirTiposDeSala(user);
     const linha = within(tabela).getByRole("row", { name: /Consultório/ });
@@ -200,7 +200,7 @@ describe("Parâmetros de Manutenção · tipos de sala (STC-1032)", () => {
     const user = userEvent.setup();
     vi.mocked(atualizarTipoSala).mockResolvedValue(CONSULTORIO);
     renderizar();
-    await screen.findByRole("table", { name: "Tipos de equipamento" });
+    await screen.findByRole("table", { name: "Equipamentos e estrutura" });
     await abrirTiposDeSala(user);
 
     await user.click(screen.getByRole("button", { name: "Editar Consultório" }));
@@ -222,13 +222,13 @@ describe("Parâmetros de Manutenção · tipos de sala (STC-1032)", () => {
     const user = userEvent.setup();
     vi.mocked(criarTipoSala).mockResolvedValue({ ...CONSULTORIO, id: 2, nome: "Recepção" });
     renderizar();
-    await screen.findByRole("table", { name: "Tipos de equipamento" });
+    await screen.findByRole("table", { name: "Equipamentos e estrutura" });
     await abrirTiposDeSala(user);
 
     await user.click(screen.getByRole("button", { name: /Novo tipo de sala/ }));
     const dialogo = await screen.findByRole("dialog");
     await user.type(within(dialogo).getByLabelText(/Nome/), "Recepção");
-    await user.click(within(dialogo).getByRole("button", { name: /Incluir equipamento/ }));
+    await user.click(within(dialogo).getByRole("button", { name: /Incluir equipamento ou estrutura/ }));
     // Só os ativos no menu.
     expect(screen.queryByRole("menuitem", { name: "Balança" })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("menuitem", { name: "Maca" }));
@@ -263,7 +263,7 @@ describe("Parâmetros de Manutenção · falhas (STC-1032)", () => {
     await user.click(await screen.findByRole("button", { name: "Desativar Maca" }));
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     const [, opcoes] = vi.mocked(toast.success).mock.calls[0];
-    (opcoes?.action as { onClick: () => void }).onClick();
+    (opcoes?.action as unknown as { onClick: () => void }).onClick();
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
   });
