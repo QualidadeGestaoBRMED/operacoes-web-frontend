@@ -38,7 +38,7 @@ const ROTULO_SITUACAO: Record<FiltroSituacao, string> = {
 type Campo = "nome" | "equipamentos" | "status";
 
 function totalDeEquipamentos(tipo: TipoSala) {
-  return tipo.equipamentos_padrao.reduce((total, padrao) => total + padrao.quantidade_padrao, 0);
+  return tipo.equipamentos_padrao.length;
 }
 
 const CHAVES: Record<Campo, (tipo: TipoSala) => string | number> = {
@@ -247,9 +247,6 @@ export function TabelaTiposSala() {
                                     : undefined
                                 }
                               >
-                                {padrao.quantidade_padrao > 1 && (
-                                  <span className="tabular-nums">{padrao.quantidade_padrao}× </span>
-                                )}
                                 {padrao.tipo_equipamento_nome}
                               </Badge>
                             </li>

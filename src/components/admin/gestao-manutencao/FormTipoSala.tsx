@@ -19,24 +19,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { extrairMensagemErro } from "@/lib/erros";
 import type { TipoEquipamento, TipoSala, TipoSalaPayload } from "@/types/gestaoManutencao";
 
-const QUANTIDADE_MAXIMA = 50;
-
 interface LinhaPadrao {
   tipoEquipamento: number;
   nome: string;
-  /** Texto do campo; validado ao salvar. */
-  quantidade: string;
-}
-
-function quantidadeValida(texto: string) {
-  const numero = Number(texto);
-  return Number.isInteger(numero) && numero >= 1 && numero <= QUANTIDADE_MAXIMA;
 }
 
 /**
- * Cadastro ou edição de um tipo de sala e dos equipamentos padrão. Um tipo
- * de equipamento desativado no catálogo sai da lista ao salvar: a API não
- * aceita tipo desativado como padrão.
+ * Cadastro ou edição de um tipo de sala e do que a sala nova traz: um de
+ * cada, sem quantidade, porque a quantidade varia de clínica para clínica e
+ * é acertada ao cadastrar a sala. Um tipo de equipamento desativado no
+ * catálogo sai da lista ao salvar: a API não aceita tipo desativado como
+ * padrão.
  */
 export function FormTipoSala({
   aberto,
@@ -108,7 +101,6 @@ function Conteudo({
       .map((padrao) => ({
         tipoEquipamento: padrao.tipo_equipamento,
         nome: padrao.tipo_equipamento_nome,
-        quantidade: String(padrao.quantidade_padrao),
       })),
   );
   const [tentouSalvar, setTentouSalvar] = useState(false);
@@ -116,10 +108,11 @@ function Conteudo({
 
   const jaNaLista = new Set(linhas.map((linha) => linha.tipoEquipamento));
   const disponiveis = tiposEquipamento.filter((item) => !jaNaLista.has(item.id));
-  const quantidadeInvalida = linhas.some((linha) => !quantidadeValida(linha.quantidade));
+  // Sempre 1: um padrão antigo com quantidade maior conta como mudança e
+  // volta para 1 ao salvar.
   const listaDoPayload = linhas.map((linha) => ({
     tipo_equipamento: linha.tipoEquipamento,
-    quantidade_padrao: Number(linha.quantidade),
+    quantidade_padrao: 1,
   }));
   const nomeMudou = tipo === null || nome.trim() !== tipo.nome;
   const listaMudou =
@@ -138,7 +131,7 @@ function Conteudo({
   async function salvar(evento: React.FormEvent) {
     evento.preventDefault();
     setTentouSalvar(true);
-    if (!nome.trim() || quantidadeInvalida) return;
+    if (!nome.trim()) return;
     const payload: TipoSalaPayload = {
       ...(nomeMudou ? { nome: nome.trim() } : {}),
       ...(listaMudou ? { equipamentos_padrao: listaDoPayload } : {}),
@@ -189,8 +182,9 @@ function Conteudo({
           <div>
             <span className="text-sm font-medium">Equipamentos e estrutura padrão</span>
             <p className="text-xs text-muted-foreground">
-              Com a quantidade de cada um numa sala deste tipo. Mudar a lista não altera as salas
-              que já existem.
+              A sala nova traz um de cada; a quantidade é acertada ao cadastrar a sala. Itens iguais
+              conferidos juntos entram como um só (ex.: Cadeiras). Mudar a lista não altera as
+              salas que já existem.
             </p>
           </div>
 
@@ -207,57 +201,28 @@ function Conteudo({
               Nada padrão: a sala nova começa vazia.
             </p>
           ) : (
-            <ul className="space-y-1.5">
-              {linhas.map((linha) => {
-                const invalida = tentouSalvar && !quantidadeValida(linha.quantidade);
-                return (
-                  <li key={linha.tipoEquipamento} className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 truncate text-[13px]" title={linha.nome}>
-                        {linha.nome}
-                      </span>
-                      <Input
-                        type="number"
-                        inputMode="numeric"
-                        min={1}
-                        max={QUANTIDADE_MAXIMA}
-                        aria-label={`Quantidade de ${linha.nome}`}
-                        value={linha.quantidade}
-                        onChange={(evento) =>
-                          setLinhas((atuais) =>
-                            atuais.map((item) =>
-                              item.tipoEquipamento === linha.tipoEquipamento
-                                ? { ...item, quantidade: evento.target.value }
-                                : item,
-                            ),
-                          )
-                        }
-                        aria-invalid={invalida}
-                        className="h-8 w-20 tabular-nums"
-                      />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Tirar ${linha.nome}`}
-                        onClick={() =>
-                          setLinhas((atuais) =>
-                            atuais.filter((item) => item.tipoEquipamento !== linha.tipoEquipamento),
-                          )
-                        }
-                        className="size-8 shrink-0"
-                      >
-                        <X aria-hidden className="size-4" />
-                      </Button>
-                    </div>
-                    {invalida && (
-                      <p className="text-xs text-destructive">
-                        Use um número inteiro de 1 a {QUANTIDADE_MAXIMA}.
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
+            <ul className="space-y-1">
+              {linhas.map((linha) => (
+                <li key={linha.tipoEquipamento} className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate text-[13px]" title={linha.nome}>
+                    {linha.nome}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Tirar ${linha.nome}`}
+                    onClick={() =>
+                      setLinhas((atuais) =>
+                        atuais.filter((item) => item.tipoEquipamento !== linha.tipoEquipamento),
+                      )
+                    }
+                    className="size-8 shrink-0"
+                  >
+                    <X aria-hidden className="size-4" />
+                  </Button>
+                </li>
+              ))}
             </ul>
           )}
 
@@ -266,7 +231,7 @@ function Conteudo({
             onEscolher={(escolhido) =>
               setLinhas((atuais) => [
                 ...atuais,
-                { tipoEquipamento: escolhido.id, nome: escolhido.nome, quantidade: "1" },
+                { tipoEquipamento: escolhido.id, nome: escolhido.nome },
               ])
             }
           />
