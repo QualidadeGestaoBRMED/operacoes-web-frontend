@@ -4,9 +4,13 @@ import useSWR, { useSWRConfig } from "swr";
 import {
   atualizarEquipamento,
   atualizarSala,
+  atualizarTipoEquipamento,
+  atualizarTipoSala,
   buscarUnidadeManutencao,
   criarEquipamento,
   criarSala,
+  criarTipoEquipamento,
+  criarTipoSala,
   listarEquipamentos,
   listarSalas,
   listarTiposEquipamento,
@@ -22,12 +26,26 @@ import type {
   NovaSalaPayload,
   PerfilManutencaoPayload,
   Sala,
+  TipoEquipamento,
+  TipoEquipamentoPayload,
+  TipoSala,
+  TipoSalaPayload,
 } from "@/types/gestaoManutencao";
 
 const CHAVE_UNIDADES = "gestao-manutencao-unidades";
 const CHAVE_UNIDADE = "gestao-manutencao-unidade";
 const CHAVE_SALAS = "gestao-manutencao-salas";
 const CHAVE_EQUIPAMENTOS = "gestao-manutencao-equipamentos";
+const CHAVE_TIPOS_SALA = "gestao-manutencao-tipos-sala";
+const CHAVE_TIPOS_EQUIPAMENTO = "gestao-manutencao-tipos-equipamento";
+
+/** Troca o tipo gravado na lista em cache, ou o acrescenta se é novo. */
+function comOGravado<T extends { id: number }>(lista: T[] | undefined, gravado: T): T[] {
+  const atual = lista ?? [];
+  return atual.some((tipo) => tipo.id === gravado.id)
+    ? atual.map((tipo) => (tipo.id === gravado.id ? gravado : tipo))
+    : [...atual, gravado];
+}
 
 export function useUnidadesManutencao() {
   const { data, error, isLoading, mutate } = useSWR(
@@ -150,23 +168,49 @@ export function useEquipamentosDaSala(sala: number | null) {
   };
 }
 
+/** Catálogo inteiro, ativos e desativados. A escrita é só do Admin. */
 export function useTiposSalaManutencao(ativo: boolean) {
-  const { data, error, isLoading } = useSWR(ativo ? "gestao-manutencao-tipos-sala" : null, listarTiposSala);
+  const { data, error, isLoading, mutate } = useSWR(ativo ? CHAVE_TIPOS_SALA : null, listarTiposSala);
+
+  async function gravar(id: number | null, payload: TipoSalaPayload): Promise<TipoSala> {
+    const gravado = id === null ? await criarTipoSala(payload) : await atualizarTipoSala(id, payload);
+    await mutate((atual) => comOGravado(atual, gravado), { revalidate: false });
+    return gravado;
+  }
+
   return {
     tiposSala: data,
     isLoading,
     mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+    gravar,
   };
 }
 
 export function useTiposEquipamentoManutencao(ativo: boolean) {
-  const { data, error, isLoading } = useSWR(
-    ativo ? "gestao-manutencao-tipos-equipamento" : null,
+  const { mutate: mutateGlobal } = useSWRConfig();
+  const { data, error, isLoading, mutate } = useSWR(
+    ativo ? CHAVE_TIPOS_EQUIPAMENTO : null,
     listarTiposEquipamento,
   );
+
+  async function gravar(
+    id: number | null,
+    payload: TipoEquipamentoPayload,
+  ): Promise<TipoEquipamento> {
+    const gravado =
+      id === null ? await criarTipoEquipamento(payload) : await atualizarTipoEquipamento(id, payload);
+    await mutate((atual) => comOGravado(atual, gravado), { revalidate: false });
+    // Os tipos de sala trazem o nome de cada equipamento padrão.
+    if (id !== null) void mutateGlobal(CHAVE_TIPOS_SALA);
+    return gravado;
+  }
+
   return {
     tiposEquipamento: data,
     isLoading,
     mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+    gravar,
   };
 }

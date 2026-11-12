@@ -17,7 +17,11 @@ import {
 import { useAlturaSemLinhaCortada } from "@/hooks/useAlturaSemLinhaCortada";
 import { useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { ordenarUnidades, type CampoOrdenavelUnidades } from "@/lib/gestaoManutencao";
+import {
+  normalizarBusca,
+  ordenarUnidades,
+  type CampoOrdenavelUnidades,
+} from "@/lib/gestaoManutencao";
 import { proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
 import type { UnidadeManutencao } from "@/types/gestaoManutencao";
@@ -53,10 +57,6 @@ function somar(unidades: UnidadeManutencao[], valor: (unidade: UnidadeManutencao
 
 const ESPACO_ABAIXO_DA_TABELA = 12 + 18 + 28;
 
-function normalizar(texto: string) {
-  return texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-}
-
 /**
  * Tela Unidades: o perfil de manutenção de cada unidade que a pessoa vê e o
  * resumo das rondas e ocorrências. A linha abre o Detalhe da Unidade pela
@@ -77,13 +77,13 @@ export function PainelUnidades() {
   const { refPai, refTabela, maxHeight } = useAlturaSemLinhaCortada(-ESPACO_ABAIXO_DA_TABELA);
 
   const linhas = useMemo(() => {
-    const termo = normalizar(busca.trim());
+    const termo = normalizarBusca(busca.trim());
     const filtradas = (unidades ?? []).filter(
       (unidade) =>
         naSituacao(unidade, situacao) &&
         (!termo ||
-          normalizar(unidade.nome).includes(termo) ||
-          normalizar(unidade.responsavel?.nome ?? "").includes(termo)),
+          normalizarBusca(unidade.nome).includes(termo) ||
+          normalizarBusca(unidade.responsavel?.nome ?? "").includes(termo)),
     );
     // Unidade desativada fica no fim, em qualquer ordenação: é só consulta.
     return ordenarUnidades(filtradas, ordenacao).toSorted(

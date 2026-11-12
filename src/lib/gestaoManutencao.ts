@@ -11,7 +11,9 @@ import type {
   PerfilManutencaoPayload,
   Sala,
   TipoEquipamento,
+  TipoEquipamentoPayload,
   TipoSala,
+  TipoSalaPayload,
   UnidadeManutencao,
   UnidadeManutencaoDetalhe,
 } from "@/types/gestaoManutencao";
@@ -98,7 +100,7 @@ export function buscarEtiquetas(
   return buscarArquivo(`${SALAS_URL}etiquetas/`, filtro, "etiquetas-qr-code.pdf");
 }
 
-// ── Catálogo (leitura, para os formulários) ────────────────────────────
+// ── Catálogo ───────────────────────────────────────────────────────────
 
 export async function listarTiposSala(): Promise<TipoSala[]> {
   const { data } = await api.get<TipoSala[]>(`${MODULO_URL}tipos-sala/`);
@@ -110,7 +112,52 @@ export async function listarTiposEquipamento(): Promise<TipoEquipamento[]> {
   return data;
 }
 
+export async function criarTipoSala(payload: TipoSalaPayload): Promise<TipoSala> {
+  const { data } = await api.post<TipoSala>(`${MODULO_URL}tipos-sala/`, payload);
+  return data;
+}
+
+export async function atualizarTipoSala(id: number, payload: TipoSalaPayload): Promise<TipoSala> {
+  const { data } = await api.patch<TipoSala>(`${MODULO_URL}tipos-sala/${id}/`, payload);
+  return data;
+}
+
+export async function criarTipoEquipamento(
+  payload: TipoEquipamentoPayload,
+): Promise<TipoEquipamento> {
+  const { data } = await api.post<TipoEquipamento>(`${MODULO_URL}tipos-equipamento/`, payload);
+  return data;
+}
+
+export async function atualizarTipoEquipamento(
+  id: number,
+  payload: TipoEquipamentoPayload,
+): Promise<TipoEquipamento> {
+  const { data } = await api.patch<TipoEquipamento>(
+    `${MODULO_URL}tipos-equipamento/${id}/`,
+    payload,
+  );
+  return data;
+}
+
 // ── Rótulos ────────────────────────────────────────────────────────────
+
+/** Busca sem diferenciar acento nem maiúscula. */
+export function normalizarBusca(texto: string): string {
+  return texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+const FORMATO_DA_VERSAO = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone: "America/Sao_Paulo",
+});
+
+/** Versão do checklist (SRS §5.2): a data da última alteração dos itens. */
+export function rotuloDaVersao(itensAlteradosEm: string | null): string | null {
+  return itensAlteradosEm ? FORMATO_DA_VERSAO.format(new Date(itensAlteradosEm)) : null;
+}
 
 export const ROTULO_MODELO: Record<ModeloAtendimento, string> = {
   fixo: "Fixo",
