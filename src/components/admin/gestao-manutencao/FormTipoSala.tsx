@@ -42,6 +42,7 @@ export function FormTipoSala({
   aberto,
   tipo,
   tiposEquipamento,
+  erroTiposEquipamento,
   onFechar,
   onGravar,
 }: {
@@ -49,6 +50,8 @@ export function FormTipoSala({
   /** null: tipo novo. */
   tipo: TipoSala | null;
   tiposEquipamento: TipoEquipamento[] | undefined;
+  /** Falha ao carregar os tipos de equipamento: sem eles não dá para editar a lista. */
+  erroTiposEquipamento?: string | null;
   onFechar: () => void;
   onGravar: (id: number | null, payload: TipoSalaPayload) => Promise<unknown>;
 }) {
@@ -66,8 +69,16 @@ export function FormTipoSala({
         ) : (
           <div className="space-y-3 p-6">
             <DialogTitle>{tipo ? `Editar ${tipo.nome}` : "Novo tipo de sala"}</DialogTitle>
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-24 w-full" />
+            {erroTiposEquipamento ? (
+              <p className="text-sm text-destructive">
+                Não foi possível carregar os tipos de equipamento: {erroTiposEquipamento}
+              </p>
+            ) : (
+              <>
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-24 w-full" />
+              </>
+            )}
           </div>
         )}
       </DialogContent>

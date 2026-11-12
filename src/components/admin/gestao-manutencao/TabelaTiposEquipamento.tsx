@@ -26,7 +26,7 @@ import {
 } from "@/lib/gestaoManutencao";
 import { ordenarPor, proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
-import type { TipoEquipamento } from "@/types/gestaoManutencao";
+import type { TipoEquipamento, TipoEquipamentoPayload } from "@/types/gestaoManutencao";
 import { FormTipoEquipamento } from "./FormTipoEquipamento";
 
 const FILTROS_SITUACAO = ["todos", "ativos", "inativos"] as const;
@@ -80,6 +80,18 @@ export function TabelaTiposEquipamento() {
         );
   }, [tiposEquipamento, busca, categoria, situacao, ordenacao]);
 
+  // Um erro ao gravar costuma vir de dado velho (outra pessoa mudou o tipo
+  // enquanto o diálogo estava aberto): a lista recarrega para a próxima
+  // tentativa partir do que está gravado.
+  async function gravarERecarregarNoErro(id: number | null, payload: TipoEquipamentoPayload) {
+    try {
+      return await gravar(id, payload);
+    } catch (falha) {
+      recarregar();
+      throw falha;
+    }
+  }
+
   async function alternarAtivo(tipo: TipoEquipamento) {
     try {
       await gravar(tipo.id, { ativo: !tipo.ativo });
@@ -91,7 +103,10 @@ export function TabelaTiposEquipamento() {
           ? {
               action: {
                 label: "Desfazer",
-                onClick: () => void gravar(tipo.id, { ativo: true }).catch(() => undefined),
+                onClick: () =>
+                  void gravar(tipo.id, { ativo: true }).catch((falha) =>
+                    toast.error(extrairMensagemErro(falha)),
+                  ),
               },
             }
           : undefined,
@@ -288,7 +303,7 @@ export function TabelaTiposEquipamento() {
         aberto={editando !== null}
         tipo={editando === "novo" ? null : editando}
         onFechar={() => setEditando(null)}
-        onGravar={gravar}
+        onGravar={gravarERecarregarNoErro}
       />
     </div>
   );

@@ -24,7 +24,7 @@ import { extrairMensagemErro } from "@/lib/erros";
 import { normalizarBusca } from "@/lib/gestaoManutencao";
 import { ordenarPor, proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
-import type { TipoSala } from "@/types/gestaoManutencao";
+import type { TipoSala, TipoSalaPayload } from "@/types/gestaoManutencao";
 import { FormTipoSala } from "./FormTipoSala";
 
 const FILTROS_SITUACAO = ["todos", "ativos", "inativos"] as const;
@@ -54,7 +54,8 @@ const CHAVES: Record<Campo, (tipo: TipoSala) => string | number> = {
 export function TabelaTiposSala() {
   const { tiposSala, isLoading, mensagemErro, recarregar, gravar } = useTiposSalaManutencao(true);
   // Para saber quais equipamentos padrão estão desativados no catálogo.
-  const { tiposEquipamento } = useTiposEquipamentoManutencao(true);
+  const { tiposEquipamento, mensagemErro: erroTiposEquipamento } =
+    useTiposEquipamentoManutencao(true);
   const { refPai, refTabela, maxHeight } = useAlturaSemLinhaCortada();
   const ehMobile = useMediaQuery("(max-width: 639px)");
   const [busca, setBusca] = useState("");
@@ -85,6 +86,18 @@ export function TabelaTiposSala() {
     setOrdenacao((atual) => proximaOrdenacao(atual, campo));
   }
 
+  // Um erro ao gravar costuma vir de dado velho (outra pessoa mudou o tipo
+  // enquanto o diálogo estava aberto): a lista recarrega para a próxima
+  // tentativa partir do que está gravado.
+  async function gravarERecarregarNoErro(id: number | null, payload: TipoSalaPayload) {
+    try {
+      return await gravar(id, payload);
+    } catch (falha) {
+      recarregar();
+      throw falha;
+    }
+  }
+
   async function alternarAtivo(tipo: TipoSala) {
     try {
       await gravar(tipo.id, { ativo: !tipo.ativo });
@@ -96,7 +109,10 @@ export function TabelaTiposSala() {
           ? {
               action: {
                 label: "Desfazer",
-                onClick: () => void gravar(tipo.id, { ativo: true }).catch(() => undefined),
+                onClick: () =>
+                  void gravar(tipo.id, { ativo: true }).catch((falha) =>
+                    toast.error(extrairMensagemErro(falha)),
+                  ),
               },
             }
           : undefined,
@@ -278,8 +294,9 @@ export function TabelaTiposSala() {
         aberto={editando !== null}
         tipo={editando === "novo" ? null : editando}
         tiposEquipamento={tiposEquipamento}
+        erroTiposEquipamento={erroTiposEquipamento}
         onFechar={() => setEditando(null)}
-        onGravar={gravar}
+        onGravar={gravarERecarregarNoErro}
       />
     </div>
   );
