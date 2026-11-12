@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { CabecalhoOrdenavel } from "@/components/CabecalhoOrdenavel";
@@ -21,7 +22,7 @@ import {
 } from "@/hooks/useGestaoManutencao";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { extrairMensagemErro } from "@/lib/erros";
-import { normalizarBusca } from "@/lib/gestaoManutencao";
+import { normalizarBusca, ROTA_UNIDADES } from "@/lib/gestaoManutencao";
 import { ordenarPor, proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
 import type { TipoSala, TipoSalaPayload } from "@/types/gestaoManutencao";
@@ -126,8 +127,15 @@ export function TabelaTiposSala() {
     <div ref={refPai} className="flex h-full min-h-0 min-w-0 flex-col">
       {/* Sem título: a aba logo acima já diz o que é. */}
       <p className="pb-3 text-sm text-muted-foreground">
-        Os equipamentos e a estrutura padrão de cada tipo são sugeridos ao cadastrar uma sala nova.
-        Mudar o tipo aqui não altera as salas que já existem.
+        Modelos usados ao cadastrar as salas de cada unidade: ao criar uma sala em{" "}
+        <Link
+          href={ROTA_UNIDADES}
+          className="font-medium text-foreground underline underline-offset-2 hover:text-secondary"
+        >
+          Unidades
+        </Link>{" "}
+        e escolher o tipo, a lista dela já vem preenchida com o que está aqui. Mudar um tipo não
+        altera as salas que já existem.
       </p>
 
       <div className="flex flex-wrap items-center gap-2 pb-3">
@@ -172,7 +180,10 @@ export function TabelaTiposSala() {
       ) : isLoading || !tiposSala ? (
         <p className="text-sm text-muted-foreground">Carregando...</p>
       ) : tiposSala.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhum tipo de sala cadastrado ainda.</p>
+        <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+          Nenhum tipo de sala ainda. Crie um (ex.: Consultório) com o que essas salas costumam ter;
+          ele vai aparecer na hora de cadastrar as salas em Unidades.
+        </p>
       ) : visiveis.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Nenhum tipo de sala encontrado com esses filtros.
@@ -200,7 +211,7 @@ export function TabelaTiposSala() {
                 />
                 <CabecalhoOrdenavel
                   campo="equipamentos"
-                  rotulo="Equipamentos e estrutura padrão"
+                  rotulo="Sala nova já vem com"
                   ordenacao={ordenacao}
                   onOrdenar={ordenarPelaColuna}
                   className="px-4 py-2.5"

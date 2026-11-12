@@ -153,7 +153,7 @@ function Conteudo({
       <DialogHeader className="border-b border-border px-6 py-4">
         <DialogTitle>{tipo ? `Editar ${tipo.nome}` : "Novo tipo de sala"}</DialogTitle>
         <DialogDescription>
-          Os equipamentos e a estrutura padrão são sugeridos ao cadastrar uma sala nova deste tipo.
+          Ao cadastrar uma sala deste tipo em Unidades, a lista dela já vem preenchida com o que está aqui.
         </DialogDescription>
       </DialogHeader>
 
@@ -180,7 +180,7 @@ function Conteudo({
 
         <div className="space-y-2.5">
           <div>
-            <span className="text-sm font-medium">Equipamentos e estrutura padrão</span>
+            <span className="text-sm font-medium">Sala nova já vem com</span>
             <p className="text-xs text-muted-foreground">
               A sala nova traz um de cada; a quantidade é acertada ao cadastrar a sala. Itens iguais
               conferidos juntos entram como um só (ex.: Cadeiras). Mudar a lista não altera as
