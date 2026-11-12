@@ -211,7 +211,7 @@ describe("KanbanFiltros -- um tipo de gestão só, sem abas (STC-884)", () => {
     const user = userEvent.setup();
     renderFiltros({});
 
-    await waitFor(() => expect(listarUnidades).toHaveBeenCalledWith("opex"));
+    await waitFor(() => expect(listarUnidades).toHaveBeenCalledWith("opex", undefined));
     await user.click(await screen.findByLabelText("Unidade"));
 
     expect(await screen.findByRole("option", { name: "Aeroclínica Macaé" })).toBeInTheDocument();
@@ -243,7 +243,7 @@ describe("KanbanFiltros -- um tipo de gestão só, sem abas (STC-884)", () => {
       vi.mocked(listarUnidades).mockResolvedValue([AEROCLINICA]);
       const { onMudarFiltros } = renderFiltros({ unidade: AEROCLINICA.id });
 
-      await waitFor(() => expect(listarUnidades).toHaveBeenCalledWith("opex"));
+      await waitFor(() => expect(listarUnidades).toHaveBeenCalledWith("opex", undefined));
       await screen.findByText("Aeroclínica Macaé");
       expect(onMudarFiltros).not.toHaveBeenCalled();
     });
@@ -253,7 +253,7 @@ describe("KanbanFiltros -- um tipo de gestão só, sem abas (STC-884)", () => {
       vi.mocked(listarUnidades).mockRejectedValue(new Error("falhou"));
       const { onMudarFiltros } = renderFiltros({ unidade: 10 });
 
-      await waitFor(() => expect(listarUnidades).toHaveBeenCalledWith("opex"));
+      await waitFor(() => expect(listarUnidades).toHaveBeenCalledWith("opex", undefined));
       await new Promise((resolver) => setTimeout(resolver, 50));
       expect(onMudarFiltros).not.toHaveBeenCalled();
     });
@@ -282,7 +282,7 @@ describe("KanbanFiltros -- filtro de Unidade (STC-510)", () => {
   it("pede unidades da rede padrão, não misturando com as de Operações Especiais", async () => {
     renderFiltros({});
 
-    expect(listarUnidades).toHaveBeenCalledWith("padrao");
+    expect(listarUnidades).toHaveBeenCalledWith("padrao", undefined);
   });
 
   // Achado testando ao vivo: a aba "OPEX" mostrava as filiais normais no
@@ -311,7 +311,8 @@ describe("KanbanFiltros -- filtro de Unidade (STC-510)", () => {
     // "opex", não "padrao".
     await waitFor(() => {
       const ultimaChamada = vi.mocked(listarUnidades).mock.calls.at(-1);
-      expect(ultimaChamada).toEqual(["opex"]);
+      // Sem o módulo (STC-1080): o Kanban pede a lista inteira da rede.
+      expect(ultimaChamada).toEqual(["opex", undefined]);
     });
   });
 });
