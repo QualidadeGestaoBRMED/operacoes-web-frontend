@@ -27,6 +27,7 @@ import {
 import { ordenarPor, proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
 import type { TipoEquipamento, TipoEquipamentoPayload } from "@/types/gestaoManutencao";
+import { ItensDeVerificacao } from "@/components/gestao-manutencao/ItensDeVerificacao";
 import { FormTipoEquipamento } from "./FormTipoEquipamento";
 
 const FILTROS_SITUACAO = ["todos", "ativos", "inativos"] as const;
@@ -194,7 +195,9 @@ export function TabelaTiposEquipamento() {
           ref={refTabela}
           style={ehMobile ? undefined : { maxHeight }}
           className={cn(
-            "scrollbar-discreta scroll-fade-x min-h-0 min-w-0 flex-1 overflow-x-auto rounded-lg border border-border",
+            // Sem flex-1: a moldura termina na última linha e só rola quando as
+            // linhas não cabem (altura de useAlturaSemLinhaCortada).
+            "scrollbar-discreta scroll-fade-x min-h-0 min-w-0 overflow-x-auto rounded-lg border border-border",
             !ehMobile && "overflow-y-auto",
           )}
         >
@@ -259,16 +262,17 @@ export function TabelaTiposEquipamento() {
                       {tipo.itens.length === 0 ? (
                         <span className="text-amber-700 dark:text-amber-400">Nenhum item</span>
                       ) : (
-                        <span className="text-muted-foreground tabular-nums">
-                          {tipo.itens.length} {tipo.itens.length === 1 ? "item" : "itens"}
-                        </span>
+                        // -ml-1: o botão tem px-1; o texto fica alinhado ao cabeçalho.
+                        <div className="-ml-1">
+                          <ItensDeVerificacao nome={tipo.nome} itens={tipo.itens} curto alinhar="start" />
+                        </div>
                       )}
                     </td>
                     <td className="px-4 py-2.5 text-muted-foreground tabular-nums">
                       {versao ?? <span className="text-muted-foreground/50">—</span>}
                     </td>
                     <td className="px-4 py-2.5">
-                      <div className="flex w-full items-center justify-between gap-2">
+                      <div className="flex items-center gap-3">
                         <Badge variant={tipo.ativo ? "success" : "muted"}>
                           {tipo.ativo ? "Ativo" : "Inativo"}
                         </Badge>

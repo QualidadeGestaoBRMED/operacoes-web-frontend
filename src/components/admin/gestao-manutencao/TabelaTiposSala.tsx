@@ -184,7 +184,9 @@ export function TabelaTiposSala() {
           ref={refTabela}
           style={ehMobile ? undefined : { maxHeight }}
           className={cn(
-            "scrollbar-discreta scroll-fade-x min-h-0 min-w-0 flex-1 overflow-x-auto rounded-lg border border-border",
+            // Sem flex-1: a moldura termina na última linha e só rola quando as
+            // linhas não cabem (altura de useAlturaSemLinhaCortada).
+            "scrollbar-discreta scroll-fade-x min-h-0 min-w-0 overflow-x-auto rounded-lg border border-border",
             !ehMobile && "overflow-y-auto",
           )}
         >
@@ -259,7 +261,7 @@ export function TabelaTiposSala() {
                     )}
                   </td>
                   <td className="px-4 py-2.5">
-                    <div className="flex w-full items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
                       <Badge variant={tipo.ativo ? "success" : "muted"}>
                         {tipo.ativo ? "Ativo" : "Inativo"}
                       </Badge>
