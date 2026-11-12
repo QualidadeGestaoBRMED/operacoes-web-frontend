@@ -109,5 +109,27 @@ export interface TipoEquipamento {
   nome: string;
   categoria: CategoriaEquipamento;
   ativo: boolean;
+  /** Só os itens ativos, na ordem de criação. */
   itens: ItemVerificacao[];
+  /** Versão do checklist (SRS §5.2): última vez que um item mudou. */
+  itens_alterados_em: string | null;
+}
+
+/** Na escrita, `equipamentos_padrao` substitui a lista inteira. */
+export interface TipoSalaPayload {
+  nome?: string;
+  ativo?: boolean;
+  equipamentos_padrao?: { tipo_equipamento: number; quantidade_padrao: number }[];
+}
+
+/**
+ * Na escrita, `itens` é o checklist completo: item sem id é criado; com id e
+ * texto mudado, corrigido (ou, se já respondido, substituído por um novo);
+ * item ativo fora da lista é desativado.
+ */
+export interface TipoEquipamentoPayload {
+  nome?: string;
+  categoria?: CategoriaEquipamento;
+  ativo?: boolean;
+  itens?: { id?: number; descricao: string; criterio_conformidade: string }[];
 }

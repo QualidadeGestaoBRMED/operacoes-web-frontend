@@ -4,7 +4,6 @@ import { useState } from "react";
 import {
   Armchair,
   Check,
-  ClipboardCheck,
   EllipsisVertical,
   Package,
   Pencil,
@@ -17,7 +16,6 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +37,7 @@ import type {
   Sala,
   TipoEquipamento,
 } from "@/types/gestaoManutencao";
+import { ItensDeVerificacao } from "../ItensDeVerificacao";
 import { MenuIncluirEquipamento } from "./MenuIncluirEquipamento";
 
 const ICONE_CATEGORIA: Record<CategoriaEquipamento, LucideIcon> = {
@@ -62,45 +61,6 @@ function TituloDaCategoria({
       {ROTULO_CATEGORIA[categoria]}
       <span className="font-semibold text-muted-foreground/70">· {quantidade}</span>
     </h4>
-  );
-}
-
-/**
- * O que a ronda vai verificar no equipamento: os itens ativos do tipo, no
- * catálogo. Liga o cadastro da sala ao checklist sem sair da tela.
- */
-function ItensDeVerificacao({ nome, itens }: { nome: string; itens: ItemVerificacao[] }) {
-  if (itens.length === 0) {
-    return <span className="text-[12px] text-muted-foreground/80">Sem itens de verificação</span>;
-  }
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={`O que é verificado em ${nome}`}
-          className="flex items-center gap-1 rounded px-1 text-[12px] text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
-        >
-          <ClipboardCheck aria-hidden className="size-3.5" />
-          {itens.length} {itens.length === 1 ? "item de verificação" : "itens de verificação"}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-72 p-3">
-        <p className="text-[12px] font-semibold">Verificado na ronda · {nome}</p>
-        <ul className="mt-2 flex flex-col gap-1.5">
-          {itens.map((item) => (
-            <li key={item.id} className="text-[12.5px] leading-snug">
-              {item.descricao}
-              {item.criterio_conformidade && (
-                <span className="block text-[11.5px] text-muted-foreground">
-                  {item.criterio_conformidade}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </PopoverContent>
-    </Popover>
   );
 }
 

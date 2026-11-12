@@ -1,0 +1,326 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { SWRConfig } from "swr";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import type { TipoEquipamento, TipoSala } from "@/types/gestaoManutencao";
+import { ParametrosManutencaoAdmin } from "./ParametrosManutencaoAdmin";
+
+vi.mock("@/lib/gestaoManutencao", async (original) => ({
+  ...(await original<typeof import("@/lib/gestaoManutencao")>()),
+  listarTiposEquipamento: vi.fn(),
+  listarTiposSala: vi.fn(),
+  criarTipoEquipamento: vi.fn(),
+  atualizarTipoEquipamento: vi.fn(),
+  criarTipoSala: vi.fn(),
+  atualizarTipoSala: vi.fn(),
+}));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn() }));
+
+import { toast } from "sonner";
+import {
+  atualizarTipoEquipamento,
+  atualizarTipoSala,
+  criarTipoEquipamento,
+  criarTipoSala,
+  listarTiposEquipamento,
+  listarTiposSala,
+} from "@/lib/gestaoManutencao";
+
+const AR: TipoEquipamento = {
+  id: 10,
+  nome: "Ar-condicionado",
+  categoria: "infraestrutura",
+  ativo: true,
+  itens: [
+    { id: 1, descricao: "Liga e resfria", criterio_conformidade: "", created_at: "" },
+    { id: 2, descricao: "Filtro limpo", criterio_conformidade: "Sem poeira", created_at: "" },
+  ],
+  itens_alterados_em: "2026-11-10T19:00:00Z",
+};
+const MACA: TipoEquipamento = {
+  id: 11,
+  nome: "Maca",
+  categoria: "mobiliario",
+  ativo: true,
+  itens: [],
+  itens_alterados_em: null,
+};
+const BALANCA: TipoEquipamento = {
+  id: 12,
+  nome: "Balança",
+  categoria: "equipamento_clinico",
+  ativo: false,
+  itens: [],
+  itens_alterados_em: null,
+};
+const CONSULTORIO: TipoSala = {
+  id: 1,
+  nome: "Consultório",
+  ativo: true,
+  equipamentos_padrao: [
+    { tipo_equipamento: 10, tipo_equipamento_nome: "Ar-condicionado", quantidade_padrao: 2 },
+    { tipo_equipamento: 12, tipo_equipamento_nome: "Balança", quantidade_padrao: 1 },
+  ],
+};
+
+function renderizar() {
+  return render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <ParametrosManutencaoAdmin />
+    </SWRConfig>,
+  );
+}
+
+async function abrirTiposDeSala(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("tab", { name: "Tipos de sala" }));
+  return screen.findByRole("table", { name: "Tipos de sala" });
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(useMediaQuery).mockReturnValue(false);
+  vi.mocked(listarTiposEquipamento).mockResolvedValue([AR, MACA, BALANCA]);
+  vi.mocked(listarTiposSala).mockResolvedValue([CONSULTORIO]);
+});
+
+describe("Parâmetros de Manutenção · tipos de equipamento (STC-1032)", () => {
+  it("lista os ativos com categoria, quantidade de itens e versão; o filtro mostra os inativos", async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    const tabela = await screen.findByRole("table", { name: "Equipamentos e estrutura" });
+    const linhaAr = within(tabela).getByRole("row", { name: /Ar-condicionado/ });
+    expect(linhaAr).toHaveTextContent("Infraestrutura");
+    expect(linhaAr).toHaveTextContent("2 itens");
+    expect(linhaAr).toHaveTextContent("10/11/2026");
+    expect(within(tabela).getByRole("row", { name: /Maca/ })).toHaveTextContent("Nenhum item");
+    expect(within(tabela).queryByText("Balança")).not.toBeInTheDocument();
+
+    await user.click(screen.getAllByRole("combobox", { name: "Status" })[0]);
+    await user.click(await screen.findByRole("option", { name: "Inativos" }));
+
+    expect(within(tabela).getByText("Balança")).toBeInTheDocument();
+    expect(within(tabela).queryByText("Maca")).not.toBeInTheDocument();
+  });
+
+  it("a quantidade de itens abre o checklist com o critério de cada item", async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(
+      await screen.findByRole("button", { name: "O que é verificado em Ar-condicionado" }),
+    );
+
+    expect(await screen.findByText("Filtro limpo")).toBeInTheDocument();
+    expect(screen.getByText("Sem poeira")).toBeInTheDocument();
+  });
+
+  it("cadastra um tipo com os itens de verificação", async () => {
+    const user = userEvent.setup();
+    vi.mocked(criarTipoEquipamento).mockResolvedValue({ ...MACA, id: 20, nome: "Cadeira" });
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: /Novo equipamento ou estrutura/ }));
+    const dialogo = await screen.findByRole("dialog", { name: "Novo equipamento ou estrutura" });
+    // Tipo novo: sem o aviso de versão, que só vale para item já respondido.
+    expect(dialogo).not.toHaveTextContent("Alterar um item que já foi respondido");
+    expect(dialogo).toHaveTextContent("Nenhum item ainda.");
+    await user.type(within(dialogo).getByLabelText(/Nome/), "Cadeira");
+    await user.click(within(dialogo).getByRole("combobox", { name: /Categoria/ }));
+    await user.click(await screen.findByRole("option", { name: "Mobiliário" }));
+    await user.click(within(dialogo).getByRole("button", { name: /Adicionar item/ }));
+    await user.type(within(dialogo).getByLabelText("O que verificar no item 1"), "Encosto firme");
+    await user.click(
+      within(dialogo).getByRole("button", { name: "Incluir critério de conformidade no item 1" }),
+    );
+    await user.type(within(dialogo).getByLabelText("Critério do item 1"), "Não balança");
+    await user.click(within(dialogo).getByRole("button", { name: "Cadastrar tipo" }));
+
+    await waitFor(() =>
+      expect(criarTipoEquipamento).toHaveBeenCalledWith({
+        nome: "Cadeira",
+        categoria: "mobiliario",
+        itens: [{ descricao: "Encosto firme", criterio_conformidade: "Não balança" }],
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("não grava sem nome, categoria ou descrição do item", async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: /Novo equipamento ou estrutura/ }));
+    const dialogo = await screen.findByRole("dialog");
+    await user.click(within(dialogo).getByRole("button", { name: /Adicionar item/ }));
+    await user.click(within(dialogo).getByRole("button", { name: "Cadastrar tipo" }));
+
+    expect(within(dialogo).getByText("Informe o nome.")).toBeInTheDocument();
+    expect(within(dialogo).getByText("Escolha a categoria.")).toBeInTheDocument();
+    expect(within(dialogo).getByText("Informe o que verificar.")).toBeInTheDocument();
+    expect(criarTipoEquipamento).not.toHaveBeenCalled();
+  });
+
+  it("edição mostra a versão, mantém o id dos itens e manda só o checklist quando só ele mudou", async () => {
+    const user = userEvent.setup();
+    vi.mocked(atualizarTipoEquipamento).mockResolvedValue(AR);
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Editar Ar-condicionado" }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(dialogo).toHaveTextContent("Versão dos itens de 10/11/2026.");
+    const salvar = within(dialogo).getByRole("button", { name: "Salvar alterações" });
+    expect(salvar).toBeDisabled();
+
+    await user.clear(within(dialogo).getByLabelText("O que verificar no item 1"));
+    await user.type(within(dialogo).getByLabelText("O que verificar no item 1"), "Liga, resfria e drena");
+    await user.click(within(dialogo).getByRole("button", { name: "Tirar o item 2" }));
+    await user.click(salvar);
+
+    await waitFor(() =>
+      expect(atualizarTipoEquipamento).toHaveBeenCalledWith(10, {
+        itens: [{ id: 1, descricao: "Liga, resfria e drena", criterio_conformidade: "" }],
+      }),
+    );
+  });
+
+  it("desativa com Desfazer", async () => {
+    const user = userEvent.setup();
+    vi.mocked(atualizarTipoEquipamento).mockResolvedValue({ ...MACA, ativo: false });
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Desativar Maca" }));
+
+    await waitFor(() => expect(atualizarTipoEquipamento).toHaveBeenCalledWith(11, { ativo: false }));
+    const [, opcoes] = vi.mocked(toast.success).mock.calls[0];
+    expect(opcoes?.action).toMatchObject({ label: "Desfazer" });
+  });
+});
+
+describe("Parâmetros de Manutenção · tipos de sala (STC-1032)", () => {
+  it("lista os equipamentos padrão, um de cada, sem quantidade; o desativado vem riscado", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByRole("table", { name: "Equipamentos e estrutura" });
+
+    const tabela = await abrirTiposDeSala(user);
+    const linha = within(tabela).getByRole("row", { name: /Consultório/ });
+    expect(within(linha).getByText("Ar-condicionado")).toBeInTheDocument();
+    expect(linha).not.toHaveTextContent("2×");
+    expect(within(linha).getByText("Balança").closest("[title]")).toHaveAttribute(
+      "title",
+      "Desativado no catálogo: não é sugerido em sala nova",
+    );
+  });
+
+  it("edição tira o equipamento desativado, com aviso, e grava a lista sem ele", async () => {
+    const user = userEvent.setup();
+    vi.mocked(atualizarTipoSala).mockResolvedValue(CONSULTORIO);
+    renderizar();
+    await screen.findByRole("table", { name: "Equipamentos e estrutura" });
+    await abrirTiposDeSala(user);
+
+    await user.click(screen.getByRole("button", { name: "Editar Consultório" }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(dialogo).toHaveTextContent(
+      "Balança está desativado no catálogo e sai da lista ao salvar.",
+    );
+    expect(within(dialogo).queryByLabelText("Quantidade de Balança")).not.toBeInTheDocument();
+    await user.click(within(dialogo).getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() =>
+      expect(atualizarTipoSala).toHaveBeenCalledWith(1, {
+        // A quantidade antiga (2) volta para 1: a sala nova traz um de cada.
+        equipamentos_padrao: [{ tipo_equipamento: 10, quantidade_padrao: 1 }],
+      }),
+    );
+  });
+
+  it("explica que são modelos para as salas de Unidades; sem tipos, ensina o primeiro passo", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarTiposSala).mockResolvedValue([]);
+    renderizar();
+    await screen.findByRole("table", { name: "Equipamentos e estrutura" });
+    await user.click(screen.getByRole("tab", { name: "Tipos de sala" }));
+
+    expect(screen.getByRole("link", { name: "Unidades" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/unidades",
+    );
+    expect(await screen.findByText(/Nenhum tipo de sala ainda\. Crie um/)).toBeInTheDocument();
+  });
+
+  it("cadastra um tipo incluindo pelo menu, um de cada, sem campo de quantidade", async () => {
+    const user = userEvent.setup();
+    vi.mocked(criarTipoSala).mockResolvedValue({ ...CONSULTORIO, id: 2, nome: "Recepção" });
+    renderizar();
+    await screen.findByRole("table", { name: "Equipamentos e estrutura" });
+    await abrirTiposDeSala(user);
+
+    await user.click(screen.getByRole("button", { name: /Novo tipo de sala/ }));
+    const dialogo = await screen.findByRole("dialog");
+    await user.type(within(dialogo).getByLabelText(/Nome/), "Recepção");
+    await user.click(within(dialogo).getByRole("button", { name: /Incluir equipamento ou estrutura/ }));
+    // Só os ativos no menu.
+    expect(screen.queryByRole("menuitem", { name: "Balança" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("menuitem", { name: "Maca" }));
+    expect(within(dialogo).queryByLabelText(/Quantidade/)).not.toBeInTheDocument();
+    await user.click(within(dialogo).getByRole("button", { name: "Cadastrar tipo" }));
+
+    await waitFor(() =>
+      expect(criarTipoSala).toHaveBeenCalledWith({
+        nome: "Recepção",
+        equipamentos_padrao: [{ tipo_equipamento: 11, quantidade_padrao: 1 }],
+      }),
+    );
+  });
+});
+
+describe("Parâmetros de Manutenção · falhas (STC-1032)", () => {
+  it("Desfazer que falha avisa, em vez de deixar o tipo desativado sem aviso", async () => {
+    const user = userEvent.setup();
+    vi.mocked(atualizarTipoEquipamento)
+      .mockResolvedValueOnce({ ...MACA, ativo: false })
+      .mockRejectedValueOnce(new Error("Sem conexão"));
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Desativar Maca" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [, opcoes] = vi.mocked(toast.success).mock.calls[0];
+    (opcoes?.action as unknown as { onClick: () => void }).onClick();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("erro ao gravar recarrega a lista, para a próxima tentativa partir do que está gravado", async () => {
+    const user = userEvent.setup();
+    vi.mocked(atualizarTipoEquipamento).mockRejectedValue(
+      new Error("O item 2 não é um item ativo deste tipo."),
+    );
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Editar Ar-condicionado" }));
+    const dialogo = await screen.findByRole("dialog");
+    await user.click(within(dialogo).getByRole("button", { name: "Tirar o item 2" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await waitFor(() => expect(listarTiposEquipamento).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("sem os tipos de equipamento, o diálogo do tipo de sala mostra o erro em vez de carregar para sempre", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarTiposEquipamento).mockRejectedValue(new Error("Falha na rede"));
+    renderizar();
+    await abrirTiposDeSala(user);
+
+    await user.click(screen.getByRole("button", { name: "Editar Consultório" }));
+
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "Não foi possível carregar os tipos de equipamento",
+    );
+  });
+});

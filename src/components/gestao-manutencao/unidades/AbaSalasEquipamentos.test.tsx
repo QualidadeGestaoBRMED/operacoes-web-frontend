@@ -73,8 +73,8 @@ beforeEach(() => {
   vi.mocked(listarSalas).mockResolvedValue([SALA]);
   vi.mocked(listarTiposSala).mockResolvedValue([CONSULTORIO]);
   vi.mocked(listarTiposEquipamento).mockResolvedValue([
-    { id: 10, nome: "Ar-condicionado", categoria: "infraestrutura", ativo: true, itens: [] },
-    { id: 11, nome: "Maca", categoria: "mobiliario", ativo: true, itens: [] },
+    { id: 10, nome: "Ar-condicionado", categoria: "infraestrutura", ativo: true, itens: [], itens_alterados_em: null },
+    { id: 11, nome: "Maca", categoria: "mobiliario", ativo: true, itens: [], itens_alterados_em: null },
   ]);
   vi.mocked(listarEquipamentos).mockResolvedValue([
     {
@@ -98,7 +98,7 @@ describe("AbaSalasEquipamentos", () => {
     for (const rotulo of [/Nova sala/, /Etiquetas da unidade/, /Etiqueta$/, /Mais ações/, /Reativar/, /Editar/]) {
       expect(screen.queryByRole("button", { name: rotulo })).not.toBeInTheDocument();
     }
-    expect(screen.queryByRole("button", { name: "Incluir equipamento" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Incluir equipamento ou estrutura" })).not.toBeInTheDocument();
   });
 
   it("sala nova sugere os equipamentos padrão do tipo, um por unidade da quantidade", async () => {
@@ -131,8 +131,8 @@ describe("AbaSalasEquipamentos", () => {
   it("equipamento padrão desativado no catálogo fica de fora da sugestão, com aviso", async () => {
     const user = userEvent.setup();
     vi.mocked(listarTiposEquipamento).mockResolvedValue([
-      { id: 10, nome: "Ar-condicionado", categoria: "infraestrutura", ativo: true, itens: [] },
-      { id: 11, nome: "Maca", categoria: "mobiliario", ativo: false, itens: [] },
+      { id: 10, nome: "Ar-condicionado", categoria: "infraestrutura", ativo: true, itens: [], itens_alterados_em: null },
+      { id: 11, nome: "Maca", categoria: "mobiliario", ativo: false, itens: [], itens_alterados_em: null },
     ]);
     renderizar();
     await user.click(await screen.findByRole("button", { name: "Nova sala" }));
@@ -220,7 +220,7 @@ describe("AbaSalasEquipamentos", () => {
     expect(atualizarEquipamento).toHaveBeenCalledWith(5, 20, { ativo: false });
     expect(await screen.findByRole("button", { name: "Reativar" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Incluir equipamento" }));
+    await user.click(screen.getByRole("button", { name: "Incluir equipamento ou estrutura" }));
     await user.click(await screen.findByRole("menuitem", { name: "Ar-condicionado" }));
     expect(criarEquipamento).toHaveBeenCalledWith(5, { tipo_equipamento: 10 });
     expect(await screen.findByText("Ar-condicionado")).toBeInTheDocument();
@@ -260,6 +260,7 @@ describe("AbaSalasEquipamentos", () => {
           { id: 1, descricao: "Estofado sem rasgos", criterio_conformidade: "Sem rasgo maior que 1 cm", created_at: "" },
           { id: 2, descricao: "Rodízios travando", criterio_conformidade: "", created_at: "" },
         ],
+        itens_alterados_em: null,
       },
     ]);
     renderizar({ pode_gerir: false });

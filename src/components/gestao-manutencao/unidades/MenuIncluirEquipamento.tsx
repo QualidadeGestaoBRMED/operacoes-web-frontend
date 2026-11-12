@@ -15,7 +15,8 @@ import type { TipoEquipamento } from "@/types/gestaoManutencao";
 
 /**
  * Um botão só: abre os tipos de equipamento ativos, por categoria, e
- * escolher já inclui.
+ * escolher já inclui. "Ou estrutura": paredes, piso e teto entram no
+ * catálogo como tipos de equipamento de Infraestrutura.
  */
 export function MenuIncluirEquipamento({
   tipos,
@@ -42,11 +43,11 @@ export function MenuIncluirEquipamento({
           variant="outline"
           size="sm"
           disabled={incluindo || !tipos || ativos.length === 0}
-          title={tipos && ativos.length === 0 ? "Nenhum tipo de equipamento ativo no catálogo" : undefined}
+          title={tipos && ativos.length === 0 ? "Nenhum tipo ativo no catálogo" : undefined}
           className="w-fit"
         >
           <Plus aria-hidden className="size-3.5" />
-          {incluindo ? "Incluindo..." : "Incluir equipamento"}
+          {incluindo ? "Incluindo..." : "Incluir equipamento ou estrutura"}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-56">

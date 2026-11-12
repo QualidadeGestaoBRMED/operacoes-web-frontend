@@ -1,0 +1,60 @@
+"use client";
+
+import { useState } from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabelaTiposEquipamento } from "./TabelaTiposEquipamento";
+import { TabelaTiposSala } from "./TabelaTiposSala";
+
+const CLASSE_ABA = "flex-none rounded-none px-1 text-sm data-[state=active]:shadow-none";
+
+type AbaParametros = "tipos-equipamento" | "tipos-sala";
+
+/**
+ * Seção "Parâmetros de Manutenção" da Administração (só o Admin da rede
+ * própria, onde o módulo vale). O catálogo: tipos de equipamento, com os
+ * itens que a ronda verifica, e tipos de sala, com os equipamentos que uma
+ * sala nova sugere. Abas sublinhadas, como os Parâmetros de Gestão RH; a
+ * aba inativa só fica escondida, para não perder um filtro em andamento.
+ */
+export function ParametrosManutencaoAdmin({ hidden }: { hidden?: boolean }) {
+  const [aba, setAba] = useState<AbaParametros>("tipos-equipamento");
+
+  return (
+    <div hidden={hidden} className="flex min-h-0 flex-1 flex-col overflow-y-auto sm:overflow-visible">
+      <Tabs
+        value={aba}
+        onValueChange={(valor) => setAba(valor as AbaParametros)}
+        className="min-h-0 flex-1 gap-5"
+      >
+        <TabsList
+          variant="line"
+          className="h-11 w-full shrink-0 justify-start gap-5 rounded-none border-b border-border bg-transparent"
+        >
+          <TabsTrigger value="tipos-equipamento" className={CLASSE_ABA}>
+            Equipamentos e estrutura
+          </TabsTrigger>
+          <TabsTrigger value="tipos-sala" className={CLASSE_ABA}>
+            Tipos de sala
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent
+          value="tipos-equipamento"
+          forceMount
+          hidden={aba !== "tipos-equipamento"}
+          className="min-h-[26rem] min-w-0 flex-1"
+        >
+          <TabelaTiposEquipamento />
+        </TabsContent>
+        <TabsContent
+          value="tipos-sala"
+          forceMount
+          hidden={aba !== "tipos-sala"}
+          className="min-h-[26rem] min-w-0 flex-1"
+        >
+          <TabelaTiposSala />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

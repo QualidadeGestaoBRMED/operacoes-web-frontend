@@ -34,6 +34,7 @@ import { useAlturaSemLinhaCortada } from "@/hooks/useAlturaSemLinhaCortada";
 import { useAuth } from "@/hooks/useAuth";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { encontrarRecursoPorChave, useRecursosPermissao } from "@/hooks/useModulos";
+import { useAcessoAosModulos, useModulosNavegacao } from "@/hooks/useModulosNavegacao";
 import {
   usePermissoes,
   useReativarPermissao,
@@ -56,6 +57,7 @@ import {
 import { AcessosAdmin } from "./AcessosAdmin";
 import { GerenciarUsuarios, usuariosGerenciaveis } from "./GerenciarUsuarios";
 import { ParametrosGestaoRHAdmin } from "./gestao-rh/ParametrosGestaoRHAdmin";
+import { ParametrosManutencaoAdmin } from "./gestao-manutencao/ParametrosManutencaoAdmin";
 import { CatalogoLegalizacaoAdmin } from "./legalizacao/CatalogoLegalizacaoAdmin";
 
 const STATUS_PERMISSAO = ["Ativa", "Agendada", "Expirada", "Revogada"] as const;
@@ -73,13 +75,19 @@ const COLUNAS_PERMISSOES: { campo: CampoPermissoes; rotulo: string }[] = [
   { campo: "periodo", rotulo: "Período" },
   { campo: "status", rotulo: "Status" },
 ];
-type Aba = "usuarios" | "acessos" | "catalogo-legalizacao" | "parametros-gestao-rh";
+type Aba =
+  | "usuarios"
+  | "acessos"
+  | "catalogo-legalizacao"
+  | "parametros-gestao-rh"
+  | "parametros-manutencao";
 
 const ROTULO_ABA: Record<Aba, string> = {
   usuarios: "Usuários",
   acessos: "Acessos",
   "catalogo-legalizacao": "Catálogo de Legalização",
   "parametros-gestao-rh": "Parâmetros de Gestão RH",
+  "parametros-manutencao": "Parâmetros de Manutenção",
 };
 
 const ROTA_ABA: Record<Aba, string> = {
@@ -87,6 +95,7 @@ const ROTA_ABA: Record<Aba, string> = {
   acessos: "/admin/permissoes/acessos",
   "catalogo-legalizacao": "/admin/permissoes/catalogo-legalizacao",
   "parametros-gestao-rh": "/admin/permissoes/parametros-gestao-rh",
+  "parametros-manutencao": "/admin/permissoes/parametros-manutencao",
 };
 
 // Achado no dogfooding: 50/50 fixo desperdiçava espaço quando uma seção
@@ -171,6 +180,7 @@ export function PermissoesAdmin() {
   const {
     user,
     isAdminOps,
+    administraRedePadrao,
     isCoordenacaoUnidade,
     isSetorLeg,
     isLoading: carregandoAuth,
@@ -189,9 +199,22 @@ export function PermissoesAdmin() {
   // Parâmetros de Gestão RH são por rede (STC-907): todo Admin edita os da
   // rede dele; a aba Importação, dentro deles, é só de quem administra a
   // rede própria.
+  // Parâmetros de Manutenção: só quem administra a rede própria (o módulo
+  // vale só para ela) e com o módulo ativo, como o subitem no menu.
+  const manutencaoAtiva = useModulosNavegacao().some(
+    (modulo) => modulo.codigo === "gestao-manutencao" && modulo.ativo,
+  );
+  const { carregando: carregandoModulos } = useAcessoAosModulos();
+  const comParametrosManutencao = isAdminOps && administraRedePadrao && manutencaoAtiva;
   const abasPermitidas: Aba[] = apenasCatalogo
     ? ["catalogo-legalizacao"]
-    : ["usuarios", "acessos", "catalogo-legalizacao", "parametros-gestao-rh"];
+    : [
+        "usuarios",
+        "acessos",
+        "catalogo-legalizacao",
+        "parametros-gestao-rh",
+        ...(comParametrosManutencao ? (["parametros-manutencao"] as const) : []),
+      ];
   // Mesmo critério do KanbanFiltros (STC-186): abaixo de 640px, os selects
   // de filtro saem de linha e vão pra dentro de um Popover atrás de um
   // botão só, com badge de contagem -- evita empilhar campo atrás de campo
@@ -264,6 +287,8 @@ export function PermissoesAdmin() {
   const [visitouGestaoRH, setVisitouGestaoRH] = useState(false);
   // Acessos, idem: só busca na primeira visita.
   const [visitouAcessos, setVisitouAcessos] = useState(false);
+  // Parâmetros de Manutenção, idem.
+  const [visitouManutencao, setVisitouManutencao] = useState(false);
 
   function alternarExpansao(secao: Secao) {
     setSecaoExpandida((atual) => (atual === secao ? null : secao));
@@ -364,7 +389,11 @@ export function PermissoesAdmin() {
   // Especiais fora de Usuários): vale a primeira que ele tem, e a URL
   // acompanha, para o Select e a sidebar não divergirem do conteúdo.
   const abaEfetiva: Aba = abasPermitidas.includes(aba) ? aba : abasPermitidas[0];
-  const rotaDaAbaEfetiva = abaEfetiva !== aba ? ROTA_ABA[abaEfetiva] : null;
+  // A lista de módulos diz se Parâmetros de Manutenção existe: quem abre o
+  // endereço direto espera por ela em vez de ir para outra aba.
+  const esperandoModulos = carregandoModulos && aba === "parametros-manutencao";
+  const rotaDaAbaEfetiva =
+    abaEfetiva !== aba && !esperandoModulos ? ROTA_ABA[abaEfetiva] : null;
   useEffect(() => {
     if (!carregandoAuth && !confirmandoCargo && podeAcessar && rotaDaAbaEfetiva) {
       router.replace(rotaDaAbaEfetiva);
@@ -373,11 +402,12 @@ export function PermissoesAdmin() {
 
   // Aba pedida fora do acesso pela sessão: o cargo atual pode liberá-la, então
   // a tela espera em vez de mostrar outra aba com a URL desta.
-  const aguardandoAba = confirmandoCargo && abaEfetiva !== aba;
+  const aguardandoAba = (confirmandoCargo || esperandoModulos) && abaEfetiva !== aba;
 
   if (carregandoAuth || !podeAcessar || aguardandoAba) return null;
   if (abaEfetiva === "parametros-gestao-rh" && !visitouGestaoRH) setVisitouGestaoRH(true);
   if (abaEfetiva === "acessos" && !visitouAcessos) setVisitouAcessos(true);
+  if (abaEfetiva === "parametros-manutencao" && !visitouManutencao) setVisitouManutencao(true);
 
   function nomeUsuario(usuarioId: number) {
     const usuario = usuarios.find((candidato) => candidato.id === usuarioId);
@@ -628,7 +658,7 @@ export function PermissoesAdmin() {
                 router.replace(ROTA_ABA[valor as Aba]);
               }}
             >
-              <SelectTrigger aria-label="Seção" className="w-full sm:w-56">
+              <SelectTrigger aria-label="Seção" className="w-full sm:w-64">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -654,6 +684,10 @@ export function PermissoesAdmin() {
           Administração; depois fica só escondida, para não perder edição. */}
       {isAdminOps && visitouGestaoRH && (
         <ParametrosGestaoRHAdmin hidden={abaEfetiva !== "parametros-gestao-rh"} />
+      )}
+
+      {comParametrosManutencao && visitouManutencao && (
+        <ParametrosManutencaoAdmin hidden={abaEfetiva !== "parametros-manutencao"} />
       )}
 
       {/* Cada seção reparte a altura disponível proporcional a quantas

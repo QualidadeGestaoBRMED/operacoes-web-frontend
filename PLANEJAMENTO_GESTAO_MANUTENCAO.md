@@ -16,8 +16,8 @@
 
 | Issue | Pacote | Situação |
 | --- | --- | --- |
-| STC-1031 Menu do módulo, tela Unidades e modal Detalhe da Unidade | P2 | Concluída na branch |
-| STC-1032 Parâmetros de Manutenção: aba Catálogo | P2 | A fazer (13/11) |
+| STC-1031 Menu do módulo, tela Unidades e modal Detalhe da Unidade | P2 | ✅ Mergeada (PR #169) |
+| STC-1032 Parâmetros de Manutenção: aba Catálogo | P2 | Concluída na branch (depende da STC-1084 no backend) |
 | STC-1035 Tela Rondas e modais Nova ronda, Remarcar e Encerrar | P3 | A fazer (16/11) |
 | STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | A fazer (19/11) |
 | STC-1039 Fotografia no celular e aba Controles da ronda | P4 | A fazer (19/11) |
@@ -115,6 +115,30 @@ Rotas e regras de acesso no `backend/docs/PLANEJAMENTO_GESTAO_MANUTENCAO.md` (P2
   - Salvar o perfil não espera a lista de unidades recarregar.
   - Perfil desativado (`ativo`, alterado só pelo Django Admin) aparece marcado na tabela e no modal.
 - **Testes** (23 do módulo, mais o do erro aninhado em `lib/erros.test.ts`): `lib/gestaoManutencao.test.ts` (frequência e ordenação), `PainelUnidades.test.tsx`, `AbaPerfilManutencao.test.tsx` e `AbaSalasEquipamentos.test.tsx`. Suíte completa: 1712 passando; 2 falhas fora do escopo (`ProcessoRenovacaoModal` da Legalização, que falha também sem as mudanças da branch, e `PainelAbsenteismo` do Gestão RH, por tempo).
+
+### Como ficou na STC-1032
+
+- **Onde:** seção "Parâmetros de Manutenção" da Administração (`/admin/permissoes/parametros-manutencao`, mesmo mecanismo dos Parâmetros de Gestão RH: `PermissoesAdmin` no `layout.tsx` e `page.tsx` vazia). No menu, subitem "Parâmetros" dentro de Gestão de Manutenção (nome curto: o pai já diz o módulo); no celular, as abas "Unidades | Parâmetros" no topo.
+- **Quem vê:** Admin que administra a rede própria (o módulo vale só para ela) e com o módulo ativo, como o subitem. O Admin só de Operações Especiais não tem a seção. Quem abre o endereço direto espera a lista de módulos chegar em vez de ir para Usuários.
+- **Abas "Equipamentos e estrutura" e "Tipos de sala"** no lugar de uma aba "Catálogo" (SRS §3.1): as abas Prestadores (STC-1045) e Controles da ronda (STC-1039) entram ao lado. Tabelas no molde dos Tipos de documento da Legalização: busca sem acento, filtros de categoria e status (abre em "Ativos"), todas as colunas ordenam, ativos antes dos inativos sem ordenação escolhida; Desativar com "Desfazer" no aviso.
+- **Tipos de equipamento:** categoria, quantidade de itens ("Nenhum item" em âmbar) e **versão dos itens**, a data de `itens_alterados_em` (STC-1084; a data do item mais recente não muda quando um item só é removido). O diálogo edita nome, categoria e o checklist (descrição obrigatória, critério opcional); itens existentes mantêm o `id`, e a API decide entre corrigir no lugar e criar versão nova. Só vai no envio o que mudou; "Salvar" desabilitado sem mudança.
+- **Tipos de sala:** equipamentos padrão como etiquetas; o tipo de equipamento desativado aparece riscado. No diálogo, ele sai da lista com aviso, porque a API não aceita tipo desativado como padrão. "Incluir equipamento" reaproveita o `MenuIncluirEquipamento` da STC-1031, sem os já escolhidos.
+- **Editor do checklist** compacto: cada item numa linha numerada, só com "O que verificar" (obrigatório). O critério de conformidade (opcional, quase sempre vazio) fica atrás do link "+ Critério de conformidade"; item que já tem critério abre com o campo. A dica no topo explica a diferença com um exemplo. O campo que acaba de aparecer (item novo ou critério) recebe o foco. Antes, cada item era um cartão com duas caixas do mesmo tamanho e sem rótulo.
+- **Topo das abas sem título** (a aba logo acima já diz o que é), só com a frase de explicação; o aviso de versão saiu da página (fica no formulário de edição). Busca com "Buscar pelo nome".
+- **Tipos de sala explicados como modelos:** a frase do topo diz que são modelos usados ao cadastrar as salas, com link para Unidades; a coluna e o formulário dizem "Sala nova já vem com"; sem tipos, a tela ensina o primeiro passo. Para depois do piloto: coluna "Salas" com quantas salas usam cada tipo (pede a contagem na API de tipos de sala).
+- **Tipo de sala sem quantidade padrão** (decisão de 12/11, anotada na STC-1032): a quantidade varia por clínica, então o padrão lista só o que a sala nova traz, um de cada; a quantidade de cada sala é acertada no cadastro da sala. A tela grava `quantidade_padrao` = 1 (a API não muda); um padrão antigo com quantidade maior volta para 1 ao salvar. A dica do formulário orienta a cadastrar itens iguais conferidos juntos como um só ("Cadeiras"), para a ronda não repetir o checklist cadeira por cadeira.
+- **Mesmos nomes nas duas abas:** botão "Novo equipamento ou estrutura" (o nome do diálogo que ele abre, ao lado de "Novo tipo de sala") e "Equipamentos e estrutura" também no tipo de sala, porque "Paredes e teto" entra ali como padrão.
+- **Cadastro enxuto:** título "Novo equipamento ou estrutura" (o mesmo nome da aba); descrição visível só na edição, com a versão dos itens (no cadastro fica para o leitor de tela); exemplo do Nome que cabe no campo ("Ex.: Ar-condicionado"); o aviso de versão ("alterar um item já respondido cria um item novo") só na edição de tipo com itens; lista vazia com "Nenhum item ainda. Inclua o que o técnico confere na ronda."
+- **Estrutura da sala** (exemplo da Nathalya na Semanal de 11/11: lasca na parede, mancha, espelho de tomada torto): parede, piso e teto entram no catálogo como tipos de equipamento da categoria Infraestrutura (ex.: "Paredes e teto"), padrão de todos os tipos de sala; o modelo e a API não mudam. Para não soar como só equipamento, a aba se chama "Equipamentos e estrutura", com a explicação e o exemplo no campo Nome, e o botão de incluir, na sala e no tipo de sala, "Incluir equipamento ou estrutura".
+- **Ajustes visuais** (conferidos numa tela de 1674 px): a moldura das duas tabelas termina na última linha e só rola quando as linhas não cabem (sem `flex-1`; a Unidades já era assim, o Catálogo de Legalização ainda preenche a altura). "Desativar" logo ao lado do badge de status, em vez de na outra ponta da coluna larga. A quantidade de itens abre o checklist com o critério de cada item: o popover saiu de `EquipamentosDaSala` para `components/gestao-manutencao/ItensDeVerificacao.tsx`, com rótulo curto na tabela ("2 itens").
+- **Cache:** gravar um tipo troca a linha na lista do SWR sem recarregar; renomear ou desativar um tipo de equipamento recarrega os tipos de sala, que trazem o nome. A tela Unidades usa as mesmas chaves e enxerga a mudança.
+- **Formulários com `noValidate`:** o `min` do campo de quantidade barrava o envio antes da mensagem da tela.
+- **Análise de falhas:**
+  - "Desfazer" que falhava era engolido e o tipo ficava desativado sem aviso; agora mostra o erro.
+  - Sem a lista de tipos de equipamento, o diálogo do tipo de sala ficava no esqueleto para sempre; agora mostra o erro.
+  - Gravar com dado velho (outra pessoa mudou o checklist com o diálogo aberto) volta com erro da API; a lista recarrega para a próxima tentativa partir do que está gravado. O diálogo continua aberto com a edição.
+  - Conferido sem mudança: a lista recarregando com o diálogo aberto não apaga a edição (o estado é do diálogo); o Admin Q&G, que administra as duas redes, vê a seção; nome repetido volta da API como "Já existe um tipo com este nome".
+- **Testes:** `ParametrosManutencaoAdmin.test.tsx` (12, três de regressão da análise de falhas), três casos novos em `PermissoesAdmin.test.tsx` (rota própria esperando os módulos, módulo em breve, Admin só de OPEX) e `useNavegacao.manutencao.test.tsx` (3). Escopo (Administração, hooks, lib, módulo e layout): 1019 passando. ESLint e tsc sem erros.
 
 ## Pacote P3 — Rondas (STC-1035) · 16/11
 

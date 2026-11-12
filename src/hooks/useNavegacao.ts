@@ -53,7 +53,8 @@ const GESTAO_DE_DEMANDAS: ModuloDeNavegacao = {
  * em dois lugares.
  */
 export function useNavegacao() {
-  const { user, isAdminQG, isAdminOps, isCoordenacaoUnidade, isSetorLeg } = useAuth();
+  const { user, isAdminQG, isAdminOps, administraRedePadrao, isCoordenacaoUnidade, isSetorLeg } =
+    useAuth();
   // Módulos com página pronta (codigo/rota em modulos-futuros.ts) e
   // Modulo.status === "ativo" no backend viram link de verdade; o resto
   // (sem rota configurada, ou status "em_breve"/"inativo") fica bloqueado.
@@ -87,6 +88,19 @@ export function useNavegacao() {
     // STC-728: Parâmetros de Gestão RH (Importação, Equipes, Absenteísmo),
     // só do Admin, como a própria tela; mesma rota própria do Catálogo. Todo
     // Admin, cada um na sua rede (STC-907).
+    // Parâmetros de Manutenção (STC-1032): do Admin da rede própria, onde o
+    // módulo vale.
+    if (codigo === "gestao-manutencao" && isAdminOps && administraRedePadrao) {
+      return [
+        ...base,
+        {
+          // Já dentro de "Gestão de Manutenção" no menu: o nome curto cabe.
+          label: "Parâmetros",
+          rota: "/admin/permissoes/parametros-manutencao",
+          curto: "Parâmetros",
+        },
+      ];
+    }
     if (codigo === "gestao-rh" && isAdminOps) {
       return [
         ...base,
