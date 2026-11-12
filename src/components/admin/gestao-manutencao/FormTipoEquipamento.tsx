@@ -146,11 +146,13 @@ function Conteudo({
   return (
     <form onSubmit={salvar} noValidate className="flex min-h-0 flex-1 flex-col">
       <DialogHeader className="border-b border-border px-6 py-4">
-        <DialogTitle>{tipo ? `Editar ${tipo.nome}` : "Novo tipo"}</DialogTitle>
-        <DialogDescription>
+        <DialogTitle>{tipo ? `Editar ${tipo.nome}` : "Novo equipamento ou estrutura"}</DialogTitle>
+        {/* Sem versão (tipo novo ou sem itens), a descrição fica só para o
+            leitor de tela: a dica dos itens, logo abaixo, já explica. */}
+        <DialogDescription className={versao ? undefined : "sr-only"}>
           {versao
             ? `Versão dos itens de ${versao}.`
-            : "Os itens são o que a ronda verifica em cada sala que tem este tipo."}
+            : "Nome, categoria e o que o técnico confere na ronda."}
         </DialogDescription>
       </DialogHeader>
 
@@ -168,7 +170,7 @@ function Conteudo({
               value={nome}
               maxLength={120}
               onChange={(evento) => setNome(evento.target.value)}
-              placeholder="Ex.: Ar-condicionado ou Paredes e teto"
+              placeholder="Ex.: Ar-condicionado"
               aria-invalid={tentouSalvar && !nome.trim()}
             />
             {tentouSalvar && !nome.trim() && (
@@ -211,15 +213,18 @@ function Conteudo({
               O que o técnico confere na ronda. O critério, opcional, diz o que conta como
               conforme. Ex.: Filtro limpo · critério: sem poeira visível ao tirar a tampa.
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Alterar um item que já foi respondido cria um item novo; as inspeções antigas guardam
-              o texto avaliado.
-            </p>
+            {/* Só na edição: num tipo novo nenhum item foi respondido. */}
+            {tipo && tipo.itens.length > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Alterar um item que já foi respondido cria um item novo; as inspeções antigas
+                guardam o texto avaliado.
+              </p>
+            )}
           </div>
 
           {linhas.length === 0 ? (
             <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-[13px] text-muted-foreground">
-              Sem itens, a ronda não tem o que verificar neste equipamento.
+              Nenhum item ainda. Inclua o que o técnico confere na ronda.
             </p>
           ) : (
             <ol className="space-y-3">
