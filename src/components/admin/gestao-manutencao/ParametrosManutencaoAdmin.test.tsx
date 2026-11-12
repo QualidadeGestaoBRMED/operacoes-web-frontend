@@ -122,7 +122,7 @@ describe("Parâmetros de Manutenção · tipos de equipamento (STC-1032)", () =>
     vi.mocked(criarTipoEquipamento).mockResolvedValue({ ...MACA, id: 20, nome: "Cadeira" });
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /^Novo tipo$/ }));
+    await user.click(await screen.findByRole("button", { name: /Novo equipamento ou estrutura/ }));
     const dialogo = await screen.findByRole("dialog", { name: "Novo equipamento ou estrutura" });
     // Tipo novo: sem o aviso de versão, que só vale para item já respondido.
     expect(dialogo).not.toHaveTextContent("Alterar um item que já foi respondido");
@@ -152,7 +152,7 @@ describe("Parâmetros de Manutenção · tipos de equipamento (STC-1032)", () =>
     const user = userEvent.setup();
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: /^Novo tipo$/ }));
+    await user.click(await screen.findByRole("button", { name: /Novo equipamento ou estrutura/ }));
     const dialogo = await screen.findByRole("dialog");
     await user.click(within(dialogo).getByRole("button", { name: /Adicionar item/ }));
     await user.click(within(dialogo).getByRole("button", { name: "Cadastrar tipo" }));
