@@ -1,0 +1,286 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Plus, Search } from "lucide-react";
+import { toast } from "sonner";
+import { CabecalhoOrdenavel } from "@/components/CabecalhoOrdenavel";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useAlturaSemLinhaCortada } from "@/hooks/useAlturaSemLinhaCortada";
+import {
+  useTiposEquipamentoManutencao,
+  useTiposSalaManutencao,
+} from "@/hooks/useGestaoManutencao";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { extrairMensagemErro } from "@/lib/erros";
+import { normalizarBusca } from "@/lib/gestaoManutencao";
+import { ordenarPor, proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
+import { cn } from "@/lib/utils";
+import type { TipoSala } from "@/types/gestaoManutencao";
+import { FormTipoSala } from "./FormTipoSala";
+
+const FILTROS_SITUACAO = ["todos", "ativos", "inativos"] as const;
+type FiltroSituacao = (typeof FILTROS_SITUACAO)[number];
+const ROTULO_SITUACAO: Record<FiltroSituacao, string> = {
+  todos: "Todos",
+  ativos: "Ativos",
+  inativos: "Inativos",
+};
+
+type Campo = "nome" | "equipamentos" | "status";
+
+function totalDeEquipamentos(tipo: TipoSala) {
+  return tipo.equipamentos_padrao.reduce((total, padrao) => total + padrao.quantidade_padrao, 0);
+}
+
+const CHAVES: Record<Campo, (tipo: TipoSala) => string | number> = {
+  nome: (tipo) => tipo.nome,
+  equipamentos: totalDeEquipamentos,
+  status: (tipo) => (tipo.ativo ? 0 : 1),
+};
+
+/**
+ * Tipos de sala do catálogo, com os equipamentos que uma sala nova do tipo
+ * já sugere (Detalhe da Unidade, aba Salas e equipamentos).
+ */
+export function TabelaTiposSala() {
+  const { tiposSala, isLoading, mensagemErro, recarregar, gravar } = useTiposSalaManutencao(true);
+  // Para saber quais equipamentos padrão estão desativados no catálogo.
+  const { tiposEquipamento } = useTiposEquipamentoManutencao(true);
+  const { refPai, refTabela, maxHeight } = useAlturaSemLinhaCortada();
+  const ehMobile = useMediaQuery("(max-width: 639px)");
+  const [busca, setBusca] = useState("");
+  const [situacao, setSituacao] = useState<FiltroSituacao>("ativos");
+  const [ordenacao, setOrdenacao] = useState<Ordenacao<Campo> | null>(null);
+  const [editando, setEditando] = useState<TipoSala | "novo" | null>(null);
+
+  const equipamentoAtivo = useMemo(
+    () => new Map((tiposEquipamento ?? []).map((tipo) => [tipo.id, tipo.ativo])),
+    [tiposEquipamento],
+  );
+
+  const visiveis = useMemo(() => {
+    const termo = normalizarBusca(busca.trim());
+    const filtrados = (tiposSala ?? []).filter(
+      (tipo) =>
+        (situacao === "todos" || tipo.ativo === (situacao === "ativos")) &&
+        (!termo || normalizarBusca(tipo.nome).includes(termo)),
+    );
+    return ordenacao
+      ? ordenarPor(filtrados, ordenacao, CHAVES)
+      : filtrados.toSorted(
+          (a, b) => Number(!a.ativo) - Number(!b.ativo) || a.nome.localeCompare(b.nome),
+        );
+  }, [tiposSala, busca, situacao, ordenacao]);
+
+  function ordenarPelaColuna(campo: Campo) {
+    setOrdenacao((atual) => proximaOrdenacao(atual, campo));
+  }
+
+  async function alternarAtivo(tipo: TipoSala) {
+    try {
+      await gravar(tipo.id, { ativo: !tipo.ativo });
+      toast.success(
+        tipo.ativo
+          ? `${tipo.nome} desativado. As salas já cadastradas continuam como estão.`
+          : `${tipo.nome} ativado.`,
+        tipo.ativo
+          ? {
+              action: {
+                label: "Desfazer",
+                onClick: () => void gravar(tipo.id, { ativo: true }).catch(() => undefined),
+              },
+            }
+          : undefined,
+      );
+    } catch (erro) {
+      toast.error(extrairMensagemErro(erro));
+    }
+  }
+
+  return (
+    <div ref={refPai} className="flex h-full min-h-0 min-w-0 flex-col">
+      <div className="pb-2">
+        <h2 className="text-base font-semibold text-foreground">Tipos de sala</h2>
+        <p className="text-sm text-muted-foreground">
+          Os equipamentos padrão de cada tipo são sugeridos ao cadastrar uma sala nova. Mudar o
+          tipo aqui não altera as salas que já existem.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 pb-3">
+        <div className="relative w-full sm:w-64">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            value={busca}
+            onChange={(evento) => setBusca(evento.target.value)}
+            placeholder="Buscar tipo"
+            aria-label="Buscar tipo de sala"
+            className="h-8 pl-8"
+          />
+        </div>
+        <Select value={situacao} onValueChange={(valor) => setSituacao(valor as FiltroSituacao)}>
+          <SelectTrigger size="sm" className="h-8 w-full sm:w-auto" aria-label="Status">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {FILTROS_SITUACAO.map((valor) => (
+              <SelectItem key={valor} value={valor}>
+                {ROTULO_SITUACAO[valor]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button className="ml-auto shrink-0" onClick={() => setEditando("novo")}>
+          <Plus className="size-4" />
+          Novo tipo de sala
+        </Button>
+      </div>
+
+      {mensagemErro ? (
+        <div className="flex items-center gap-3 text-sm text-destructive">
+          Não foi possível carregar os tipos de sala: {mensagemErro}
+          <Button size="sm" variant="outline" onClick={recarregar}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : isLoading || !tiposSala ? (
+        <p className="text-sm text-muted-foreground">Carregando...</p>
+      ) : tiposSala.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhum tipo de sala cadastrado ainda.</p>
+      ) : visiveis.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Nenhum tipo de sala encontrado com esses filtros.
+        </p>
+      ) : (
+        <div
+          ref={refTabela}
+          style={ehMobile ? undefined : { maxHeight }}
+          className={cn(
+            "scrollbar-discreta scroll-fade-x min-h-0 min-w-0 flex-1 overflow-x-auto rounded-lg border border-border",
+            !ehMobile && "overflow-y-auto",
+          )}
+        >
+          <table aria-label="Tipos de sala" className="w-full min-w-[720px] text-left text-sm">
+            <thead className="sticky top-0 z-10">
+              <tr className="border-b border-border bg-muted text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                <CabecalhoOrdenavel
+                  campo="nome"
+                  rotulo="Nome"
+                  ordenacao={ordenacao}
+                  onOrdenar={ordenarPelaColuna}
+                  className="sticky left-0 z-20 bg-muted px-4 py-2.5"
+                />
+                <CabecalhoOrdenavel
+                  campo="equipamentos"
+                  rotulo="Equipamentos padrão"
+                  ordenacao={ordenacao}
+                  onOrdenar={ordenarPelaColuna}
+                  className="px-4 py-2.5"
+                />
+                <CabecalhoOrdenavel
+                  campo="status"
+                  rotulo="Status"
+                  ordenacao={ordenacao}
+                  onOrdenar={ordenarPelaColuna}
+                  className="px-4 py-2.5"
+                />
+                <th className="px-4 py-2.5">Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visiveis.map((tipo) => (
+                <tr key={tipo.id} className="border-b border-border last:border-0">
+                  <td
+                    className={cn(
+                      "sticky left-0 z-[1] bg-background px-4 py-2.5 font-medium",
+                      tipo.ativo ? "text-foreground" : "text-muted-foreground",
+                    )}
+                  >
+                    {tipo.nome}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    {tipo.equipamentos_padrao.length === 0 ? (
+                      <span className="text-muted-foreground/50">Nenhum</span>
+                    ) : (
+                      <ul className="flex flex-wrap gap-1">
+                        {tipo.equipamentos_padrao.map((padrao) => {
+                          const desativado = equipamentoAtivo.get(padrao.tipo_equipamento) === false;
+                          return (
+                            <li key={padrao.tipo_equipamento}>
+                              <Badge
+                                variant="outline"
+                                className={cn(
+                                  "font-normal",
+                                  desativado && "text-muted-foreground line-through",
+                                )}
+                                title={
+                                  desativado
+                                    ? "Desativado no catálogo: não é sugerido em sala nova"
+                                    : undefined
+                                }
+                              >
+                                {padrao.quantidade_padrao > 1 && (
+                                  <span className="tabular-nums">{padrao.quantidade_padrao}× </span>
+                                )}
+                                {padrao.tipo_equipamento_nome}
+                              </Badge>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div className="flex w-full items-center justify-between gap-2">
+                      <Badge variant={tipo.ativo ? "success" : "muted"}>
+                        {tipo.ativo ? "Ativo" : "Inativo"}
+                      </Badge>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        aria-label={`${tipo.ativo ? "Desativar" : "Ativar"} ${tipo.nome}`}
+                        onClick={() => void alternarAtivo(tipo)}
+                      >
+                        {tipo.ativo ? "Desativar" : "Ativar"}
+                      </Button>
+                    </div>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Editar ${tipo.nome}`}
+                      onClick={() => setEditando(tipo)}
+                    >
+                      Editar
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <FormTipoSala
+        aberto={editando !== null}
+        tipo={editando === "novo" ? null : editando}
+        tiposEquipamento={tiposEquipamento}
+        onFechar={() => setEditando(null)}
+        onGravar={gravar}
+      />
+    </div>
+  );
+}
