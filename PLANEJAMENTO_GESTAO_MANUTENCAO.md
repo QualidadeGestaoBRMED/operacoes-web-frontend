@@ -125,7 +125,12 @@ Rotas e regras de acesso no `backend/docs/PLANEJAMENTO_GESTAO_MANUTENCAO.md` (P2
 - **Tipos de sala:** equipamentos padrão como etiquetas com a quantidade ("2× Ar-condicionado"); o tipo de equipamento desativado aparece riscado. No diálogo, ele sai da lista com aviso, porque a API não aceita tipo desativado como padrão. Quantidade de 1 a 50; "Incluir equipamento" reaproveita o `MenuIncluirEquipamento` da STC-1031, sem os já escolhidos.
 - **Cache:** gravar um tipo troca a linha na lista do SWR sem recarregar; renomear ou desativar um tipo de equipamento recarrega os tipos de sala, que trazem o nome. A tela Unidades usa as mesmas chaves e enxerga a mudança.
 - **Formulários com `noValidate`:** o `min` do campo de quantidade barrava o envio antes da mensagem da tela.
-- **Testes:** `ParametrosManutencaoAdmin.test.tsx` (8), três casos novos em `PermissoesAdmin.test.tsx` (rota própria esperando os módulos, módulo em breve, Admin só de OPEX) e `useNavegacao.manutencao.test.tsx` (3). Escopo (Administração, hooks, lib, módulo e layout): 1019 passando. ESLint e tsc sem erros.
+- **Análise de falhas:**
+  - "Desfazer" que falhava era engolido e o tipo ficava desativado sem aviso; agora mostra o erro.
+  - Sem a lista de tipos de equipamento, o diálogo do tipo de sala ficava no esqueleto para sempre; agora mostra o erro.
+  - Gravar com dado velho (outra pessoa mudou o checklist com o diálogo aberto) volta com erro da API; a lista recarrega para a próxima tentativa partir do que está gravado. O diálogo continua aberto com a edição.
+  - Conferido sem mudança: a lista recarregando com o diálogo aberto não apaga a edição (o estado é do diálogo); o Admin Q&G, que administra as duas redes, vê a seção; nome repetido volta da API como "Já existe um tipo com este nome".
+- **Testes:** `ParametrosManutencaoAdmin.test.tsx` (11, três de regressão da análise de falhas), três casos novos em `PermissoesAdmin.test.tsx` (rota própria esperando os módulos, módulo em breve, Admin só de OPEX) e `useNavegacao.manutencao.test.tsx` (3). Escopo (Administração, hooks, lib, módulo e layout): 1019 passando. ESLint e tsc sem erros.
 
 ## Pacote P3 — Rondas (STC-1035) · 16/11
 
