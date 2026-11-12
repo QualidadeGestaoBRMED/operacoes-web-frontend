@@ -105,6 +105,18 @@ describe("Parâmetros de Manutenção · tipos de equipamento (STC-1032)", () =>
     expect(within(tabela).queryByText("Maca")).not.toBeInTheDocument();
   });
 
+  it("a quantidade de itens abre o checklist com o critério de cada item", async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    await user.click(
+      await screen.findByRole("button", { name: "O que é verificado em Ar-condicionado" }),
+    );
+
+    expect(await screen.findByText("Filtro limpo")).toBeInTheDocument();
+    expect(screen.getByText("Sem poeira")).toBeInTheDocument();
+  });
+
   it("cadastra um tipo com os itens de verificação", async () => {
     const user = userEvent.setup();
     vi.mocked(criarTipoEquipamento).mockResolvedValue({ ...MACA, id: 20, nome: "Cadeira" });
