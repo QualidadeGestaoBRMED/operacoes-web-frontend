@@ -251,3 +251,50 @@ describe("Parâmetros de Manutenção · tipos de sala (STC-1032)", () => {
     );
   });
 });
+
+describe("Parâmetros de Manutenção · falhas (STC-1032)", () => {
+  it("Desfazer que falha avisa, em vez de deixar o tipo desativado sem aviso", async () => {
+    const user = userEvent.setup();
+    vi.mocked(atualizarTipoEquipamento)
+      .mockResolvedValueOnce({ ...MACA, ativo: false })
+      .mockRejectedValueOnce(new Error("Sem conexão"));
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Desativar Maca" }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [, opcoes] = vi.mocked(toast.success).mock.calls[0];
+    (opcoes?.action as { onClick: () => void }).onClick();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("erro ao gravar recarrega a lista, para a próxima tentativa partir do que está gravado", async () => {
+    const user = userEvent.setup();
+    vi.mocked(atualizarTipoEquipamento).mockRejectedValue(
+      new Error("O item 2 não é um item ativo deste tipo."),
+    );
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Editar Ar-condicionado" }));
+    const dialogo = await screen.findByRole("dialog");
+    await user.click(within(dialogo).getByRole("button", { name: "Tirar o item 2" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await waitFor(() => expect(listarTiposEquipamento).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("sem os tipos de equipamento, o diálogo do tipo de sala mostra o erro em vez de carregar para sempre", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarTiposEquipamento).mockRejectedValue(new Error("Falha na rede"));
+    renderizar();
+    await abrirTiposDeSala(user);
+
+    await user.click(screen.getByRole("button", { name: "Editar Consultório" }));
+
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "Não foi possível carregar os tipos de equipamento",
+    );
+  });
+});
