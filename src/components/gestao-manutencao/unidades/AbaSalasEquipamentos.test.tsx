@@ -73,8 +73,8 @@ beforeEach(() => {
   vi.mocked(listarSalas).mockResolvedValue([SALA]);
   vi.mocked(listarTiposSala).mockResolvedValue([CONSULTORIO]);
   vi.mocked(listarTiposEquipamento).mockResolvedValue([
-    { id: 10, nome: "Ar-condicionado", categoria: "infraestrutura", ativo: true, itens: [] },
-    { id: 11, nome: "Maca", categoria: "mobiliario", ativo: true, itens: [] },
+    { id: 10, nome: "Ar-condicionado", categoria: "infraestrutura", ativo: true, itens: [], itens_alterados_em: null },
+    { id: 11, nome: "Maca", categoria: "mobiliario", ativo: true, itens: [], itens_alterados_em: null },
   ]);
   vi.mocked(listarEquipamentos).mockResolvedValue([
     {
@@ -131,8 +131,8 @@ describe("AbaSalasEquipamentos", () => {
   it("equipamento padrão desativado no catálogo fica de fora da sugestão, com aviso", async () => {
     const user = userEvent.setup();
     vi.mocked(listarTiposEquipamento).mockResolvedValue([
-      { id: 10, nome: "Ar-condicionado", categoria: "infraestrutura", ativo: true, itens: [] },
-      { id: 11, nome: "Maca", categoria: "mobiliario", ativo: false, itens: [] },
+      { id: 10, nome: "Ar-condicionado", categoria: "infraestrutura", ativo: true, itens: [], itens_alterados_em: null },
+      { id: 11, nome: "Maca", categoria: "mobiliario", ativo: false, itens: [], itens_alterados_em: null },
     ]);
     renderizar();
     await user.click(await screen.findByRole("button", { name: "Nova sala" }));
@@ -260,6 +260,7 @@ describe("AbaSalasEquipamentos", () => {
           { id: 1, descricao: "Estofado sem rasgos", criterio_conformidade: "Sem rasgo maior que 1 cm", created_at: "" },
           { id: 2, descricao: "Rodízios travando", criterio_conformidade: "", created_at: "" },
         ],
+        itens_alterados_em: null,
       },
     ]);
     renderizar({ pode_gerir: false });

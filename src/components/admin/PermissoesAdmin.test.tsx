@@ -56,12 +56,18 @@ vi.mock("@/lib/gestaoRHImportacao", async (original) => ({
   listarImportacoes: vi.fn().mockResolvedValue([]),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/gestaoManutencao", async (original) => ({
+  ...(await original<typeof import("@/lib/gestaoManutencao")>()),
+  listarTiposEquipamento: vi.fn(),
+  listarTiposSala: vi.fn(),
+}));
 
 import { useAuth } from "@/hooks/useAuth";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { listarTiposGestao } from "@/lib/demandas";
 import { listarDocumentosLegalizacao } from "@/lib/legalizacao";
 import { listarTiposDocumento } from "@/lib/legalizacaoCatalogo";
+import { listarTiposEquipamento, listarTiposSala } from "@/lib/gestaoManutencao";
 import { buscarParametrosAbsenteismo, buscarReguaFerias, listarEquipesVR } from "@/lib/gestaoRH";
 import {
   listarAcessos,
@@ -2108,3 +2114,63 @@ describe("PermissoesAdmin -- rede da Legalização no cabeçalho (STC-894)", () 
   });
 });
 
+describe("Parâmetros de Manutenção na Administração (STC-1032)", () => {
+  const MODULO_MANUTENCAO: Modulo = {
+    id: 9,
+    nome: "Gestão de Manutenção",
+    codigo: "gestao-manutencao",
+    descricao: "",
+    status: "ativo",
+    versao: "0.1.0",
+    recursos_permissao: [],
+  };
+
+  beforeEach(() => {
+    vi.mocked(listarTiposEquipamento).mockResolvedValue([]);
+    vi.mocked(listarTiposSala).mockResolvedValue([]);
+  });
+
+  it("Admin da rede própria abre a seção pela rota própria, esperando a lista de módulos", async () => {
+    vi.mocked(listarModulos).mockResolvedValue([MODULO_GESTAO_DEMANDAS, MODULO_MANUTENCAO]);
+    mockSetPathname("/admin/permissoes/parametros-manutencao");
+    simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
+
+    renderTela();
+
+    expect(await screen.findByLabelText("Seção")).toHaveTextContent("Parâmetros de Manutenção");
+    expect(await screen.findByRole("tab", { name: "Tipos de equipamento" })).toBeVisible();
+    await waitFor(() => expect(listarTiposEquipamento).toHaveBeenCalled());
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("com o módulo em breve, a seção não existe e a rota volta para Usuários", async () => {
+    vi.mocked(listarModulos).mockResolvedValue([
+      MODULO_GESTAO_DEMANDAS,
+      { ...MODULO_MANUTENCAO, status: "em_breve" },
+    ]);
+    mockSetPathname("/admin/permissoes/parametros-manutencao");
+    simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
+
+    renderTela();
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/admin/permissoes"));
+    expect(listarTiposEquipamento).not.toHaveBeenCalled();
+  });
+
+  it("Admin só de Operações Especiais não tem a seção", async () => {
+    vi.mocked(listarModulos).mockResolvedValue([MODULO_GESTAO_DEMANDAS, MODULO_MANUTENCAO]);
+    simularAuth({
+      isAdminOps: true,
+      isLoading: false,
+      redesAdministradas: ["opex"],
+      administraRedePadrao: false,
+    } as ReturnType<typeof useAuth>);
+    const user = userEvent.setup();
+
+    renderTela();
+    await user.click(await screen.findByLabelText("Seção"));
+
+    expect(await screen.findByRole("option", { name: "Parâmetros de Gestão RH" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Parâmetros de Manutenção" })).not.toBeInTheDocument();
+  });
+});
