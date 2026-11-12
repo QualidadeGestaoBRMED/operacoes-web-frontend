@@ -119,10 +119,11 @@ export function TabelaTiposEquipamento() {
   return (
     <div ref={refPai} className="flex h-full min-h-0 min-w-0 flex-col">
       <div className="pb-2">
-        <h2 className="text-base font-semibold text-foreground">Tipos de equipamento</h2>
+        <h2 className="text-base font-semibold text-foreground">Equipamentos e estrutura</h2>
         <p className="text-sm text-muted-foreground">
-          Cada tipo tem uma categoria e os itens que a ronda verifica. Alterar um item que já foi
-          respondido cria uma versão nova: as inspeções antigas guardam o texto usado.
+          O que a ronda verifica em cada sala: equipamentos e também a estrutura, como paredes,
+          piso e teto (categoria Infraestrutura). Alterar um item que já foi respondido cria uma
+          versão nova: as inspeções antigas guardam o texto usado.
         </p>
       </div>
 
@@ -136,7 +137,7 @@ export function TabelaTiposEquipamento() {
             value={busca}
             onChange={(evento) => setBusca(evento.target.value)}
             placeholder="Buscar tipo"
-            aria-label="Buscar tipo de equipamento"
+            aria-label="Buscar equipamento ou estrutura"
             className="h-8 pl-8"
           />
         </div>
@@ -167,13 +168,13 @@ export function TabelaTiposEquipamento() {
         </Select>
         <Button className="ml-auto shrink-0" onClick={() => setEditando("novo")}>
           <Plus className="size-4" />
-          Novo tipo de equipamento
+          Novo tipo
         </Button>
       </div>
 
       {mensagemErro ? (
         <div className="flex items-center gap-3 text-sm text-destructive">
-          Não foi possível carregar os tipos de equipamento: {mensagemErro}
+          Não foi possível carregar os equipamentos e a estrutura: {mensagemErro}
           <Button size="sm" variant="outline" onClick={recarregar}>
             Tentar novamente
           </Button>
@@ -182,11 +183,11 @@ export function TabelaTiposEquipamento() {
         <p className="text-sm text-muted-foreground">Carregando...</p>
       ) : tiposEquipamento.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Nenhum tipo de equipamento cadastrado ainda.
+          Nenhum tipo cadastrado ainda.
         </p>
       ) : visiveis.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Nenhum tipo de equipamento encontrado com esses filtros.
+          Nenhum tipo encontrado com esses filtros.
         </p>
       ) : (
         <div
@@ -197,7 +198,7 @@ export function TabelaTiposEquipamento() {
             !ehMobile && "overflow-y-auto",
           )}
         >
-          <table aria-label="Tipos de equipamento" className="w-full min-w-[760px] text-left text-sm">
+          <table aria-label="Equipamentos e estrutura" className="w-full min-w-[760px] text-left text-sm">
             <thead className="sticky top-0 z-10">
               <tr className="border-b border-border bg-muted text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                 <CabecalhoOrdenavel

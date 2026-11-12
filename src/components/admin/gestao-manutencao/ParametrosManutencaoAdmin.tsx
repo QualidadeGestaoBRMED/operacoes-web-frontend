@@ -31,7 +31,7 @@ export function ParametrosManutencaoAdmin({ hidden }: { hidden?: boolean }) {
           className="h-11 w-full shrink-0 justify-start gap-5 rounded-none border-b border-border bg-transparent"
         >
           <TabsTrigger value="tipos-equipamento" className={CLASSE_ABA}>
-            Tipos de equipamento
+            Equipamentos e estrutura
           </TabsTrigger>
           <TabsTrigger value="tipos-sala" className={CLASSE_ABA}>
             Tipos de sala

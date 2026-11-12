@@ -128,7 +128,7 @@ function Conteudo({
     setSalvando(true);
     try {
       await onGravar(tipo?.id ?? null, payload);
-      toast.success(tipo ? "Tipo de equipamento atualizado." : "Tipo de equipamento cadastrado.");
+      toast.success(tipo ? "Tipo atualizado." : "Tipo cadastrado.");
       onFechar();
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
@@ -140,11 +140,11 @@ function Conteudo({
   return (
     <form onSubmit={salvar} noValidate className="flex min-h-0 flex-1 flex-col">
       <DialogHeader className="border-b border-border px-6 py-4">
-        <DialogTitle>{tipo ? `Editar ${tipo.nome}` : "Novo tipo de equipamento"}</DialogTitle>
+        <DialogTitle>{tipo ? `Editar ${tipo.nome}` : "Novo tipo"}</DialogTitle>
         <DialogDescription>
           {versao
             ? `Versão dos itens de ${versao}.`
-            : "Os itens são o que a ronda verifica em cada equipamento deste tipo."}
+            : "Os itens são o que a ronda verifica em cada sala que tem este tipo."}
         </DialogDescription>
       </DialogHeader>
 
@@ -162,7 +162,7 @@ function Conteudo({
               value={nome}
               maxLength={120}
               onChange={(evento) => setNome(evento.target.value)}
-              placeholder="Ex.: Ar-condicionado"
+              placeholder="Ex.: Ar-condicionado ou Paredes e teto"
               aria-invalid={tentouSalvar && !nome.trim()}
             />
             {tentouSalvar && !nome.trim() && (
