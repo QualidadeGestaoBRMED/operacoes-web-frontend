@@ -200,14 +200,15 @@ describe("Parâmetros de Manutenção · tipos de equipamento (STC-1032)", () =>
 });
 
 describe("Parâmetros de Manutenção · tipos de sala (STC-1032)", () => {
-  it("lista os equipamentos padrão com a quantidade; o desativado no catálogo vem riscado", async () => {
+  it("lista os equipamentos padrão, um de cada, sem quantidade; o desativado vem riscado", async () => {
     const user = userEvent.setup();
     renderizar();
     await screen.findByRole("table", { name: "Equipamentos e estrutura" });
 
     const tabela = await abrirTiposDeSala(user);
     const linha = within(tabela).getByRole("row", { name: /Consultório/ });
-    expect(linha).toHaveTextContent("2× Ar-condicionado");
+    expect(within(linha).getByText("Ar-condicionado")).toBeInTheDocument();
+    expect(linha).not.toHaveTextContent("2×");
     expect(within(linha).getByText("Balança").closest("[title]")).toHaveAttribute(
       "title",
       "Desativado no catálogo: não é sugerido em sala nova",
@@ -231,12 +232,13 @@ describe("Parâmetros de Manutenção · tipos de sala (STC-1032)", () => {
 
     await waitFor(() =>
       expect(atualizarTipoSala).toHaveBeenCalledWith(1, {
-        equipamentos_padrao: [{ tipo_equipamento: 10, quantidade_padrao: 2 }],
+        // A quantidade antiga (2) volta para 1: a sala nova traz um de cada.
+        equipamentos_padrao: [{ tipo_equipamento: 10, quantidade_padrao: 1 }],
       }),
     );
   });
 
-  it("cadastra um tipo incluindo equipamento pelo menu; quantidade fora de 1 a 50 não grava", async () => {
+  it("cadastra um tipo incluindo pelo menu, um de cada, sem campo de quantidade", async () => {
     const user = userEvent.setup();
     vi.mocked(criarTipoSala).mockResolvedValue({ ...CONSULTORIO, id: 2, nome: "Recepção" });
     renderizar();
@@ -250,21 +252,13 @@ describe("Parâmetros de Manutenção · tipos de sala (STC-1032)", () => {
     // Só os ativos no menu.
     expect(screen.queryByRole("menuitem", { name: "Balança" })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("menuitem", { name: "Maca" }));
-    const quantidade = within(dialogo).getByLabelText("Quantidade de Maca");
-    await user.clear(quantidade);
-    await user.type(quantidade, "0");
-    await user.click(within(dialogo).getByRole("button", { name: "Cadastrar tipo" }));
-    expect(within(dialogo).getByText("Use um número inteiro de 1 a 50.")).toBeInTheDocument();
-    expect(criarTipoSala).not.toHaveBeenCalled();
-
-    await user.clear(quantidade);
-    await user.type(quantidade, "3");
+    expect(within(dialogo).queryByLabelText(/Quantidade/)).not.toBeInTheDocument();
     await user.click(within(dialogo).getByRole("button", { name: "Cadastrar tipo" }));
 
     await waitFor(() =>
       expect(criarTipoSala).toHaveBeenCalledWith({
         nome: "Recepção",
-        equipamentos_padrao: [{ tipo_equipamento: 11, quantidade_padrao: 3 }],
+        equipamentos_padrao: [{ tipo_equipamento: 11, quantidade_padrao: 1 }],
       }),
     );
   });
