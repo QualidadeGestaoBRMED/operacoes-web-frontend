@@ -16,8 +16,8 @@
 
 | Issue | Pacote | Situação |
 | --- | --- | --- |
-| STC-1031 Menu do módulo, tela Unidades e modal Detalhe da Unidade | P2 | Concluída na branch |
-| STC-1032 Parâmetros de Manutenção: aba Catálogo | P2 | A fazer (13/11) |
+| STC-1031 Menu do módulo, tela Unidades e modal Detalhe da Unidade | P2 | ✅ Mergeada (PR #169) |
+| STC-1032 Parâmetros de Manutenção: aba Catálogo | P2 | Concluída na branch (depende da STC-1084 no backend) |
 | STC-1035 Tela Rondas e modais Nova ronda, Remarcar e Encerrar | P3 | A fazer (16/11) |
 | STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | A fazer (19/11) |
 | STC-1039 Fotografia no celular e aba Controles da ronda | P4 | A fazer (19/11) |
@@ -115,6 +115,17 @@ Rotas e regras de acesso no `backend/docs/PLANEJAMENTO_GESTAO_MANUTENCAO.md` (P2
   - Salvar o perfil não espera a lista de unidades recarregar.
   - Perfil desativado (`ativo`, alterado só pelo Django Admin) aparece marcado na tabela e no modal.
 - **Testes** (23 do módulo, mais o do erro aninhado em `lib/erros.test.ts`): `lib/gestaoManutencao.test.ts` (frequência e ordenação), `PainelUnidades.test.tsx`, `AbaPerfilManutencao.test.tsx` e `AbaSalasEquipamentos.test.tsx`. Suíte completa: 1712 passando; 2 falhas fora do escopo (`ProcessoRenovacaoModal` da Legalização, que falha também sem as mudanças da branch, e `PainelAbsenteismo` do Gestão RH, por tempo).
+
+### Como ficou na STC-1032
+
+- **Onde:** seção "Parâmetros de Manutenção" da Administração (`/admin/permissoes/parametros-manutencao`, mesmo mecanismo dos Parâmetros de Gestão RH: `PermissoesAdmin` no `layout.tsx` e `page.tsx` vazia). No menu, subitem "Parâmetros" dentro de Gestão de Manutenção (nome curto: o pai já diz o módulo); no celular, as abas "Unidades | Parâmetros" no topo.
+- **Quem vê:** Admin que administra a rede própria (o módulo vale só para ela) e com o módulo ativo, como o subitem. O Admin só de Operações Especiais não tem a seção. Quem abre o endereço direto espera a lista de módulos chegar em vez de ir para Usuários.
+- **Abas "Tipos de equipamento" e "Tipos de sala"** no lugar de uma aba "Catálogo" (SRS §3.1): as abas Prestadores (STC-1045) e Controles da ronda (STC-1039) entram ao lado. Tabelas no molde dos Tipos de documento da Legalização: busca sem acento, filtros de categoria e status (abre em "Ativos"), todas as colunas ordenam, ativos antes dos inativos sem ordenação escolhida; Desativar com "Desfazer" no aviso.
+- **Tipos de equipamento:** categoria, quantidade de itens ("Nenhum item" em âmbar) e **versão dos itens**, a data de `itens_alterados_em` (STC-1084; a data do item mais recente não muda quando um item só é removido). O diálogo edita nome, categoria e o checklist (descrição obrigatória, critério opcional); itens existentes mantêm o `id`, e a API decide entre corrigir no lugar e criar versão nova. Só vai no envio o que mudou; "Salvar" desabilitado sem mudança.
+- **Tipos de sala:** equipamentos padrão como etiquetas com a quantidade ("2× Ar-condicionado"); o tipo de equipamento desativado aparece riscado. No diálogo, ele sai da lista com aviso, porque a API não aceita tipo desativado como padrão. Quantidade de 1 a 50; "Incluir equipamento" reaproveita o `MenuIncluirEquipamento` da STC-1031, sem os já escolhidos.
+- **Cache:** gravar um tipo troca a linha na lista do SWR sem recarregar; renomear ou desativar um tipo de equipamento recarrega os tipos de sala, que trazem o nome. A tela Unidades usa as mesmas chaves e enxerga a mudança.
+- **Formulários com `noValidate`:** o `min` do campo de quantidade barrava o envio antes da mensagem da tela.
+- **Testes:** `ParametrosManutencaoAdmin.test.tsx` (8), três casos novos em `PermissoesAdmin.test.tsx` (rota própria esperando os módulos, módulo em breve, Admin só de OPEX) e `useNavegacao.manutencao.test.tsx` (3). Escopo (Administração, hooks, lib, módulo e layout): 1019 passando. ESLint e tsc sem erros.
 
 ## Pacote P3 — Rondas (STC-1035) · 16/11
 
