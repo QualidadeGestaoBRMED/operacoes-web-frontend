@@ -166,7 +166,7 @@ export function TabelaTiposEquipamento() {
         </Select>
         <Button className="ml-auto shrink-0" onClick={() => setEditando("novo")}>
           <Plus className="size-4" />
-          Novo tipo
+          Novo equipamento ou estrutura
         </Button>
       </div>
 

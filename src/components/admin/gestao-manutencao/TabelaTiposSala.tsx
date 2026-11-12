@@ -126,8 +126,8 @@ export function TabelaTiposSala() {
     <div ref={refPai} className="flex h-full min-h-0 min-w-0 flex-col">
       {/* Sem título: a aba logo acima já diz o que é. */}
       <p className="pb-3 text-sm text-muted-foreground">
-        Os equipamentos padrão de cada tipo são sugeridos ao cadastrar uma sala nova. Mudar o tipo
-        aqui não altera as salas que já existem.
+        Os equipamentos e a estrutura padrão de cada tipo são sugeridos ao cadastrar uma sala nova.
+        Mudar o tipo aqui não altera as salas que já existem.
       </p>
 
       <div className="flex flex-wrap items-center gap-2 pb-3">
@@ -200,7 +200,7 @@ export function TabelaTiposSala() {
                 />
                 <CabecalhoOrdenavel
                   campo="equipamentos"
-                  rotulo="Equipamentos padrão"
+                  rotulo="Equipamentos e estrutura padrão"
                   ordenacao={ordenacao}
                   onOrdenar={ordenarPelaColuna}
                   className="px-4 py-2.5"

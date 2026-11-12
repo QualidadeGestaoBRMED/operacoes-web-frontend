@@ -160,7 +160,7 @@ function Conteudo({
       <DialogHeader className="border-b border-border px-6 py-4">
         <DialogTitle>{tipo ? `Editar ${tipo.nome}` : "Novo tipo de sala"}</DialogTitle>
         <DialogDescription>
-          Os equipamentos padrão são sugeridos ao cadastrar uma sala nova deste tipo.
+          Os equipamentos e a estrutura padrão são sugeridos ao cadastrar uma sala nova deste tipo.
         </DialogDescription>
       </DialogHeader>
 
@@ -187,7 +187,7 @@ function Conteudo({
 
         <div className="space-y-2.5">
           <div>
-            <span className="text-sm font-medium">Equipamentos padrão</span>
+            <span className="text-sm font-medium">Equipamentos e estrutura padrão</span>
             <p className="text-xs text-muted-foreground">
               Com a quantidade de cada um numa sala deste tipo. Mudar a lista não altera as salas
               que já existem.
@@ -204,7 +204,7 @@ function Conteudo({
 
           {linhas.length === 0 ? (
             <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-[13px] text-muted-foreground">
-              Nenhum equipamento padrão: a sala nova começa vazia.
+              Nada padrão: a sala nova começa vazia.
             </p>
           ) : (
             <ul className="space-y-1.5">
