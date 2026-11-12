@@ -238,6 +238,20 @@ describe("Parâmetros de Manutenção · tipos de sala (STC-1032)", () => {
     );
   });
 
+  it("explica que são modelos para as salas de Unidades; sem tipos, ensina o primeiro passo", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarTiposSala).mockResolvedValue([]);
+    renderizar();
+    await screen.findByRole("table", { name: "Equipamentos e estrutura" });
+    await user.click(screen.getByRole("tab", { name: "Tipos de sala" }));
+
+    expect(screen.getByRole("link", { name: "Unidades" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/unidades",
+    );
+    expect(await screen.findByText(/Nenhum tipo de sala ainda\. Crie um/)).toBeInTheDocument();
+  });
+
   it("cadastra um tipo incluindo pelo menu, um de cada, sem campo de quantidade", async () => {
     const user = userEvent.setup();
     vi.mocked(criarTipoSala).mockResolvedValue({ ...CONSULTORIO, id: 2, nome: "Recepção" });
