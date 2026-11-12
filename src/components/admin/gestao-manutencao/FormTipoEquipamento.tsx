@@ -36,6 +36,8 @@ interface LinhaItem {
   id?: number;
   descricao: string;
   criterio: string;
+  /** Campo do critério aberto: já tinha critério ou a pessoa pediu para incluir. */
+  comCriterio: boolean;
 }
 
 let proximaChave = 0;
@@ -46,6 +48,7 @@ function linhasDe(tipo: TipoEquipamento | null): LinhaItem[] {
     id: item.id,
     descricao: item.descricao,
     criterio: item.criterio_conformidade,
+    comCriterio: Boolean(item.criterio_conformidade),
   }));
 }
 
@@ -102,6 +105,9 @@ function Conteudo({
   const [linhas, setLinhas] = useState<LinhaItem[]>(() => linhasDe(tipo));
   const [tentouSalvar, setTentouSalvar] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  // O campo que acabou de aparecer recebe o foco: item novo ou critério aberto.
+  const [focarChave, setFocarChave] = useState<number | null>(null);
+  const [focarCriterio, setFocarCriterio] = useState<number | null>(null);
 
   const versao = rotuloDaVersao(tipo?.itens_alterados_em ?? null);
   const itemSemDescricao = linhas.some((linha) => !linha.descricao.trim());
@@ -198,12 +204,16 @@ function Conteudo({
           </div>
         </div>
 
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           <div>
             <span className="text-sm font-medium">Itens de verificação</span>
             <p className="text-xs text-muted-foreground">
-              O critério diz o que conta como conforme. Alterar um item que já foi respondido em
-              alguma inspeção cria um item novo; as inspeções antigas guardam o texto avaliado.
+              O que o técnico confere na ronda. O critério, opcional, diz o que conta como
+              conforme. Ex.: Filtro limpo · critério: sem poeira visível ao tirar a tampa.
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Alterar um item que já foi respondido cria um item novo; as inspeções antigas guardam
+              o texto avaliado.
             </p>
           </div>
 
@@ -212,18 +222,30 @@ function Conteudo({
               Sem itens, a ronda não tem o que verificar neste equipamento.
             </p>
           ) : (
-            <ol className="space-y-2.5">
+            <ol className="space-y-3">
               {linhas.map((linha, indice) => {
                 const semDescricao = tentouSalvar && !linha.descricao.trim();
                 return (
-                  <li
-                    key={linha.chave}
-                    className="space-y-2 rounded-lg border border-border bg-muted/30 p-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-muted-foreground">
-                        Item {indice + 1}
+                  <li key={linha.chave} className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden
+                        className="w-5 shrink-0 text-right text-xs font-semibold text-muted-foreground tabular-nums"
+                      >
+                        {indice + 1}.
                       </span>
+                      <Input
+                        aria-label={`O que verificar no item ${indice + 1}`}
+                        value={linha.descricao}
+                        maxLength={300}
+                        placeholder="O que verificar"
+                        autoFocus={linha.chave === focarChave}
+                        onChange={(evento) =>
+                          atualizarLinha(linha.chave, "descricao", evento.target.value)
+                        }
+                        aria-invalid={semDescricao}
+                        className="min-w-0 flex-1"
+                      />
                       <Button
                         type="button"
                         variant="ghost"
@@ -232,34 +254,46 @@ function Conteudo({
                         onClick={() =>
                           setLinhas((atuais) => atuais.filter((item) => item.chave !== linha.chave))
                         }
-                        className="size-7"
+                        className="size-8 shrink-0"
                       >
                         <X aria-hidden className="size-4" />
                       </Button>
                     </div>
-                    <Input
-                      aria-label={`Descrição do item ${indice + 1}`}
-                      value={linha.descricao}
-                      maxLength={300}
-                      placeholder="O que verificar. Ex.: Filtro limpo"
-                      onChange={(evento) =>
-                        atualizarLinha(linha.chave, "descricao", evento.target.value)
-                      }
-                      aria-invalid={semDescricao}
-                    />
                     {semDescricao && (
-                      <p className="text-xs text-destructive">Informe a descrição do item.</p>
+                      <p className="pl-7 text-xs text-destructive">Informe o que verificar.</p>
                     )}
-                    <Textarea
-                      aria-label={`Critério do item ${indice + 1}`}
-                      value={linha.criterio}
-                      rows={2}
-                      placeholder="Critério de conformidade (opcional). Ex.: Sem poeira visível"
-                      onChange={(evento) =>
-                        atualizarLinha(linha.chave, "criterio", evento.target.value)
-                      }
-                      className="min-h-0 resize-none bg-background"
-                    />
+                    <div className="pr-10 pl-7">
+                      {linha.comCriterio ? (
+                        <Textarea
+                          aria-label={`Critério do item ${indice + 1}`}
+                          value={linha.criterio}
+                          rows={2}
+                          placeholder="Critério de conformidade. Ex.: sem poeira visível ao tirar a tampa"
+                          autoFocus={linha.chave === focarCriterio}
+                          onChange={(evento) =>
+                            atualizarLinha(linha.chave, "criterio", evento.target.value)
+                          }
+                          className="min-h-0 resize-none text-[13px]"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label={`Incluir critério de conformidade no item ${indice + 1}`}
+                          onClick={() => {
+                            setFocarCriterio(linha.chave);
+                            setLinhas((atuais) =>
+                              atuais.map((item) =>
+                                item.chave === linha.chave ? { ...item, comCriterio: true } : item,
+                              ),
+                            );
+                          }}
+                          className="flex items-center gap-1 rounded text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+                        >
+                          <Plus aria-hidden className="size-3" />
+                          Critério de conformidade
+                        </button>
+                      )}
+                    </div>
                   </li>
                 );
               })}
@@ -270,12 +304,14 @@ function Conteudo({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() =>
+            onClick={() => {
+              const chave = proximaChave++;
+              setFocarChave(chave);
               setLinhas((atuais) => [
                 ...atuais,
-                { chave: proximaChave++, descricao: "", criterio: "" },
-              ])
-            }
+                { chave, descricao: "", criterio: "", comCriterio: false },
+              ]);
+            }}
           >
             <Plus aria-hidden className="size-3.5" />
             Adicionar item
