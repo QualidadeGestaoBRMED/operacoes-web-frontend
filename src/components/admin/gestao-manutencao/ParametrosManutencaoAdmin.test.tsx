@@ -123,7 +123,10 @@ describe("Parâmetros de Manutenção · tipos de equipamento (STC-1032)", () =>
     renderizar();
 
     await user.click(await screen.findByRole("button", { name: /^Novo tipo$/ }));
-    const dialogo = await screen.findByRole("dialog");
+    const dialogo = await screen.findByRole("dialog", { name: "Novo equipamento ou estrutura" });
+    // Tipo novo: sem o aviso de versão, que só vale para item já respondido.
+    expect(dialogo).not.toHaveTextContent("Alterar um item que já foi respondido");
+    expect(dialogo).toHaveTextContent("Nenhum item ainda.");
     await user.type(within(dialogo).getByLabelText(/Nome/), "Cadeira");
     await user.click(within(dialogo).getByRole("combobox", { name: /Categoria/ }));
     await user.click(await screen.findByRole("option", { name: "Mobiliário" }));
