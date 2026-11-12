@@ -124,13 +124,11 @@ export function TabelaTiposSala() {
 
   return (
     <div ref={refPai} className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="pb-2">
-        <h2 className="text-base font-semibold text-foreground">Tipos de sala</h2>
-        <p className="text-sm text-muted-foreground">
-          Os equipamentos padrão de cada tipo são sugeridos ao cadastrar uma sala nova. Mudar o
-          tipo aqui não altera as salas que já existem.
-        </p>
-      </div>
+      {/* Sem título: a aba logo acima já diz o que é. */}
+      <p className="pb-3 text-sm text-muted-foreground">
+        Os equipamentos padrão de cada tipo são sugeridos ao cadastrar uma sala nova. Mudar o tipo
+        aqui não altera as salas que já existem.
+      </p>
 
       <div className="flex flex-wrap items-center gap-2 pb-3">
         <div className="relative w-full sm:w-64">
@@ -141,7 +139,7 @@ export function TabelaTiposSala() {
           <Input
             value={busca}
             onChange={(evento) => setBusca(evento.target.value)}
-            placeholder="Buscar tipo"
+            placeholder="Buscar pelo nome"
             aria-label="Buscar tipo de sala"
             className="h-8 pl-8"
           />

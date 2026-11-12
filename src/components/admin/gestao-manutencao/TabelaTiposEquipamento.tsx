@@ -119,14 +119,11 @@ export function TabelaTiposEquipamento() {
 
   return (
     <div ref={refPai} className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="pb-2">
-        <h2 className="text-base font-semibold text-foreground">Equipamentos e estrutura</h2>
-        <p className="text-sm text-muted-foreground">
-          O que a ronda verifica em cada sala: equipamentos e também a estrutura, como paredes,
-          piso e teto (categoria Infraestrutura). Alterar um item que já foi respondido cria uma
-          versão nova: as inspeções antigas guardam o texto usado.
-        </p>
-      </div>
+      {/* Sem título: a aba logo acima já diz o que é. */}
+      <p className="pb-3 text-sm text-muted-foreground">
+        O que a ronda verifica em cada sala: equipamentos e também a estrutura, como paredes, piso
+        e teto (categoria Infraestrutura).
+      </p>
 
       <div className="flex flex-wrap items-center gap-2 pb-3">
         <div className="relative w-full sm:w-64">
@@ -137,7 +134,7 @@ export function TabelaTiposEquipamento() {
           <Input
             value={busca}
             onChange={(evento) => setBusca(evento.target.value)}
-            placeholder="Buscar tipo"
+            placeholder="Buscar pelo nome"
             aria-label="Buscar equipamento ou estrutura"
             className="h-8 pl-8"
           />
