@@ -56,6 +56,8 @@ function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutenc
     ocorrencias_abertas: 0,
     salas_duracao_suspeita: 0,
     pode_gerir: true,
+    responsavel_valido: null,
+    tem_sala_ativa: true,
     opcoes_de_responsavel: { usuarios: [], prestadores: [] },
     ...dados,
   };
@@ -277,5 +279,35 @@ describe("AbaSalasEquipamentos", () => {
     renderizar({ ativa: false });
     expect(await screen.findByText(/as salas ficam só para consulta/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Nova sala" })).not.toBeInTheDocument();
+  });
+
+  it("com salas e nenhuma ativa, avisa que a unidade não recebe rondas (STC-1089)", async () => {
+    vi.mocked(listarSalas).mockResolvedValue([{ ...SALA, ativa: false }]);
+    renderizar({ perfil: {
+      modelo_atendimento: "fixo" as const,
+      responsavel_usuario: 7,
+      responsavel_prestador: null,
+      tipo_frequencia: "dias_semana" as const,
+      dias_semana: [0],
+      intervalo_dias: null,
+      ativo: true,
+    } });
+    expect(
+      await screen.findByText(/Nenhuma sala ativa: a unidade não recebe rondas até ter uma\./),
+    ).toBeInTheDocument();
+  });
+
+  it("com sala ativa, sem o aviso (STC-1089)", async () => {
+    renderizar({ perfil: {
+      modelo_atendimento: "fixo" as const,
+      responsavel_usuario: 7,
+      responsavel_prestador: null,
+      tipo_frequencia: "dias_semana" as const,
+      dias_semana: [0],
+      intervalo_dias: null,
+      ativo: true,
+    } });
+    await screen.findByText("Consultório 1");
+    expect(screen.queryByText(/Nenhuma sala ativa/)).not.toBeInTheDocument();
   });
 });

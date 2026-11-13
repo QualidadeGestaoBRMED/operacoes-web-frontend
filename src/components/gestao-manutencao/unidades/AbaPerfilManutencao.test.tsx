@@ -19,6 +19,8 @@ function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutenc
     ocorrencias_abertas: 0,
     salas_duracao_suspeita: 0,
     pode_gerir: true,
+    responsavel_valido: null,
+    tem_sala_ativa: true,
     opcoes_de_responsavel: {
       usuarios: [{ id: 7, nome: "Carlos Souza" }],
       prestadores: [{ id: 3, nome: "Clima Serviços" }],
