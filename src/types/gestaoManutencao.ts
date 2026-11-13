@@ -133,3 +133,92 @@ export interface TipoEquipamentoPayload {
   ativo?: boolean;
   itens?: { id?: number; descricao: string; criterio_conformidade: string }[];
 }
+
+// ── Rondas (STC-1034) ──────────────────────────────────────────────────
+
+export type OrigemRonda = "programada" | "nao_programada" | "manual";
+export type SituacaoRonda =
+  | "prevista"
+  | "em_andamento"
+  | "realizada"
+  | "realizada_parcialmente"
+  | "nao_realizada";
+export type SituacaoSalaDaRonda =
+  | "pendente"
+  | "em_inspecao"
+  | "finalizada"
+  | "interrompida"
+  | "nao_inspecionada";
+
+export interface ResponsavelDaRonda {
+  tipo: "usuario" | "prestador";
+  id: number;
+  nome: string;
+}
+
+/** Linha da lista de Rondas. */
+export interface Ronda {
+  id: number;
+  unidade: number;
+  unidade_nome: string;
+  origem: OrigemRonda;
+  situacao: SituacaoRonda;
+  data_prevista: string;
+  /** Preenchida na primeira remarcação. */
+  data_prevista_original: string | null;
+  remarcada: boolean;
+  responsavel: ResponsavelDaRonda;
+  inicio: string | null;
+  fim: string | null;
+  /** Nulos antes de a ronda começar: as salas só entram nela no início. */
+  salas_total: number | null;
+  salas_finalizadas: number | null;
+  /** Quem gere a unidade: mostra Remarcar. */
+  pode_gerir: boolean;
+}
+
+export interface SalaDaRonda {
+  sala: number;
+  nome: string;
+  situacao: SituacaoSalaDaRonda;
+  origem: "qr_code" | "liberada_sem_qr" | null;
+  inicio: string | null;
+  fim: string | null;
+  /** Só para quem gere a unidade. */
+  duracao_suspeita: boolean | null;
+}
+
+export interface HistoricoDaRonda {
+  acao: string;
+  autor: string | null;
+  valor_anterior: string;
+  valor_novo: string;
+  justificativa: string;
+  created_at: string;
+}
+
+/** Antes de iniciada, as salas são as ativas da unidade, Pendentes. */
+export interface RondaDetalhe extends Ronda {
+  salas: SalaDaRonda[];
+  historico: HistoricoDaRonda[];
+}
+
+export interface FiltroRondas {
+  data_de: string;
+  data_ate: string;
+}
+
+/** Responsável: um dos dois, o outro fica vazio. */
+export interface ResponsavelPayload {
+  responsavel_usuario?: number | null;
+  responsavel_prestador?: number | null;
+}
+
+export interface NovaRondaPayload extends ResponsavelPayload {
+  unidade: number;
+  data_prevista: string;
+}
+
+export interface RemarcarRondaPayload extends ResponsavelPayload {
+  data_prevista?: string;
+}

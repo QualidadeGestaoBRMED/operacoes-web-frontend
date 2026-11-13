@@ -6,25 +6,34 @@ import {
   atualizarSala,
   atualizarTipoEquipamento,
   atualizarTipoSala,
+  buscarRonda,
   buscarUnidadeManutencao,
   criarEquipamento,
+  criarRonda,
   criarSala,
   criarTipoEquipamento,
   criarTipoSala,
+  encerrarRonda,
   listarEquipamentos,
+  listarRondas,
   listarSalas,
   listarTiposEquipamento,
   listarTiposSala,
   listarUnidadesManutencao,
   reemitirQrCode,
+  remarcarRonda,
   salvarPerfilManutencao,
 } from "@/lib/gestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import type {
   Equipamento,
   EquipamentoNovo,
+  FiltroRondas,
+  NovaRondaPayload,
   NovaSalaPayload,
   PerfilManutencaoPayload,
+  RemarcarRondaPayload,
+  RondaDetalhe,
   Sala,
   TipoEquipamento,
   TipoEquipamentoPayload,
@@ -38,6 +47,8 @@ const CHAVE_SALAS = "gestao-manutencao-salas";
 const CHAVE_EQUIPAMENTOS = "gestao-manutencao-equipamentos";
 const CHAVE_TIPOS_SALA = "gestao-manutencao-tipos-sala";
 const CHAVE_TIPOS_EQUIPAMENTO = "gestao-manutencao-tipos-equipamento";
+const CHAVE_RONDAS = "gestao-manutencao-rondas";
+const CHAVE_RONDA = "gestao-manutencao-ronda";
 
 /** Troca o tipo gravado na lista em cache, ou o acrescenta se é novo. */
 function comOGravado<T extends { id: number }>(lista: T[] | undefined, gravado: T): T[] {
@@ -212,5 +223,60 @@ export function useTiposEquipamentoManutencao(ativo: boolean) {
     mensagemErro: error ? extrairMensagemErro(error) : null,
     recarregar: () => void mutate(),
     gravar,
+  };
+}
+
+/**
+ * Rondas do período. A API já filtra pelo que a pessoa vê: quem gere, todas
+ * as das unidades que gere; o profissional, só as dele.
+ */
+export function useRondas(filtro: FiltroRondas) {
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
+    [CHAVE_RONDAS, filtro.data_de, filtro.data_ate],
+    () => listarRondas(filtro),
+    { keepPreviousData: true },
+  );
+  return {
+    rondas: data,
+    carregandoPrimeiraVez: isLoading && !data,
+    atualizando: isValidating && !!data,
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+  };
+}
+
+/** Detalhe da ronda (salas e histórico); só busca com o id. */
+export function useRonda(id: number | null) {
+  const { data, error, isLoading, mutate } = useSWR(
+    id === null ? null : [CHAVE_RONDA, id],
+    () => buscarRonda(id as number),
+  );
+  return {
+    ronda: data,
+    isLoading,
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+  };
+}
+
+/**
+ * Criar, remarcar e encerrar. Depois de cada uma, as listas de rondas de
+ * qualquer período e a tela Unidades (última e próxima ronda) se atualizam.
+ */
+export function useAcoesDaRonda() {
+  const { mutate } = useSWRConfig();
+
+  async function atualizarListas(ronda: RondaDetalhe) {
+    await mutate([CHAVE_RONDA, ronda.id], ronda, { revalidate: false });
+    void mutate((chave) => Array.isArray(chave) && chave[0] === CHAVE_RONDAS);
+    void mutate(CHAVE_UNIDADES);
+    return ronda;
+  }
+
+  return {
+    criar: async (payload: NovaRondaPayload) => atualizarListas(await criarRonda(payload)),
+    remarcar: async (id: number, payload: RemarcarRondaPayload) =>
+      atualizarListas(await remarcarRonda(id, payload)),
+    encerrar: async (id: number) => atualizarListas(await encerrarRonda(id)),
   };
 }

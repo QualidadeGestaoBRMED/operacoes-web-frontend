@@ -5,11 +5,19 @@ import type {
   CategoriaEquipamento,
   Equipamento,
   EquipamentoNovo,
+  FiltroRondas,
   ModeloAtendimento,
+  NovaRondaPayload,
   NovaSalaPayload,
+  OrigemRonda,
   PerfilManutencao,
   PerfilManutencaoPayload,
+  RemarcarRondaPayload,
+  Ronda,
+  RondaDetalhe,
   Sala,
+  SituacaoRonda,
+  SituacaoSalaDaRonda,
   TipoEquipamento,
   TipoEquipamentoPayload,
   TipoSala,
@@ -21,8 +29,15 @@ import type {
 const MODULO_URL = "/modulos/gestao-manutencao/";
 const UNIDADES_URL = `${MODULO_URL}unidades-manutencao/`;
 const SALAS_URL = `${MODULO_URL}salas/`;
+const RONDAS_URL = `${MODULO_URL}rondas/`;
 
+export const ROTA_RONDAS = "/modulos/gestao-manutencao";
 export const ROTA_UNIDADES = "/modulos/gestao-manutencao/unidades";
+
+/** Rondas já filtradas pela unidade: o atalho da tela Unidades. */
+export function rotaDasRondasDaUnidade(unidade: number): string {
+  return `${ROTA_RONDAS}?unidade=${unidade}`;
+}
 
 // ── Unidades e perfil ──────────────────────────────────────────────────
 
@@ -98,6 +113,37 @@ export function buscarEtiquetas(
   filtro: { unidade: number } | { sala: number },
 ): Promise<ArquivoBaixado> {
   return buscarArquivo(`${SALAS_URL}etiquetas/`, filtro, "etiquetas-qr-code.pdf");
+}
+
+// ── Rondas ─────────────────────────────────────────────────────────────
+
+export async function listarRondas(filtro: FiltroRondas): Promise<Ronda[]> {
+  const { data } = await api.get<Ronda[]>(RONDAS_URL, { params: filtro });
+  return data;
+}
+
+export async function buscarRonda(id: number): Promise<RondaDetalhe> {
+  const { data } = await api.get<RondaDetalhe>(`${RONDAS_URL}${id}/`);
+  return data;
+}
+
+/** Ronda manual, por quem gere a unidade. */
+export async function criarRonda(payload: NovaRondaPayload): Promise<RondaDetalhe> {
+  const { data } = await api.post<RondaDetalhe>(RONDAS_URL, { origem: "manual", ...payload });
+  return data;
+}
+
+export async function remarcarRonda(
+  id: number,
+  payload: RemarcarRondaPayload,
+): Promise<RondaDetalhe> {
+  const { data } = await api.patch<RondaDetalhe>(`${RONDAS_URL}${id}/`, payload);
+  return data;
+}
+
+export async function encerrarRonda(id: number): Promise<RondaDetalhe> {
+  const { data } = await api.post<RondaDetalhe>(`${RONDAS_URL}${id}/encerrar/`);
+  return data;
 }
 
 // ── Catálogo ───────────────────────────────────────────────────────────
@@ -216,11 +262,16 @@ export function proximasDatasDaSemana(dias: number[], hoje: string, quantidade =
   return datas;
 }
 
+/** "seg". */
+export function diaDaSemanaCurto(iso: string): string {
+  const [ano, mes, dia] = iso.split("-").map(Number);
+  return NOME_CURTO_DO_DIA[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()];
+}
+
 /** "seg 16/11". */
 export function rotuloCurtoDaData(iso: string): string {
-  const [ano, mes, dia] = iso.split("-").map(Number);
-  const semana = NOME_CURTO_DO_DIA[new Date(Date.UTC(ano, mes - 1, dia)).getUTCDay()];
-  return `${semana} ${String(dia).padStart(2, "0")}/${String(mes).padStart(2, "0")}`;
+  const [, mes, dia] = iso.split("-").map(Number);
+  return `${diaDaSemanaCurto(iso)} ${String(dia).padStart(2, "0")}/${String(mes).padStart(2, "0")}`;
 }
 
 /** "Seg, Qua e Sex", "Todos os dias", "A cada 3 dias". */
@@ -234,6 +285,87 @@ export function textoDaFrequencia(perfil: PerfilManutencao): string {
   const nomes = dias.map((dia) => DIAS_DA_SEMANA[dia]?.curto ?? String(dia));
   if (nomes.length <= 1) return nomes.join("");
   return `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
+}
+
+export const ROTULO_SITUACAO_RONDA: Record<SituacaoRonda, string> = {
+  prevista: "Prevista",
+  em_andamento: "Em andamento",
+  realizada: "Realizada",
+  realizada_parcialmente: "Realizada parcialmente",
+  nao_realizada: "Não realizada",
+};
+
+export const ORDEM_SITUACAO_RONDA: SituacaoRonda[] = [
+  "prevista",
+  "em_andamento",
+  "realizada",
+  "realizada_parcialmente",
+  "nao_realizada",
+];
+
+export const ROTULO_ORIGEM_RONDA: Record<OrigemRonda, string> = {
+  programada: "Programada",
+  nao_programada: "Não programada",
+  manual: "Manual",
+};
+
+export const ROTULO_SITUACAO_SALA: Record<SituacaoSalaDaRonda, string> = {
+  pendente: "Pendente",
+  em_inspecao: "Em inspeção",
+  finalizada: "Finalizada",
+  interrompida: "Interrompida",
+  nao_inspecionada: "Não inspecionada",
+};
+
+/** Só Prevista e Não realizada mudam de data ou de responsável. */
+export function podeRemarcar(ronda: Ronda): boolean {
+  return ronda.pode_gerir && (ronda.situacao === "prevista" || ronda.situacao === "nao_realizada");
+}
+
+/** Em andamento: o responsável ou quem gere a unidade encerram. */
+export function podeEncerrar(ronda: Ronda, usuarioId: number | null | undefined): boolean {
+  if (ronda.situacao !== "em_andamento") return false;
+  const responsavel = ronda.responsavel.tipo === "usuario" && ronda.responsavel.id === usuarioId;
+  return responsavel || ronda.pode_gerir;
+}
+
+/**
+ * Como a ronda fica ao encerrar (a mesma regra da API): sem sala finalizada
+ * nem interrompida, Não realizada; com todas finalizadas, Realizada; senão,
+ * Realizada parcialmente.
+ */
+export function situacaoAoEncerrar(salas: { situacao: SituacaoSalaDaRonda }[]): SituacaoRonda {
+  const finalizadas = salas.filter((sala) => sala.situacao === "finalizada").length;
+  const interrompidas = salas.filter(
+    (sala) => sala.situacao === "em_inspecao" || sala.situacao === "interrompida",
+  ).length;
+  if (finalizadas === 0 && interrompidas === 0) return "nao_realizada";
+  if (finalizadas === salas.length) return "realizada";
+  return "realizada_parcialmente";
+}
+
+/** Soma dias a uma data AAAA-MM-DD, sem passar pelo fuso. */
+export function somarDias(iso: string, dias: number): string {
+  const [ano, mes, dia] = iso.split("-").map(Number);
+  return new Date(Date.UTC(ano, mes - 1, dia + dias)).toISOString().slice(0, 10);
+}
+
+// ── Ordenação da tela Rondas ───────────────────────────────────────────
+
+export type CampoOrdenavelRondas = "data" | "unidade" | "responsavel" | "situacao" | "salas";
+
+export function ordenarRondas(
+  rondas: Ronda[],
+  ordenacao: Ordenacao<CampoOrdenavelRondas> | null,
+): Ronda[] {
+  return ordenarPor(rondas, ordenacao, {
+    data: (ronda) => ronda.data_prevista,
+    unidade: (ronda) => ronda.unidade_nome,
+    responsavel: (ronda) => ronda.responsavel.nome,
+    situacao: (ronda) => ORDEM_SITUACAO_RONDA.indexOf(ronda.situacao),
+    salas: (ronda) =>
+      ronda.salas_total ? (ronda.salas_finalizadas ?? 0) / ronda.salas_total : null,
+  });
 }
 
 // ── Ordenação da tela Unidades ─────────────────────────────────────────
