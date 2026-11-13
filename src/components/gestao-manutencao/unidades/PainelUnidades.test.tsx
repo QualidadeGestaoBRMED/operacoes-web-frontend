@@ -213,9 +213,9 @@ describe("PainelUnidades", () => {
 
   it("cartão Sem rondas conta os dois motivos e filtra; o seletor separa cada um (STC-1089)", async () => {
     renderizar([
-      { ...NITEROI, responsavel_valido: false },
-      unidade(2, "Macaé", { perfil: NITEROI.perfil, responsavel: NITEROI.responsavel, responsavel_valido: true, tem_sala_ativa: false }),
-      unidade(3, "Santos", { perfil: NITEROI.perfil, responsavel: NITEROI.responsavel, responsavel_valido: true }),
+      { ...NITEROI, pode_gerir: true, responsavel_valido: false },
+      unidade(2, "Macaé", { perfil: NITEROI.perfil, responsavel: NITEROI.responsavel, pode_gerir: true, responsavel_valido: true, tem_sala_ativa: false }),
+      unidade(3, "Santos", { perfil: NITEROI.perfil, responsavel: NITEROI.responsavel, pode_gerir: true, responsavel_valido: true }),
     ]);
     const cartao = await screen.findByRole("button", { name: /Sem rondas/ });
     expect(cartao).toHaveTextContent("2");
@@ -230,5 +230,18 @@ describe("PainelUnidades", () => {
     await user.click(await screen.findByRole("option", { name: "Sem sala ativa" }));
     expect(screen.getByText("1 unidade")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Macaé" })).toBeInTheDocument();
+  });
+
+  it("quem só consulta não vê o cartão Sem rondas nem as situações dele (STC-1089)", async () => {
+    renderizar([{ ...NITEROI, responsavel_valido: false }]);
+    expect(await screen.findByRole("button", { name: /Sem perfil de manutenção/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Sem rondas/ })).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: "Situação" }));
+    expect(await screen.findByRole("option", { name: "Sem perfil" })).toBeInTheDocument();
+    for (const nome of ["Sem rondas (responsável ou sala)", "Sem responsável", "Sem sala ativa"]) {
+      expect(screen.queryByRole("option", { name: nome })).not.toBeInTheDocument();
+    }
   });
 });
