@@ -209,6 +209,54 @@ describe("Rondas de quem gere", () => {
     expect(listarRondas).toHaveBeenCalledTimes(1);
   });
 
+  it("cartões contam hoje, Não realizadas e parciais, e filtram ao clicar", async () => {
+    renderizar([
+      ronda(1, { data_prevista: "2026-11-13", situacao: "em_andamento", inicio: "2026-11-13T11:12:00Z" }),
+      ronda(2, { data_prevista: "2026-11-13" }),
+      ronda(3, { data_prevista: "2026-11-10", situacao: "nao_realizada" }),
+      ronda(4, {
+        data_prevista: "2026-11-11",
+        situacao: "realizada_parcialmente",
+        inicio: "2026-11-11T11:00:00Z",
+        fim: "2026-11-11T12:05:00Z",
+      }),
+      ronda(5, { data_prevista: "2026-11-16" }),
+    ]);
+    const hoje = await screen.findByRole("button", { name: /Rondas de hoje/ });
+    expect(hoje).toHaveTextContent("2");
+    expect(hoje).toHaveTextContent("1 em andamento · 1 prevista");
+    expect(screen.getByRole("button", { name: /Não realizadas/ })).toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: /Realizadas parcialmente/ })).toHaveTextContent("1");
+    // Horário da ronda embaixo da situação, no fuso de São Paulo.
+    expect(screen.getByText("desde 08:12")).toBeInTheDocument();
+    expect(screen.getByText("08:00 às 09:05")).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(hoje);
+    expect(screen.getByText("2 rondas")).toBeInTheDocument();
+    expect(screen.queryByText("16/11/2026")).not.toBeInTheDocument();
+    await user.click(hoje);
+    await user.click(screen.getByRole("button", { name: /Não realizadas/ }));
+    expect(screen.getByText("1 ronda")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Situação" })).toHaveTextContent("Não realizada");
+  });
+
+  it("Limpar filtros aparece com filtro escolhido e volta tudo ao padrão", async () => {
+    renderizar([ronda(1), ronda(2, { data_prevista: "2026-11-10", situacao: "nao_realizada" })], "unidade=1");
+    await screen.findByText("16/11/2026");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Não realizadas/ }));
+    await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    expect(screen.getByRole("combobox", { name: "Situação" })).toHaveTextContent("Todas as situações");
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao", { scroll: false });
+  });
+
+  it("sem filtro nenhum, sem Limpar filtros", async () => {
+    renderizar([ronda(1)]);
+    await screen.findByText("16/11/2026");
+    expect(screen.queryByRole("button", { name: "Limpar filtros" })).not.toBeInTheDocument();
+  });
+
   it("sem unidade ativa que gere, sem o botão Nova ronda", async () => {
     renderizar([ronda(1)], "", [unidade(1, "Niterói", { pode_gerir: false })]);
     await screen.findByText("16/11/2026");

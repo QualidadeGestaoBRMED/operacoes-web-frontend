@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PerfilManutencao, Ronda, UnidadeManutencao } from "@/types/gestaoManutencao";
 import {
   hojeDasRondas,
+  horarioDaRonda,
   ordenarUnidades,
   podeEncerrar,
   podeRemarcar,
@@ -177,5 +178,31 @@ describe("Hoje das rondas (análise de falhas da STC-1035)", () => {
     // 00h10 de 14/11 em São Paulo.
     vi.setSystemTime(new Date("2026-11-14T03:10:00Z"));
     expect(hojeDasRondas()).toBe("2026-11-14");
+  });
+});
+
+describe("Horário da ronda", () => {
+  it("em andamento diz desde quando; encerrada com sala feita, de que horas a que horas", () => {
+    expect(
+      horarioDaRonda({ situacao: "em_andamento", inicio: "2026-11-13T11:12:00Z", fim: null }),
+    ).toBe("desde 08:12");
+    expect(
+      horarioDaRonda({
+        situacao: "realizada",
+        inicio: "2026-11-13T11:12:00Z",
+        fim: "2026-11-13T12:40:00Z",
+      }),
+    ).toBe("08:12 às 09:40");
+  });
+
+  it("sem início, ou Não realizada, não mostra horário", () => {
+    expect(horarioDaRonda({ situacao: "prevista", inicio: null, fim: null })).toBeNull();
+    expect(
+      horarioDaRonda({
+        situacao: "nao_realizada",
+        inicio: "2026-11-13T11:12:00Z",
+        fim: "2026-11-13T11:12:00Z",
+      }),
+    ).toBeNull();
   });
 });
