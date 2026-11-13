@@ -18,15 +18,18 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/gestaoManutencao")>()),
   buscarUnidadeManutencao: vi.fn(),
   buscarRonda: vi.fn(),
+  listarRondasDoDia: vi.fn(),
   criarRonda: vi.fn(),
   remarcarRonda: vi.fn(),
   encerrarRonda: vi.fn(),
 }));
 
+import { toast } from "sonner";
 import {
   buscarRonda,
   buscarUnidadeManutencao,
   criarRonda,
+  listarRondasDoDia,
   encerrarRonda,
   remarcarRonda,
 } from "@/lib/gestaoManutencao";
@@ -115,6 +118,9 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 13, 10, 0));
   vi.mocked(buscarUnidadeManutencao).mockImplementation(async (id) => detalheDaUnidade(id));
   vi.mocked(criarRonda).mockReset();
+  vi.mocked(listarRondasDoDia).mockReset();
+  vi.mocked(listarRondasDoDia).mockResolvedValue([]);
+  vi.mocked(toast.success).mockReset();
   vi.mocked(remarcarRonda).mockReset();
   vi.mocked(encerrarRonda).mockReset();
 });
@@ -124,6 +130,66 @@ afterEach(() => {
 });
 
 describe("Nova ronda", () => {
+  it("com uma unidade só, ela e o responsável do perfil já vêm escolhidos", async () => {
+    comSWR(
+      <ModalNovaRonda aberto onFechar={vi.fn()} unidades={[unidade(1, "Niterói")]} unidadeInicial={null} />,
+    );
+    expect(screen.getByRole("combobox", { name: "Unidade" })).toHaveTextContent("Niterói");
+    expect(await screen.findByRole("combobox", { name: "Responsável" })).toHaveTextContent(
+      "Carlos Souza",
+    );
+    expect(screen.getByRole("button", { name: "Criar ronda" })).toBeEnabled();
+  });
+
+  it("sem unidade escolhida, o responsável aparece desligado", () => {
+    comSWR(
+      <ModalNovaRonda
+        aberto
+        onFechar={vi.fn()}
+        unidades={[unidade(1, "Niterói"), unidade(2, "Macaé")]}
+        unidadeInicial={null}
+      />,
+    );
+    const campo = screen.getByRole("combobox", { name: "Responsável" });
+    expect(campo).toBeDisabled();
+    expect(campo).toHaveTextContent("Escolha a unidade primeiro");
+  });
+
+  it("avisa quando a unidade já tem ronda no dia, sem bloquear", async () => {
+    vi.mocked(listarRondasDoDia).mockResolvedValue([ronda({ data_prevista: "2026-11-13" })]);
+    comSWR(
+      <ModalNovaRonda aberto onFechar={vi.fn()} unidades={[unidade(1, "Niterói")]} unidadeInicial={1} />,
+    );
+    expect(
+      await screen.findByText(
+        "Niterói já tem ronda neste dia (Prevista, Carlos Souza). Esta será uma ronda a mais.",
+      ),
+    ).toBeInTheDocument();
+    expect(listarRondasDoDia).toHaveBeenCalledWith(1, "2026-11-13");
+    expect(screen.getByRole("button", { name: "Criar ronda" })).toBeEnabled();
+  });
+
+  it("ronda criada fora do período ou do filtro: o aviso de sucesso diz isso", async () => {
+    vi.mocked(criarRonda).mockResolvedValue(detalhe(ronda({ id: 99 })));
+    const estaNaVista = vi.fn(() => false);
+    comSWR(
+      <ModalNovaRonda
+        aberto
+        onFechar={vi.fn()}
+        unidades={[unidade(1, "Niterói")]}
+        unidadeInicial={1}
+        estaNaVista={estaNaVista}
+      />,
+    );
+    await screen.findByRole("combobox", { name: "Responsável" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Criar ronda" }));
+    expect(estaNaVista).toHaveBeenCalledWith("2026-11-13", 1, "usuario:7");
+    expect(toast.success).toHaveBeenCalledWith(
+      "Ronda criada para 13/11/2026, fora do período ou do filtro exibido.",
+    );
+  });
+
   it("responsável do perfil que saiu da unidade não vem escolhido (análise de falhas)", async () => {
     const semResponsavelValido = unidade(1, "Niterói", {
       perfil: { ...PERFIL, responsavel_usuario: 50 },
