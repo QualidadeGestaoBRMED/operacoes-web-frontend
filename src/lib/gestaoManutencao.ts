@@ -362,6 +362,29 @@ export function hojeDasRondas(): string {
   return hojeNoFusoDoServidor();
 }
 
+const FORMATO_DA_HORA = new Intl.DateTimeFormat("pt-BR", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "America/Sao_Paulo",
+});
+
+/**
+ * Quando a ronda aconteceu (RF-008): "desde 08:12" em andamento e "08:12 às
+ * 09:05" depois de encerrada com alguma sala feita. Sem início, nada.
+ */
+export function horarioDaRonda(ronda: Pick<Ronda, "situacao" | "inicio" | "fim">): string | null {
+  if (!ronda.inicio) return null;
+  const inicio = FORMATO_DA_HORA.format(new Date(ronda.inicio));
+  if (ronda.situacao === "em_andamento") return `desde ${inicio}`;
+  if (
+    ronda.fim &&
+    (ronda.situacao === "realizada" || ronda.situacao === "realizada_parcialmente")
+  ) {
+    return `${inicio} às ${FORMATO_DA_HORA.format(new Date(ronda.fim))}`;
+  }
+  return null;
+}
+
 /** Soma dias a uma data AAAA-MM-DD, sem passar pelo fuso. */
 export function somarDias(iso: string, dias: number): string {
   const [ano, mes, dia] = iso.split("-").map(Number);

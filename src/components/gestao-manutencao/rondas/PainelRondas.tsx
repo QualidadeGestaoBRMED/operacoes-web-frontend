@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Plus } from "lucide-react";
+import { CalendarClock, CalendarX, CircleDashed, Plus, X } from "lucide-react";
+import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -117,6 +118,8 @@ function RondasDeQuemGere() {
   const [dataAte, setDataAte] = useState(() => somarDias(hoje, DIAS_DEPOIS));
   const [situacao, setSituacao] = useState<SituacaoRonda | typeof TODAS>(TODAS);
   const [responsavel, setResponsavel] = useState<string>(TODOS);
+  // Recorte do cartão Hoje; os outros cartões usam o filtro de situação.
+  const [soHoje, setSoHoje] = useState(false);
   const [ordenacao, setOrdenacao] = useState<Ordenacao<CampoOrdenavelRondas> | null>(null);
   const [novaAberta, setNovaAberta] = useState(false);
   const [remarcando, setRemarcando] = useState<Ronda | null>(null);
@@ -166,15 +169,62 @@ function RondasDeQuemGere() {
     setResponsavel(TODOS);
   }
 
+  // Os cartões contam o que a unidade e o responsável escolhidos deixam ver,
+  // sem o recorte de situação nem o de hoje: clicar num cartão não zera os
+  // outros (mesmo critério da tela Unidades).
+  const daUnidadeEResponsavel = useMemo(
+    () =>
+      (rondas ?? []).filter(
+        (ronda) =>
+          (unidadeFiltrada === null || ronda.unidade === unidadeFiltrada) &&
+          (responsavel === TODOS || chaveDoResponsavel(ronda) === responsavel),
+      ),
+    [rondas, unidadeFiltrada, responsavel],
+  );
+  const deHoje = daUnidadeEResponsavel.filter((ronda) => ronda.data_prevista === hoje);
+  const emAndamentoHoje = deHoje.filter((ronda) => ronda.situacao === "em_andamento").length;
+  const previstasHoje = deHoje.filter((ronda) => ronda.situacao === "prevista").length;
+  const naoRealizadas = daUnidadeEResponsavel.filter(
+    (ronda) => ronda.situacao === "nao_realizada",
+  ).length;
+  const parciais = daUnidadeEResponsavel.filter(
+    (ronda) => ronda.situacao === "realizada_parcialmente",
+  ).length;
+
   const linhas = useMemo(() => {
-    const filtradas = (rondas ?? []).filter(
+    const filtradas = daUnidadeEResponsavel.filter(
       (ronda) =>
-        (unidadeFiltrada === null || ronda.unidade === unidadeFiltrada) &&
         (situacao === TODAS || ronda.situacao === situacao) &&
-        (responsavel === TODOS || chaveDoResponsavel(ronda) === responsavel),
+        (!soHoje || ronda.data_prevista === hoje),
     );
     return ordenarRondas(filtradas, ordenacao);
-  }, [rondas, unidadeFiltrada, situacao, responsavel, ordenacao]);
+  }, [daUnidadeEResponsavel, situacao, soHoje, hoje, ordenacao]);
+
+  // Clicar no cartão já selecionado volta para todas.
+  function filtrarSituacaoPeloCartao(alvo: SituacaoRonda) {
+    setSituacao((atual) => (atual === alvo ? TODAS : alvo));
+  }
+
+  const periodoPadrao = {
+    data_de: somarDias(hoje, -DIAS_ANTES),
+    data_ate: somarDias(hoje, DIAS_DEPOIS),
+  };
+  const temFiltrosAtivos =
+    unidadeFiltrada !== null ||
+    responsavel !== TODOS ||
+    situacao !== TODAS ||
+    soHoje ||
+    dataDe !== periodoPadrao.data_de ||
+    dataAte !== periodoPadrao.data_ate;
+
+  function limparFiltros() {
+    setDataDe(periodoPadrao.data_de);
+    setDataAte(periodoPadrao.data_ate);
+    setResponsavel(TODOS);
+    setSituacao(TODAS);
+    setSoHoje(false);
+    if (unidadeFiltrada !== null) filtrarUnidade(TODAS);
+  }
 
   // A unidade fica na URL: o atalho da tela Unidades abre a lista já filtrada.
   function filtrarUnidade(valor: string) {
@@ -196,6 +246,44 @@ function RondasDeQuemGere() {
         </div>
       ) : (
         <>
+          {rondas && (
+            <div className="grid grid-cols-2 gap-3 px-4 pt-4 sm:grid-cols-3 sm:px-7">
+              <CardIndicador
+                rotulo="Rondas de hoje"
+                valor={deHoje.length}
+                legenda={
+                  deHoje.length > 0
+                    ? `${emAndamentoHoje} em andamento · ${previstasHoje} ${previstasHoje === 1 ? "prevista" : "previstas"}`
+                    : "nenhuma para hoje"
+                }
+                cor={deHoje.length > 0 ? "andamento" : "neutro"}
+                Icone={CalendarClock}
+                onClick={() => setSoHoje((atual) => !atual)}
+                selecionado={soHoje}
+              />
+              <CardIndicador
+                rotulo="Não realizadas"
+                valor={naoRealizadas}
+                legenda={naoRealizadas > 0 ? "só voltam a valer se remarcadas" : "nenhuma no período"}
+                cor={naoRealizadas > 0 ? "vencido" : "neutro"}
+                Icone={CalendarX}
+                onClick={() => filtrarSituacaoPeloCartao("nao_realizada")}
+                selecionado={situacao === "nao_realizada"}
+                dica="Rondas do período em que nenhuma sala foi iniciada no dia"
+              />
+              <CardIndicador
+                rotulo="Realizadas parcialmente"
+                valor={parciais}
+                legenda={parciais > 0 ? "com sala que ficou para trás" : "nenhuma no período"}
+                cor={parciais > 0 ? "atencao" : "neutro"}
+                Icone={CircleDashed}
+                onClick={() => filtrarSituacaoPeloCartao("realizada_parcialmente")}
+                selecionado={situacao === "realizada_parcialmente"}
+                dica="Rondas encerradas com sala Não inspecionada ou Interrompida"
+              />
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-4 sm:px-7">
             {/* Mesmo campo de data dos filtros da Matriz ("Prazo até"): o
                 rótulo dentro, com a borda e a altura dos Selects ao lado. */}
@@ -254,6 +342,16 @@ function RondasDeQuemGere() {
                 ))}
               </SelectContent>
             </Select>
+            {temFiltrosAtivos && (
+              <button
+                type="button"
+                onClick={limparFiltros}
+                className="flex items-center gap-1 text-xs font-medium text-secondary hover:underline"
+              >
+                <X aria-hidden className="size-3.5" />
+                Limpar filtros
+              </button>
+            )}
             {unidadesParaNovaRonda.length > 0 && (
               <Button type="button" size="sm" className="h-8 w-full sm:ml-auto sm:w-auto" onClick={() => setNovaAberta(true)}>
                 <Plus aria-hidden className="size-4" />
@@ -308,6 +406,7 @@ function RondasDeQuemGere() {
           data <= periodo.data_ate &&
           (unidadeFiltrada === null || unidade === unidadeFiltrada) &&
           (situacao === TODAS || situacao === "prevista") &&
+          (!soHoje || data === hoje) &&
           (responsavel === TODOS || responsavel === responsavelDaNova)
         }
       />

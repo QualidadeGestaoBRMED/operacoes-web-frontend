@@ -8,6 +8,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useRondas } from "@/hooks/useGestaoManutencao";
 import {
   hojeDasRondas,
+  horarioDaRonda,
   podeEncerrar,
   ROTULO_ORIGEM_RONDA,
   rotuloCurtoDaData,
@@ -40,6 +41,7 @@ function CartaoRonda({
           <p className="text-[12.5px] text-muted-foreground">
             {ronda.data_prevista === hoje ? "Hoje" : rotuloCurtoDaData(ronda.data_prevista)}
             {ronda.origem !== "programada" && ` · ${ROTULO_ORIGEM_RONDA[ronda.origem]}`}
+            {horarioDaRonda(ronda) && ` · ${horarioDaRonda(ronda)}`}
           </p>
         </div>
         <SeloSituacaoRonda situacao={ronda.situacao} />

@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatarDataISO } from "@/lib/gestaoRH";
 import {
   diaDaSemanaCurto,
+  horarioDaRonda,
   podeEncerrar,
   podeRemarcar,
   ROTULO_ORIGEM_RONDA,
@@ -283,6 +284,11 @@ export function TabelaRondas({
                     </td>
                     <td className="px-3 py-2.5">
                       <SeloSituacaoRonda situacao={ronda.situacao} />
+                      {horarioDaRonda(ronda) && (
+                        <span className="mt-0.5 block text-[11.5px] text-muted-foreground tabular-nums">
+                          {horarioDaRonda(ronda)}
+                        </span>
+                      )}
                     </td>
                     <td
                       className="px-3 py-2.5 text-[13px] tabular-nums"
