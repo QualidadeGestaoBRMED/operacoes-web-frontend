@@ -119,7 +119,10 @@ describe("Rondas de quem gere", () => {
     expect(listarRondas).toHaveBeenCalledWith({ data_de: "2026-11-06", data_ate: "2026-11-20" });
     expect(within(linha).getByText("hoje")).toBeInTheDocument();
     expect(within(linha).getByText("Em andamento")).toBeInTheDocument();
-    expect(within(linha).getByText("2/5")).toBeInTheDocument();
+    expect(within(linha).getByText("2 de 5")).toBeInTheDocument();
+    // A linha de hoje fica marcada (fundo leve).
+    expect(linha).toHaveAttribute("data-hoje");
+    expect(screen.getByText("18/11/2026").closest("tr")).not.toHaveAttribute("data-hoje");
     const remarcada = screen.getByText("18/11/2026").closest("tr")!;
     expect(within(remarcada).getByText("Remarcada")).toHaveAttribute(
       "title",
@@ -128,7 +131,7 @@ describe("Rondas de quem gere", () => {
     expect(screen.getByText("2 rondas")).toBeInTheDocument();
   });
 
-  it("Remarcar na Prevista e na Não realizada; Encerrar na Em andamento; nada nas outras", async () => {
+  it("ações no menu ⋯: Remarcar na Prevista e na Não realizada, Encerrar na Em andamento", async () => {
     renderizar([
       ronda(1, { data_prevista: "2026-11-16" }),
       ronda(2, { data_prevista: "2026-11-10", situacao: "nao_realizada" }),
@@ -137,15 +140,26 @@ describe("Rondas de quem gere", () => {
       ronda(5, { data_prevista: "2026-11-17", pode_gerir: false, responsavel: { tipo: "usuario", id: 9, nome: "Ana" } }),
     ]);
     const linhaDe = async (data: string) => (await screen.findByText(data)).closest("tr")!;
-    expect(within(await linhaDe("16/11/2026")).getByRole("button", { name: "Remarcar" })).toBeInTheDocument();
-    expect(within(await linhaDe("10/11/2026")).getByRole("button", { name: "Remarcar" })).toBeInTheDocument();
-    expect(within(await linhaDe("11/11/2026")).queryByRole("button")).not.toBeInTheDocument();
-    expect(within(await linhaDe("17/11/2026")).queryByRole("button")).not.toBeInTheDocument();
-
     const user = userEvent.setup();
-    await user.click(within(await linhaDe("13/11/2026")).getByRole("button", { name: "Encerrar" }));
+    async function acoes(data: string) {
+      const menu = within(await linhaDe(data)).queryByRole("button", { name: /Ações da ronda/ });
+      if (!menu) return null;
+      await user.click(menu);
+      const itens = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+      await user.keyboard("{Escape}");
+      return itens;
+    }
+    expect(await acoes("16/11/2026")).toEqual(["Remarcar"]);
+    expect(await acoes("10/11/2026")).toEqual(["Remarcar"]);
+    expect(await acoes("13/11/2026")).toEqual(["Encerrar ronda"]);
+    expect(await acoes("11/11/2026")).toBeNull();
+    expect(await acoes("17/11/2026")).toBeNull();
+
+    await user.click(within(await linhaDe("13/11/2026")).getByRole("button", { name: /Ações da ronda/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Encerrar ronda" }));
     expect(screen.getByTestId("encerrar")).toHaveTextContent("3");
-    await user.click(within(await linhaDe("16/11/2026")).getByRole("button", { name: "Remarcar" }));
+    await user.click(within(await linhaDe("16/11/2026")).getByRole("button", { name: /Ações da ronda/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remarcar" }));
     expect(screen.getByTestId("remarcar")).toHaveTextContent("1");
   });
 
