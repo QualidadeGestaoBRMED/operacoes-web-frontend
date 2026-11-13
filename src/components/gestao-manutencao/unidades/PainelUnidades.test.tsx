@@ -174,4 +174,13 @@ describe("PainelUnidades", () => {
       scroll: false,
     });
   });
+
+  it("cada linha tem o atalho para as rondas da unidade (STC-1035)", async () => {
+    renderizar([NITEROI]);
+    const linha = (await screen.findByRole("button", { name: "Niterói" })).closest("tr")!;
+    expect(within(linha).getByRole("link", { name: /Rondas/ })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao?unidade=1",
+    );
+  });
 });

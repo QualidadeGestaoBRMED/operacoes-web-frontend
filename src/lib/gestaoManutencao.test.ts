@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { PerfilManutencao, UnidadeManutencao } from "@/types/gestaoManutencao";
+import type { PerfilManutencao, Ronda, UnidadeManutencao } from "@/types/gestaoManutencao";
 import {
   ordenarUnidades,
+  podeEncerrar,
+  podeRemarcar,
+  situacaoAoEncerrar,
+  somarDias,
   proximasDatasDaSemana,
   rotuloCurtoDaData,
   textoDaFrequencia,
@@ -98,5 +102,63 @@ describe("próximas rondas", () => {
   it("rótulo curto com o dia da semana", () => {
     expect(rotuloCurtoDaData("2026-11-16")).toBe("seg 16/11");
     expect(rotuloCurtoDaData("2026-11-15")).toBe("dom 15/11");
+  });
+});
+
+describe("Regras da ronda na tela (STC-1035)", () => {
+  function ronda(dados: Partial<Ronda>): Ronda {
+    return {
+      id: 1,
+      unidade: 1,
+      unidade_nome: "Niterói",
+      origem: "programada",
+      situacao: "prevista",
+      data_prevista: "2026-11-16",
+      data_prevista_original: null,
+      remarcada: false,
+      responsavel: { tipo: "usuario", id: 7, nome: "Carlos" },
+      inicio: null,
+      fim: null,
+      salas_total: null,
+      salas_finalizadas: null,
+      pode_gerir: false,
+      ...dados,
+    };
+  }
+
+  it("remarca só quem gere, e só Prevista ou Não realizada", () => {
+    expect(podeRemarcar(ronda({ pode_gerir: true }))).toBe(true);
+    expect(podeRemarcar(ronda({ pode_gerir: true, situacao: "nao_realizada" }))).toBe(true);
+    expect(podeRemarcar(ronda({ pode_gerir: true, situacao: "em_andamento" }))).toBe(false);
+    expect(podeRemarcar(ronda({ pode_gerir: false }))).toBe(false);
+  });
+
+  it("encerra o responsável ou quem gere, só Em andamento", () => {
+    const emAndamento = ronda({ situacao: "em_andamento" });
+    expect(podeEncerrar(emAndamento, 7)).toBe(true);
+    expect(podeEncerrar(emAndamento, 8)).toBe(false);
+    expect(podeEncerrar({ ...emAndamento, pode_gerir: true }, 8)).toBe(true);
+    expect(podeEncerrar(ronda({ pode_gerir: true }), 7)).toBe(false);
+    // Prestador com o mesmo id do usuário não é o usuário.
+    expect(
+      podeEncerrar({ ...emAndamento, responsavel: { tipo: "prestador", id: 7, nome: "X" } }, 7),
+    ).toBe(false);
+  });
+
+  it("como a ronda fica ao encerrar, como a API", () => {
+    expect(situacaoAoEncerrar([{ situacao: "pendente" }])).toBe("nao_realizada");
+    expect(situacaoAoEncerrar([])).toBe("nao_realizada");
+    expect(situacaoAoEncerrar([{ situacao: "finalizada" }])).toBe("realizada");
+    expect(situacaoAoEncerrar([{ situacao: "em_inspecao" }, { situacao: "pendente" }])).toBe(
+      "realizada_parcialmente",
+    );
+    expect(situacaoAoEncerrar([{ situacao: "finalizada" }, { situacao: "pendente" }])).toBe(
+      "realizada_parcialmente",
+    );
+  });
+
+  it("soma dias sem passar pelo fuso, virando o mês", () => {
+    expect(somarDias("2026-11-28", 7)).toBe("2026-12-05");
+    expect(somarDias("2026-11-03", -7)).toBe("2026-10-27");
   });
 });
