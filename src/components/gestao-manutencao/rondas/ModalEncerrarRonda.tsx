@@ -68,6 +68,9 @@ function ConfirmarEncerramento({ ronda, onFechar }: { ronda: Ronda; onFechar: ()
   const emInspecao = salas.filter((sala) => sala.situacao === "em_inspecao");
   const finalizadas = salas.filter((sala) => sala.situacao === "finalizada").length;
   const resultado = situacaoAoEncerrar(salas);
+  // A ronda mudou depois que a lista carregou (encerrada à mão ou pelo fim
+  // do dia): não há o que encerrar.
+  const jaEncerrada = Boolean(detalhe) && detalhe?.situacao !== "em_andamento";
 
   async function confirmar() {
     setEncerrando(true);
@@ -106,6 +109,11 @@ function ConfirmarEncerramento({ ronda, onFechar }: { ronda: Ronda; onFechar: ()
           <Skeleton className="h-4 w-1/2" />
           <Skeleton className="h-4 w-3/5" />
         </div>
+      ) : jaEncerrada && detalhe ? (
+        <p role="alert" className="text-[13px] text-foreground">
+          Esta ronda já não está em andamento: agora ela está{" "}
+          <strong>{ROTULO_SITUACAO_RONDA[detalhe.situacao]}</strong>.
+        </p>
       ) : (
         <div className="flex flex-col gap-3">
           <p className="text-[13px] text-foreground">
@@ -132,7 +140,7 @@ function ConfirmarEncerramento({ ronda, onFechar }: { ronda: Ronda; onFechar: ()
         <Button type="button" variant="ghost" onClick={onFechar} disabled={encerrando}>
           Cancelar
         </Button>
-        <Button type="button" variant="destructive" onClick={confirmar} disabled={!detalhe || encerrando}>
+        <Button type="button" variant="destructive" onClick={confirmar} disabled={!detalhe || jaEncerrada || encerrando}>
           {encerrando ? "Encerrando..." : "Encerrar ronda"}
         </Button>
       </DialogFooter>

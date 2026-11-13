@@ -22,8 +22,8 @@ import {
 } from "@/components/ui/select";
 import { useAcoesDaRonda } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
+import { hojeDasRondas } from "@/lib/gestaoManutencao";
 import { formatarDataISO } from "@/lib/gestaoRH";
-import { hojeISO } from "@/lib/utils";
 import type { UnidadeManutencao } from "@/types/gestaoManutencao";
 import {
   CampoResponsavel,
@@ -79,7 +79,7 @@ function FormNovaRonda({
   onFechar: () => void;
 }) {
   const { criar } = useAcoesDaRonda();
-  const hoje = hojeISO();
+  const hoje = hojeDasRondas();
   const inicial = unidades.find((unidade) => unidade.id === unidadeInicial);
   const [unidadeId, setUnidadeId] = useState<number | null>(inicial?.id ?? null);
   const [data, setData] = useState(hoje);

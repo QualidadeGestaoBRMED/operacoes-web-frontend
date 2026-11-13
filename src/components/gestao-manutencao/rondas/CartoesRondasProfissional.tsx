@@ -6,8 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { useRondas } from "@/hooks/useGestaoManutencao";
-import { podeEncerrar, rotuloCurtoDaData, somarDias } from "@/lib/gestaoManutencao";
-import { hojeISO } from "@/lib/utils";
+import {
+  hojeDasRondas,
+  podeEncerrar,
+  rotuloCurtoDaData,
+  somarDias,
+} from "@/lib/gestaoManutencao";
 import type { Ronda } from "@/types/gestaoManutencao";
 import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
 import { SeloSituacaoRonda } from "./SeloSituacaoRonda";
@@ -24,7 +28,7 @@ function CartaoRonda({
   usuarioId: number | undefined;
   onEncerrar: (ronda: Ronda) => void;
 }) {
-  const hoje = hojeISO();
+  const hoje = hojeDasRondas();
   return (
     <li className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
@@ -99,7 +103,7 @@ function Secao({
  */
 export function CartoesRondasProfissional() {
   const { user } = useAuth();
-  const hoje = hojeISO();
+  const hoje = hojeDasRondas();
   const [periodo] = useState(() => ({ data_de: hoje, data_ate: somarDias(hoje, DIAS_DA_SEMANA) }));
   const { rondas, carregandoPrimeiraVez, mensagemErro, recarregar } = useRondas(periodo);
   const [encerrando, setEncerrando] = useState<Ronda | null>(null);

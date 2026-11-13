@@ -1,4 +1,5 @@
 import api from "./api";
+import { hojeNoFusoDoServidor } from "./kanban";
 import { buscarArquivo, type ArquivoBaixado } from "./download";
 import { ordenarPor, type Ordenacao } from "./ordenacao";
 import type {
@@ -342,6 +343,14 @@ export function situacaoAoEncerrar(salas: { situacao: SituacaoSalaDaRonda }[]): 
   if (finalizadas === 0 && interrompidas === 0) return "nao_realizada";
   if (finalizadas === salas.length) return "realizada";
   return "realizada_parcialmente";
+}
+
+/**
+ * Hoje para as rondas: a data de São Paulo, a mesma que a API usa para
+ * gerar, remarcar e encerrar, e não a do relógio do navegador.
+ */
+export function hojeDasRondas(): string {
+  return hojeNoFusoDoServidor();
 }
 
 /** Soma dias a uma data AAAA-MM-DD, sem passar pelo fuso. */

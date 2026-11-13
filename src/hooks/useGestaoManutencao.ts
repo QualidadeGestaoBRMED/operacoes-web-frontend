@@ -266,17 +266,34 @@ export function useRonda(id: number | null) {
 export function useAcoesDaRonda() {
   const { mutate } = useSWRConfig();
 
-  async function atualizarListas(ronda: RondaDetalhe) {
-    await mutate([CHAVE_RONDA, ronda.id], ronda, { revalidate: false });
+  function recarregarListas() {
     void mutate((chave) => Array.isArray(chave) && chave[0] === CHAVE_RONDAS);
     void mutate(CHAVE_UNIDADES);
+  }
+
+  async function atualizarListas(ronda: RondaDetalhe) {
+    await mutate([CHAVE_RONDA, ronda.id], ronda, { revalidate: false });
+    recarregarListas();
     return ronda;
   }
 
+  // A recusa costuma vir de uma ronda que mudou com a tela aberta (o
+  // encerramento das 00:05, outra pessoa que encerrou ou remarcou): a lista
+  // se atualiza junto com a mensagem de erro.
+  async function executar(id: number | null, acao: () => Promise<RondaDetalhe>) {
+    try {
+      return await atualizarListas(await acao());
+    } catch (erro) {
+      recarregarListas();
+      if (id !== null) void mutate([CHAVE_RONDA, id]);
+      throw erro;
+    }
+  }
+
   return {
-    criar: async (payload: NovaRondaPayload) => atualizarListas(await criarRonda(payload)),
-    remarcar: async (id: number, payload: RemarcarRondaPayload) =>
-      atualizarListas(await remarcarRonda(id, payload)),
-    encerrar: async (id: number) => atualizarListas(await encerrarRonda(id)),
+    criar: (payload: NovaRondaPayload) => executar(null, () => criarRonda(payload)),
+    remarcar: (id: number, payload: RemarcarRondaPayload) =>
+      executar(id, () => remarcarRonda(id, payload)),
+    encerrar: (id: number) => executar(id, () => encerrarRonda(id)),
   };
 }

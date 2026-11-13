@@ -15,8 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAcoesDaRonda } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
+import { hojeDasRondas } from "@/lib/gestaoManutencao";
 import { formatarDataISO } from "@/lib/gestaoRH";
-import { hojeISO } from "@/lib/utils";
 import type { RemarcarRondaPayload, Ronda } from "@/types/gestaoManutencao";
 import {
   CampoResponsavel,
@@ -48,7 +48,7 @@ export function ModalRemarcarRonda({
 
 function FormRemarcar({ ronda, onFechar }: { ronda: Ronda; onFechar: () => void }) {
   const { remarcar } = useAcoesDaRonda();
-  const hoje = hojeISO();
+  const hoje = hojeDasRondas();
   const responsavelAtual = valorDoResponsavel(ronda.responsavel.tipo, ronda.responsavel.id);
   // Ronda de dia que já passou (ou Não realizada) não guarda a data: a nova
   // é obrigatória e o campo começa vazio.
@@ -121,6 +121,10 @@ function FormRemarcar({ ronda, onFechar }: { ronda: Ronda; onFechar: () => void 
         {dataNoPassado ? (
           <p role="alert" className="text-xs text-destructive">
             Escolha hoje ou uma data futura.
+          </p>
+        ) : precisaDeData && data === ronda.data_prevista ? (
+          <p role="alert" className="text-xs text-destructive">
+            Escolha uma data diferente da atual.
           </p>
         ) : (
           precisaDeData && (

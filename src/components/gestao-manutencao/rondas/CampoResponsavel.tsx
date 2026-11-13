@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -51,11 +52,19 @@ export function CampoResponsavel({
   const opcoes = unidade?.opcoes_de_responsavel;
   const usuarios = opcoes?.usuarios ?? [];
   const prestadores = opcoes?.prestadores ?? [];
-  const atualNaLista =
-    !atual ||
-    [...usuarios.map((u) => valorDoResponsavel("usuario", u.id)), ...prestadores.map((p) => valorDoResponsavel("prestador", p.id))].includes(
-      atual.valor,
-    );
+  const valoresDaLista = [
+    ...usuarios.map((usuario) => valorDoResponsavel("usuario", usuario.id)),
+    ...prestadores.map((prestador) => valorDoResponsavel("prestador", prestador.id)),
+  ];
+  const atualNaLista = !atual || valoresDaLista.includes(atual.valor);
+  // Valor que não está nas opções (o responsável do perfil que saiu da
+  // unidade): o campo volta a vazio, em vez de parecer em branco e mandar
+  // um responsável que a API recusa. O atual da ronda segue valendo.
+  const valorForaDaLista =
+    Boolean(unidade) && valor !== "" && valor !== atual?.valor && !valoresDaLista.includes(valor);
+  useEffect(() => {
+    if (valorForaDaLista) onChange("");
+  }, [valorForaDaLista, onChange]);
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -70,7 +79,7 @@ export function CampoResponsavel({
         <Skeleton className="h-9 w-full" />
       ) : usuarios.length === 0 && prestadores.length === 0 ? (
         <p className="text-[12.5px] text-muted-foreground">
-          Nenhum profissional de manutenção vinculado a esta unidade.
+          Ninguém vinculado à unidade nem prestador que a atenda.
         </p>
       ) : (
         <Select value={valor} onValueChange={onChange}>
@@ -83,7 +92,7 @@ export function CampoResponsavel({
             )}
             {usuarios.length > 0 && (
               <SelectGroup>
-                <SelectLabel>Profissionais</SelectLabel>
+                <SelectLabel>Pessoas da unidade</SelectLabel>
                 {usuarios.map((usuario) => (
                   <SelectItem key={usuario.id} value={valorDoResponsavel("usuario", usuario.id)}>
                     {usuario.nome}

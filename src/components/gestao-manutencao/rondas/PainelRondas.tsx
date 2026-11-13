@@ -19,6 +19,7 @@ import { useRondas, useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useAlcanceNoModulo } from "@/hooks/useModulosNavegacao";
 import {
+  hojeDasRondas,
   ORDEM_SITUACAO_RONDA,
   ordenarRondas,
   ROTULO_SITUACAO_RONDA,
@@ -26,7 +27,7 @@ import {
   type CampoOrdenavelRondas,
 } from "@/lib/gestaoManutencao";
 import { proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
-import { cn, hojeISO } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { Ronda, SituacaoRonda } from "@/types/gestaoManutencao";
 import { CartoesRondasProfissional } from "./CartoesRondasProfissional";
 import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
@@ -76,7 +77,7 @@ function RondasDeQuemGere() {
   const router = useRouter();
   const pathname = usePathname();
   const { user } = useAuth();
-  const hoje = hojeISO();
+  const hoje = hojeDasRondas();
   const [dataDe, setDataDe] = useState(() => somarDias(hoje, -DIAS_ANTES));
   const [dataAte, setDataAte] = useState(() => somarDias(hoje, DIAS_DEPOIS));
   const [situacao, setSituacao] = useState<SituacaoRonda | typeof TODAS>(TODAS);
@@ -161,7 +162,7 @@ function RondasDeQuemGere() {
       ) : (
         <>
           <div className="flex flex-wrap items-end gap-3 px-4 pt-4 pb-4 sm:px-7">
-            <div className="flex flex-col gap-1">
+            <div className="flex w-[calc(50%-6px)] flex-col gap-1 sm:w-auto">
               <Label htmlFor="rondas-de" className="text-[12px] text-muted-foreground">
                 De
               </Label>
@@ -171,10 +172,10 @@ function RondasDeQuemGere() {
                 value={dataDe}
                 onChange={(evento) => setDataDe(evento.target.value)}
                 aria-invalid={Boolean(erroPeriodo) || undefined}
-                className="h-8 w-[150px]"
+                className="h-8 w-full sm:w-[150px]"
               />
             </div>
-            <div className="flex flex-col gap-1">
+            <div className="flex w-[calc(50%-6px)] flex-col gap-1 sm:w-auto">
               <Label htmlFor="rondas-ate" className="text-[12px] text-muted-foreground">
                 Até
               </Label>
@@ -184,7 +185,7 @@ function RondasDeQuemGere() {
                 value={dataAte}
                 onChange={(evento) => setDataAte(evento.target.value)}
                 aria-invalid={Boolean(erroPeriodo) || undefined}
-                className="h-8 w-[150px]"
+                className="h-8 w-full sm:w-[150px]"
               />
             </div>
             <Select
@@ -204,7 +205,11 @@ function RondasDeQuemGere() {
               </SelectContent>
             </Select>
             <Select value={responsavel} onValueChange={setResponsavel}>
-              <SelectTrigger size="sm" className="h-8 w-full sm:w-48" aria-label="Responsável">
+              <SelectTrigger
+                size="sm"
+                className="h-8 w-[calc(50%-6px)] sm:w-48"
+                aria-label="Responsável"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent position="popper" className="max-h-72">
@@ -220,7 +225,11 @@ function RondasDeQuemGere() {
               value={situacao}
               onValueChange={(valor) => setSituacao(valor as SituacaoRonda | typeof TODAS)}
             >
-              <SelectTrigger size="sm" className="h-8 w-full sm:w-48" aria-label="Situação">
+              <SelectTrigger
+                size="sm"
+                className="h-8 w-[calc(50%-6px)] sm:w-48"
+                aria-label="Situação"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent position="popper">
@@ -233,7 +242,7 @@ function RondasDeQuemGere() {
               </SelectContent>
             </Select>
             {unidadesParaNovaRonda.length > 0 && (
-              <Button type="button" size="sm" className="h-8 sm:ml-auto" onClick={() => setNovaAberta(true)}>
+              <Button type="button" size="sm" className="h-8 w-full sm:ml-auto sm:w-auto" onClick={() => setNovaAberta(true)}>
                 <Plus aria-hidden className="size-4" />
                 Nova ronda
               </Button>
