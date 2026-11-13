@@ -57,6 +57,8 @@ function unidade(id: number, nome: string, dados: Partial<UnidadeManutencao> = {
     ocorrencias_abertas: 0,
     salas_duracao_suspeita: null,
     pode_gerir: true,
+    responsavel_valido: null,
+    tem_sala_ativa: true,
     ...dados,
   };
 }
@@ -138,6 +140,24 @@ describe("Nova ronda", () => {
     expect(await screen.findByRole("combobox", { name: "Responsável" })).toHaveTextContent(
       "Carlos Souza",
     );
+    expect(screen.getByRole("button", { name: "Criar ronda" })).toBeEnabled();
+  });
+
+  it("unidade sem sala ativa avisa que a ronda ficaria Não realizada, sem bloquear (STC-1089)", async () => {
+    comSWR(
+      <ModalNovaRonda
+        aberto
+        onFechar={vi.fn()}
+        unidades={[unidade(1, "Niterói", { tem_sala_ativa: false })]}
+        unidadeInicial={1}
+      />,
+    );
+    expect(
+      await screen.findByText(
+        "Niterói não tem sala ativa: a ronda não teria sala para inspecionar e ficaria Não realizada no fim do dia.",
+      ),
+    ).toBeInTheDocument();
+    await screen.findByRole("combobox", { name: "Responsável" });
     expect(screen.getByRole("button", { name: "Criar ronda" })).toBeEnabled();
   });
 

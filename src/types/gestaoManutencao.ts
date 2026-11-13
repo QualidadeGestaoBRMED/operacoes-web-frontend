@@ -41,6 +41,13 @@ export interface UnidadeManutencao {
   salas_duracao_suspeita: number | null;
   /** A tela mostra os botões de cadastro só com ele. */
   pode_gerir: boolean;
+  /**
+   * O responsável do perfil ainda pode fazer a ronda (STC-1088); sem ele, a
+   * geração não cria ronda. Nulo sem perfil.
+   */
+  responsavel_valido: boolean | null;
+  /** A unidade tem ao menos uma sala ativa; sem nenhuma, não recebe rondas. */
+  tem_sala_ativa: boolean;
 }
 
 export interface UnidadeManutencaoDetalhe extends UnidadeManutencao {

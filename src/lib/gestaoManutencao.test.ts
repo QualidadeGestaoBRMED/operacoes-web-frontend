@@ -3,6 +3,7 @@ import type { PerfilManutencao, Ronda, UnidadeManutencao } from "@/types/gestaoM
 import {
   hojeDasRondas,
   horarioDaRonda,
+  motivosSemRondas,
   ordenarUnidades,
   podeEncerrar,
   podeRemarcar,
@@ -39,6 +40,8 @@ function unidade(id: number, nome: string, dados: Partial<UnidadeManutencao> = {
     ocorrencias_abertas: 0,
     salas_duracao_suspeita: null,
     pode_gerir: false,
+    responsavel_valido: null,
+    tem_sala_ativa: true,
     ...dados,
   };
 }
@@ -204,5 +207,35 @@ describe("Horário da ronda", () => {
         fim: "2026-11-13T11:12:00Z",
       }),
     ).toBeNull();
+  });
+});
+
+describe("Por que a unidade não recebe rondas (STC-1089)", () => {
+  it("só em unidade ativa com perfil ativo", () => {
+    const comPerfil = { perfil: perfil({}), responsavel_valido: false, tem_sala_ativa: false };
+    expect(motivosSemRondas(unidade(1, "A", comPerfil))).toEqual({
+      semResponsavel: true,
+      semSalaAtiva: true,
+    });
+    expect(motivosSemRondas(unidade(1, "A", { ...comPerfil, ativa: false }))).toEqual({
+      semResponsavel: false,
+      semSalaAtiva: false,
+    });
+    expect(
+      motivosSemRondas(unidade(1, "A", { ...comPerfil, perfil: perfil({ ativo: false }) })),
+    ).toEqual({ semResponsavel: false, semSalaAtiva: false });
+    // Sem perfil, "Sem perfil" é o que a tela mostra.
+    expect(motivosSemRondas(unidade(1, "A", { tem_sala_ativa: false }))).toEqual({
+      semResponsavel: false,
+      semSalaAtiva: false,
+    });
+  });
+
+  it("responsável válido e sala ativa: recebe rondas", () => {
+    expect(
+      motivosSemRondas(
+        unidade(1, "A", { perfil: perfil({}), responsavel_valido: true, tem_sala_ativa: true }),
+      ),
+    ).toEqual({ semResponsavel: false, semSalaAtiva: false });
   });
 });

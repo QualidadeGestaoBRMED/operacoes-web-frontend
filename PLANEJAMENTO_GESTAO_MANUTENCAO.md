@@ -18,7 +18,8 @@
 | --- | --- | --- |
 | STC-1031 Menu do módulo, tela Unidades e modal Detalhe da Unidade | P2 | ✅ Mergeada (PR #169) |
 | STC-1032 Parâmetros de Manutenção: aba Catálogo | P2 | ✅ Mergeada (PR #171) |
-| STC-1035 Tela Rondas e modais Nova ronda, Remarcar e Encerrar | P3 | ✅ Concluída na branch (backend: STC-1095, mergeada) |
+| STC-1035 Tela Rondas e modais Nova ronda, Remarcar e Encerrar | P3 | ✅ Mergeada (PR #172) |
+| STC-1089 Etiquetas "Sem responsável" e "Sem sala ativa" na tela Unidades | P3 | ✅ Concluída na branch (backend: STC-1088, mergeada) |
 | STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | A fazer (19/11) |
 | STC-1039 Fotografia no celular e aba Controles da ronda | P4 | A fazer (19/11) |
 | STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | A fazer (25/11) |
@@ -141,7 +142,7 @@ Rotas e regras de acesso no `backend/docs/PLANEJAMENTO_GESTAO_MANUTENCAO.md` (P2
 - **Testes:** `ParametrosManutencaoAdmin.test.tsx` (12, três de regressão da análise de falhas), três casos novos em `PermissoesAdmin.test.tsx` (rota própria esperando os módulos, módulo em breve, Admin só de OPEX) e `useNavegacao.manutencao.test.tsx` (3). Escopo (Administração, hooks, lib, módulo e layout): 1019 passando. ESLint e tsc sem erros.
 
 ## Pacote P3 — Rondas (STC-1035) · 16/11
-**Status:** ✅ Concluída na branch
+**Status:** ✅ Mergeada
 
 - Rondas para quem gere (lista das unidades que gere, com filtros) e para o profissional (rondas do dia e da semana em cartões para celular).
 - Modais Nova ronda, Remarcar ronda e Encerrar ronda (lista as salas que ficarão Não inspecionada ou Interrompida).
@@ -171,6 +172,16 @@ Como ficou na STC-1035:
   - Sem ação: visão de gestor por um instante (o layout do módulo só monta a tela depois que a lista de módulos chega; sem alcance só na falha ou com backend anterior, o comportamento combinado) e `aria-pressed` dos cartões (o `CardIndicador` já expõe; o teste passou a conferir).
 - **Anotado em outras issues:** clicar na linha ou no cartão abre a tela Ronda e marca de duração suspeita na linha (STC-1038); ocorrências da ronda na linha (STC-1043); aviso de unidade sem sala ativa na Nova ronda (STC-1089); planta interativa da unidade (STC-1096, backlog, protótipo na branch local `rascunho-planta-unidade`).
 - **Testes:** `PainelRondas.test.tsx` (12), `ModaisRonda.test.tsx` (17), `useNavegacao.manutencao.test.tsx` (6), regras e datas em `gestaoManutencao.test.ts` e o atalho em `PainelUnidades.test.tsx`.
+
+### Unidade que parou de receber rondas (STC-1089)
+
+- `responsavel_valido` e `tem_sala_ativa` da lista de unidades (STC-1088). `motivosSemRondas` (lib) só os considera em unidade ativa com perfil ativo; sem perfil, perfil desativado ou unidade desativada, a tela já mostra o motivo.
+- **Tabela:** etiqueta "Sem responsável" embaixo do nome do responsável (o nome numa linha, para caber nos 58 px) e "Sem sala ativa" embaixo do nome da unidade, no estilo da "Sem perfil", com dica.
+- **Cartão "Sem rondas"** (legenda "N sem responsável · N sem sala ativa"), que filtra; no seletor, "Sem rondas (responsável ou sala)", "Sem responsável" e "Sem sala ativa".
+- **Detalhe da Unidade:** quem gere abre na aba Perfil quando o responsável não vale mais, como sem perfil. Na aba Salas, com salas cadastradas e nenhuma ativa, o aviso "Nenhuma sala ativa: a unidade não recebe rondas até ter uma" (pela lista da aba, que muda na hora ao reativar).
+- **Nova ronda:** unidade sem sala ativa avisa que a ronda ficaria Não realizada no fim do dia, sem bloquear.
+- Cadastrar, desativar ou reativar sala atualiza a lista de Unidades e o detalhe em segundo plano.
+- **Testes:** etiquetas e prioridade (sem perfil, perfil desativado) e cartão e seletor em `PainelUnidades.test.tsx`; aba inicial em `DetalheUnidadeModal.test.tsx` (3, novo); aviso da aba Salas em `AbaSalasEquipamentos.test.tsx`; aviso da Nova ronda em `ModaisRonda.test.tsx`; regra em `gestaoManutencao.test.ts`.
 
 ## Pacote P4 — Ronda no celular (STC-1038, STC-1039) · 19/11 (ponto de controle)
 

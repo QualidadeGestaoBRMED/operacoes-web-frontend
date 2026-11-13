@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Sala, TipoSala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
+import { useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import { AbaSalasEquipamentos } from "./AbaSalasEquipamentos";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -17,6 +18,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   listarTiposSala: vi.fn(),
   listarTiposEquipamento: vi.fn(),
   reemitirQrCode: vi.fn(),
+  listarUnidadesManutencao: vi.fn(),
 }));
 
 import {
@@ -29,6 +31,7 @@ import {
   listarTiposEquipamento,
   listarTiposSala,
   reemitirQrCode,
+  listarUnidadesManutencao,
 } from "@/lib/gestaoManutencao";
 
 const CONSULTORIO: TipoSala = {
@@ -56,6 +59,8 @@ function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutenc
     ocorrencias_abertas: 0,
     salas_duracao_suspeita: 0,
     pode_gerir: true,
+    responsavel_valido: null,
+    tem_sala_ativa: true,
     opcoes_de_responsavel: { usuarios: [], prestadores: [] },
     ...dados,
   };
@@ -175,6 +180,26 @@ describe("AbaSalasEquipamentos", () => {
     await vi.waitFor(() => expect(atualizarSala).toHaveBeenLastCalledWith(5, { ativa: true }));
   });
 
+  it("desativar a sala atualiza a lista de Unidades, que mostra o Sem sala ativa (STC-1089)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarUnidadesManutencao).mockResolvedValue([]);
+    vi.mocked(atualizarSala).mockResolvedValueOnce({ ...SALA, ativa: false });
+    function ListaDeUnidades() {
+      useUnidadesManutencao();
+      return null;
+    }
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <ListaDeUnidades />
+        <AbaSalasEquipamentos unidade={unidade()} />
+      </SWRConfig>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Mais ações de Consultório 1" }));
+    expect(listarUnidadesManutencao).toHaveBeenCalledTimes(1);
+    await user.click(await screen.findByRole("menuitem", { name: "Desativar sala" }));
+    await vi.waitFor(() => expect(listarUnidadesManutencao).toHaveBeenCalledTimes(2));
+  });
+
   it("sem sala, quem gere vê o convite para cadastrar e o aviso do perfil", async () => {
     const user = userEvent.setup();
     vi.mocked(listarSalas).mockResolvedValue([]);
@@ -277,5 +302,35 @@ describe("AbaSalasEquipamentos", () => {
     renderizar({ ativa: false });
     expect(await screen.findByText(/as salas ficam só para consulta/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Nova sala" })).not.toBeInTheDocument();
+  });
+
+  it("com salas e nenhuma ativa, avisa que a unidade não recebe rondas (STC-1089)", async () => {
+    vi.mocked(listarSalas).mockResolvedValue([{ ...SALA, ativa: false }]);
+    renderizar({ perfil: {
+      modelo_atendimento: "fixo" as const,
+      responsavel_usuario: 7,
+      responsavel_prestador: null,
+      tipo_frequencia: "dias_semana" as const,
+      dias_semana: [0],
+      intervalo_dias: null,
+      ativo: true,
+    } });
+    expect(
+      await screen.findByText(/Nenhuma sala ativa: a unidade não recebe rondas até ter uma\./),
+    ).toBeInTheDocument();
+  });
+
+  it("com sala ativa, sem o aviso (STC-1089)", async () => {
+    renderizar({ perfil: {
+      modelo_atendimento: "fixo" as const,
+      responsavel_usuario: 7,
+      responsavel_prestador: null,
+      tipo_frequencia: "dias_semana" as const,
+      dias_semana: [0],
+      intervalo_dias: null,
+      ativo: true,
+    } });
+    await screen.findByText("Consultório 1");
+    expect(screen.queryByText(/Nenhuma sala ativa/)).not.toBeInTheDocument();
   });
 });

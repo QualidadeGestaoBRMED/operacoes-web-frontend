@@ -10,6 +10,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatarDataISO } from "@/lib/gestaoRH";
 import {
+  motivosSemRondas,
   rotaDasRondasDaUnidade,
   ROTULO_MODELO,
   textoDaFrequencia,
@@ -26,6 +27,18 @@ interface Coluna {
 }
 
 const SEM_VALOR = <span className="text-muted-foreground/70">—</span>;
+
+/** Mesmo desenho da etiqueta "Sem perfil". */
+function Etiqueta({ texto, dica }: { texto: string; dica: string }) {
+  return (
+    <span
+      title={dica}
+      className="inline-block w-fit rounded-full bg-muted px-1.5 py-px text-[10px] font-bold whitespace-nowrap text-muted-foreground uppercase"
+    >
+      {texto}
+    </span>
+  );
+}
 
 /**
  * Contagem da linha: zero fica apagado e o que pede atenção vira etiqueta
@@ -165,7 +178,9 @@ export function TabelaUnidades({
                   </td>
                 </tr>
               ) : (
-                unidades.map((unidade) => (
+                unidades.map((unidade) => {
+                  const { semResponsavel, semSalaAtiva } = motivosSemRondas(unidade);
+                  return (
                   <tr
                     key={unidade.id}
                     onClick={() => onAbrir(unidade)}
@@ -193,6 +208,12 @@ export function TabelaUnidades({
                       {!unidade.ativa && (
                         <span className="text-[11.5px] text-muted-foreground">Unidade desativada</span>
                       )}
+                      {semSalaAtiva && (
+                        <Etiqueta
+                          texto="Sem sala ativa"
+                          dica="A unidade não recebe rondas até ter uma sala ativa"
+                        />
+                      )}
                     </td>
                     {unidade.perfil ? (
                       <>
@@ -203,11 +224,25 @@ export function TabelaUnidades({
                           )}
                         </td>
                         <td className="px-3 py-2.5 text-[13px]" title={unidade.responsavel?.nome}>
-                          {/* leading-tight: duas linhas cabem nos 58 px da linha,
-                              que o cálculo da moldura supõe iguais. */}
-                          <span className="line-clamp-2 leading-tight break-words">
-                            {unidade.responsavel?.nome ?? SEM_VALOR}
-                          </span>
+                          {semResponsavel ? (
+                            // O nome numa linha só, para a etiqueta caber nos
+                            // 58 px da linha.
+                            <>
+                              <span className="block truncate leading-tight">
+                                {unidade.responsavel?.nome ?? SEM_VALOR}
+                              </span>
+                              <Etiqueta
+                                texto="Sem responsável"
+                                dica="O responsável saiu da unidade ou foi desligado. A unidade não recebe rondas até ele ser trocado no perfil de manutenção."
+                              />
+                            </>
+                          ) : (
+                            // leading-tight: duas linhas cabem nos 58 px da linha,
+                            // que o cálculo da moldura supõe iguais.
+                            <span className="line-clamp-2 leading-tight break-words">
+                              {unidade.responsavel?.nome ?? SEM_VALOR}
+                            </span>
+                          )}
                         </td>
                         <td className="px-3 py-2.5 text-[13px]">{textoDaFrequencia(unidade.perfil)}</td>
                       </>
@@ -251,7 +286,8 @@ export function TabelaUnidades({
                       </Link>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

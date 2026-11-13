@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUnidadeManutencao } from "@/hooks/useGestaoManutencao";
 import { formatarDataISO } from "@/lib/gestaoRH";
 import {
+  motivosSemRondas,
   rotaDasRondasDaUnidade,
   ROTULO_MODELO,
   textoDaFrequencia,
@@ -82,8 +83,12 @@ function ResumoDaUnidade({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
  * em edição nem a sala aberta. Mesmo padrão do modal do colaborador.
  */
 function AbasDaUnidade({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
-  // Sem perfil, quem gere começa pelo perfil: sem ele não há ronda.
-  const abaInicial: Aba = !unidade.perfil && unidade.pode_gerir ? "perfil" : "salas";
+  // Sem perfil, ou com o responsável que não vale mais, quem gere começa
+  // pelo perfil: é lá que se resolve, e sem isso não há ronda.
+  const abaInicial: Aba =
+    unidade.pode_gerir && (!unidade.perfil || motivosSemRondas(unidade).semResponsavel)
+      ? "perfil"
+      : "salas";
   const [abaAtiva, setAba] = useState<Aba>(abaInicial);
   const [visitadas, setVisitadas] = useState<Set<Aba>>(() => new Set([abaInicial]));
 

@@ -104,6 +104,7 @@ export function useUnidadeManutencao(id: number | null) {
 
 /** Salas da unidade (ativas e desativadas), em ordem de nome. */
 export function useSalasManutencao(unidade: number | null) {
+  const { mutate: mutateGlobal } = useSWRConfig();
   const { data, error, isLoading, mutate } = useSWR(
     unidade === null ? null : [CHAVE_SALAS, unidade],
     () => listarSalas(unidade as number),
@@ -115,15 +116,24 @@ export function useSalasManutencao(unidade: number | null) {
     });
   }
 
+  // Sala nova, desativada ou reativada muda o "Sem sala ativa" da unidade:
+  // a lista de Unidades e o detalhe se atualizam em segundo plano.
+  function atualizarUnidade() {
+    void mutateGlobal(CHAVE_UNIDADES);
+    if (unidade !== null) void mutateGlobal([CHAVE_UNIDADE, unidade]);
+  }
+
   async function criar(payload: NovaSalaPayload) {
     const sala = await criarSala(payload);
     await mutate((lista) => [...(lista ?? []), sala], { revalidate: false });
+    atualizarUnidade();
     return sala;
   }
 
   async function atualizar(id: number, payload: Parameters<typeof atualizarSala>[1]) {
     const sala = await atualizarSala(id, payload);
     await trocar(sala);
+    if (payload.ativa !== undefined) atualizarUnidade();
     return sala;
   }
 
