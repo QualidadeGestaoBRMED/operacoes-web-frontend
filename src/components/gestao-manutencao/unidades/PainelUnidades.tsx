@@ -176,7 +176,7 @@ export function PainelUnidades() {
                       ]
                         .filter(Boolean)
                         .join(" · ")
-                    : "todas recebendo rondas"
+                    : "nenhuma por responsável ou sala"
                 }
                 cor={unidadesSemRondas > 0 ? "atencao" : "neutro"}
                 Icone={CalendarOff}
