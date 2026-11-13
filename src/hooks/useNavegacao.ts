@@ -37,6 +37,7 @@ export interface ModuloDeNavegacao {
 const HUB_BLOQUEADO = { nome: "Hub", icon: Home };
 
 const ROTA_BIBLIOTECA = "/modulos/legalizacao/biblioteca";
+const ROTA_UNIDADES_MANUTENCAO = "/modulos/gestao-manutencao/unidades";
 
 const GESTAO_DE_DEMANDAS: ModuloDeNavegacao = {
   codigo: "gestao-demandas",
@@ -61,15 +62,20 @@ export function useNavegacao() {
   const modulosNavegacao = useModulosNavegacao();
   const { carregando, temAcesso } = useAcessoAosModulos();
   const soOsPropriosNaLegalizacao = veSoOsProprios(useAlcanceNoModulo("legalizacao"));
+  const soOsPropriosNaManutencao = veSoOsProprios(useAlcanceNoModulo("gestao-manutencao"));
 
   // Subitens do módulo, com os atalhos de Administração por perfil.
   function subitensDoModulo(codigo: string | undefined, todos: SubitemDeNavegacao[]) {
     // STC-976: quem vê só os próprios documentos não tem a Biblioteca (os
     // arquivos vigentes de todas as unidades).
+    // STC-1035: na Manutenção, quem não gere nenhuma unidade (o
+    // profissional) fica sem Unidades e vê só as próprias rondas.
     const base =
       codigo === "legalizacao" && soOsPropriosNaLegalizacao
         ? todos.filter((subitem) => subitem.rota !== ROTA_BIBLIOTECA)
-        : todos;
+        : codigo === "gestao-manutencao" && soOsPropriosNaManutencao
+          ? todos.filter((subitem) => subitem.rota !== ROTA_UNIDADES_MANUTENCAO)
+          : todos;
     // STC-514/STC-519/STC-521: Coordenador, Admin e Setor de Legalização
     // ganham o Catálogo de Legalização como subitem. Rota própria
     // (/admin/permissoes/catalogo-legalizacao, não /admin/permissoes com

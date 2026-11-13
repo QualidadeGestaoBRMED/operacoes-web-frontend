@@ -70,9 +70,10 @@ export const MODULOS_FUTUROS: ModuloFuturo[] = [
     larguras: ["70%"],
     codigo: "gestao-manutencao",
     rota: "/modulos/gestao-manutencao",
-    // Rondas (P3) e Ocorrências (P5) entram aqui quando as telas existirem;
-    // com um subitem só, o menu é um link direto para Unidades.
+    // Ocorrências (P5) entra aqui quando a tela existir. Unidades é só de
+    // quem gere alguma unidade (useNavegacao).
     subitens: [
+      { label: "Rondas", rota: "/modulos/gestao-manutencao", curto: "Rondas" },
       { label: "Unidades", rota: "/modulos/gestao-manutencao/unidades", curto: "Unidades" },
     ],
   },

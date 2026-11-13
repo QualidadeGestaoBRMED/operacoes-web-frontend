@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { DoorOpen, Settings2 } from "lucide-react";
+import Link from "next/link";
+import { CalendarCheck, DoorOpen, Settings2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -14,7 +15,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useUnidadeManutencao } from "@/hooks/useGestaoManutencao";
 import { formatarDataISO } from "@/lib/gestaoRH";
-import { ROTULO_MODELO, textoDaFrequencia } from "@/lib/gestaoManutencao";
+import {
+  rotaDasRondasDaUnidade,
+  ROTULO_MODELO,
+  textoDaFrequencia,
+} from "@/lib/gestaoManutencao";
 import type { UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
 import { AbaPerfilManutencao } from "./AbaPerfilManutencao";
 import { AbaSalasEquipamentos } from "./AbaSalasEquipamentos";
@@ -53,6 +58,13 @@ function ResumoDaUnidade({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
       <CampoMeta rotulo="Próxima ronda">
         {unidade.proxima_ronda ? formatarDataISO(unidade.proxima_ronda) : "—"}
       </CampoMeta>
+      <Link
+        href={rotaDasRondasDaUnidade(unidade.id)}
+        className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-secondary hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+      >
+        <CalendarCheck aria-hidden className="size-3.5" />
+        Ver as rondas
+      </Link>
       <CampoMeta rotulo="Ocorrências abertas">{unidade.ocorrencias_abertas}</CampoMeta>
       {unidade.salas_duracao_suspeita !== null && (
         <CampoMeta rotulo="Duração suspeita (30 dias)">
