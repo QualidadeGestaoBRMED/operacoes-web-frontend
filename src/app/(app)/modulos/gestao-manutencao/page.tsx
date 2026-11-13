@@ -1,7 +1,11 @@
-import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { PainelRondas } from "@/components/gestao-manutencao/rondas/PainelRondas";
 
-// A entrada do módulo será a tela Rondas (STC-1035). Até ela existir, a
-// entrada é a tela Unidades.
-export default function GestaoManutencaoPage() {
-  redirect("/modulos/gestao-manutencao/unidades");
+export default function RondasPage() {
+  // Suspense exigido pelo App Router: a lista lê ?unidade= com useSearchParams().
+  return (
+    <Suspense fallback={null}>
+      <PainelRondas />
+    </Suspense>
+  );
 }
