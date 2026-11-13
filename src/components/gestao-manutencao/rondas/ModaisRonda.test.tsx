@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { SWRConfig } from "swr";
+import { SWRConfig, unstable_serialize } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   Ronda,
@@ -354,6 +354,30 @@ describe("Encerrar ronda", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Esta ronda já não está em andamento: agora ela está Realizada parcialmente.",
     );
+    expect(screen.getByRole("button", { name: "Encerrar ronda" })).toBeDisabled();
+  });
+
+  it("detalhe do cache espera a resposta da API antes de liberar o Encerrar (code review)", async () => {
+    const emAndamento = ronda({ situacao: "em_andamento" });
+    // A API não responde; o detalhe na tela é o do cache.
+    vi.mocked(buscarRonda).mockReset();
+    vi.mocked(buscarRonda).mockReturnValue(new Promise(() => {}));
+    render(
+      <SWRConfig
+        value={{
+          provider: () => new Map(),
+          dedupingInterval: 0,
+          fallback: {
+            [unstable_serialize(["gestao-manutencao-ronda", 10])]: detalhe(emAndamento, [
+              sala(1, "Recepção", "pendente"),
+            ]),
+          },
+        }}
+      >
+        <ModalEncerrarRonda ronda={emAndamento} onFechar={vi.fn()} />
+      </SWRConfig>,
+    );
+    expect(await screen.findByText(/0 de 1 sala finalizada/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Encerrar ronda" })).toBeDisabled();
   });
 

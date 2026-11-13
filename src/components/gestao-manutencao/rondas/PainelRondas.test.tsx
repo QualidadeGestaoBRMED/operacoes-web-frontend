@@ -233,7 +233,10 @@ describe("Rondas de quem gere", () => {
     expect(screen.getByText("08:00 às 09:05")).toBeInTheDocument();
 
     const user = userEvent.setup();
+    expect(hoje).toHaveAttribute("aria-pressed", "false");
     await user.click(hoje);
+    // O cartão diz ao leitor de tela que o filtro está ligado.
+    expect(hoje).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("2 rondas")).toBeInTheDocument();
     expect(screen.queryByText("16/11/2026")).not.toBeInTheDocument();
     await user.click(hoje);
@@ -331,6 +334,22 @@ describe("Rondas do profissional", () => {
     await vi.waitFor(() =>
       expect(listarRondas).toHaveBeenLastCalledWith({ data_de: "2026-11-14", data_ate: "2026-11-20" }),
     );
+  });
+
+  it("atualização que falha avisa que as rondas podem estar desatualizadas (code review)", async () => {
+    renderizar([ronda(1, { data_prevista: "2026-11-16" })]);
+    expect(await screen.findByText("seg 16/11")).toBeInTheDocument();
+    // A busca seguinte (aqui, a da virada do dia) falha com a lista na tela.
+    vi.mocked(listarRondas).mockRejectedValue(new Error("rede"));
+    vi.setSystemTime(new Date(2026, 10, 14, 0, 10));
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível atualizar as suas rondas; as abaixo podem estar desatualizadas.",
+    );
+    // A lista que já estava na tela continua.
+    expect(screen.getByText("seg 16/11")).toBeInTheDocument();
   });
 
   it("sem nenhuma ronda na semana", async () => {
