@@ -16,6 +16,7 @@ import {
   encerrarRonda,
   listarEquipamentos,
   listarRondas,
+  listarRondasDoDia,
   listarSalas,
   listarTiposEquipamento,
   listarTiposSala,
@@ -243,6 +244,15 @@ export function useRondas(filtro: FiltroRondas) {
     mensagemErro: error ? extrairMensagemErro(error) : null,
     recarregar: () => void mutate(),
   };
+}
+
+/** Rondas da unidade no dia; só busca com os dois escolhidos. */
+export function useRondasDoDia(unidade: number | null, data: string | null) {
+  const { data: rondas } = useSWR(
+    unidade === null || !data ? null : [CHAVE_RONDAS, "dia", unidade, data],
+    () => listarRondasDoDia(unidade as number, data as string),
+  );
+  return rondas;
 }
 
 /** Detalhe da ronda (salas e histórico); só busca com o id. */

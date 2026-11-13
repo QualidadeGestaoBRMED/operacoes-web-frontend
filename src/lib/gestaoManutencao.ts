@@ -123,6 +123,14 @@ export async function listarRondas(filtro: FiltroRondas): Promise<Ronda[]> {
   return data;
 }
 
+/** Rondas da unidade num dia: o aviso de ronda a mais na Nova ronda. */
+export async function listarRondasDoDia(unidade: number, data: string): Promise<Ronda[]> {
+  const { data: rondas } = await api.get<Ronda[]>(RONDAS_URL, {
+    params: { unidade, data_de: data, data_ate: data },
+  });
+  return rondas;
+}
+
 export async function buscarRonda(id: number): Promise<RondaDetalhe> {
   const { data } = await api.get<RondaDetalhe>(`${RONDAS_URL}${id}/`);
   return data;

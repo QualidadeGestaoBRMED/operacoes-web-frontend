@@ -301,6 +301,15 @@ function RondasDeQuemGere() {
         onFechar={() => setNovaAberta(false)}
         unidades={unidadesParaNovaRonda}
         unidadeInicial={unidadeFiltrada}
+        // A ronda nova é Prevista e o responsável vem no mesmo formato da
+        // chave do filtro ("usuario:7").
+        estaNaVista={(data, unidade, responsavelDaNova) =>
+          data >= periodo.data_de &&
+          data <= periodo.data_ate &&
+          (unidadeFiltrada === null || unidade === unidadeFiltrada) &&
+          (situacao === TODAS || situacao === "prevista") &&
+          (responsavel === TODOS || responsavel === responsavelDaNova)
+        }
       />
       <ModalRemarcarRonda ronda={remarcando} onFechar={() => setRemarcando(null)} />
       <ModalEncerrarRonda ronda={encerrando} onFechar={() => setEncerrando(null)} />

@@ -20,11 +20,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useAcoesDaRonda } from "@/hooks/useGestaoManutencao";
+import { useAcoesDaRonda, useRondasDoDia } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
-import { hojeDasRondas } from "@/lib/gestaoManutencao";
+import { hojeDasRondas, ROTULO_SITUACAO_RONDA } from "@/lib/gestaoManutencao";
 import { formatarDataISO } from "@/lib/gestaoRH";
-import type { UnidadeManutencao } from "@/types/gestaoManutencao";
+import type { Ronda, UnidadeManutencao } from "@/types/gestaoManutencao";
 import {
   CampoResponsavel,
   payloadDoResponsavel,
@@ -42,27 +42,53 @@ function responsavelDoPerfil(unidade: UnidadeManutencao | undefined): ValorRespo
 }
 
 /**
+ * Aviso de que a unidade já tem ronda no dia: a nova é permitida (decisão
+ * de quem gere), mas uma a mais por engano fica clara antes de criar.
+ */
+function AvisoRondaNoDia({ rondas, nomeUnidade }: { rondas: Ronda[]; nomeUnidade: string }) {
+  if (rondas.length === 0) return null;
+  const detalhe =
+    rondas.length === 1
+      ? `já tem ronda neste dia (${ROTULO_SITUACAO_RONDA[rondas[0].situacao]}, ${rondas[0].responsavel.nome})`
+      : `já tem ${rondas.length} rondas neste dia`;
+  return (
+    <p className="rounded-md border border-amber-600/25 bg-amber-600/5 px-3 py-2 text-[12px] text-foreground">
+      {nomeUnidade} {detalhe}. Esta será uma ronda a mais.
+    </p>
+  );
+}
+
+/**
  * Ronda fora da programação, por quem gere a unidade: unidade, data (de hoje
- * em diante) e responsável, que já vem o do perfil da unidade.
+ * em diante) e responsável, que já vem o do perfil da unidade. Com uma
+ * unidade só, ela já vem escolhida.
  */
 export function ModalNovaRonda({
   aberto,
   onFechar,
   unidades,
   unidadeInicial,
+  estaNaVista,
 }: {
   aberto: boolean;
   onFechar: () => void;
   /** Só as unidades ativas que a pessoa gere. */
   unidades: UnidadeManutencao[];
   unidadeInicial: number | null;
+  /** Se a ronda criada aparece na lista com o período e os filtros atuais. */
+  estaNaVista?: (data: string, unidade: number, responsavel: ValorResponsavel) => boolean;
 }) {
   return (
     <Dialog open={aberto} onOpenChange={(proximo) => !proximo && onFechar()}>
       <DialogContent className="sm:max-w-md">
         {/* Montado a cada abertura: o formulário recomeça vazio. */}
         {aberto && (
-          <FormNovaRonda unidades={unidades} unidadeInicial={unidadeInicial} onFechar={onFechar} />
+          <FormNovaRonda
+            unidades={unidades}
+            unidadeInicial={unidadeInicial}
+            estaNaVista={estaNaVista}
+            onFechar={onFechar}
+          />
         )}
       </DialogContent>
     </Dialog>
@@ -72,15 +98,19 @@ export function ModalNovaRonda({
 function FormNovaRonda({
   unidades,
   unidadeInicial,
+  estaNaVista,
   onFechar,
 }: {
   unidades: UnidadeManutencao[];
   unidadeInicial: number | null;
+  estaNaVista?: (data: string, unidade: number, responsavel: ValorResponsavel) => boolean;
   onFechar: () => void;
 }) {
   const { criar } = useAcoesDaRonda();
   const hoje = hojeDasRondas();
-  const inicial = unidades.find((unidade) => unidade.id === unidadeInicial);
+  const inicial =
+    unidades.find((unidade) => unidade.id === unidadeInicial) ??
+    (unidades.length === 1 ? unidades[0] : undefined);
   const [unidadeId, setUnidadeId] = useState<number | null>(inicial?.id ?? null);
   const [data, setData] = useState(hoje);
   const [responsavel, setResponsavel] = useState<ValorResponsavel>(responsavelDoPerfil(inicial));
@@ -95,6 +125,8 @@ function FormNovaRonda({
   }
 
   const dataNoPassado = Boolean(data) && data < hoje;
+  const rondasNoDia = useRondasDoDia(unidadeId, data && !dataNoPassado ? data : null);
+  const nomeDaUnidade = unidades.find((unidade) => unidade.id === unidadeId)?.nome ?? "";
   const pronto = unidadeId !== null && Boolean(data) && !dataNoPassado && Boolean(responsavel);
 
   async function salvar(evento: React.FormEvent) {
@@ -104,7 +136,14 @@ function FormNovaRonda({
     setErro(null);
     try {
       await criar({ unidade: unidadeId, data_prevista: data, ...payloadDoResponsavel(responsavel) });
-      toast.success(`Ronda criada para ${formatarDataISO(data)}.`);
+      // Fora do período ou do filtro, a ronda não aparece na lista: o aviso
+      // diz isso, para não parecer que ela não foi criada.
+      const naVista = estaNaVista ? estaNaVista(data, unidadeId, responsavel) : true;
+      toast.success(
+        naVista
+          ? `Ronda criada para ${formatarDataISO(data)}.`
+          : `Ronda criada para ${formatarDataISO(data)}, fora do período ou do filtro exibido.`,
+      );
       onFechar();
     } catch (falha) {
       setErro(extrairMensagemErro(falha));
@@ -157,10 +196,12 @@ function FormNovaRonda({
           aria-invalid={dataNoPassado || undefined}
           className="w-full sm:w-48"
         />
-        {dataNoPassado && (
+        {dataNoPassado ? (
           <p role="alert" className="text-xs text-destructive">
             Escolha hoje ou uma data futura.
           </p>
+        ) : (
+          <AvisoRondaNoDia rondas={rondasNoDia ?? []} nomeUnidade={nomeDaUnidade} />
         )}
       </div>
 

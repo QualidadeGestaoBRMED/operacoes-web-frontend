@@ -70,7 +70,13 @@ export function CampoResponsavel({
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>Responsável</Label>
       {unidadeId === null ? (
-        <p className="text-[12.5px] text-muted-foreground">Escolha a unidade primeiro.</p>
+        // O campo aparece desligado desde o começo: o formulário não muda de
+        // forma quando a unidade é escolhida.
+        <Select disabled value="">
+          <SelectTrigger id={id} className="w-full">
+            <SelectValue placeholder="Escolha a unidade primeiro" />
+          </SelectTrigger>
+        </Select>
       ) : mensagemErro && !unidade ? (
         <p className="text-[12.5px] text-destructive">
           Não foi possível carregar os responsáveis: {mensagemErro}
