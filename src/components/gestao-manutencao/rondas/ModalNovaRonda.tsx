@@ -125,7 +125,10 @@ function FormNovaRonda({
   }
 
   const dataNoPassado = Boolean(data) && data < hoje;
-  const rondasNoDia = useRondasDoDia(unidadeId, data && !dataNoPassado ? data : null);
+  const { rondas: rondasNoDia, falhou: falhouRondasNoDia } = useRondasDoDia(
+    unidadeId,
+    data && !dataNoPassado ? data : null,
+  );
   const nomeDaUnidade = unidades.find((unidade) => unidade.id === unidadeId)?.nome ?? "";
   const pronto = unidadeId !== null && Boolean(data) && !dataNoPassado && Boolean(responsavel);
 
@@ -199,6 +202,10 @@ function FormNovaRonda({
         {dataNoPassado ? (
           <p role="alert" className="text-xs text-destructive">
             Escolha hoje ou uma data futura.
+          </p>
+        ) : falhouRondasNoDia ? (
+          <p className="text-[12px] text-muted-foreground">
+            Não foi possível conferir se a unidade já tem ronda neste dia.
           </p>
         ) : (
           <AvisoRondaNoDia rondas={rondasNoDia ?? []} nomeUnidade={nomeDaUnidade} />

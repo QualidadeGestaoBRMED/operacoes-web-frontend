@@ -5,9 +5,8 @@ import { CalendarCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
-import { useRondas } from "@/hooks/useGestaoManutencao";
+import { useHojeDasRondas, useRondas } from "@/hooks/useGestaoManutencao";
 import {
-  hojeDasRondas,
   horarioDaRonda,
   podeEncerrar,
   ROTULO_ORIGEM_RONDA,
@@ -23,14 +22,15 @@ const DIAS_DA_SEMANA = 6;
 
 function CartaoRonda({
   ronda,
+  hoje,
   usuarioId,
   onEncerrar,
 }: {
   ronda: Ronda;
+  hoje: string;
   usuarioId: number | undefined;
   onEncerrar: (ronda: Ronda) => void;
 }) {
-  const hoje = hojeDasRondas();
   return (
     <li className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
@@ -76,11 +76,13 @@ function CartaoRonda({
 function Secao({
   titulo,
   rondas,
+  hoje,
   usuarioId,
   onEncerrar,
 }: {
   titulo: string;
   rondas: Ronda[];
+  hoje: string;
   usuarioId: number | undefined;
   onEncerrar: (ronda: Ronda) => void;
 }) {
@@ -92,7 +94,13 @@ function Secao({
       </h2>
       <ul className="grid gap-3 sm:grid-cols-2">
         {rondas.map((ronda) => (
-          <CartaoRonda key={ronda.id} ronda={ronda} usuarioId={usuarioId} onEncerrar={onEncerrar} />
+          <CartaoRonda
+            key={ronda.id}
+            ronda={ronda}
+            hoje={hoje}
+            usuarioId={usuarioId}
+            onEncerrar={onEncerrar}
+          />
         ))}
       </ul>
     </section>
@@ -105,8 +113,8 @@ function Secao({
  */
 export function CartoesRondasProfissional() {
   const { user } = useAuth();
-  const hoje = hojeDasRondas();
-  const [periodo] = useState(() => ({ data_de: hoje, data_ate: somarDias(hoje, DIAS_DA_SEMANA) }));
+  const hoje = useHojeDasRondas();
+  const periodo = { data_de: hoje, data_ate: somarDias(hoje, DIAS_DA_SEMANA) };
   const { rondas, carregandoPrimeiraVez, mensagemErro, recarregar } = useRondas(periodo);
   const [encerrando, setEncerrando] = useState<Ronda | null>(null);
 
@@ -140,10 +148,11 @@ export function CartoesRondasProfissional() {
                 Nenhuma ronda para você hoje.
               </p>
             )}
-            <Secao titulo="Hoje" rondas={deHoje} usuarioId={user?.usuarioId} onEncerrar={setEncerrando} />
+            <Secao titulo="Hoje" rondas={deHoje} hoje={hoje} usuarioId={user?.usuarioId} onEncerrar={setEncerrando} />
             <Secao
               titulo="Próximos dias"
               rondas={proximas}
+              hoje={hoje}
               usuarioId={user?.usuarioId}
               onEncerrar={setEncerrando}
             />

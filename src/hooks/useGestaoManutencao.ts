@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import {
   atualizarEquipamento,
@@ -14,6 +15,7 @@ import {
   criarTipoEquipamento,
   criarTipoSala,
   encerrarRonda,
+  hojeDasRondas,
   listarEquipamentos,
   listarRondas,
   listarRondasDoDia,
@@ -248,11 +250,30 @@ export function useRondas(filtro: FiltroRondas) {
 
 /** Rondas da unidade no dia; só busca com os dois escolhidos. */
 export function useRondasDoDia(unidade: number | null, data: string | null) {
-  const { data: rondas } = useSWR(
+  const { data: rondas, error } = useSWR(
     unidade === null || !data ? null : [CHAVE_RONDAS, "dia", unidade, data],
     () => listarRondasDoDia(unidade as number, data as string),
   );
-  return rondas;
+  return { rondas, falhou: Boolean(error) && !rondas };
+}
+
+/**
+ * Hoje das rondas que acompanha a virada do dia com a tela aberta (o
+ * celular do profissional costuma ficar na mesma tela): confere a cada
+ * minuto e ao voltar para a aba.
+ */
+export function useHojeDasRondas(): string {
+  const [hoje, setHoje] = useState(hojeDasRondas);
+  useEffect(() => {
+    const conferir = () => setHoje(hojeDasRondas());
+    const intervalo = window.setInterval(conferir, 60_000);
+    document.addEventListener("visibilitychange", conferir);
+    return () => {
+      window.clearInterval(intervalo);
+      document.removeEventListener("visibilitychange", conferir);
+    };
+  }, []);
+  return hoje;
 }
 
 /** Detalhe da ronda (salas e histórico); só busca com o id. */

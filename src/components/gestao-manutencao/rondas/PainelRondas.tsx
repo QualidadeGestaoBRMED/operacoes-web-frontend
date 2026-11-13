@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
 import { CalendarClock, CalendarX, CircleDashed, Plus, X } from "lucide-react";
 import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
 import { Button } from "@/components/ui/button";
@@ -16,11 +17,14 @@ import {
 } from "@/components/ui/select";
 import { useAlturaSemLinhaCortada } from "@/hooks/useAlturaSemLinhaCortada";
 import { useAuth } from "@/hooks/useAuth";
-import { useRondas, useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
+import {
+  useHojeDasRondas,
+  useRondas,
+  useUnidadesManutencao,
+} from "@/hooks/useGestaoManutencao";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useAlcanceNoModulo } from "@/hooks/useModulosNavegacao";
 import {
-  hojeDasRondas,
   ORDEM_SITUACAO_RONDA,
   ordenarRondas,
   ROTULO_SITUACAO_RONDA,
@@ -113,7 +117,7 @@ function RondasDeQuemGere() {
   const router = useRouter();
   const pathname = usePathname();
   const { user } = useAuth();
-  const hoje = hojeDasRondas();
+  const hoje = useHojeDasRondas();
   const [dataDe, setDataDe] = useState(() => somarDias(hoje, -DIAS_ANTES));
   const [dataAte, setDataAte] = useState(() => somarDias(hoje, DIAS_DEPOIS));
   const [situacao, setSituacao] = useState<SituacaoRonda | typeof TODAS>(TODAS);
@@ -142,7 +146,7 @@ function RondasDeQuemGere() {
 
   const { rondas, carregandoPrimeiraVez, atualizando, mensagemErro, recarregar } =
     useRondas(periodo);
-  const { unidades } = useUnidadesManutencao();
+  const { unidades, mensagemErro: erroUnidades } = useUnidadesManutencao();
   const unidadeFiltrada = numeroDaUrl(searchParams.get("unidade"));
 
   const opcoesDeUnidade = useMemo(
@@ -159,6 +163,17 @@ function RondasDeQuemGere() {
     for (const ronda of rondas ?? []) vistos.set(chaveDoResponsavel(ronda), ronda.responsavel.nome);
     return [...vistos].toSorted((a, b) => a[1].localeCompare(b[1]));
   }, [rondas]);
+  // Unidade da URL que não está entre as opções do filtro. Enquanto a lista
+  // de unidades carrega (ou se ela falhar), o filtro mostra o nome que vem
+  // nas próprias rondas, em vez de ficar em branco. Com a lista carregada e
+  // a unidade fora dela (link velho, unidade de quem não vê), o filtro sai.
+  const unidadeFiltradaNasOpcoes =
+    unidadeFiltrada === null || opcoesDeUnidade.some((unidade) => unidade.id === unidadeFiltrada);
+  const nomeDaUnidadeFiltrada =
+    rondas?.find((ronda) => ronda.unidade === unidadeFiltrada)?.unidade_nome ??
+    (erroUnidades ? "Unidade escolhida" : "Carregando unidade...");
+  const unidadeForaDoAcesso = Boolean(unidades) && !unidadeFiltradaNasOpcoes;
+
   // Responsável que saiu do período: o filtro volta para todos, em vez de
   // ficar em branco com a lista vazia.
   if (
@@ -225,6 +240,14 @@ function RondasDeQuemGere() {
     setSoHoje(false);
     if (unidadeFiltrada !== null) filtrarUnidade(TODAS);
   }
+
+  useEffect(() => {
+    if (!unidadeForaDoAcesso) return;
+    toast.info("A unidade do link não está entre as suas: mostrando todas.");
+    filtrarUnidade(TODAS);
+    // filtrarUnidade só troca a URL; roda uma vez por unidade fora do acesso.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unidadeForaDoAcesso]);
 
   // A unidade fica na URL: o atalho da tela Unidades abre a lista já filtrada.
   function filtrarUnidade(valor: string) {
@@ -298,6 +321,9 @@ function RondasDeQuemGere() {
               </SelectTrigger>
               <SelectContent position="popper" className="max-h-72">
                 <SelectItem value={TODAS}>Todas as unidades</SelectItem>
+                {!unidadeFiltradaNasOpcoes && !unidadeForaDoAcesso && (
+                  <SelectItem value={String(unidadeFiltrada)}>{nomeDaUnidadeFiltrada}</SelectItem>
+                )}
                 {opcoesDeUnidade.map((unidade) => (
                   <SelectItem key={unidade.id} value={String(unidade.id)}>
                     {unidade.nome}
