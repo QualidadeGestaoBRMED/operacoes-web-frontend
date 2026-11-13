@@ -169,6 +169,17 @@ describe("Nova ronda", () => {
     expect(screen.getByRole("button", { name: "Criar ronda" })).toBeEnabled();
   });
 
+  it("falha ao conferir as rondas do dia avisa, sem bloquear (code review)", async () => {
+    vi.mocked(listarRondasDoDia).mockRejectedValue(new Error("rede"));
+    comSWR(
+      <ModalNovaRonda aberto onFechar={vi.fn()} unidades={[unidade(1, "Niterói")]} unidadeInicial={1} />,
+    );
+    expect(
+      await screen.findByText("Não foi possível conferir se a unidade já tem ronda neste dia."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Criar ronda" })).toBeEnabled();
+  });
+
   it("ronda criada fora do período ou do filtro: o aviso de sucesso diz isso", async () => {
     vi.mocked(criarRonda).mockResolvedValue(detalhe(ronda({ id: 99 })));
     const estaNaVista = vi.fn(() => false);

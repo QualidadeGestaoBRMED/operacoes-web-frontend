@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SWRConfig } from "swr";
@@ -11,6 +11,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/modulos/gestao-manutencao",
   useSearchParams: vi.fn(),
 }));
+vi.mock("sonner", () => ({ toast: { info: vi.fn(), success: vi.fn() } }));
 vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn(() => false) }));
 const alcance = vi.hoisted(() => ({ atual: "completo" }));
 vi.mock("@/hooks/useModulosNavegacao", () => ({
@@ -257,6 +258,33 @@ describe("Rondas de quem gere", () => {
     expect(screen.queryByRole("button", { name: "Limpar filtros" })).not.toBeInTheDocument();
   });
 
+  it("unidade da URL com a lista de unidades ainda carregando mostra o nome que vem nas rondas (code review)", async () => {
+    vi.mocked(listarRondas).mockResolvedValue([ronda(1, { unidade: 2, unidade_nome: "Macaé" })]);
+    // A lista de unidades nunca chega.
+    vi.mocked(listarUnidadesManutencao).mockReturnValue(new Promise(() => {}));
+    vi.mocked(useSearchParams).mockReturnValue(
+      new URLSearchParams("unidade=2") as unknown as ReturnType<typeof useSearchParams>,
+    );
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <PainelRondas />
+      </SWRConfig>,
+    );
+    await screen.findByText("16/11/2026");
+    expect(screen.getByRole("combobox", { name: "Unidade" })).toHaveTextContent("Macaé");
+  });
+
+  it("unidade da URL fora das unidades da pessoa sai do filtro, com aviso (code review)", async () => {
+    renderizar([ronda(1)], "unidade=99");
+    await vi.waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao", { scroll: false }),
+    );
+    const { toast } = await import("sonner");
+    expect(toast.info).toHaveBeenCalledWith(
+      "A unidade do link não está entre as suas: mostrando todas.",
+    );
+  });
+
   it("sem unidade ativa que gere, sem o botão Nova ronda", async () => {
     renderizar([ronda(1)], "", [unidade(1, "Niterói", { pode_gerir: false })]);
     await screen.findByText("16/11/2026");
@@ -290,6 +318,19 @@ describe("Rondas do profissional", () => {
     renderizar([ronda(2, { data_prevista: "2026-11-16" })]);
     expect(await screen.findByText("Nenhuma ronda para você hoje.")).toBeInTheDocument();
     expect(screen.getByText("seg 16/11")).toBeInTheDocument();
+  });
+
+  it("a semana acompanha a virada do dia com a tela aberta (code review)", async () => {
+    renderizar([]);
+    await screen.findByText("Nenhuma ronda para você nos próximos 7 dias");
+    expect(listarRondas).toHaveBeenLastCalledWith({ data_de: "2026-11-13", data_ate: "2026-11-19" });
+    vi.setSystemTime(new Date(2026, 10, 14, 0, 10));
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await vi.waitFor(() =>
+      expect(listarRondas).toHaveBeenLastCalledWith({ data_de: "2026-11-14", data_ate: "2026-11-20" }),
+    );
   });
 
   it("sem nenhuma ronda na semana", async () => {
