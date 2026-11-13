@@ -278,13 +278,15 @@ export function useHojeDasRondas(): string {
 
 /** Detalhe da ronda (salas e histórico); só busca com o id. */
 export function useRonda(id: number | null) {
-  const { data, error, isLoading, mutate } = useSWR(
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
     id === null ? null : [CHAVE_RONDA, id],
     () => buscarRonda(id as number),
   );
   return {
     ronda: data,
     isLoading,
+    /** Buscando de novo com um detalhe do cache na tela. */
+    validando: isValidating && Boolean(data),
     mensagemErro: error ? extrairMensagemErro(error) : null,
     recarregar: () => void mutate(),
   };

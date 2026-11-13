@@ -58,7 +58,10 @@ export function ModalEncerrarRonda({
 }
 
 function ConfirmarEncerramento({ ronda, onFechar }: { ronda: Ronda; onFechar: () => void }) {
-  const { ronda: detalhe, mensagemErro, recarregar } = useRonda(ronda.id);
+  // O detalhe pode vir do cache (gravado depois da última ação) enquanto a
+  // API responde: até a resposta chegar, a prévia das salas pode estar velha
+  // e o botão espera.
+  const { ronda: detalhe, mensagemErro, recarregar, validando } = useRonda(ronda.id);
   const { encerrar } = useAcoesDaRonda();
   const [encerrando, setEncerrando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -140,7 +143,7 @@ function ConfirmarEncerramento({ ronda, onFechar }: { ronda: Ronda; onFechar: ()
         <Button type="button" variant="ghost" onClick={onFechar} disabled={encerrando}>
           Cancelar
         </Button>
-        <Button type="button" variant="destructive" onClick={confirmar} disabled={!detalhe || jaEncerrada || encerrando}>
+        <Button type="button" variant="destructive" onClick={confirmar} disabled={!detalhe || validando || jaEncerrada || encerrando}>
           {encerrando ? "Encerrando..." : "Encerrar ronda"}
         </Button>
       </DialogFooter>
