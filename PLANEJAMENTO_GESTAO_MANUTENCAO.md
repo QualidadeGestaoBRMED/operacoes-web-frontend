@@ -160,6 +160,11 @@ Como ficou na STC-1035:
 - **Recusa da API** em criar, remarcar ou encerrar recarrega as listas e o detalhe junto com a mensagem.
 - **Atalho em Unidades:** link "Rondas" em cada linha e "Ver as rondas" no Detalhe da Unidade (só no computador, onde a coluna do resumo aparece).
 - **Análise de falhas:** responsável do perfil que não vale mais vinha escolhido e a API recusava; "hoje" pelo relógio do navegador; ronda que mudou com a tela aberta deixava a lista velha; Não realizada de hoje remarcada para hoje sem explicação; rótulos do responsável falavam em "profissional" (a API lista qualquer pessoa vinculada à unidade); filtros em uma coluna no celular. Todos corrigidos, com regressão.
+- **Code review do bot** (13/11, sobre `8bf50aa`):
+  - Unidade da URL com o filtro em branco: enquanto a lista de unidades carrega (ou se ela falhar), o filtro mostra o nome que vem nas rondas; com a lista carregada e a unidade fora dela, o filtro sai, com aviso.
+  - Falha ao conferir as rondas do dia na Nova ronda passou a avisar ("Não foi possível conferir…"), sem bloquear.
+  - Semana do profissional e "hoje" de quem gere acompanham a virada do dia com a tela aberta (`useHojeDasRondas`: confere a cada minuto e ao voltar para a aba).
+  - Sem ação: cartões de hoje, Não realizadas e Parciais, apontados como antecipação do P7. Decisão de 13/11 com o Felipe: são contagens operacionais, não os indicadores do P7, que entram ao lado ou no lugar.
 - **Anotado em outras issues:** clicar na linha ou no cartão abre a tela Ronda e marca de duração suspeita na linha (STC-1038); ocorrências da ronda na linha (STC-1043); aviso de unidade sem sala ativa na Nova ronda (STC-1089); planta interativa da unidade (STC-1096, backlog, protótipo na branch local `rascunho-planta-unidade`).
 - **Testes:** `PainelRondas.test.tsx` (12), `ModaisRonda.test.tsx` (17), `useNavegacao.manutencao.test.tsx` (6), regras e datas em `gestaoManutencao.test.ts` e o atalho em `PainelUnidades.test.tsx`.
 
