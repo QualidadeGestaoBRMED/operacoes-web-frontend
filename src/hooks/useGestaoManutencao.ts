@@ -1,30 +1,42 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import {
   atualizarEquipamento,
   atualizarSala,
   atualizarTipoEquipamento,
   atualizarTipoSala,
+  buscarRonda,
   buscarUnidadeManutencao,
   criarEquipamento,
+  criarRonda,
   criarSala,
   criarTipoEquipamento,
   criarTipoSala,
+  encerrarRonda,
+  hojeDasRondas,
   listarEquipamentos,
+  listarRondas,
+  listarRondasDoDia,
   listarSalas,
   listarTiposEquipamento,
   listarTiposSala,
   listarUnidadesManutencao,
   reemitirQrCode,
+  remarcarRonda,
   salvarPerfilManutencao,
 } from "@/lib/gestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import type {
   Equipamento,
   EquipamentoNovo,
+  FiltroRondas,
+  NovaRondaPayload,
   NovaSalaPayload,
   PerfilManutencaoPayload,
+  RemarcarRondaPayload,
+  RondaDetalhe,
   Sala,
   TipoEquipamento,
   TipoEquipamentoPayload,
@@ -38,6 +50,8 @@ const CHAVE_SALAS = "gestao-manutencao-salas";
 const CHAVE_EQUIPAMENTOS = "gestao-manutencao-equipamentos";
 const CHAVE_TIPOS_SALA = "gestao-manutencao-tipos-sala";
 const CHAVE_TIPOS_EQUIPAMENTO = "gestao-manutencao-tipos-equipamento";
+const CHAVE_RONDAS = "gestao-manutencao-rondas";
+const CHAVE_RONDA = "gestao-manutencao-ronda";
 
 /** Troca o tipo gravado na lista em cache, ou o acrescenta se é novo. */
 function comOGravado<T extends { id: number }>(lista: T[] | undefined, gravado: T): T[] {
@@ -212,5 +226,107 @@ export function useTiposEquipamentoManutencao(ativo: boolean) {
     mensagemErro: error ? extrairMensagemErro(error) : null,
     recarregar: () => void mutate(),
     gravar,
+  };
+}
+
+/**
+ * Rondas do período. A API já filtra pelo que a pessoa vê: quem gere, todas
+ * as das unidades que gere; o profissional, só as dele.
+ */
+export function useRondas(filtro: FiltroRondas) {
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
+    [CHAVE_RONDAS, filtro.data_de, filtro.data_ate],
+    () => listarRondas(filtro),
+    { keepPreviousData: true },
+  );
+  return {
+    rondas: data,
+    carregandoPrimeiraVez: isLoading && !data,
+    atualizando: isValidating && !!data,
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+  };
+}
+
+/** Rondas da unidade no dia; só busca com os dois escolhidos. */
+export function useRondasDoDia(unidade: number | null, data: string | null) {
+  const { data: rondas, error } = useSWR(
+    unidade === null || !data ? null : [CHAVE_RONDAS, "dia", unidade, data],
+    () => listarRondasDoDia(unidade as number, data as string),
+  );
+  return { rondas, falhou: Boolean(error) && !rondas };
+}
+
+/**
+ * Hoje das rondas que acompanha a virada do dia com a tela aberta (o
+ * celular do profissional costuma ficar na mesma tela): confere a cada
+ * minuto e ao voltar para a aba.
+ */
+export function useHojeDasRondas(): string {
+  const [hoje, setHoje] = useState(hojeDasRondas);
+  useEffect(() => {
+    const conferir = () => setHoje(hojeDasRondas());
+    const intervalo = window.setInterval(conferir, 60_000);
+    document.addEventListener("visibilitychange", conferir);
+    return () => {
+      window.clearInterval(intervalo);
+      document.removeEventListener("visibilitychange", conferir);
+    };
+  }, []);
+  return hoje;
+}
+
+/** Detalhe da ronda (salas e histórico); só busca com o id. */
+export function useRonda(id: number | null) {
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
+    id === null ? null : [CHAVE_RONDA, id],
+    () => buscarRonda(id as number),
+  );
+  return {
+    ronda: data,
+    isLoading,
+    /** Buscando de novo com um detalhe do cache na tela. */
+    validando: isValidating && Boolean(data),
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+  };
+}
+
+/**
+ * Criar, remarcar e encerrar. Depois de cada uma, as listas de rondas de
+ * qualquer período e a tela Unidades (última e próxima ronda) se atualizam.
+ */
+export function useAcoesDaRonda() {
+  const { mutate } = useSWRConfig();
+
+  function recarregarListas() {
+    void mutate((chave) => Array.isArray(chave) && chave[0] === CHAVE_RONDAS);
+    void mutate(CHAVE_UNIDADES);
+  }
+
+  async function atualizarListas(ronda: RondaDetalhe) {
+    await mutate([CHAVE_RONDA, ronda.id], ronda, { revalidate: false });
+    recarregarListas();
+    return ronda;
+  }
+
+  // A recusa costuma vir de uma ronda que mudou com a tela aberta (o
+  // encerramento das 00:05, outra pessoa que encerrou ou remarcou): a lista
+  // se atualiza junto com a mensagem de erro.
+  async function executar(id: number | null, acao: () => Promise<RondaDetalhe>) {
+    try {
+      return await atualizarListas(await acao());
+    } catch (erro) {
+      recarregarListas();
+      if (id !== null) void mutate([CHAVE_RONDA, id]);
+      throw erro;
+    }
+  }
+
+  return {
+    criar: (payload: NovaRondaPayload) => executar(null, () => criarRonda(payload)),
+    remarcar: (id: number, payload: RemarcarRondaPayload) =>
+      executar(id, () => remarcarRonda(id, payload)),
+    encerrar: (id: number) => executar(id, () => encerrarRonda(id)),
   };
 }

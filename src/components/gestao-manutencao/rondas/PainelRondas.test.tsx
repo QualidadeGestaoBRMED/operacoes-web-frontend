@@ -1,0 +1,361 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useRouter, useSearchParams } from "next/navigation";
+import { SWRConfig } from "swr";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Ronda, UnidadeManutencao } from "@/types/gestaoManutencao";
+import { PainelRondas } from "./PainelRondas";
+
+vi.mock("next/navigation", () => ({
+  useRouter: vi.fn(),
+  usePathname: () => "/modulos/gestao-manutencao",
+  useSearchParams: vi.fn(),
+}));
+vi.mock("sonner", () => ({ toast: { info: vi.fn(), success: vi.fn() } }));
+vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn(() => false) }));
+const alcance = vi.hoisted(() => ({ atual: "completo" }));
+vi.mock("@/hooks/useModulosNavegacao", () => ({
+  useAlcanceNoModulo: () => alcance.atual,
+}));
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: { usuarioId: 7 } }) }));
+vi.mock("@/lib/gestaoManutencao", async (original) => ({
+  ...(await original<typeof import("@/lib/gestaoManutencao")>()),
+  listarRondas: vi.fn(),
+  listarUnidadesManutencao: vi.fn(),
+}));
+vi.mock("./ModalNovaRonda", () => ({
+  ModalNovaRonda: ({ aberto, unidadeInicial }: { aberto: boolean; unidadeInicial: number | null }) =>
+    aberto ? <div data-testid="nova">{unidadeInicial ?? "sem unidade"}</div> : null,
+}));
+vi.mock("./ModalRemarcarRonda", () => ({
+  ModalRemarcarRonda: ({ ronda }: { ronda: Ronda | null }) =>
+    ronda ? <div data-testid="remarcar">{ronda.id}</div> : null,
+}));
+vi.mock("./ModalEncerrarRonda", () => ({
+  ModalEncerrarRonda: ({ ronda }: { ronda: Ronda | null }) =>
+    ronda ? <div data-testid="encerrar">{ronda.id}</div> : null,
+}));
+
+import { listarRondas, listarUnidadesManutencao } from "@/lib/gestaoManutencao";
+
+const replace = vi.fn();
+
+function ronda(id: number, dados: Partial<Ronda> = {}): Ronda {
+  return {
+    id,
+    unidade: 1,
+    unidade_nome: "Niterói",
+    origem: "programada",
+    situacao: "prevista",
+    data_prevista: "2026-11-16",
+    data_prevista_original: null,
+    remarcada: false,
+    responsavel: { tipo: "usuario", id: 7, nome: "Carlos Souza" },
+    inicio: null,
+    fim: null,
+    salas_total: null,
+    salas_finalizadas: null,
+    pode_gerir: true,
+    ...dados,
+  };
+}
+
+function unidade(id: number, nome: string, dados: Partial<UnidadeManutencao> = {}): UnidadeManutencao {
+  return {
+    id,
+    nome,
+    codigo: nome.slice(0, 3).toUpperCase(),
+    ativa: true,
+    perfil: null,
+    responsavel: null,
+    ultima_ronda: null,
+    proxima_ronda: null,
+    ocorrencias_abertas: 0,
+    salas_duracao_suspeita: null,
+    pode_gerir: true,
+    ...dados,
+  };
+}
+
+function renderizar(rondas: Ronda[], busca = "", unidades = [unidade(1, "Niterói"), unidade(2, "Macaé")]) {
+  vi.mocked(listarRondas).mockResolvedValue(rondas);
+  vi.mocked(listarUnidadesManutencao).mockResolvedValue(unidades);
+  vi.mocked(useSearchParams).mockReturnValue(
+    new URLSearchParams(busca) as unknown as ReturnType<typeof useSearchParams>,
+  );
+  return render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <PainelRondas />
+    </SWRConfig>,
+  );
+}
+
+beforeEach(() => {
+  // Só o relógio: os timers seguem reais para o SWR e o userEvent.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 10, 13, 10, 0));
+  alcance.atual = "completo";
+  replace.mockReset();
+  vi.mocked(listarRondas).mockReset();
+  vi.mocked(useRouter).mockReturnValue({ replace } as unknown as ReturnType<typeof useRouter>);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("Rondas de quem gere", () => {
+  it("busca a semana passada e a próxima e mostra data, unidade, responsável e situação", async () => {
+    renderizar([
+      ronda(1, { data_prevista: "2026-11-13", situacao: "em_andamento", salas_total: 5, salas_finalizadas: 2 }),
+      ronda(2, {
+        unidade: 2,
+        unidade_nome: "Macaé",
+        data_prevista: "2026-11-18",
+        data_prevista_original: "2026-11-16",
+        remarcada: true,
+      }),
+    ]);
+    const linha = (await screen.findByText("13/11/2026")).closest("tr")!;
+    expect(listarRondas).toHaveBeenCalledWith({ data_de: "2026-11-06", data_ate: "2026-11-20" });
+    expect(within(linha).getByText("hoje")).toBeInTheDocument();
+    expect(within(linha).getByText("Em andamento")).toBeInTheDocument();
+    expect(within(linha).getByText("2 de 5")).toBeInTheDocument();
+    // A linha de hoje fica marcada (fundo leve).
+    expect(linha).toHaveAttribute("data-hoje");
+    expect(screen.getByText("18/11/2026").closest("tr")).not.toHaveAttribute("data-hoje");
+    const remarcada = screen.getByText("18/11/2026").closest("tr")!;
+    expect(within(remarcada).getByText("Remarcada")).toHaveAttribute(
+      "title",
+      "Data original: 16/11/2026",
+    );
+    expect(screen.getByText("2 rondas")).toBeInTheDocument();
+  });
+
+  it("ações no menu ⋯: Remarcar na Prevista e na Não realizada, Encerrar na Em andamento", async () => {
+    renderizar([
+      ronda(1, { data_prevista: "2026-11-16" }),
+      ronda(2, { data_prevista: "2026-11-10", situacao: "nao_realizada" }),
+      ronda(3, { data_prevista: "2026-11-13", situacao: "em_andamento" }),
+      ronda(4, { data_prevista: "2026-11-11", situacao: "realizada" }),
+      ronda(5, { data_prevista: "2026-11-17", pode_gerir: false, responsavel: { tipo: "usuario", id: 9, nome: "Ana" } }),
+    ]);
+    const linhaDe = async (data: string) => (await screen.findByText(data)).closest("tr")!;
+    const user = userEvent.setup();
+    async function acoes(data: string) {
+      const menu = within(await linhaDe(data)).queryByRole("button", { name: /Ações da ronda/ });
+      if (!menu) return null;
+      await user.click(menu);
+      const itens = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+      await user.keyboard("{Escape}");
+      return itens;
+    }
+    expect(await acoes("16/11/2026")).toEqual(["Remarcar"]);
+    expect(await acoes("10/11/2026")).toEqual(["Remarcar"]);
+    expect(await acoes("13/11/2026")).toEqual(["Encerrar ronda"]);
+    expect(await acoes("11/11/2026")).toBeNull();
+    expect(await acoes("17/11/2026")).toBeNull();
+
+    await user.click(within(await linhaDe("13/11/2026")).getByRole("button", { name: /Ações da ronda/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Encerrar ronda" }));
+    expect(screen.getByTestId("encerrar")).toHaveTextContent("3");
+    await user.click(within(await linhaDe("16/11/2026")).getByRole("button", { name: /Ações da ronda/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "Remarcar" }));
+    expect(screen.getByTestId("remarcar")).toHaveTextContent("1");
+  });
+
+  it("a unidade vem da URL (atalho da tela Unidades) e a Nova ronda já abre nela", async () => {
+    renderizar([ronda(1), ronda(2, { unidade: 2, unidade_nome: "Macaé", data_prevista: "2026-11-17" })], "unidade=2");
+    expect(await screen.findByText("17/11/2026")).toBeInTheDocument();
+    expect(screen.queryByText("16/11/2026")).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Unidade" })).toHaveTextContent("Macaé");
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Nova ronda" }));
+    expect(screen.getByTestId("nova")).toHaveTextContent("2");
+
+    await user.click(screen.getByRole("combobox", { name: "Unidade" }));
+    await user.click(await screen.findByRole("option", { name: "Todas as unidades" }));
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao", { scroll: false });
+  });
+
+  it("filtra pela situação e pelo responsável", async () => {
+    renderizar([
+      ronda(1),
+      ronda(2, { data_prevista: "2026-11-10", situacao: "nao_realizada", responsavel: { tipo: "prestador", id: 3, nome: "Refrigeração Rio" } }),
+    ]);
+    await screen.findByText("16/11/2026");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("combobox", { name: "Situação" }));
+    await user.click(await screen.findByRole("option", { name: "Não realizada" }));
+    expect(screen.queryByText("16/11/2026")).not.toBeInTheDocument();
+    expect(screen.getByText("10/11/2026")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("combobox", { name: "Situação" }));
+    await user.click(await screen.findByRole("option", { name: "Todas as situações" }));
+    await user.click(screen.getByRole("combobox", { name: "Responsável" }));
+    await user.click(await screen.findByRole("option", { name: "Carlos Souza" }));
+    expect(screen.getByText("16/11/2026")).toBeInTheDocument();
+    expect(screen.queryByText("10/11/2026")).not.toBeInTheDocument();
+  });
+
+  it("período invertido avisa e não vai para a API", async () => {
+    renderizar([ronda(1)]);
+    await screen.findByText("16/11/2026");
+    const user = userEvent.setup();
+    const ate = screen.getByLabelText("Até");
+    await user.clear(ate);
+    await user.type(ate, "2026-11-01");
+    expect(screen.getByRole("alert")).toHaveTextContent("A data final vem depois da inicial.");
+    expect(listarRondas).toHaveBeenCalledTimes(1);
+  });
+
+  it("cartões contam hoje, Não realizadas e parciais, e filtram ao clicar", async () => {
+    renderizar([
+      ronda(1, { data_prevista: "2026-11-13", situacao: "em_andamento", inicio: "2026-11-13T11:12:00Z" }),
+      ronda(2, { data_prevista: "2026-11-13" }),
+      ronda(3, { data_prevista: "2026-11-10", situacao: "nao_realizada" }),
+      ronda(4, {
+        data_prevista: "2026-11-11",
+        situacao: "realizada_parcialmente",
+        inicio: "2026-11-11T11:00:00Z",
+        fim: "2026-11-11T12:05:00Z",
+      }),
+      ronda(5, { data_prevista: "2026-11-16" }),
+    ]);
+    const hoje = await screen.findByRole("button", { name: /Rondas de hoje/ });
+    expect(hoje).toHaveTextContent("2");
+    expect(hoje).toHaveTextContent("1 em andamento · 1 prevista");
+    expect(screen.getByRole("button", { name: /Não realizadas/ })).toHaveTextContent("1");
+    expect(screen.getByRole("button", { name: /Realizadas parcialmente/ })).toHaveTextContent("1");
+    // Horário da ronda embaixo da situação, no fuso de São Paulo.
+    expect(screen.getByText("desde 08:12")).toBeInTheDocument();
+    expect(screen.getByText("08:00 às 09:05")).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    expect(hoje).toHaveAttribute("aria-pressed", "false");
+    await user.click(hoje);
+    // O cartão diz ao leitor de tela que o filtro está ligado.
+    expect(hoje).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("2 rondas")).toBeInTheDocument();
+    expect(screen.queryByText("16/11/2026")).not.toBeInTheDocument();
+    await user.click(hoje);
+    await user.click(screen.getByRole("button", { name: /Não realizadas/ }));
+    expect(screen.getByText("1 ronda")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Situação" })).toHaveTextContent("Não realizada");
+  });
+
+  it("Limpar filtros aparece com filtro escolhido e volta tudo ao padrão", async () => {
+    renderizar([ronda(1), ronda(2, { data_prevista: "2026-11-10", situacao: "nao_realizada" })], "unidade=1");
+    await screen.findByText("16/11/2026");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Não realizadas/ }));
+    await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    expect(screen.getByRole("combobox", { name: "Situação" })).toHaveTextContent("Todas as situações");
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao", { scroll: false });
+  });
+
+  it("sem filtro nenhum, sem Limpar filtros", async () => {
+    renderizar([ronda(1)]);
+    await screen.findByText("16/11/2026");
+    expect(screen.queryByRole("button", { name: "Limpar filtros" })).not.toBeInTheDocument();
+  });
+
+  it("unidade da URL com a lista de unidades ainda carregando mostra o nome que vem nas rondas (code review)", async () => {
+    vi.mocked(listarRondas).mockResolvedValue([ronda(1, { unidade: 2, unidade_nome: "Macaé" })]);
+    // A lista de unidades nunca chega.
+    vi.mocked(listarUnidadesManutencao).mockReturnValue(new Promise(() => {}));
+    vi.mocked(useSearchParams).mockReturnValue(
+      new URLSearchParams("unidade=2") as unknown as ReturnType<typeof useSearchParams>,
+    );
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <PainelRondas />
+      </SWRConfig>,
+    );
+    await screen.findByText("16/11/2026");
+    expect(screen.getByRole("combobox", { name: "Unidade" })).toHaveTextContent("Macaé");
+  });
+
+  it("unidade da URL fora das unidades da pessoa sai do filtro, com aviso (code review)", async () => {
+    renderizar([ronda(1)], "unidade=99");
+    await vi.waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao", { scroll: false }),
+    );
+    const { toast } = await import("sonner");
+    expect(toast.info).toHaveBeenCalledWith(
+      "A unidade do link não está entre as suas: mostrando todas.",
+    );
+  });
+
+  it("sem unidade ativa que gere, sem o botão Nova ronda", async () => {
+    renderizar([ronda(1)], "", [unidade(1, "Niterói", { pode_gerir: false })]);
+    await screen.findByText("16/11/2026");
+    expect(screen.queryByRole("button", { name: "Nova ronda" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Rondas do profissional", () => {
+  beforeEach(() => {
+    alcance.atual = "proprios";
+  });
+
+  it("mostra as de hoje e as dos próximos dias em cartões, só a semana", async () => {
+    renderizar([
+      ronda(1, { data_prevista: "2026-11-13", situacao: "em_andamento", salas_total: 4, salas_finalizadas: 1 }),
+      ronda(2, { unidade_nome: "Macaé", data_prevista: "2026-11-16" }),
+    ]);
+    expect(await screen.findByRole("heading", { name: "Hoje" })).toBeInTheDocument();
+    expect(listarRondas).toHaveBeenCalledWith({ data_de: "2026-11-13", data_ate: "2026-11-19" });
+    expect(screen.getByText("1 de 4 salas finalizadas")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Próximos dias" })).toBeInTheDocument();
+    expect(screen.getByText("seg 16/11")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Encerrar ronda" }));
+    expect(screen.getByTestId("encerrar")).toHaveTextContent("1");
+  });
+
+  it("sem ronda hoje, avisa e mostra as próximas", async () => {
+    renderizar([ronda(2, { data_prevista: "2026-11-16" })]);
+    expect(await screen.findByText("Nenhuma ronda para você hoje.")).toBeInTheDocument();
+    expect(screen.getByText("seg 16/11")).toBeInTheDocument();
+  });
+
+  it("a semana acompanha a virada do dia com a tela aberta (code review)", async () => {
+    renderizar([]);
+    await screen.findByText("Nenhuma ronda para você nos próximos 7 dias");
+    expect(listarRondas).toHaveBeenLastCalledWith({ data_de: "2026-11-13", data_ate: "2026-11-19" });
+    vi.setSystemTime(new Date(2026, 10, 14, 0, 10));
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await vi.waitFor(() =>
+      expect(listarRondas).toHaveBeenLastCalledWith({ data_de: "2026-11-14", data_ate: "2026-11-20" }),
+    );
+  });
+
+  it("atualização que falha avisa que as rondas podem estar desatualizadas (code review)", async () => {
+    renderizar([ronda(1, { data_prevista: "2026-11-16" })]);
+    expect(await screen.findByText("seg 16/11")).toBeInTheDocument();
+    // A busca seguinte (aqui, a da virada do dia) falha com a lista na tela.
+    vi.mocked(listarRondas).mockRejectedValue(new Error("rede"));
+    vi.setSystemTime(new Date(2026, 10, 14, 0, 10));
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível atualizar as suas rondas; as abaixo podem estar desatualizadas.",
+    );
+    // A lista que já estava na tela continua.
+    expect(screen.getByText("seg 16/11")).toBeInTheDocument();
+  });
+
+  it("sem nenhuma ronda na semana", async () => {
+    renderizar([]);
+    expect(
+      await screen.findByText("Nenhuma ronda para você nos próximos 7 dias"),
+    ).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,176 @@
+"use client";
+
+import { useState } from "react";
+import { CalendarCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/hooks/useAuth";
+import { useHojeDasRondas, useRondas } from "@/hooks/useGestaoManutencao";
+import {
+  horarioDaRonda,
+  podeEncerrar,
+  ROTULO_ORIGEM_RONDA,
+  rotuloCurtoDaData,
+  somarDias,
+} from "@/lib/gestaoManutencao";
+import type { Ronda } from "@/types/gestaoManutencao";
+import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
+import { SeloSituacaoRonda } from "./SeloSituacaoRonda";
+
+// Hoje e os próximos seis dias: a semana do profissional.
+const DIAS_DA_SEMANA = 6;
+
+function CartaoRonda({
+  ronda,
+  hoje,
+  usuarioId,
+  onEncerrar,
+}: {
+  ronda: Ronda;
+  hoje: string;
+  usuarioId: number | undefined;
+  onEncerrar: (ronda: Ronda) => void;
+}) {
+  return (
+    <li className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-[15px] font-semibold text-foreground" title={ronda.unidade_nome}>
+            {ronda.unidade_nome}
+          </p>
+          <p className="text-[12.5px] text-muted-foreground">
+            {ronda.data_prevista === hoje ? "Hoje" : rotuloCurtoDaData(ronda.data_prevista)}
+            {ronda.origem !== "programada" && ` · ${ROTULO_ORIGEM_RONDA[ronda.origem]}`}
+            {horarioDaRonda(ronda) && ` · ${horarioDaRonda(ronda)}`}
+          </p>
+        </div>
+        <SeloSituacaoRonda situacao={ronda.situacao} />
+      </div>
+      {ronda.salas_total ? (
+        <p className="text-[13px] text-foreground">
+          {ronda.salas_finalizadas ?? 0} de {ronda.salas_total}{" "}
+          {ronda.salas_total === 1 ? "sala finalizada" : "salas finalizadas"}
+        </p>
+      ) : (
+        ronda.situacao === "prevista" &&
+        ronda.data_prevista === hoje && (
+          <p className="text-[13px] text-muted-foreground">
+            Para começar, leia o QR Code da primeira sala.
+          </p>
+        )
+      )}
+      {podeEncerrar(ronda, usuarioId) && (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-10 w-full sm:w-fit"
+          onClick={() => onEncerrar(ronda)}
+        >
+          Encerrar ronda
+        </Button>
+      )}
+    </li>
+  );
+}
+
+function Secao({
+  titulo,
+  rondas,
+  hoje,
+  usuarioId,
+  onEncerrar,
+}: {
+  titulo: string;
+  rondas: Ronda[];
+  hoje: string;
+  usuarioId: number | undefined;
+  onEncerrar: (ronda: Ronda) => void;
+}) {
+  if (rondas.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2.5">
+      <h2 className="text-[12px] font-bold tracking-wide text-muted-foreground uppercase">
+        {titulo}
+      </h2>
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {rondas.map((ronda) => (
+          <CartaoRonda
+            key={ronda.id}
+            ronda={ronda}
+            hoje={hoje}
+            usuarioId={usuarioId}
+            onEncerrar={onEncerrar}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Rondas do profissional: as dele, de hoje e dos próximos dias, em cartões
+ * pensados para o celular. A API já devolve só as atribuídas a ele.
+ */
+export function CartoesRondasProfissional() {
+  const { user } = useAuth();
+  const hoje = useHojeDasRondas();
+  const periodo = { data_de: hoje, data_ate: somarDias(hoje, DIAS_DA_SEMANA) };
+  const { rondas, carregandoPrimeiraVez, mensagemErro, recarregar } = useRondas(periodo);
+  const [encerrando, setEncerrando] = useState<Ronda | null>(null);
+
+  const deHoje = (rondas ?? []).filter((ronda) => ronda.data_prevista === hoje);
+  const proximas = (rondas ?? []).filter((ronda) => ronda.data_prevista > hoje);
+
+  return (
+    <div className="scrollbar-discreta h-full overflow-y-auto">
+      <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-5 sm:px-7">
+        {mensagemErro && rondas && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive"
+          >
+            Não foi possível atualizar as suas rondas; as abaixo podem estar desatualizadas.
+            <Button type="button" variant="outline" size="sm" onClick={recarregar}>
+              Tentar novamente
+            </Button>
+          </div>
+        )}
+        {mensagemErro && !rondas ? (
+          <div className="flex flex-col items-center gap-3 py-12 text-center text-sm text-destructive">
+            Não foi possível carregar as suas rondas: {mensagemErro}
+            <Button type="button" variant="outline" size="sm" onClick={recarregar}>
+              Tentar novamente
+            </Button>
+          </div>
+        ) : carregandoPrimeiraVez ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Skeleton className="h-28 w-full" />
+            <Skeleton className="h-28 w-full" />
+          </div>
+        ) : deHoje.length === 0 && proximas.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 py-12 text-center text-muted-foreground">
+            <CalendarCheck aria-hidden className="size-8" />
+            <span className="text-sm font-medium">Nenhuma ronda para você nos próximos 7 dias</span>
+          </div>
+        ) : (
+          <>
+            {deHoje.length === 0 && (
+              <p className="rounded-lg border border-dashed border-border px-4 py-3 text-[13px] text-muted-foreground">
+                Nenhuma ronda para você hoje.
+              </p>
+            )}
+            <Secao titulo="Hoje" rondas={deHoje} hoje={hoje} usuarioId={user?.usuarioId} onEncerrar={setEncerrando} />
+            <Secao
+              titulo="Próximos dias"
+              rondas={proximas}
+              hoje={hoje}
+              usuarioId={user?.usuarioId}
+              onEncerrar={setEncerrando}
+            />
+          </>
+        )}
+      </div>
+      <ModalEncerrarRonda ronda={encerrando} onFechar={() => setEncerrando(null)} />
+    </div>
+  );
+}

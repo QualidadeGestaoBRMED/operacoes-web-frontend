@@ -1,4 +1,5 @@
-import { Building2 } from "lucide-react";
+import Link from "next/link";
+import { Building2, CalendarCheck } from "lucide-react";
 import { CabecalhoOrdenavel } from "@/components/CabecalhoOrdenavel";
 import {
   CLASSE_CABECALHO,
@@ -9,6 +10,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatarDataISO } from "@/lib/gestaoRH";
 import {
+  rotaDasRondasDaUnidade,
   ROTULO_MODELO,
   textoDaFrequencia,
   type CampoOrdenavelUnidades,
@@ -73,10 +75,10 @@ export function TabelaUnidades({
   maxHeight,
 }: TabelaUnidadesProps) {
   const colunas: Coluna[] = [
-    { rotulo: "Unidade", largura: "w-[18%]", campo: "unidade" },
+    { rotulo: "Unidade", largura: "w-[16%]", campo: "unidade" },
     { rotulo: "Modelo", largura: "w-[10%]", campo: "modelo" },
-    { rotulo: "Responsável", largura: "w-[15%]", campo: "responsavel" },
-    { rotulo: "Frequência", largura: "w-[13%]", campo: "frequencia" },
+    { rotulo: "Responsável", largura: "w-[14%]", campo: "responsavel" },
+    { rotulo: "Frequência", largura: "w-[12%]", campo: "frequencia" },
     { rotulo: "Última ronda", largura: "w-[10%]", campo: "ultima_ronda" },
     { rotulo: "Próxima ronda", largura: "w-[10%]", campo: "proxima_ronda" },
     // "Ocorrências" é a palavra mais longa dos cabeçalhos: a coluna precisa
@@ -114,7 +116,7 @@ export function TabelaUnidades({
             CLASSE_ROLAGEM_SEM_FADE_INICIAL,
           )}
         >
-          <table className="w-full min-w-[900px] table-fixed border-separate border-spacing-0">
+          <table className="w-full min-w-[980px] table-fixed border-separate border-spacing-0">
             <thead>
               <tr>
                 {colunas.map((coluna, indice) => (
@@ -131,6 +133,14 @@ export function TabelaUnidades({
                     )}
                   />
                 ))}
+                <th
+                  className={cn(
+                    "sticky top-0 w-[8%] border-b border-border bg-muted px-3 py-2.5",
+                    CLASSE_CABECALHO,
+                  )}
+                >
+                  <span className="sr-only">Atalhos</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -142,11 +152,12 @@ export function TabelaUnidades({
                         <Skeleton className="h-4 w-20" />
                       </td>
                     ))}
+                    <td className="border-b border-border p-3" />
                   </tr>
                 ))
               ) : unidades.length === 0 ? (
                 <tr>
-                  <td colSpan={colunas.length} className="px-4 py-12">
+                  <td colSpan={colunas.length + 1} className="px-4 py-12">
                     <div className="flex flex-col items-center gap-2 text-center text-muted-foreground">
                       <Building2 aria-hidden className="size-8" />
                       <span className="text-sm font-medium">Nenhuma unidade encontrada</span>
@@ -228,6 +239,17 @@ export function TabelaUnidades({
                         <Contagem valor={unidade.salas_duracao_suspeita} cor="ambar" />
                       </td>
                     )}
+                    <td className="px-3 py-2.5 text-right">
+                      <Link
+                        href={rotaDasRondasDaUnidade(unidade.id)}
+                        onClick={(evento) => evento.stopPropagation()}
+                        title={`Rondas de ${unidade.nome}`}
+                        className="inline-flex items-center gap-1 rounded px-1.5 py-1 text-[12.5px] font-medium text-secondary hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+                      >
+                        <CalendarCheck aria-hidden className="size-3.5" />
+                        Rondas
+                      </Link>
+                    </td>
                   </tr>
                 ))
               )}

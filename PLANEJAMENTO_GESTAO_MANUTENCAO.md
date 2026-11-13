@@ -17,8 +17,8 @@
 | Issue | Pacote | Situação |
 | --- | --- | --- |
 | STC-1031 Menu do módulo, tela Unidades e modal Detalhe da Unidade | P2 | ✅ Mergeada (PR #169) |
-| STC-1032 Parâmetros de Manutenção: aba Catálogo | P2 | Concluída na branch (depende da STC-1084 no backend) |
-| STC-1035 Tela Rondas e modais Nova ronda, Remarcar e Encerrar | P3 | A fazer (16/11) |
+| STC-1032 Parâmetros de Manutenção: aba Catálogo | P2 | ✅ Mergeada (PR #171) |
+| STC-1035 Tela Rondas e modais Nova ronda, Remarcar e Encerrar | P3 | ✅ Concluída na branch (backend: STC-1095, mergeada) |
 | STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | A fazer (19/11) |
 | STC-1039 Fotografia no celular e aba Controles da ronda | P4 | A fazer (19/11) |
 | STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | A fazer (25/11) |
@@ -87,10 +87,10 @@ Rotas e regras de acesso no `backend/docs/PLANEJAMENTO_GESTAO_MANUTENCAO.md` (P2
 
 ### Como ficou na STC-1031
 
-- **Menu**: "Gestão de Manutenção" (ícone `Wrench`) em `config/modulos-futuros.ts`, com `nomeCurto` "Manutenção" na barra inferior do celular (campo novo e opcional em `ModuloFuturo`; os outros módulos seguem com o nome). Sem `Modulo.status=ativo` o menu mostra "em breve", como os outros módulos; a rota direta abre a tela. Hoje o único subitem é **Unidades**, então o menu é um link direto; Rondas (STC-1035) e Ocorrências (STC-1043) entram como subitens quando as telas existirem, e aí a visibilidade por perfil passa a valer. `/modulos/gestao-manutencao` redireciona para Unidades até a tela Rondas existir. `layout.tsx` com `ExigeAcessoAoModulo codigo="gestao-manutencao"`; título na Topbar por `config/paginas.ts`.
+- **Menu**: "Gestão de Manutenção" (ícone `Wrench`) em `config/modulos-futuros.ts`, com `nomeCurto` "Manutenção" na barra inferior do celular (campo novo e opcional em `ModuloFuturo`; os outros módulos seguem com o nome). Sem `Modulo.status=ativo` o menu mostra "em breve", como os outros módulos; a rota direta abre a tela. Subitens: **Rondas** (entrada do módulo, `/modulos/gestao-manutencao`) e **Unidades**, mais Parâmetros para o Admin da rede própria; Ocorrências (STC-1043) entra quando a tela existir. Unidades é só de quem gere alguma unidade (STC-1035). `layout.tsx` com `ExigeAcessoAoModulo codigo="gestao-manutencao"`; título na Topbar por `config/paginas.ts`.
 - **Base**: `types/gestaoManutencao.ts`, `lib/gestaoManutencao.ts` (chamadas, rótulos, `textoDaFrequencia`, `ordenarUnidades`) e `hooks/useGestaoManutencao.ts` (unidades, detalhe com salvar perfil, salas, equipamentos da sala e catálogo para os formulários). Salvar o perfil troca o detalhe pela resposta e atualiza a lista.
 - **Tela Unidades** (`unidades/page.tsx` → `PainelUnidades`, `TabelaUnidades`): unidade, modelo, responsável, frequência ("Seg e Qui", "A cada 3 dias", "Todos os dias"), última e próxima ronda, ocorrências abertas e, só para quem gere alguma unidade, duração suspeita. Unidade sem perfil mostra a etiqueta "Sem perfil" na coluna Modelo (mesmo estilo da etiqueta "Desligado" do Gestão RH) e "—" em Responsável e Frequência; desativada, a marca embaixo do nome. Todas as colunas ordenam (`CabecalhoOrdenavel`; a frequência pelas rondas por semana). Busca por unidade ou responsável, sem acento. No celular a página rola inteira, com a coluna da unidade congelada (`colunaFixa` do Gestão RH).
-- **Atalhos para Rondas e Ocorrências filtradas pela unidade**: ficam para a STC-1035 e a STC-1043, junto com as telas de destino (sem elas o atalho levaria a uma página que não existe).
+- **Atalhos para Rondas e Ocorrências filtradas pela unidade**: o de Rondas entrou na STC-1035 (linha e Detalhe da Unidade); o de Ocorrências fica para a STC-1043.
 - **Detalhe da Unidade** (`DetalheUnidadeModal`, aberto por `?unidade=<id>`): mesmo molde do modal do colaborador (resumo na coluna da esquerda, que some no celular; abas montadas na primeira visita e mantidas). Sem perfil, quem gere abre na aba Perfil.
   - **Salas e equipamentos** (`AbaSalasEquipamentos`, `FormSala`, `EquipamentosDaSala`): salas ativas primeiro, em ordem de nome; cada sala abre os equipamentos por categoria. Sala nova sugere os equipamentos padrão do tipo, um por unidade da quantidade, que a pessoa tira, identifica ou completa. Editar muda nome e tipo (o tipo atual continua na lista mesmo desativado; trocar o tipo não mexe nos equipamentos). Equipamento: incluir, editar a identificação, desativar e reativar; o tipo não muda. Reemitir o QR Code pede confirmação (a etiqueta colada deixa de levar à sala). Etiquetas da unidade (salas ativas) ou da sala baixam o PDF da STC-1030.
   - **Perfil de manutenção** (`AbaPerfilManutencao`): modelo, responsável (usuários vinculados no fixo e no itinerante, prestadores que atendem a unidade no terceirizado; trocar entre os dois esvazia a escolha) e frequência (dias da semana ou a cada N dias). Envia o perfil inteiro, com o campo do outro tipo nulo. Sem opção, diz onde cadastrar.
@@ -141,9 +141,36 @@ Rotas e regras de acesso no `backend/docs/PLANEJAMENTO_GESTAO_MANUTENCAO.md` (P2
 - **Testes:** `ParametrosManutencaoAdmin.test.tsx` (12, três de regressão da análise de falhas), três casos novos em `PermissoesAdmin.test.tsx` (rota própria esperando os módulos, módulo em breve, Admin só de OPEX) e `useNavegacao.manutencao.test.tsx` (3). Escopo (Administração, hooks, lib, módulo e layout): 1019 passando. ESLint e tsc sem erros.
 
 ## Pacote P3 — Rondas (STC-1035) · 16/11
+**Status:** ✅ Concluída na branch
 
 - Rondas para quem gere (lista das unidades que gere, com filtros) e para o profissional (rondas do dia e da semana em cartões para celular).
 - Modais Nova ronda, Remarcar ronda e Encerrar ronda (lista as salas que ficarão Não inspecionada ou Interrompida).
+
+Como ficou na STC-1035:
+
+- **Menu por alcance:** `GET /modulos/` devolve o alcance da Manutenção (STC-1095): `completo` para quem gere alguma unidade e `proprios` para o profissional. `useNavegacao` tira Unidades de quem vê só os próprios, e `SoParaQuemGere` leva a Rondas quem abre `/unidades` sem gerir nenhuma. Sem o alcance na resposta, o menu inteiro.
+- **Tela Rondas** (`rondas/PainelRondas`): `alcance === "completo"` mostra a lista de quem gere; senão, os cartões do profissional.
+  - **Quem gere** (`TabelaRondas`): período De e Até no estilo do "Prazo até" da Matriz (abre em 7 dias para trás e 7 para frente, até 120 dias, inválido não vai para a API), unidade pela URL (`?unidade=`, o atalho de Unidades), responsável e situação no cliente; "Limpar filtros". Todas as colunas ordenam. Linha de hoje com fundo leve e a tabela rola até ela ao abrir (ordem padrão, só no computador). Embaixo da data: dia da semana, "Fora da programação", "Não programada" e "Remarcada" (data original na dica). Embaixo da situação, o horário ("desde 08:12", "08:12 às 09:05"). Salas "2 de 5" depois de iniciada. Ações no menu ⋯: Remarcar (Prevista e Não realizada, quem gere) e Encerrar ronda (Em andamento, responsável ou quem gere).
+  - **Cartões** (contam o que a unidade e o responsável escolhidos deixam ver): Rondas de hoje (em andamento e previstas; clicar mostra só as de hoje), Não realizadas e Realizadas parcialmente (clicar filtra pela situação). Os indicadores do P7 entram ao lado ou no lugar.
+  - **Profissional** (`CartoesRondasProfissional`): as próprias rondas de hoje e dos próximos seis dias, em cartões; "Encerrar ronda" na que está em andamento.
+- **Nova ronda:** unidade (só as ativas que a pessoa gere; com uma só, já vem escolhida), data de hoje em diante e responsável (o do perfil, se ainda vale). Avisa quando a unidade já tem ronda no dia (não bloqueia) e quando a ronda criada fica fora do período ou dos filtros. Responsável desligado até escolher a unidade.
+- **Remarcar:** manda só o que mudou. Não realizada ou ronda de dia passado exige data nova; Não realizada de hoje exige data diferente. O responsável atual aparece mesmo se saiu da unidade.
+- **Encerrar:** busca o detalhe, lista as salas que ficam Não inspecionada e Interrompida e diz como a ronda fica (`situacaoAoEncerrar`, a mesma regra da API). Ronda que mudou com a tela aberta avisa e não deixa encerrar.
+- **"Hoje" das rondas** (`hojeDasRondas`): a data de São Paulo, como a API, não a do navegador.
+- **Recusa da API** em criar, remarcar ou encerrar recarrega as listas e o detalhe junto com a mensagem.
+- **Atalho em Unidades:** link "Rondas" em cada linha e "Ver as rondas" no Detalhe da Unidade (só no computador, onde a coluna do resumo aparece).
+- **Análise de falhas:** responsável do perfil que não vale mais vinha escolhido e a API recusava; "hoje" pelo relógio do navegador; ronda que mudou com a tela aberta deixava a lista velha; Não realizada de hoje remarcada para hoje sem explicação; rótulos do responsável falavam em "profissional" (a API lista qualquer pessoa vinculada à unidade); filtros em uma coluna no celular. Todos corrigidos, com regressão.
+- **Code review do bot** (13/11, sobre `8bf50aa`):
+  - Unidade da URL com o filtro em branco: enquanto a lista de unidades carrega (ou se ela falhar), o filtro mostra o nome que vem nas rondas; com a lista carregada e a unidade fora dela, o filtro sai, com aviso.
+  - Falha ao conferir as rondas do dia na Nova ronda passou a avisar ("Não foi possível conferir…"), sem bloquear.
+  - Semana do profissional e "hoje" de quem gere acompanham a virada do dia com a tela aberta (`useHojeDasRondas`: confere a cada minuto e ao voltar para a aba).
+  - Sem ação: cartões de hoje, Não realizadas e Parciais, apontados como antecipação do P7. Decisão de 13/11 com o Felipe: são contagens operacionais, não os indicadores do P7, que entram ao lado ou no lugar.
+- **Segundo code review do bot** (13/11, sobre `542d280`):
+  - Cartões do profissional sem aviso quando a atualização falha com a lista na tela: agora mostram "Não foi possível atualizar as suas rondas…" com "Tentar novamente", como a lista de quem gere.
+  - Encerrar com o detalhe do cache: o botão espera a resposta da API (`useRonda().validando`), para a prévia das salas não estar velha.
+  - Sem ação: visão de gestor por um instante (o layout do módulo só monta a tela depois que a lista de módulos chega; sem alcance só na falha ou com backend anterior, o comportamento combinado) e `aria-pressed` dos cartões (o `CardIndicador` já expõe; o teste passou a conferir).
+- **Anotado em outras issues:** clicar na linha ou no cartão abre a tela Ronda e marca de duração suspeita na linha (STC-1038); ocorrências da ronda na linha (STC-1043); aviso de unidade sem sala ativa na Nova ronda (STC-1089); planta interativa da unidade (STC-1096, backlog, protótipo na branch local `rascunho-planta-unidade`).
+- **Testes:** `PainelRondas.test.tsx` (12), `ModaisRonda.test.tsx` (17), `useNavegacao.manutencao.test.tsx` (6), regras e datas em `gestaoManutencao.test.ts` e o atalho em `PainelUnidades.test.tsx`.
 
 ## Pacote P4 — Ronda no celular (STC-1038, STC-1039) · 19/11 (ponto de controle)
 

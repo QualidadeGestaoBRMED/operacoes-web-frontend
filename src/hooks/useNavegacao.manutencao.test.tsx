@@ -6,6 +6,7 @@ import { useNavegacao } from "./useNavegacao";
 const auth = vi.hoisted(() => ({
   atual: { isAdminOps: false, administraRedePadrao: false },
 }));
+const modulo = vi.hoisted(() => ({ alcance: "completo" as string | undefined }));
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({
     user: {},
@@ -17,7 +18,9 @@ vi.mock("@/hooks/useAuth", () => ({
 }));
 vi.mock("@/hooks/useModulos", () => ({
   useModulos: () => ({
-    modulos: [{ codigo: "gestao-manutencao", status: "ativo" }] as Partial<Modulo>[],
+    modulos: [
+      { codigo: "gestao-manutencao", status: "ativo", alcance: modulo.alcance },
+    ] as Partial<Modulo>[],
     isLoading: false,
     error: undefined,
   }),
@@ -30,20 +33,37 @@ function subitensDaManutencao() {
 
 beforeEach(() => {
   auth.atual = { isAdminOps: false, administraRedePadrao: false };
+  modulo.alcance = "completo";
 });
 
 describe("Parâmetros de Manutenção no menu (STC-1032)", () => {
   it("Admin da rede própria tem Unidades e Parâmetros", () => {
     auth.atual = { isAdminOps: true, administraRedePadrao: true };
-    expect(subitensDaManutencao()).toEqual(["Unidades", "Parâmetros"]);
+    expect(subitensDaManutencao()).toEqual(["Rondas", "Unidades", "Parâmetros"]);
   });
 
   it("Admin só de Operações Especiais não tem Parâmetros", () => {
     auth.atual = { isAdminOps: true, administraRedePadrao: false };
-    expect(subitensDaManutencao()).toEqual(["Unidades"]);
+    expect(subitensDaManutencao()).toEqual(["Rondas", "Unidades"]);
   });
 
   it("quem não é Admin não tem Parâmetros", () => {
-    expect(subitensDaManutencao()).toEqual(["Unidades"]);
+    expect(subitensDaManutencao()).toEqual(["Rondas", "Unidades"]);
+  });
+});
+
+describe("Subitens por alcance (STC-1035)", () => {
+  it("quem gere alguma unidade tem Rondas e Unidades", () => {
+    expect(subitensDaManutencao()).toEqual(["Rondas", "Unidades"]);
+  });
+
+  it("o profissional, que não gere nenhuma, tem só Rondas", () => {
+    modulo.alcance = "proprios";
+    expect(subitensDaManutencao()).toEqual(["Rondas"]);
+  });
+
+  it("sem o alcance na resposta (backend anterior), o menu inteiro", () => {
+    modulo.alcance = undefined;
+    expect(subitensDaManutencao()).toEqual(["Rondas", "Unidades"]);
   });
 });

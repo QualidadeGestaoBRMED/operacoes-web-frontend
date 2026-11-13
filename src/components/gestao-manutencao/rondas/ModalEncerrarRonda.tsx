@@ -1,0 +1,152 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAcoesDaRonda, useRonda } from "@/hooks/useGestaoManutencao";
+import { extrairMensagemErro } from "@/lib/erros";
+import { formatarDataISO } from "@/lib/gestaoRH";
+import { ROTULO_SITUACAO_RONDA, situacaoAoEncerrar } from "@/lib/gestaoManutencao";
+import type { Ronda, SalaDaRonda } from "@/types/gestaoManutencao";
+
+function ListaDeSalas({ titulo, salas }: { titulo: string; salas: SalaDaRonda[] }) {
+  if (salas.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[12.5px] font-semibold text-foreground">
+        {titulo} ({salas.length})
+      </span>
+      <ul className="flex flex-col gap-0.5 text-[13px] text-muted-foreground">
+        {salas.map((sala) => (
+          <li key={sala.sala} className="truncate" title={sala.nome}>
+            {sala.nome}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Confirmação do Encerrar ronda: mostra as salas que ficam Não inspecionada
+ * (ainda Pendentes) e Interrompida (Em inspeção, sem duração) e como a ronda
+ * vai ficar.
+ */
+export function ModalEncerrarRonda({
+  ronda,
+  onFechar,
+}: {
+  ronda: Ronda | null;
+  onFechar: () => void;
+}) {
+  return (
+    <Dialog open={ronda !== null} onOpenChange={(proximo) => !proximo && onFechar()}>
+      <DialogContent className="sm:max-w-md">
+        {ronda && <ConfirmarEncerramento key={ronda.id} ronda={ronda} onFechar={onFechar} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ConfirmarEncerramento({ ronda, onFechar }: { ronda: Ronda; onFechar: () => void }) {
+  // O detalhe pode vir do cache (gravado depois da última ação) enquanto a
+  // API responde: até a resposta chegar, a prévia das salas pode estar velha
+  // e o botão espera.
+  const { ronda: detalhe, mensagemErro, recarregar, validando } = useRonda(ronda.id);
+  const { encerrar } = useAcoesDaRonda();
+  const [encerrando, setEncerrando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const salas = detalhe?.salas ?? [];
+  const pendentes = salas.filter((sala) => sala.situacao === "pendente");
+  const emInspecao = salas.filter((sala) => sala.situacao === "em_inspecao");
+  const finalizadas = salas.filter((sala) => sala.situacao === "finalizada").length;
+  const resultado = situacaoAoEncerrar(salas);
+  // A ronda mudou depois que a lista carregou (encerrada à mão ou pelo fim
+  // do dia): não há o que encerrar.
+  const jaEncerrada = Boolean(detalhe) && detalhe?.situacao !== "em_andamento";
+
+  async function confirmar() {
+    setEncerrando(true);
+    setErro(null);
+    try {
+      const encerrada = await encerrar(ronda.id);
+      toast.success(`Ronda encerrada como ${ROTULO_SITUACAO_RONDA[encerrada.situacao]}.`);
+      onFechar();
+    } catch (falha) {
+      setErro(extrairMensagemErro(falha));
+      setEncerrando(false);
+    }
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Encerrar ronda</DialogTitle>
+        <DialogDescription>
+          <strong className="text-foreground">{ronda.unidade_nome}</strong>,{" "}
+          {formatarDataISO(ronda.data_prevista)}. Depois de encerrada, nenhuma sala desta ronda
+          pode ser iniciada ou finalizada.
+        </DialogDescription>
+      </DialogHeader>
+
+      {mensagemErro && !detalhe ? (
+        <div className="flex flex-col items-start gap-2 text-[12.5px] text-destructive">
+          Não foi possível carregar as salas da ronda: {mensagemErro}
+          <Button type="button" variant="outline" size="sm" onClick={recarregar}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : !detalhe ? (
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-4 w-2/3" />
+          <Skeleton className="h-4 w-1/2" />
+          <Skeleton className="h-4 w-3/5" />
+        </div>
+      ) : jaEncerrada && detalhe ? (
+        <p role="alert" className="text-[13px] text-foreground">
+          Esta ronda já não está em andamento: agora ela está{" "}
+          <strong>{ROTULO_SITUACAO_RONDA[detalhe.situacao]}</strong>.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <p className="text-[13px] text-foreground">
+            {finalizadas} de {salas.length} {salas.length === 1 ? "sala finalizada" : "salas finalizadas"}.
+            A ronda fica <strong>{ROTULO_SITUACAO_RONDA[resultado]}</strong>.
+          </p>
+          <div className="scrollbar-discreta flex max-h-60 flex-col gap-3 overflow-y-auto">
+            <ListaDeSalas titulo="Ficam Não inspecionada" salas={pendentes} />
+            <ListaDeSalas
+              titulo="Ficam Interrompida, com as respostas guardadas e sem duração"
+              salas={emInspecao}
+            />
+          </div>
+        </div>
+      )}
+
+      {erro && (
+        <p role="alert" className="text-[12.5px] text-destructive">
+          {erro}
+        </p>
+      )}
+
+      <DialogFooter>
+        <Button type="button" variant="ghost" onClick={onFechar} disabled={encerrando}>
+          Cancelar
+        </Button>
+        <Button type="button" variant="destructive" onClick={confirmar} disabled={!detalhe || validando || jaEncerrada || encerrando}>
+          {encerrando ? "Encerrando..." : "Encerrar ronda"}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
