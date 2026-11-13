@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PerfilManutencao, Ronda, UnidadeManutencao } from "@/types/gestaoManutencao";
 import {
+  hojeDasRondas,
   ordenarUnidades,
   podeEncerrar,
   podeRemarcar,
@@ -160,5 +161,21 @@ describe("Regras da ronda na tela (STC-1035)", () => {
   it("soma dias sem passar pelo fuso, virando o mês", () => {
     expect(somarDias("2026-11-28", 7)).toBe("2026-12-05");
     expect(somarDias("2026-11-03", -7)).toBe("2026-10-27");
+  });
+});
+
+describe("Hoje das rondas (análise de falhas da STC-1035)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("é a data de São Paulo, como a API, e não a do relógio do navegador", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // 23h30 de 13/11 em São Paulo já é 14/11 em UTC.
+    vi.setSystemTime(new Date("2026-11-14T02:30:00Z"));
+    expect(hojeDasRondas()).toBe("2026-11-13");
+    // 00h10 de 14/11 em São Paulo.
+    vi.setSystemTime(new Date("2026-11-14T03:10:00Z"));
+    expect(hojeDasRondas()).toBe("2026-11-14");
   });
 });

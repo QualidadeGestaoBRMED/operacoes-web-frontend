@@ -124,6 +124,18 @@ afterEach(() => {
 });
 
 describe("Nova ronda", () => {
+  it("responsável do perfil que saiu da unidade não vem escolhido (análise de falhas)", async () => {
+    const semResponsavelValido = unidade(1, "Niterói", {
+      perfil: { ...PERFIL, responsavel_usuario: 50 },
+    });
+    comSWR(
+      <ModalNovaRonda aberto onFechar={vi.fn()} unidades={[semResponsavelValido]} unidadeInicial={1} />,
+    );
+    const campo = await screen.findByRole("combobox", { name: "Responsável" });
+    expect(campo).toHaveTextContent("Escolha o responsável");
+    expect(screen.getByRole("button", { name: "Criar ronda" })).toBeDisabled();
+  });
+
   it("abre na unidade do filtro, com hoje e o responsável do perfil, e cria", async () => {
     vi.mocked(criarRonda).mockResolvedValue(detalhe(ronda({ id: 99 })));
     const onFechar = vi.fn();
@@ -187,6 +199,20 @@ describe("Nova ronda", () => {
 });
 
 describe("Remarcar ronda", () => {
+  it("Não realizada de hoje pede uma data diferente da atual (análise de falhas)", async () => {
+    comSWR(
+      <ModalRemarcarRonda
+        ronda={ronda({ situacao: "nao_realizada", data_prevista: "2026-11-13" })}
+        onFechar={vi.fn()}
+      />,
+    );
+    await screen.findByRole("combobox", { name: "Responsável" });
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText("Nova data"), "2026-11-13");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha uma data diferente da atual.");
+    expect(screen.getByRole("button", { name: "Remarcar" })).toBeDisabled();
+  });
+
   it("manda só o que mudou: a data", async () => {
     vi.mocked(remarcarRonda).mockResolvedValue(detalhe(ronda({ data_prevista: "2026-11-18" })));
     comSWR(<ModalRemarcarRonda ronda={ronda()} onFechar={vi.fn()} />);
@@ -242,6 +268,37 @@ describe("Remarcar ronda", () => {
 });
 
 describe("Encerrar ronda", () => {
+  it("ronda que já foi encerrada com a tela aberta avisa e não deixa encerrar (análise de falhas)", async () => {
+    const naLista = ronda({ situacao: "em_andamento" });
+    vi.mocked(buscarRonda).mockResolvedValue(
+      detalhe({ ...naLista, situacao: "realizada_parcialmente" }, [sala(1, "Recepção", "nao_inspecionada")]),
+    );
+    comSWR(<ModalEncerrarRonda ronda={naLista} onFechar={vi.fn()} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Esta ronda já não está em andamento: agora ela está Realizada parcialmente.",
+    );
+    expect(screen.getByRole("button", { name: "Encerrar ronda" })).toBeDisabled();
+  });
+
+  it("recusa da API mostra a mensagem e busca a ronda de novo (análise de falhas)", async () => {
+    const { AxiosError } = await import("axios");
+    const emAndamento = ronda({ situacao: "em_andamento" });
+    vi.mocked(buscarRonda).mockReset();
+    vi.mocked(buscarRonda).mockResolvedValue(detalhe(emAndamento, [sala(1, "Recepção", "pendente")]));
+    const erro = new AxiosError("400");
+    erro.response = { status: 400, data: { situacao: ["A ronda não está Em andamento."] } } as never;
+    vi.mocked(encerrarRonda).mockRejectedValue(erro);
+    comSWR(<ModalEncerrarRonda ronda={emAndamento} onFechar={vi.fn()} />);
+    await screen.findByText(/0 de 1 sala finalizada/);
+    const chamadas = vi.mocked(buscarRonda).mock.calls.length;
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Encerrar ronda" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("A ronda não está Em andamento.");
+    await vi.waitFor(() =>
+      expect(vi.mocked(buscarRonda).mock.calls.length).toBeGreaterThan(chamadas),
+    );
+  });
+
   it("lista as salas que ficam Não inspecionada e Interrompida e diz como a ronda fica", async () => {
     const emAndamento = ronda({ situacao: "em_andamento", data_prevista: "2026-11-13" });
     vi.mocked(buscarRonda).mockResolvedValue(
