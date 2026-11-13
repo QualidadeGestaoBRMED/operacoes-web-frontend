@@ -9,6 +9,7 @@ import { useRondas } from "@/hooks/useGestaoManutencao";
 import {
   hojeDasRondas,
   podeEncerrar,
+  ROTULO_ORIGEM_RONDA,
   rotuloCurtoDaData,
   somarDias,
 } from "@/lib/gestaoManutencao";
@@ -38,8 +39,7 @@ function CartaoRonda({
           </p>
           <p className="text-[12.5px] text-muted-foreground">
             {ronda.data_prevista === hoje ? "Hoje" : rotuloCurtoDaData(ronda.data_prevista)}
-            {ronda.origem === "manual" && " · Fora da programação"}
-            {ronda.origem === "nao_programada" && " · Não programada"}
+            {ronda.origem !== "programada" && ` · ${ROTULO_ORIGEM_RONDA[ronda.origem]}`}
           </p>
         </div>
         <SeloSituacaoRonda situacao={ronda.situacao} />

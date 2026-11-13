@@ -307,7 +307,8 @@ export const ORDEM_SITUACAO_RONDA: SituacaoRonda[] = [
 export const ROTULO_ORIGEM_RONDA: Record<OrigemRonda, string> = {
   programada: "Programada",
   nao_programada: "Não programada",
-  manual: "Manual",
+  // A ronda que quem gere inclui à mão (Nova ronda).
+  manual: "Fora da programação",
 };
 
 export const ROTULO_SITUACAO_SALA: Record<SituacaoSalaDaRonda, string> = {

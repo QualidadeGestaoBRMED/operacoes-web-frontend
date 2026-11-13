@@ -1,4 +1,5 @@
-import { CalendarX } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { CalendarClock, CalendarX, EllipsisVertical, Square } from "lucide-react";
 import { CabecalhoOrdenavel } from "@/components/CabecalhoOrdenavel";
 import {
   CLASSE_CABECALHO,
@@ -7,6 +8,12 @@ import {
   CLASSE_ROLAGEM_SEM_FADE_INICIAL,
 } from "@/components/gestao-rh/colunaFixa";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatarDataISO } from "@/lib/gestaoRH";
 import {
@@ -29,14 +36,19 @@ interface Coluna {
 
 const COLUNAS: Coluna[] = [
   { rotulo: "Data", largura: "w-[16%]", campo: "data" },
-  { rotulo: "Unidade", largura: "w-[24%]", campo: "unidade" },
-  { rotulo: "Responsável", largura: "w-[20%]", campo: "responsavel" },
-  { rotulo: "Situação", largura: "w-[17%]", campo: "situacao" },
-  { rotulo: "Salas", largura: "w-[10%]", campo: "salas" },
-  { rotulo: "", largura: "w-[13%]", campo: null },
+  { rotulo: "Unidade", largura: "w-[26%]", campo: "unidade" },
+  { rotulo: "Responsável", largura: "w-[22%]", campo: "responsavel" },
+  { rotulo: "Situação", largura: "w-[18%]", campo: "situacao" },
+  { rotulo: "Salas", largura: "w-[12%]", campo: "salas" },
+  { rotulo: "", largura: "w-[6%]", campo: null },
 ];
 
 const SEM_VALOR = <span className="text-muted-foreground/70">—</span>;
+
+// Linha de hoje: fundo leve, já misturado na célula congelada, que precisa
+// de fundo opaco ao rolar para o lado.
+const CLASSE_LINHA_DE_HOJE =
+  "[&>td]:bg-[color-mix(in_oklab,var(--secondary)_6%,var(--card))]";
 
 const CLASSE_TH =
   "sticky top-0 border-b border-border bg-muted px-3 py-2.5 text-left text-[13px] font-bold tracking-wide text-muted-foreground uppercase";
@@ -44,7 +56,13 @@ const CLASSE_TH =
 /** Embaixo da data: o dia da semana e o que foge da programação. */
 function DetalheDaData({ ronda, hoje }: { ronda: Ronda; hoje: string }) {
   const partes: React.ReactNode[] = [
-    ronda.data_prevista === hoje ? "hoje" : diaDaSemanaCurto(ronda.data_prevista),
+    ronda.data_prevista === hoje ? (
+      <strong key="hoje" className="font-semibold text-foreground">
+        hoje
+      </strong>
+    ) : (
+      diaDaSemanaCurto(ronda.data_prevista)
+    ),
   ];
   if (ronda.origem !== "programada") partes.push(ROTULO_ORIGEM_RONDA[ronda.origem]);
   if (ronda.remarcada && ronda.data_prevista_original) {
@@ -67,6 +85,56 @@ function DetalheDaData({ ronda, hoje }: { ronda: Ronda; hoje: string }) {
         </span>
       ))}
     </span>
+  );
+}
+
+/**
+ * Ações da linha num menu "⋯": a lista fica limpa, e Encerrar, que quem
+ * gere usa só por exceção (no dia a dia quem encerra é o responsável), não
+ * fica a um clique por engano.
+ */
+function AcoesDaRonda({
+  ronda,
+  usuarioId,
+  onRemarcar,
+  onEncerrar,
+}: {
+  ronda: Ronda;
+  usuarioId: number | undefined;
+  onRemarcar: (ronda: Ronda) => void;
+  onEncerrar: (ronda: Ronda) => void;
+}) {
+  const remarcar = podeRemarcar(ronda);
+  const encerrar = podeEncerrar(ronda, usuarioId);
+  if (!remarcar && !encerrar) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={`Ações da ronda de ${ronda.unidade_nome} em ${formatarDataISO(ronda.data_prevista)}`}
+          className="size-8"
+        >
+          <EllipsisVertical aria-hidden className="size-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {remarcar && (
+          <DropdownMenuItem onSelect={() => onRemarcar(ronda)}>
+            <CalendarClock aria-hidden className="size-3.5" />
+            Remarcar
+          </DropdownMenuItem>
+        )}
+        {encerrar && (
+          <DropdownMenuItem variant="destructive" onSelect={() => onEncerrar(ronda)}>
+            <Square aria-hidden className="size-3.5" />
+            Encerrar ronda
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -99,6 +167,22 @@ export function TabelaRondas({
   refTabela,
   maxHeight,
 }: TabelaRondasProps) {
+  // Ao abrir, a tabela rola até a primeira ronda de hoje, o que quem gere
+  // mais olha: com a semana anterior antes dela, hoje ficaria no meio da
+  // lista. Só uma vez, e só na ordem padrão (por data) e com a rolagem por
+  // dentro (no celular a página rola inteira).
+  const jaRolouParaHoje = useRef(false);
+  useEffect(() => {
+    if (jaRolouParaHoje.current || carregandoPrimeiraVez) return;
+    jaRolouParaHoje.current = true;
+    const moldura = refTabela.current;
+    if (!moldura || ordenacao || rolagemNaPagina) return;
+    const linha = moldura.querySelector<HTMLElement>("tr[data-hoje]");
+    if (!linha) return;
+    const cabecalho = moldura.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+    moldura.scrollTop = Math.max(0, linha.offsetTop - cabecalho);
+  }, [carregandoPrimeiraVez, ordenacao, rolagemNaPagina, refTabela]);
+
   return (
     <div
       className={cn(
@@ -175,7 +259,11 @@ export function TabelaRondas({
                 rondas.map((ronda) => (
                   <tr
                     key={ronda.id}
-                    className="h-[58px] [&>td]:border-b [&>td]:border-border last:[&>td]:border-b-0"
+                    data-hoje={ronda.data_prevista === hoje || undefined}
+                    className={cn(
+                      "h-[58px] [&>td]:border-b [&>td]:border-border last:[&>td]:border-b-0",
+                      ronda.data_prevista === hoje && CLASSE_LINHA_DE_HOJE,
+                    )}
                   >
                     <td className={cn("px-3 py-2.5", CLASSE_CELULA_FIXA)}>
                       <span className="block text-sm font-semibold tabular-nums">
@@ -204,18 +292,17 @@ export function TabelaRondas({
                           : "As salas entram na ronda quando ela começa"
                       }
                     >
-                      {ronda.salas_total ? `${ronda.salas_finalizadas ?? 0}/${ronda.salas_total}` : SEM_VALOR}
+                      {ronda.salas_total
+                        ? `${ronda.salas_finalizadas ?? 0} de ${ronda.salas_total}`
+                        : SEM_VALOR}
                     </td>
-                    <td className="px-3 py-2.5 text-right">
-                      {podeRemarcar(ronda) ? (
-                        <Button type="button" variant="outline" size="sm" onClick={() => onRemarcar(ronda)}>
-                          Remarcar
-                        </Button>
-                      ) : podeEncerrar(ronda, usuarioId) ? (
-                        <Button type="button" variant="outline" size="sm" onClick={() => onEncerrar(ronda)}>
-                          Encerrar
-                        </Button>
-                      ) : null}
+                    <td className="px-2 py-2.5 text-right">
+                      <AcoesDaRonda
+                        ronda={ronda}
+                        usuarioId={usuarioId}
+                        onRemarcar={onRemarcar}
+                        onEncerrar={onEncerrar}
+                      />
                     </td>
                   </tr>
                 ))

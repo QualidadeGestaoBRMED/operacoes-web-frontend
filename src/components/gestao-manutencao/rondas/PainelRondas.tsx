@@ -58,6 +58,41 @@ function diasEntre(de: string, ate: string): number {
   return (Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) / 86_400_000;
 }
 
+function CampoDeData({
+  id,
+  rotulo,
+  valor,
+  onChange,
+  invalido,
+}: {
+  id: string;
+  rotulo: string;
+  valor: string;
+  onChange: (valor: string) => void;
+  invalido: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex h-8 w-[calc(50%-6px)] items-center gap-1.5 rounded-md border border-input bg-transparent px-3 shadow-xs sm:w-auto",
+        invalido && "border-destructive",
+      )}
+    >
+      <Label htmlFor={id} className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
+        {rotulo}
+      </Label>
+      <Input
+        id={id}
+        type="date"
+        value={valor}
+        onChange={(evento) => onChange(evento.target.value)}
+        aria-invalid={invalido || undefined}
+        className="h-full w-full min-w-0 border-0 bg-transparent p-0 text-xs shadow-none focus-visible:ring-0 aria-invalid:ring-0"
+      />
+    </div>
+  );
+}
+
 function chaveDoResponsavel(ronda: Ronda): string {
   return `${ronda.responsavel.tipo}:${ronda.responsavel.id}`;
 }
@@ -161,33 +196,11 @@ function RondasDeQuemGere() {
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-end gap-3 px-4 pt-4 pb-4 sm:px-7">
-            <div className="flex w-[calc(50%-6px)] flex-col gap-1 sm:w-auto">
-              <Label htmlFor="rondas-de" className="text-[12px] text-muted-foreground">
-                De
-              </Label>
-              <Input
-                id="rondas-de"
-                type="date"
-                value={dataDe}
-                onChange={(evento) => setDataDe(evento.target.value)}
-                aria-invalid={Boolean(erroPeriodo) || undefined}
-                className="h-8 w-full sm:w-[150px]"
-              />
-            </div>
-            <div className="flex w-[calc(50%-6px)] flex-col gap-1 sm:w-auto">
-              <Label htmlFor="rondas-ate" className="text-[12px] text-muted-foreground">
-                Até
-              </Label>
-              <Input
-                id="rondas-ate"
-                type="date"
-                value={dataAte}
-                onChange={(evento) => setDataAte(evento.target.value)}
-                aria-invalid={Boolean(erroPeriodo) || undefined}
-                className="h-8 w-full sm:w-[150px]"
-              />
-            </div>
+          <div className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-4 sm:px-7">
+            {/* Mesmo campo de data dos filtros da Matriz ("Prazo até"): o
+                rótulo dentro, com a borda e a altura dos Selects ao lado. */}
+            <CampoDeData id="rondas-de" rotulo="De" valor={dataDe} onChange={setDataDe} invalido={Boolean(erroPeriodo)} />
+            <CampoDeData id="rondas-ate" rotulo="Até" valor={dataAte} onChange={setDataAte} invalido={Boolean(erroPeriodo)} />
             <Select
               value={unidadeFiltrada === null ? TODAS : String(unidadeFiltrada)}
               onValueChange={filtrarUnidade}
