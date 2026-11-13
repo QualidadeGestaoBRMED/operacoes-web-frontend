@@ -1,0 +1,161 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useAcoesDaRonda } from "@/hooks/useGestaoManutencao";
+import { extrairMensagemErro } from "@/lib/erros";
+import { formatarDataISO } from "@/lib/gestaoRH";
+import { hojeISO } from "@/lib/utils";
+import type { RemarcarRondaPayload, Ronda } from "@/types/gestaoManutencao";
+import {
+  CampoResponsavel,
+  payloadDoResponsavel,
+  valorDoResponsavel,
+  type ValorResponsavel,
+} from "./CampoResponsavel";
+
+/**
+ * Data e/ou responsável de uma ronda Prevista ou Não realizada, por quem
+ * gere a unidade. A Não realizada e a ronda de dia que já passou precisam de
+ * uma data nova; a remarcada volta a ser Prevista.
+ */
+export function ModalRemarcarRonda({
+  ronda,
+  onFechar,
+}: {
+  ronda: Ronda | null;
+  onFechar: () => void;
+}) {
+  return (
+    <Dialog open={ronda !== null} onOpenChange={(proximo) => !proximo && onFechar()}>
+      <DialogContent className="sm:max-w-md">
+        {ronda && <FormRemarcar key={ronda.id} ronda={ronda} onFechar={onFechar} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function FormRemarcar({ ronda, onFechar }: { ronda: Ronda; onFechar: () => void }) {
+  const { remarcar } = useAcoesDaRonda();
+  const hoje = hojeISO();
+  const responsavelAtual = valorDoResponsavel(ronda.responsavel.tipo, ronda.responsavel.id);
+  // Ronda de dia que já passou (ou Não realizada) não guarda a data: a nova
+  // é obrigatória e o campo começa vazio.
+  const precisaDeData = ronda.situacao === "nao_realizada" || ronda.data_prevista < hoje;
+  const [data, setData] = useState(precisaDeData ? "" : ronda.data_prevista);
+  const [responsavel, setResponsavel] = useState<ValorResponsavel>(responsavelAtual);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const dataNoPassado = Boolean(data) && data < hoje;
+  const mudouData = Boolean(data) && data !== ronda.data_prevista;
+  const mudouResponsavel = responsavel !== responsavelAtual;
+  const pronto =
+    !dataNoPassado && (precisaDeData ? mudouData : mudouData || mudouResponsavel);
+
+  async function salvar(evento: React.FormEvent) {
+    evento.preventDefault();
+    if (!pronto) return;
+    // Só o que mudou: mandar o responsável igual gravaria um histórico à toa.
+    const payload: RemarcarRondaPayload = {
+      ...(mudouData ? { data_prevista: data } : {}),
+      ...(mudouResponsavel ? payloadDoResponsavel(responsavel) : {}),
+    };
+    setSalvando(true);
+    setErro(null);
+    try {
+      const remarcada = await remarcar(ronda.id, payload);
+      toast.success(
+        mudouData
+          ? `Ronda remarcada para ${formatarDataISO(remarcada.data_prevista)}.`
+          : "Responsável da ronda alterado.",
+      );
+      onFechar();
+    } catch (falha) {
+      setErro(extrairMensagemErro(falha));
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <form onSubmit={salvar} noValidate className="flex flex-col gap-4">
+      <DialogHeader>
+        <DialogTitle>Remarcar ronda</DialogTitle>
+        <DialogDescription>
+          <strong className="text-foreground">{ronda.unidade_nome}</strong>, prevista para{" "}
+          {formatarDataISO(ronda.data_prevista)}
+          {ronda.data_prevista_original &&
+            ronda.data_prevista_original !== ronda.data_prevista &&
+            ` (data original ${formatarDataISO(ronda.data_prevista_original)})`}
+          .
+          {ronda.situacao === "nao_realizada" &&
+            " Ela não foi feita no dia e volta a ser Prevista na nova data."}
+        </DialogDescription>
+      </DialogHeader>
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="remarcar-ronda-data">{precisaDeData ? "Nova data" : "Data"}</Label>
+        <Input
+          id="remarcar-ronda-data"
+          type="date"
+          min={hoje}
+          value={data}
+          onChange={(evento) => {
+            setData(evento.target.value);
+            setErro(null);
+          }}
+          aria-invalid={dataNoPassado || undefined}
+          className="w-full sm:w-48"
+        />
+        {dataNoPassado ? (
+          <p role="alert" className="text-xs text-destructive">
+            Escolha hoje ou uma data futura.
+          </p>
+        ) : (
+          precisaDeData && (
+            <p className="text-[12px] text-muted-foreground">
+              A data desta ronda já passou: escolha a nova data.
+            </p>
+          )
+        )}
+      </div>
+
+      <CampoResponsavel
+        id="remarcar-ronda-responsavel"
+        unidadeId={ronda.unidade}
+        valor={responsavel}
+        onChange={(valor) => {
+          setResponsavel(valor);
+          setErro(null);
+        }}
+        atual={{ valor: responsavelAtual, nome: ronda.responsavel.nome }}
+      />
+
+      {erro && (
+        <p role="alert" className="text-[12.5px] text-destructive">
+          {erro}
+        </p>
+      )}
+
+      <DialogFooter>
+        <Button type="button" variant="ghost" onClick={onFechar} disabled={salvando}>
+          Cancelar
+        </Button>
+        <Button type="submit" disabled={!pronto || salvando}>
+          {salvando ? "Salvando..." : "Remarcar"}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
