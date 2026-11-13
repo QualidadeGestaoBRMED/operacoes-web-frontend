@@ -165,6 +165,10 @@ Como ficou na STC-1035:
   - Falha ao conferir as rondas do dia na Nova ronda passou a avisar ("Não foi possível conferir…"), sem bloquear.
   - Semana do profissional e "hoje" de quem gere acompanham a virada do dia com a tela aberta (`useHojeDasRondas`: confere a cada minuto e ao voltar para a aba).
   - Sem ação: cartões de hoje, Não realizadas e Parciais, apontados como antecipação do P7. Decisão de 13/11 com o Felipe: são contagens operacionais, não os indicadores do P7, que entram ao lado ou no lugar.
+- **Segundo code review do bot** (13/11, sobre `542d280`):
+  - Cartões do profissional sem aviso quando a atualização falha com a lista na tela: agora mostram "Não foi possível atualizar as suas rondas…" com "Tentar novamente", como a lista de quem gere.
+  - Encerrar com o detalhe do cache: o botão espera a resposta da API (`useRonda().validando`), para a prévia das salas não estar velha.
+  - Sem ação: visão de gestor por um instante (o layout do módulo só monta a tela depois que a lista de módulos chega; sem alcance só na falha ou com backend anterior, o comportamento combinado) e `aria-pressed` dos cartões (o `CardIndicador` já expõe; o teste passou a conferir).
 - **Anotado em outras issues:** clicar na linha ou no cartão abre a tela Ronda e marca de duração suspeita na linha (STC-1038); ocorrências da ronda na linha (STC-1043); aviso de unidade sem sala ativa na Nova ronda (STC-1089); planta interativa da unidade (STC-1096, backlog, protótipo na branch local `rascunho-planta-unidade`).
 - **Testes:** `PainelRondas.test.tsx` (12), `ModaisRonda.test.tsx` (17), `useNavegacao.manutencao.test.tsx` (6), regras e datas em `gestaoManutencao.test.ts` e o atalho em `PainelUnidades.test.tsx`.
 
