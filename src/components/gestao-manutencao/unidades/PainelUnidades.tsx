@@ -54,6 +54,14 @@ const OPCOES_SITUACAO: { valor: Situacao; rotulo: string }[] = [
   { valor: "com_duracao_suspeita", rotulo: "Com duração suspeita" },
 ];
 
+// Situações que só aparecem para quem gere alguma unidade.
+const SO_PARA_QUEM_GERE = new Set<Situacao>([
+  "sem_rondas",
+  "sem_responsavel",
+  "sem_sala_ativa",
+  "com_duracao_suspeita",
+]);
+
 // Cada filtro conta o mesmo que o cartão dele: "sem perfil" é o que falta
 // configurar, então só as unidades ativas.
 function naSituacao(unidade: UnidadeManutencao, situacao: Situacao): boolean {
@@ -115,7 +123,8 @@ export function PainelUnidades() {
   const semResponsavel = lista.filter((unidade) => motivosSemRondas(unidade).semResponsavel).length;
   const semSalaAtiva = lista.filter((unidade) => motivosSemRondas(unidade).semSalaAtiva).length;
 
-  const comDuracaoSuspeita = (unidades ?? []).some((unidade) => unidade.pode_gerir);
+  // Duração suspeita e o cartão Sem rondas são para quem gere alguma unidade.
+  const gereAlguma = (unidades ?? []).some((unidade) => unidade.pode_gerir);
   const unidadeAberta = numeroDaUrl(searchParams.get("unidade"));
 
   // Clicar no cartão já selecionado volta para todas.
@@ -152,7 +161,7 @@ export function PainelUnidades() {
             <div
               className={cn(
                 "grid grid-cols-2 gap-3 px-4 pt-4 sm:px-7",
-                comDuracaoSuspeita ? "sm:grid-cols-4" : "sm:grid-cols-3",
+                gereAlguma ? "sm:grid-cols-4" : "sm:grid-cols-2",
               )}
             >
               <CardIndicador
@@ -165,25 +174,27 @@ export function PainelUnidades() {
                 selecionado={situacao === "sem_perfil"}
                 dica="Sem perfil, a unidade não tem rondas"
               />
-              <CardIndicador
-                rotulo="Sem rondas"
-                valor={unidadesSemRondas}
-                legenda={
-                  unidadesSemRondas > 0
-                    ? [
-                        semResponsavel > 0 && `${semResponsavel} sem responsável`,
-                        semSalaAtiva > 0 && `${semSalaAtiva} sem sala ativa`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")
-                    : "nenhuma por responsável ou sala"
-                }
-                cor={unidadesSemRondas > 0 ? "atencao" : "neutro"}
-                Icone={CalendarOff}
-                onClick={() => filtrarPeloCartao("sem_rondas")}
-                selecionado={situacao === "sem_rondas"}
-                dica="Unidades com perfil que pararam de receber rondas por falta de responsável ou de sala ativa"
-              />
+              {gereAlguma && (
+                <CardIndicador
+                  rotulo="Sem rondas"
+                  valor={unidadesSemRondas}
+                  legenda={
+                    unidadesSemRondas > 0
+                      ? [
+                          semResponsavel > 0 && `${semResponsavel} sem responsável`,
+                          semSalaAtiva > 0 && `${semSalaAtiva} sem sala ativa`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")
+                      : "nenhuma por responsável ou sala"
+                  }
+                  cor={unidadesSemRondas > 0 ? "atencao" : "neutro"}
+                  Icone={CalendarOff}
+                  onClick={() => filtrarPeloCartao("sem_rondas")}
+                  selecionado={situacao === "sem_rondas"}
+                  dica="Unidades com perfil que pararam de receber rondas por falta de responsável ou de sala ativa"
+                />
+              )}
               <CardIndicador
                 rotulo="Ocorrências abertas"
                 valor={ocorrencias}
@@ -197,7 +208,7 @@ export function PainelUnidades() {
                 onClick={() => filtrarPeloCartao("com_ocorrencias")}
                 selecionado={situacao === "com_ocorrencias"}
               />
-              {comDuracaoSuspeita && (
+              {gereAlguma && (
                 <CardIndicador
                   rotulo="Duração suspeita"
                   valor={salasSuspeitas}
@@ -235,7 +246,7 @@ export function PainelUnidades() {
               </SelectTrigger>
               <SelectContent position="popper">
                 {OPCOES_SITUACAO.filter(
-                  (opcao) => comDuracaoSuspeita || opcao.valor !== "com_duracao_suspeita",
+                  (opcao) => gereAlguma || !SO_PARA_QUEM_GERE.has(opcao.valor),
                 ).map((opcao) => (
                   <SelectItem key={opcao.valor} value={opcao.valor}>
                     {opcao.rotulo}
@@ -260,7 +271,7 @@ export function PainelUnidades() {
           <TabelaUnidades
             unidades={linhas}
             carregandoPrimeiraVez={carregandoPrimeiraVez}
-            comDuracaoSuspeita={comDuracaoSuspeita}
+            comDuracaoSuspeita={gereAlguma}
             ordenacao={ordenacao}
             onOrdenar={(campo) => setOrdenacao((atual) => proximaOrdenacao(atual, campo))}
             rolagemNaPagina={ehMobile}
