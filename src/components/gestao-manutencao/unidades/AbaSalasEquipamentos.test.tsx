@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Sala, TipoSala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
+import { useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import { AbaSalasEquipamentos } from "./AbaSalasEquipamentos";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -17,6 +18,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   listarTiposSala: vi.fn(),
   listarTiposEquipamento: vi.fn(),
   reemitirQrCode: vi.fn(),
+  listarUnidadesManutencao: vi.fn(),
 }));
 
 import {
@@ -29,6 +31,7 @@ import {
   listarTiposEquipamento,
   listarTiposSala,
   reemitirQrCode,
+  listarUnidadesManutencao,
 } from "@/lib/gestaoManutencao";
 
 const CONSULTORIO: TipoSala = {
@@ -175,6 +178,26 @@ describe("AbaSalasEquipamentos", () => {
     expect(acao.label).toBe("Desfazer");
     acao.onClick();
     await vi.waitFor(() => expect(atualizarSala).toHaveBeenLastCalledWith(5, { ativa: true }));
+  });
+
+  it("desativar a sala atualiza a lista de Unidades, que mostra o Sem sala ativa (STC-1089)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarUnidadesManutencao).mockResolvedValue([]);
+    vi.mocked(atualizarSala).mockResolvedValueOnce({ ...SALA, ativa: false });
+    function ListaDeUnidades() {
+      useUnidadesManutencao();
+      return null;
+    }
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <ListaDeUnidades />
+        <AbaSalasEquipamentos unidade={unidade()} />
+      </SWRConfig>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Mais ações de Consultório 1" }));
+    expect(listarUnidadesManutencao).toHaveBeenCalledTimes(1);
+    await user.click(await screen.findByRole("menuitem", { name: "Desativar sala" }));
+    await vi.waitFor(() => expect(listarUnidadesManutencao).toHaveBeenCalledTimes(2));
   });
 
   it("sem sala, quem gere vê o convite para cadastrar e o aviso do perfil", async () => {
