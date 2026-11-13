@@ -409,6 +409,28 @@ export function ordenarRondas(
   });
 }
 
+/**
+ * Por que uma unidade ativa, com perfil ativo, parou de receber rondas: o
+ * responsável não vale mais (desligado, saiu da unidade, prestador que não a
+ * atende) ou não há sala ativa. Sem perfil, perfil desativado ou unidade
+ * desativada, a tela já mostra o motivo, e estes ficam de fora.
+ */
+export function motivosSemRondas(unidade: UnidadeManutencao): {
+  semResponsavel: boolean;
+  semSalaAtiva: boolean;
+} {
+  const configurada = unidade.ativa && Boolean(unidade.perfil?.ativo);
+  return {
+    semResponsavel: configurada && unidade.responsavel_valido === false,
+    semSalaAtiva: configurada && !unidade.tem_sala_ativa,
+  };
+}
+
+export function semRondas(unidade: UnidadeManutencao): boolean {
+  const { semResponsavel, semSalaAtiva } = motivosSemRondas(unidade);
+  return semResponsavel || semSalaAtiva;
+}
+
 // ── Ordenação da tela Unidades ─────────────────────────────────────────
 
 export type CampoOrdenavelUnidades =

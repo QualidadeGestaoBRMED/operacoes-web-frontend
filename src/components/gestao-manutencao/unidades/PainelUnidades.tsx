@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AlertTriangle, Search, Settings2, Timer } from "lucide-react";
+import { AlertTriangle, CalendarOff, Search, Settings2, Timer } from "lucide-react";
 import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,8 +18,10 @@ import { useAlturaSemLinhaCortada } from "@/hooks/useAlturaSemLinhaCortada";
 import { useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import {
+  motivosSemRondas,
   normalizarBusca,
   ordenarUnidades,
+  semRondas,
   type CampoOrdenavelUnidades,
 } from "@/lib/gestaoManutencao";
 import { proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
@@ -33,11 +35,21 @@ function numeroDaUrl(valor: string | null): number | null {
   return Number(valor);
 }
 
-type Situacao = "todas" | "sem_perfil" | "com_ocorrencias" | "com_duracao_suspeita";
+type Situacao =
+  | "todas"
+  | "sem_perfil"
+  | "sem_rondas"
+  | "sem_responsavel"
+  | "sem_sala_ativa"
+  | "com_ocorrencias"
+  | "com_duracao_suspeita";
 
 const OPCOES_SITUACAO: { valor: Situacao; rotulo: string }[] = [
   { valor: "todas", rotulo: "Todas as unidades" },
   { valor: "sem_perfil", rotulo: "Sem perfil" },
+  { valor: "sem_rondas", rotulo: "Sem rondas (responsável ou sala)" },
+  { valor: "sem_responsavel", rotulo: "Sem responsável" },
+  { valor: "sem_sala_ativa", rotulo: "Sem sala ativa" },
   { valor: "com_ocorrencias", rotulo: "Com ocorrências abertas" },
   { valor: "com_duracao_suspeita", rotulo: "Com duração suspeita" },
 ];
@@ -46,6 +58,9 @@ const OPCOES_SITUACAO: { valor: Situacao; rotulo: string }[] = [
 // configurar, então só as unidades ativas.
 function naSituacao(unidade: UnidadeManutencao, situacao: Situacao): boolean {
   if (situacao === "sem_perfil") return unidade.ativa && !unidade.perfil;
+  if (situacao === "sem_rondas") return semRondas(unidade);
+  if (situacao === "sem_responsavel") return motivosSemRondas(unidade).semResponsavel;
+  if (situacao === "sem_sala_ativa") return motivosSemRondas(unidade).semSalaAtiva;
   if (situacao === "com_ocorrencias") return unidade.ocorrencias_abertas > 0;
   if (situacao === "com_duracao_suspeita") return (unidade.salas_duracao_suspeita ?? 0) > 0;
   return true;
@@ -96,6 +111,9 @@ export function PainelUnidades() {
   const ocorrencias = somar(lista, (unidade) => unidade.ocorrencias_abertas);
   const unidadesComOcorrencias = lista.filter((unidade) => unidade.ocorrencias_abertas > 0).length;
   const salasSuspeitas = somar(lista, (unidade) => unidade.salas_duracao_suspeita ?? 0);
+  const unidadesSemRondas = lista.filter(semRondas).length;
+  const semResponsavel = lista.filter((unidade) => motivosSemRondas(unidade).semResponsavel).length;
+  const semSalaAtiva = lista.filter((unidade) => motivosSemRondas(unidade).semSalaAtiva).length;
 
   const comDuracaoSuspeita = (unidades ?? []).some((unidade) => unidade.pode_gerir);
   const unidadeAberta = numeroDaUrl(searchParams.get("unidade"));
@@ -134,7 +152,7 @@ export function PainelUnidades() {
             <div
               className={cn(
                 "grid grid-cols-2 gap-3 px-4 pt-4 sm:px-7",
-                comDuracaoSuspeita ? "sm:grid-cols-3" : "sm:grid-cols-2",
+                comDuracaoSuspeita ? "sm:grid-cols-4" : "sm:grid-cols-3",
               )}
             >
               <CardIndicador
@@ -146,6 +164,25 @@ export function PainelUnidades() {
                 onClick={() => filtrarPeloCartao("sem_perfil")}
                 selecionado={situacao === "sem_perfil"}
                 dica="Sem perfil, a unidade não tem rondas"
+              />
+              <CardIndicador
+                rotulo="Sem rondas"
+                valor={unidadesSemRondas}
+                legenda={
+                  unidadesSemRondas > 0
+                    ? [
+                        semResponsavel > 0 && `${semResponsavel} sem responsável`,
+                        semSalaAtiva > 0 && `${semSalaAtiva} sem sala ativa`,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+                    : "todas recebendo rondas"
+                }
+                cor={unidadesSemRondas > 0 ? "atencao" : "neutro"}
+                Icone={CalendarOff}
+                onClick={() => filtrarPeloCartao("sem_rondas")}
+                selecionado={situacao === "sem_rondas"}
+                dica="Unidades com perfil que pararam de receber rondas por falta de responsável ou de sala ativa"
               />
               <CardIndicador
                 rotulo="Ocorrências abertas"

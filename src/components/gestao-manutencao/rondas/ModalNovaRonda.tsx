@@ -129,7 +129,8 @@ function FormNovaRonda({
     unidadeId,
     data && !dataNoPassado ? data : null,
   );
-  const nomeDaUnidade = unidades.find((unidade) => unidade.id === unidadeId)?.nome ?? "";
+  const unidadeEscolhida = unidades.find((unidade) => unidade.id === unidadeId);
+  const nomeDaUnidade = unidadeEscolhida?.nome ?? "";
   const pronto = unidadeId !== null && Boolean(data) && !dataNoPassado && Boolean(responsavel);
 
   async function salvar(evento: React.FormEvent) {
@@ -182,6 +183,12 @@ function FormNovaRonda({
               ))}
             </SelectContent>
           </Select>
+        )}
+        {unidadeEscolhida && !unidadeEscolhida.tem_sala_ativa && (
+          <p className="rounded-md border border-amber-600/25 bg-amber-600/5 px-3 py-2 text-[12px] text-foreground">
+            {unidadeEscolhida.nome} não tem sala ativa: a ronda não teria sala para inspecionar e
+            ficaria Não realizada no fim do dia.
+          </p>
         )}
       </div>
 

@@ -284,6 +284,16 @@ export function AbaSalasEquipamentos({
           </Button>
         </div>
       )}
+      {/* Com salas cadastradas e nenhuma ativa, a unidade parou de receber
+          rondas (STC-1089). Sem sala nenhuma, o convite para cadastrar a
+          primeira já diz o que fazer. Conta pela lista desta aba, que muda na
+          hora ao reativar uma sala. */}
+      {unidade.ativa && unidade.perfil?.ativo && (salas?.length ?? 0) > 0 && ativas === 0 && (
+        <p className="rounded-md border border-amber-600/25 bg-amber-600/5 px-3 py-2 text-[12.5px] text-foreground">
+          Nenhuma sala ativa: a unidade não recebe rondas até ter uma.
+          {podeGerir && " Reative uma sala ou cadastre uma nova."}
+        </p>
+      )}
       {podeGerir && (salas?.length ?? 0) > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" size="sm" onClick={() => setTela({ modo: "nova" })}>
