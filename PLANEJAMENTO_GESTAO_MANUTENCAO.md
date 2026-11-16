@@ -197,7 +197,14 @@ Decidido em 16/11/2026 tratar a planta como entrega do módulo, antes do piloto 
 - **Editar planta** (só quem gere): enviar a planta de um andar (`ModalEnviarPlanta.tsx`, PDF, PNG ou JPG, nome sugerido "Térreo" e depois "1º andar"...), renomear e remover o andar (confirmação explica que as salas saem da planta e a área fica no histórico); **Marcar** a sala fora da planta e arrastar sobre a imagem (`areaEntrePontos`: qualquer direção, presa à imagem, quatro casas com a borda nunca passando de 1); **Redesenhar** e **Tirar da planta**; Esc cancela o desenho.
 - **Envio da planta** (`enviarPlanta`): `enviarArquivo` ganhou `opcoes.noPreparar` (a unidade, que o preparar da planta exige) e `opcoes.naConfirmacao` (a confirmação chama o andar de `nome_do_andar`), sem mudar os outros chamadores.
 - **Sala nova:** depois de criar, a lista de salas é buscada de novo, porque a resposta da criação vem sem a cor.
-- **Testes:** `planta/VisaoPlanta.test.tsx` (8: cor e painel, troca de andar, um andar sem seletor, marcar arrastando, tirar da planta, sem planta para quem gere e para quem só vê, sem Editar para quem só vê), `unidade/PaginaUnidade.test.tsx` (4: resumo e aba inicial sem e com planta, aviso do perfil e do responsável só para quem gere), `PainelUnidades.test.tsx` (linha abre a página; `?unidade=` e unidade única redirecionam), `gestaoManutencao.test.ts` (área entre pontos, nome sugerido) e `uploadDireto.test.ts` (campos do preparar e da confirmação).
+- **Análise de falhas:**
+  - **Trocar de aba descartava o que estava aberto:** a aba escondida era desmontada, e a sala nova em cadastro ou o andar e o zoom da planta se perdiam. As duas abas ficam montadas (`forceMount` com `hidden`), como no modal antigo.
+  - **Aviso do perfil repetido:** com as duas abas montadas, o aviso da aba Salas aparecia junto com o do cabeçalho; a página não passa mais `onIrParaPerfil` à aba, e o aviso fica só no cabeçalho.
+  - **Envio da planta:** o modal não fecha no meio do envio (Esc e clique fora ignorados até terminar).
+  - **Desenho no celular:** um toque interrompido pelo sistema (`pointercancel`) solta o arraste em vez de deixá-lo preso.
+  - **Painel da sala:** equipamento sem item Não conforme aparece como "Sem não conformidade" (inclui itens Não se aplica), não "Conforme".
+  - Fica como está: "Ver em Salas e equipamentos" troca de aba sem abrir a sala na lista.
+- **Testes:** `planta/VisaoPlanta.test.tsx` (8: cor e painel, troca de andar, um andar sem seletor, marcar arrastando, tirar da planta, sem planta para quem gere e para quem só vê, sem Editar para quem só vê), `unidade/PaginaUnidade.test.tsx` (5: troca de aba mantendo andar e zoom, resumo e aba inicial sem e com planta, aviso do perfil e do responsável só para quem gere), `PainelUnidades.test.tsx` (linha abre a página; `?unidade=` e unidade única redirecionam), `gestaoManutencao.test.ts` (área entre pontos, nome sugerido) e `uploadDireto.test.ts` (campos do preparar e da confirmação).
 
 ## Pacote P4 — Ronda no celular (STC-1038, STC-1039) · 19/11 (ponto de controle)
 
