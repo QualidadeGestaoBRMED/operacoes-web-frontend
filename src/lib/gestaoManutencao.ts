@@ -168,6 +168,32 @@ export const ORDEM_SITUACAO_DA_SALA: SituacaoDaSala[] = [
   "sem_inspecao",
 ];
 
+/** Limite do arquivo no backend (`core/arquivos.py`, TAMANHO_MAXIMO_ANEXO). */
+export const TAMANHO_MAXIMO_PLANTA = 35 * 1024 * 1024;
+const EXTENSOES_PLANTA = ["pdf", "png", "jpg", "jpeg"];
+
+/** O que impede enviar este arquivo como planta, conferido na escolha (o
+ * backend confere de novo): formato e tamanho. Nulo se puder enviar. */
+export function problemaNoArquivoDaPlanta(arquivo: Pick<File, "name" | "size">): string | null {
+  const extensao = arquivo.name.includes(".") ? arquivo.name.split(".").pop()!.toLowerCase() : "";
+  if (extensao === "dwg" || extensao === "dxf") {
+    return "Arquivo do AutoCAD: gere o PDF pelo próprio AutoCAD (Plotar para PDF) e envie o PDF.";
+  }
+  if (!EXTENSOES_PLANTA.includes(extensao)) return "Envie a planta em PDF, PNG ou JPG.";
+  if (arquivo.size > TAMANHO_MAXIMO_PLANTA) return "Arquivo maior que o limite de 35 MB.";
+  return null;
+}
+
+/** Andar já usado na unidade, como o backend compara (sem diferença de
+ * maiúscula e sem espaços nas pontas). */
+export function andarRepetido(nome: string, plantas: Pick<PlantaUnidade, "nome">[]): boolean {
+  const procurado = nome.trim().toLocaleLowerCase("pt-BR");
+  return (
+    procurado !== "" &&
+    plantas.some((planta) => planta.nome.trim().toLocaleLowerCase("pt-BR") === procurado)
+  );
+}
+
 /** Nome sugerido para a próxima planta: "Térreo" na primeira, depois o
  * andar seguinte ao número de plantas. */
 export function nomeSugeridoDoAndar(plantas: Pick<PlantaUnidade, "nome">[]): string {

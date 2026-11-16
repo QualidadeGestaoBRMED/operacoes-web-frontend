@@ -14,7 +14,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { extrairMensagemErro } from "@/lib/erros";
-import { nomeSugeridoDoAndar } from "@/lib/gestaoManutencao";
+import {
+  andarRepetido,
+  nomeSugeridoDoAndar,
+  problemaNoArquivoDaPlanta,
+} from "@/lib/gestaoManutencao";
 import type { PlantaUnidade } from "@/types/gestaoManutencao";
 
 const ACEITOS = ".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg";
@@ -73,7 +77,12 @@ function FormEnviarPlanta({
   const [progresso, setProgresso] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const enviando = progresso !== null;
-  const pronto = nome.trim() !== "" && arquivo !== null && !enviando;
+  // Conferidos na hora, antes de subir o arquivo: o backend recusaria depois
+  // do envio inteiro.
+  const problemaNoArquivo = arquivo ? problemaNoArquivoDaPlanta(arquivo) : null;
+  const repetido = andarRepetido(nome, plantas);
+  const pronto =
+    nome.trim() !== "" && arquivo !== null && !problemaNoArquivo && !repetido && !enviando;
 
   async function enviar(evento: React.FormEvent) {
     evento.preventDefault();
@@ -98,10 +107,7 @@ function FormEnviarPlanta({
     <form onSubmit={enviar} className="flex flex-col gap-4">
       <DialogHeader>
         <DialogTitle>Enviar planta</DialogTitle>
-        <DialogDescription>
-          Uma planta por andar, em PDF, PNG ou JPG. Planta do AutoCAD: gere o PDF pelo próprio
-          AutoCAD (Plotar para PDF).
-        </DialogDescription>
+        <DialogDescription>Uma planta por andar.</DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="planta-andar">Andar</Label>
@@ -111,7 +117,14 @@ function FormEnviarPlanta({
           maxLength={60}
           onChange={(evento) => setNome(evento.target.value)}
           placeholder="Ex.: Térreo"
+          aria-invalid={repetido}
+          aria-describedby={repetido ? "planta-andar-erro" : undefined}
         />
+        {repetido && (
+          <p id="planta-andar-erro" role="alert" className="text-xs text-destructive">
+            Esta unidade já tem a planta {nome.trim()}.
+          </p>
+        )}
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="planta-arquivo">Arquivo</Label>
@@ -120,7 +133,18 @@ function FormEnviarPlanta({
           type="file"
           accept={ACEITOS}
           onChange={(evento) => setArquivo(evento.target.files?.[0] ?? null)}
+          aria-invalid={Boolean(problemaNoArquivo)}
+          aria-describedby="planta-arquivo-dica"
         />
+        {problemaNoArquivo ? (
+          <p id="planta-arquivo-dica" role="alert" className="text-xs text-destructive">
+            {problemaNoArquivo}
+          </p>
+        ) : (
+          <p id="planta-arquivo-dica" className="text-xs text-muted-foreground">
+            PDF, PNG ou JPG, até 35 MB. Planta do AutoCAD: gere o PDF (Plotar para PDF).
+          </p>
+        )}
       </div>
       {enviando && (
         <p className="text-[12.5px] text-muted-foreground" aria-live="polite">
