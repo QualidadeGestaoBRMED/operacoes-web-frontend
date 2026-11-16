@@ -95,6 +95,21 @@ describe("construirCsp com o bucket do R2 (STC-628)", () => {
     expect(csp).not.toContain("script-src *");
   });
 
+  it("avisa no console, uma vez só, quando descarta o endereço do backend (code review do bot)", async () => {
+    vi.resetModules();
+    const { construirCsp: construirDeNovo } = await import("./csp");
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.stubEnv("NEXT_PUBLIC_R2_URL_BUCKET", "");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://backend_local:8000");
+
+    construirDeNovo("um");
+    construirDeNovo("dois");
+
+    expect(aviso).toHaveBeenCalledTimes(1);
+    expect(aviso.mock.calls[0][0]).toContain("NEXT_PUBLIC_API_URL");
+    aviso.mockRestore();
+  });
+
   it("sem a variável, não libera nada além de 'self'", () => {
     vi.stubEnv("NEXT_PUBLIC_R2_URL_BUCKET", "");
 
