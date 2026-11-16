@@ -75,14 +75,19 @@ export function PainelPlantaDasUnidades() {
     if (escolhida) guardarUltima(escolhida.id);
   }, [escolhida]);
 
-  const { unidade } = useUnidadeManutencao(escolhida?.id ?? null);
+  const {
+    unidade,
+    mensagemErro: erroDaUnidade,
+    recarregar: recarregarUnidade,
+  } = useUnidadeManutencao(escolhida?.id ?? null);
 
   return (
     <div className="scrollbar-discreta flex h-full min-h-0 flex-col overflow-y-auto">
       <ToggleListaPlanta ativo="planta">
         {ativas.length > 0 && (
           <Select
-            value={escolhida ? String(escolhida.id) : undefined}
+            // Sempre controlado: "" mostra o texto de espera até a unidade vir.
+            value={escolhida ? String(escolhida.id) : ""}
             onValueChange={(valor) => router.replace(rotaDaPlantaDaUnidade(Number(valor)))}
           >
             <SelectTrigger size="sm" className="h-8 w-full sm:w-72" aria-label="Unidade">
@@ -119,6 +124,15 @@ export function PainelPlantaDasUnidades() {
           <p className="py-10 text-center text-sm text-muted-foreground">
             Nenhuma unidade ativa no módulo.
           </p>
+        ) : erroDaUnidade && unidade?.id !== escolhida?.id ? (
+          // Sem isso, a falha ao carregar a unidade deixava o esqueleto para
+          // sempre na tela.
+          <div className="flex flex-col items-center gap-3 py-10 text-sm text-destructive">
+            Não foi possível carregar a unidade: {erroDaUnidade}
+            <Button type="button" variant="outline" size="sm" onClick={recarregarUnidade}>
+              Tentar novamente
+            </Button>
+          </div>
         ) : !unidade || unidade.id !== escolhida?.id ? (
           <Skeleton className="h-80 w-full rounded-lg" />
         ) : (
