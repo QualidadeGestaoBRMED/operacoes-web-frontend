@@ -118,6 +118,11 @@ export interface InspecaoSalaResumo {
       resultado: "conforme" | "nao_conforme" | "nao_se_aplica" | null;
     }[];
   }[];
+  /**
+   * Todas as ocorrências abertas da sala, e não só as desta inspeção:
+   * inclusive as registradas fora de ronda (`ocorrencias_abertas_da_sala`
+   * no backend, STC-1036).
+   */
   ocorrencias_abertas: { id: number; descricao: string; status: string; aberta_em: string }[];
 }
 
