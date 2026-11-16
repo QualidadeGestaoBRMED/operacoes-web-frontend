@@ -184,7 +184,9 @@ function ConteudoDoPainel({
         )}
       </Secao>
 
-      {!inspecao && sala.situacao === "ocorrencia_aberta" && (
+      {/* Só sem inspeção finalizada a origem é certa: com ela, carregando ou
+          com erro, a lista da inspeção é que diz quais são as ocorrências. */}
+      {!ultima && sala.situacao === "ocorrencia_aberta" && (
         <Secao titulo="Ocorrências abertas">
           <p className="text-[13px]">A sala tem ocorrência aberta, registrada fora de uma ronda.</p>
         </Secao>
