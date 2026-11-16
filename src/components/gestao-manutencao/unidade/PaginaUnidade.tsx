@@ -111,13 +111,7 @@ function ModalPerfil({
   );
 }
 
-function Abas({
-  unidade,
-  onAbrirPerfil,
-}: {
-  unidade: UnidadeManutencaoDetalhe;
-  onAbrirPerfil: () => void;
-}) {
+function Abas({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
   const { plantas } = usePlantas(unidade.id);
   // Sem planta, a página abre em Salas e equipamentos; decidido uma vez,
   // quando as plantas chegam, para não trocar a aba de quem já escolheu.
@@ -142,11 +136,24 @@ function Abas({
           Salas e equipamentos
         </TabsTrigger>
       </TabsList>
-      <TabsContent value="planta" className="px-4 py-4 sm:px-7">
+      {/* As duas abas ficam montadas (escondida a inativa): trocar de aba não
+          descarta a sala nova em cadastro nem o andar e o zoom da planta. */}
+      <TabsContent
+        value="planta"
+        forceMount
+        hidden={ativa !== "planta"}
+        className="px-4 py-4 sm:px-7"
+      >
         <VisaoPlanta unidade={unidade} onVerNaLista={() => setAba("salas")} />
       </TabsContent>
-      <TabsContent value="salas" className="px-4 py-4 sm:px-7">
-        <AbaSalasEquipamentos unidade={unidade} onIrParaPerfil={onAbrirPerfil} />
+      <TabsContent
+        value="salas"
+        forceMount
+        hidden={ativa !== "salas"}
+        className="px-4 py-4 sm:px-7"
+      >
+        {/* Sem `onIrParaPerfil`: o aviso de perfil fica só no cabeçalho. */}
+        <AbaSalasEquipamentos unidade={unidade} />
       </TabsContent>
     </Tabs>
   );
@@ -234,7 +241,7 @@ export function PaginaUnidade({ unidadeId }: { unidadeId: number }) {
         )}
       </header>
       <div className="pt-3">
-        <Abas unidade={unidade} onAbrirPerfil={() => setPerfilAberto(true)} />
+        <Abas unidade={unidade} />
       </div>
       <ModalPerfil unidade={unidade} aberto={perfilAberto} onFechar={() => setPerfilAberto(false)} />
     </div>

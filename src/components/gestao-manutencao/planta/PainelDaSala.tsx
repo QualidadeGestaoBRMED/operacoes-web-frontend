@@ -136,7 +136,7 @@ function ConteudoDoPainel({
                   >
                     {naoConformes > 0
                       ? `${naoConformes} não ${naoConformes === 1 ? "conforme" : "conformes"}`
-                      : "Conforme"}
+                      : "Sem não conformidade"}
                   </span>
                 </li>
               );

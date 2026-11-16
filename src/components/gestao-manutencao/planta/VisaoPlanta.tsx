@@ -158,6 +158,9 @@ function ImagemDaPlanta({
               setArraste(null);
               if (area) onDesenhar(area);
             }}
+            // Toque interrompido pelo sistema (rolagem, outro gesto): o
+            // arraste não fica preso esperando um soltar que não vem.
+            onPointerCancel={() => setArraste(null)}
           >
             {emDesenho && (
               <div

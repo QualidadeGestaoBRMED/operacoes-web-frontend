@@ -39,10 +39,19 @@ export function ModalEnviarPlanta({
     aoProgredir: (fracao: number) => void,
   ) => Promise<PlantaUnidade>;
 }) {
+  // Fechar no meio do envio deixaria a planta subindo sem retorno na tela.
+  const [enviando, setEnviando] = useState(false);
   return (
-    <Dialog open={aberto} onOpenChange={(valor) => !valor && onFechar()}>
+    <Dialog open={aberto} onOpenChange={(valor) => !valor && !enviando && onFechar()}>
       <DialogContent className="sm:max-w-md">
-        {aberto && <FormEnviarPlanta plantas={plantas} onFechar={onFechar} onEnviar={onEnviar} />}
+        {aberto && (
+          <FormEnviarPlanta
+            plantas={plantas}
+            onFechar={onFechar}
+            onEnviar={onEnviar}
+            onEnviando={setEnviando}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -52,10 +61,12 @@ function FormEnviarPlanta({
   plantas,
   onFechar,
   onEnviar,
+  onEnviando,
 }: {
   plantas: PlantaUnidade[];
   onFechar: () => void;
   onEnviar: Parameters<typeof ModalEnviarPlanta>[0]["onEnviar"];
+  onEnviando: (enviando: boolean) => void;
 }) {
   const [nome, setNome] = useState(() => nomeSugeridoDoAndar(plantas));
   const [arquivo, setArquivo] = useState<File | null>(null);
@@ -69,14 +80,17 @@ function FormEnviarPlanta({
     if (!pronto || !arquivo) return;
     setErro(null);
     setProgresso(0);
+    onEnviando(true);
     try {
       const ordem = plantas.reduce((maior, planta) => Math.max(maior, planta.ordem + 1), 0);
       await onEnviar({ nome: nome.trim(), ordem }, arquivo, setProgresso);
       toast.success(`Planta "${nome.trim()}" enviada.`);
+      onEnviando(false);
       onFechar();
     } catch (falha) {
       setErro(extrairMensagemErro(falha));
       setProgresso(null);
+      onEnviando(false);
     }
   }
 
