@@ -7,6 +7,7 @@ import { PainelPlantaDasUnidades } from "./PainelPlantaDasUnidades";
 const replace = vi.fn();
 const push = vi.fn();
 const busca = { atual: "" };
+vi.mock("sonner", () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.fn() } }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, push }),
   useSearchParams: () => new URLSearchParams(busca.atual),
@@ -124,5 +125,16 @@ describe("PainelPlantaDasUnidades", () => {
     renderizar([NITEROI, MACAE], "unidade=2", true);
     expect(await screen.findByText(/Não foi possível carregar a unidade/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
+  });
+
+  it("unidade do endereço indisponível: avisa que mostra outra (sexta rodada do bot)", async () => {
+    const { toast } = await import("sonner");
+    renderizar([NITEROI, MACAE], "unidade=999");
+    await vi.waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades/planta?unidade=2"),
+    );
+    expect(toast.info).toHaveBeenCalledWith(
+      "A unidade do endereço não está disponível. Mostrando Macaé.",
+    );
   });
 });
