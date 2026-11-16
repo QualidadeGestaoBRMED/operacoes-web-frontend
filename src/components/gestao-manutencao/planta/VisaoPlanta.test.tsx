@@ -151,6 +151,17 @@ describe("VisaoPlanta", () => {
     expect(screen.getByText(/As salas não carregaram/)).toBeInTheDocument();
   });
 
+  it("tentar de novo volta a mostrar a imagem mesmo com a mesma URL (terceira rodada do bot)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([]);
+    renderizar({ pode_gerir: false });
+    fireEvent.error(await screen.findByAltText("Planta: Térreo"));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Tentar novamente" }));
+    // Sem R2 a URL é a mesma: a imagem volta a ser pedida, sem o aviso.
+    expect(await screen.findByAltText("Planta: Térreo")).toHaveAttribute("src", TERREO.imagem);
+    expect(screen.queryByText(/Não foi possível mostrar a imagem/)).not.toBeInTheDocument();
+  });
+
   it("imagem da planta que não carrega avisa e busca as plantas de novo (code review do bot)", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([]);
