@@ -100,6 +100,7 @@ function ImagemDaPlanta({
   editando,
   onAbrir,
   onDesenhar,
+  onRecarregar,
 }: {
   planta: PlantaUnidade;
   salas: Sala[];
@@ -108,9 +109,28 @@ function ImagemDaPlanta({
   editando: boolean;
   onAbrir: (sala: Sala) => void;
   onDesenhar: (area: AreaNaPlanta) => void;
+  /** Busca as plantas de novo: a URL assinada da imagem vem com elas. */
+  onRecarregar: () => void;
 }) {
   const refImagem = useRef<HTMLDivElement>(null);
   const [arraste, setArraste] = useState<{ inicio: Ponto; atual: Ponto } | null>(null);
+  // A URL que não carregou (assinatura vencida, bucket fora da CSP, rede):
+  // uma URL nova, depois de recarregar, tenta de novo.
+  const [urlComFalha, setUrlComFalha] = useState<string | null>(null);
+
+  if (urlComFalha === planta.imagem) {
+    return (
+      <div
+        role="alert"
+        className="flex min-h-[240px] flex-col items-center justify-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-6 py-10 text-center text-sm text-destructive"
+      >
+        Não foi possível mostrar a imagem da planta {planta.nome}.
+        <Button type="button" variant="outline" size="sm" onClick={onRecarregar}>
+          Tentar novamente
+        </Button>
+      </div>
+    );
+  }
 
   function pontoDo(evento: React.PointerEvent): Ponto {
     const caixa = refImagem.current?.getBoundingClientRect();
@@ -132,6 +152,7 @@ function ImagemDaPlanta({
           alt={`Planta: ${planta.nome}`}
           draggable={false}
           className="block w-full select-none"
+          onError={() => setUrlComFalha(planta.imagem)}
         />
         {salas.map((sala) =>
           sala.area ? (
@@ -508,7 +529,15 @@ export function VisaoPlanta({
                 </Button>
               </div>
             ) : !salas ? (
-              <Skeleton className="h-16 w-full rounded-md" />
+              // Com erro, o aviso acima da planta já oferece tentar de novo:
+              // aqui não fica um carregando que nunca acaba.
+              erroDasSalas ? (
+                <p className="text-[12.5px] text-destructive">
+                  As salas não carregaram: tente de novo no aviso abaixo.
+                </p>
+              ) : (
+                <Skeleton className="h-16 w-full rounded-md" />
+              )
             ) : ativas.length === 0 ? (
               <p className="text-[12.5px] text-muted-foreground">
                 Nenhuma sala cadastrada na unidade: cadastre as salas para marcá-las na planta.
@@ -602,6 +631,7 @@ export function VisaoPlanta({
           editando={editando}
           onAbrir={(sala) => setSalaAberta(sala.id)}
           onDesenhar={(area) => desenhando && void marcar(desenhando, area)}
+          onRecarregar={recarregar}
         />
 
         {!editando && semArea.length > 0 && (
