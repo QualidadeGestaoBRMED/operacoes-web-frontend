@@ -106,6 +106,31 @@ describe("enviarArquivo (STC-628)", () => {
     });
   });
 
+  it("campos só do preparar e da confirmação, quando a rota os pede (STC-1098)", async () => {
+    apiPost
+      .mockResolvedValueOnce({ data: PREPARACAO_DIRETA })
+      .mockResolvedValueOnce({ data: { id: 3 } });
+
+    await enviarArquivo(
+      URL_BASE,
+      arquivo(),
+      undefined,
+      { unidade: "1", nome: "Térreo" },
+      { noPreparar: { unidade: "1" }, naConfirmacao: { unidade: "1", nome_do_andar: "Térreo" } },
+    );
+
+    expect(apiPost).toHaveBeenNthCalledWith(1, `${URL_BASE}preparar-envio/`, {
+      unidade: "1",
+      nome: "laudo.pdf",
+      tamanho: 6 * 1024 * 1024,
+    });
+    expect(apiPost).toHaveBeenNthCalledWith(2, `${URL_BASE}confirmar-envio/`, {
+      token: "token-assinado",
+      unidade: "1",
+      nome_do_andar: "Térreo",
+    });
+  });
+
   it("informa o progresso do envio ao bucket", async () => {
     apiPost
       .mockResolvedValueOnce({ data: PREPARACAO_DIRETA })

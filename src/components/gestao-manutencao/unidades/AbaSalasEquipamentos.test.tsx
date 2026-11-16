@@ -44,7 +44,18 @@ const CONSULTORIO: TipoSala = {
   ],
 };
 
-const SALA: Sala = { id: 5, unidade: 1, tipo_sala: 1, tipo_sala_nome: "Consultório", nome: "Consultório 1", ativa: true };
+const SALA: Sala = {
+  id: 5,
+  unidade: 1,
+  tipo_sala: 1,
+  tipo_sala_nome: "Consultório",
+  nome: "Consultório 1",
+  ativa: true,
+  planta: null,
+  area: null,
+  situacao: "sem_inspecao",
+  ultima_inspecao: null,
+};
 
 function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutencaoDetalhe {
   return {
@@ -108,9 +119,12 @@ describe("AbaSalasEquipamentos", () => {
 
   it("sala nova sugere os equipamentos padrão do tipo, um por unidade da quantidade", async () => {
     const user = userEvent.setup();
-    vi.mocked(criarSala).mockResolvedValue({ ...SALA, id: 6, nome: "Consultório 2" });
+    const nova = { ...SALA, id: 6, nome: "Consultório 2" };
+    vi.mocked(criarSala).mockResolvedValue(nova);
     renderizar();
     await user.click(await screen.findByRole("button", { name: "Nova sala" }));
+    // Depois de criar, a lista é buscada de novo (traz a cor da planta).
+    vi.mocked(listarSalas).mockResolvedValue([SALA, nova]);
     await user.type(screen.getByLabelText("Nome da sala"), "Consultório 2");
     await user.click(await screen.findByRole("combobox", { name: "Tipo de sala" }));
     await user.click(await screen.findByRole("option", { name: "Consultório" }));
