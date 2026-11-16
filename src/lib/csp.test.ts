@@ -51,17 +51,48 @@ describe("construirCsp com o bucket do R2 (STC-628)", () => {
       .find((d) => d.startsWith(`${nome} `));
   }
 
-  it("libera só o caminho do bucket em connect-src e frame-src", () => {
+  it("libera só o caminho do bucket em connect-src, frame-src e img-src", () => {
     vi.stubEnv("NEXT_PUBLIC_R2_URL_BUCKET", BUCKET);
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://backend.example.com");
 
     const csp = construirCsp("qualquer");
 
     expect(diretiva(csp, "connect-src")).toBe(`connect-src 'self' ${BUCKET}`);
     expect(diretiva(csp, "frame-src")).toBe(`frame-src 'self' blob: ${BUCKET}`);
-    // Nada além dessas duas: imagem, script e frame-ancestors não mudam.
-    expect(diretiva(csp, "img-src")).not.toContain("r2.cloudflarestorage.com");
+    // Imagem da planta (STC-1098), por URL assinada do bucket; com bucket,
+    // o backend não entra.
+    expect(diretiva(csp, "img-src")).toBe(
+      `img-src 'self' https://*.googleusercontent.com ${BUCKET}`,
+    );
     expect(diretiva(csp, "script-src")).not.toContain("r2.cloudflarestorage.com");
     expect(csp).toContain("frame-ancestors 'none'");
+  });
+
+  it("sem bucket (dev, E2E), a imagem vem só da origem do backend", () => {
+    vi.stubEnv("NEXT_PUBLIC_R2_URL_BUCKET", "");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://localhost:8000/api/");
+
+    const csp = construirCsp("qualquer");
+
+    expect(diretiva(csp, "img-src")).toBe(
+      "img-src 'self' https://*.googleusercontent.com http://localhost:8000",
+    );
+    expect(diretiva(csp, "connect-src")).toBe("connect-src 'self'");
+  });
+
+  it.each([
+    ["vazio", ""],
+    ["não é URL", "backend"],
+    ["outro protocolo", "ftp://backend.example.com"],
+    ["injeção de diretiva", "http://backend.example.com;script-src *"],
+  ])("sem bucket, ignora endereço do backend fora do formato (%s)", (_caso, valor) => {
+    vi.stubEnv("NEXT_PUBLIC_R2_URL_BUCKET", "");
+    vi.stubEnv("NEXT_PUBLIC_API_URL", valor);
+
+    const csp = construirCsp("qualquer");
+
+    expect(diretiva(csp, "img-src")).toBe("img-src 'self' https://*.googleusercontent.com");
+    expect(csp).not.toContain("script-src *");
   });
 
   it("sem a variável, não libera nada além de 'self'", () => {
