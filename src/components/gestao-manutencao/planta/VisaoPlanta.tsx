@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  EllipsisVertical,
+  ChevronDown,
   MapPinned,
   Minus,
   Pencil,
@@ -455,19 +455,21 @@ export function VisaoPlanta({
               fora da fileira, como "Desativar sala"); enviar outro andar é da
               unidade e fica à parte. */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1 text-[13px]">
+            <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
               <span className="text-muted-foreground">Andar:</span>
-              <span className="truncate font-semibold">{planta.nome}</span>
+              {/* O próprio nome abre o menu do andar: fica claro que é ali que
+                  se renomeia ou remove. */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-8"
-                    aria-label={`Mais ações do andar ${planta.nome}`}
+                    variant="outline"
+                    size="sm"
+                    className="h-8 max-w-56 gap-1.5 font-semibold"
+                    aria-label={`Andar ${planta.nome}: renomear ou remover`}
                   >
-                    <EllipsisVertical aria-hidden className="size-4" />
+                    <span className="truncate">{planta.nome}</span>
+                    <ChevronDown aria-hidden className="size-3.5 opacity-60" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">

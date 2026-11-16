@@ -209,7 +209,7 @@ describe("VisaoPlanta", () => {
     expect(screen.getByText("Nenhuma sala marcada ainda.")).toBeInTheDocument();
     // Remover não fica na fileira, só no menu do andar.
     expect(screen.queryByRole("button", { name: /Remover/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Mais ações do andar Térreo" }));
+    await user.click(screen.getByRole("button", { name: "Andar Térreo: renomear ou remover" }));
     expect(await screen.findByRole("menuitem", { name: "Renomear andar" })).toBeInTheDocument();
     await user.click(screen.getByRole("menuitem", { name: "Remover planta" }));
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("Remover a planta Térreo?");
