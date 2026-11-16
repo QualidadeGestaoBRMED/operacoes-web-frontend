@@ -147,6 +147,23 @@ describe("VisaoPlanta", () => {
     // Não afirma que a unidade não tem sala.
     await userEvent.setup().click(screen.getByRole("button", { name: "Editar planta" }));
     expect(screen.queryByText(/Nenhuma sala cadastrada/)).not.toBeInTheDocument();
+    // Sem carregando eterno no painel de edição (segunda rodada do bot).
+    expect(screen.getByText(/As salas não carregaram/)).toBeInTheDocument();
+  });
+
+  it("imagem da planta que não carrega avisa e busca as plantas de novo (code review do bot)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([]);
+    renderizar({ pode_gerir: false });
+    fireEvent.error(await screen.findByAltText("Planta: Térreo"));
+    expect(screen.getByText(/Não foi possível mostrar a imagem da planta Térreo/)).toBeInTheDocument();
+    // A URL assinada vem com as plantas: tentar de novo as busca.
+    vi.mocked(listarPlantas).mockResolvedValue([{ ...TERREO, imagem: "/media/planta-10-nova.png" }]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(await screen.findByAltText("Planta: Térreo")).toHaveAttribute(
+      "src",
+      "/media/planta-10-nova.png",
+    );
   });
 
   it("painel da sala sem inspeção avisa quando os equipamentos não carregam (code review do bot)", async () => {
