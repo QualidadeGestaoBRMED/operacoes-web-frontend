@@ -48,13 +48,16 @@ function unidade(id: number, nome: string, dados: Partial<UnidadeManutencao> = {
 const NITEROI = unidade(1, "Niterói");
 const MACAE = unidade(2, "Macaé");
 
-function renderizar(unidades: UnidadeManutencao[], url = "") {
+function renderizar(unidades: UnidadeManutencao[], url = "", falhaNaUnidade = false) {
   busca.atual = url;
   vi.mocked(listarUnidadesManutencao).mockResolvedValue(unidades);
-  vi.mocked(buscarUnidadeManutencao).mockImplementation(async (id) => ({
-    ...unidades.find((item) => item.id === id)!,
-    opcoes_de_responsavel: { usuarios: [], prestadores: [] },
-  }));
+  vi.mocked(buscarUnidadeManutencao).mockImplementation(async (id) => {
+    if (falhaNaUnidade) throw new Error("sem rede");
+    return {
+      ...unidades.find((item) => item.id === id)!,
+      opcoes_de_responsavel: { usuarios: [], prestadores: [] },
+    };
+  });
   vi.mocked(listarPlantas).mockResolvedValue([
     {
       id: 10,
@@ -115,5 +118,11 @@ describe("PainelPlantaDasUnidades", () => {
     await vi.waitFor(() =>
       expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades/1"),
     );
+  });
+
+  it("falha ao carregar a unidade mostra o erro e tentar de novo, sem esqueleto eterno", async () => {
+    renderizar([NITEROI, MACAE], "unidade=2", true);
+    expect(await screen.findByText(/Não foi possível carregar a unidade/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
   });
 });
