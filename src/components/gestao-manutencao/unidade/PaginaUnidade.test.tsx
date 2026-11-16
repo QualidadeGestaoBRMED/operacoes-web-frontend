@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { SWRConfig } from "swr";
 import { describe, expect, it, vi } from "vitest";
 import type { UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
@@ -99,9 +100,24 @@ describe("PaginaUnidade", () => {
     expect(screen.getByRole("tab", { name: /Planta/ })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("trocar de aba mantém o andar e o zoom da planta (análise de falhas)", async () => {
+    renderizar({}, 2);
+    const user = userEvent.setup();
+    await screen.findByAltText("Planta: Térreo");
+    await user.click(screen.getByRole("button", { name: "1º andar" }));
+    await user.click(screen.getByRole("button", { name: "Aumentar o zoom" }));
+    await user.click(screen.getByRole("tab", { name: /Salas e equipamentos/ }));
+    await user.click(screen.getByRole("tab", { name: /Planta/ }));
+    expect(screen.getByAltText("Planta: 1º andar")).toBeInTheDocument();
+    expect(screen.getByText("150%")).toBeInTheDocument();
+  });
+
   it("quem gere é avisado quando falta o perfil ou o responsável não vale mais", async () => {
     renderizar({ perfil: null, responsavel: null });
+    // Uma vez só: no cabeçalho, não repetido na aba Salas.
     expect(await screen.findByText(/ainda não tem perfil de manutenção/)).toBeInTheDocument();
+    await screen.findByRole("tab", { name: /Salas e equipamentos/, selected: true });
+    expect(screen.getAllByText(/ainda não tem perfil de manutenção/)).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Abrir o perfil" })).toBeInTheDocument();
   });
 
