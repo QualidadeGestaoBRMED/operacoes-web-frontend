@@ -73,7 +73,11 @@ function ConteudoDoPainel({
   const ultima = sala.ultima_inspecao;
   const { inspecao, isLoading, mensagemErro } = useInspecao(ultima?.id ?? null);
   // Sem inspeção finalizada, os equipamentos vêm do cadastro da sala.
-  const { equipamentos } = useEquipamentosDaSala(ultima ? null : sala.id);
+  const {
+    equipamentos,
+    isLoading: carregandoEquipamentos,
+    mensagemErro: erroDosEquipamentos,
+  } = useEquipamentosDaSala(ultima ? null : sala.id);
 
   return (
     <div className="scrollbar-discreta flex flex-col gap-5 overflow-y-auto p-6">
@@ -99,11 +103,15 @@ function ConteudoDoPainel({
       </Secao>
 
       <Secao titulo="Equipamentos e estrutura">
-        {ultima && isLoading ? (
+        {(ultima ? isLoading : carregandoEquipamentos) ? (
           <Skeleton className="h-24 w-full rounded-md" />
         ) : mensagemErro ? (
           <p className="text-[12.5px] text-destructive">
             Não foi possível carregar a inspeção: {mensagemErro}
+          </p>
+        ) : !ultima && erroDosEquipamentos ? (
+          <p className="text-[12.5px] text-destructive">
+            Não foi possível carregar os equipamentos: {erroDosEquipamentos}
           </p>
         ) : inspecao ? (
           <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
