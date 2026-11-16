@@ -5,6 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
 import { PaginaUnidade } from "./PaginaUnidade";
 
+const busca = { atual: "" };
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(busca.atual),
+}));
+
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/gestaoManutencao")>()),
   buscarUnidadeManutencao: vi.fn(),
@@ -54,7 +59,8 @@ function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutenc
   };
 }
 
-function renderizar(dados: Partial<UnidadeManutencaoDetalhe> = {}, plantas = 0) {
+function renderizar(dados: Partial<UnidadeManutencaoDetalhe> = {}, plantas = 0, url = "") {
+  busca.atual = url;
   vi.mocked(buscarUnidadeManutencao).mockResolvedValue(unidade(dados));
   vi.mocked(listarUnidadesManutencao).mockResolvedValue([unidade(dados)]);
   vi.mocked(listarPlantas).mockResolvedValue(
@@ -98,6 +104,14 @@ describe("PaginaUnidade", () => {
     renderizar({}, 1);
     expect(await screen.findByAltText("Planta: Térreo")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Planta/ })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("?aba=salas abre em Salas mesmo com planta (vindo da Planta das unidades)", async () => {
+    renderizar({}, 1, "aba=salas");
+    expect(await screen.findByRole("tab", { name: /Salas e equipamentos/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   it("trocar de aba mantém o andar e o zoom da planta (análise de falhas)", async () => {

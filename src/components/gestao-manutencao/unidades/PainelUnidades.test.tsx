@@ -185,6 +185,16 @@ describe("PainelUnidades", () => {
     );
   });
 
+  it("Lista e Planta no topo, como Mapa e Lista da Legalização (STC-1098)", async () => {
+    renderizar([NITEROI, unidade(2, "Macaé")]);
+    await screen.findByRole("button", { name: "Niterói" });
+    expect(screen.getByRole("link", { name: "Lista" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Planta" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/unidades/planta",
+    );
+  });
+
   it("cada linha tem o atalho para as rondas da unidade (STC-1035)", async () => {
     renderizar([NITEROI]);
     const linha = (await screen.findByRole("button", { name: "Niterói" })).closest("tr")!;
