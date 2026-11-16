@@ -93,6 +93,29 @@ beforeEach(() => {
 });
 
 describe("VisaoPlanta", () => {
+  it("o envio confere andar repetido e formato antes de subir (revisão do modal)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([]);
+    renderizar();
+    const user = userEvent.setup({ applyAccept: false });
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    await user.click(screen.getByRole("button", { name: "Enviar planta de outro andar" }));
+    const andar = screen.getByLabelText("Andar");
+    expect(andar).toHaveValue("1º andar");
+    await user.clear(andar);
+    await user.type(andar, "térreo");
+    expect(screen.getByText("Esta unidade já tem a planta térreo.")).toBeInTheDocument();
+
+    await user.clear(andar);
+    await user.type(andar, "1º andar");
+    await user.upload(
+      screen.getByLabelText("Arquivo"),
+      new File(["x"], "planta.webp", { type: "image/webp" }),
+    );
+    expect(screen.getByText("Envie a planta em PDF, PNG ou JPG.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Enviar" })).toBeDisabled();
+  });
+
   it("cada sala aparece pintada pela situação, e clicar abre o painel", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([

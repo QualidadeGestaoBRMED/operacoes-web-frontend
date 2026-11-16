@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PerfilManutencao, Ronda, UnidadeManutencao } from "@/types/gestaoManutencao";
 import {
+  andarRepetido,
   areaEntrePontos,
   hojeDasRondas,
   nomeSugeridoDoAndar,
+  problemaNoArquivoDaPlanta,
   horarioDaRonda,
   motivosSemRondas,
   ordenarUnidades,
@@ -262,5 +264,25 @@ describe("Planta da unidade (STC-1098)", () => {
     expect(nomeSugeridoDoAndar([])).toBe("Térreo");
     expect(nomeSugeridoDoAndar([{ nome: "Térreo" }])).toBe("1º andar");
     expect(nomeSugeridoDoAndar([{ nome: "Térreo" }, { nome: "2º andar" }])).toBe("3º andar");
+  });
+
+  it("arquivo da planta conferido na escolha: formato, AutoCAD e 35 MB", () => {
+    expect(problemaNoArquivoDaPlanta({ name: "planta.PDF", size: 1000 })).toBeNull();
+    expect(problemaNoArquivoDaPlanta({ name: "planta.jpeg", size: 1000 })).toBeNull();
+    expect(problemaNoArquivoDaPlanta({ name: "planta.webp", size: 1000 })).toBe(
+      "Envie a planta em PDF, PNG ou JPG.",
+    );
+    expect(problemaNoArquivoDaPlanta({ name: "planta.dwg", size: 1000 })).toMatch(/AutoCAD/);
+    expect(problemaNoArquivoDaPlanta({ name: "planta", size: 1000 })).not.toBeNull();
+    expect(problemaNoArquivoDaPlanta({ name: "planta.pdf", size: 36 * 1024 * 1024 })).toBe(
+      "Arquivo maior que o limite de 35 MB.",
+    );
+  });
+
+  it("andar repetido como o backend compara", () => {
+    const plantas = [{ nome: "Térreo" }];
+    expect(andarRepetido(" térreo ", plantas)).toBe(true);
+    expect(andarRepetido("1º andar", plantas)).toBe(false);
+    expect(andarRepetido("  ", plantas)).toBe(false);
   });
 });
