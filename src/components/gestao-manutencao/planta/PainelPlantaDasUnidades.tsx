@@ -3,6 +3,7 @@
 import { useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -68,8 +69,13 @@ export function PainelPlantaDasUnidades() {
     if (escolhida || ativas.length === 0) return;
     const ultima = lerUltima();
     const destino = ativas.find((unidade) => unidade.id === ultima) ?? ativas[0];
+    // A unidade do endereço (link antigo, desativada ou fora do alcance)
+    // não é trocada em silêncio: a tela diz que mostra outra.
+    if (daUrl !== null) {
+      toast.info(`A unidade do endereço não está disponível. Mostrando ${destino.nome}.`);
+    }
     router.replace(rotaDaPlantaDaUnidade(destino.id));
-  }, [unidades, escolhida, ativas, router]);
+  }, [unidades, escolhida, ativas, router, daUrl]);
 
   useEffect(() => {
     if (escolhida) guardarUltima(escolhida.id);
