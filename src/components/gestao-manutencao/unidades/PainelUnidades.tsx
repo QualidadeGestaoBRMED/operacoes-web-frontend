@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, CalendarOff, Search, Settings2, Timer } from "lucide-react";
 import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
 import { Button } from "@/components/ui/button";
@@ -21,13 +21,13 @@ import {
   motivosSemRondas,
   normalizarBusca,
   ordenarUnidades,
+  rotaDaUnidade,
   semRondas,
   type CampoOrdenavelUnidades,
 } from "@/lib/gestaoManutencao";
 import { proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
 import type { UnidadeManutencao } from "@/types/gestaoManutencao";
-import { DetalheUnidadeModal } from "./DetalheUnidadeModal";
 import { TabelaUnidades } from "./TabelaUnidades";
 
 function numeroDaUrl(valor: string | null): number | null {
@@ -82,13 +82,12 @@ const ESPACO_ABAIXO_DA_TABELA = 12 + 18 + 28;
 
 /**
  * Tela Unidades: o perfil de manutenção de cada unidade que a pessoa vê e o
- * resumo das rondas e ocorrências. A linha abre o Detalhe da Unidade pela
- * URL (?unidade=<id>), como o colaborador no Gestão RH.
+ * resumo das rondas e ocorrências. A linha abre a página da unidade
+ * (STC-1098); quem vê uma unidade só vai direto para ela.
  */
 export function PainelUnidades() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const pathname = usePathname();
   const { unidades, carregandoPrimeiraVez, mensagemErro, recarregar } = useUnidadesManutencao();
   const [busca, setBusca] = useState("");
   const [situacao, setSituacao] = useState<Situacao>("todas");
@@ -125,7 +124,15 @@ export function PainelUnidades() {
 
   // Duração suspeita e o cartão Sem rondas são para quem gere alguma unidade.
   const gereAlguma = (unidades ?? []).some((unidade) => unidade.pode_gerir);
-  const unidadeAberta = numeroDaUrl(searchParams.get("unidade"));
+  const unidadeDaUrl = numeroDaUrl(searchParams.get("unidade"));
+  const unicaUnidade = unidades?.length === 1 ? unidades[0].id : null;
+
+  // Link antigo (?unidade=<id>, do modal Detalhe da Unidade) e quem vê uma
+  // unidade só: a página da unidade é a entrada.
+  useEffect(() => {
+    const destino = unidadeDaUrl ?? unicaUnidade;
+    if (destino !== null) router.replace(rotaDaUnidade(destino));
+  }, [unidadeDaUrl, unicaUnidade, router]);
 
   // Clicar no cartão já selecionado volta para todas.
   function filtrarPeloCartao(alvo: Situacao) {
@@ -133,17 +140,7 @@ export function PainelUnidades() {
   }
 
   function abrir(unidade: UnidadeManutencao) {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("unidade", String(unidade.id));
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-  }
-
-  function fechar() {
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete("unidade");
-    router.replace(params.toString() ? `${pathname}?${params.toString()}` : pathname, {
-      scroll: false,
-    });
+    router.push(rotaDaUnidade(unidade.id));
   }
 
   return (
@@ -282,7 +279,6 @@ export function PainelUnidades() {
         </>
       )}
 
-      <DetalheUnidadeModal unidadeId={unidadeAberta} onFechar={fechar} />
     </div>
   );
 }

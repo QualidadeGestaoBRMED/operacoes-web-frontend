@@ -99,9 +99,14 @@ async function enviarMultipart<T>(
   return data;
 }
 
-async function preparar(urlBase: string, arquivo: File): Promise<PreparacaoEnvio> {
+async function preparar(
+  urlBase: string,
+  arquivo: File,
+  noPreparar: CamposDoEnvio = {},
+): Promise<PreparacaoEnvio> {
   try {
     const { data } = await api.post<PreparacaoEnvio>(`${urlBase}preparar-envio/`, {
+      ...noPreparar,
       nome: arquivo.name,
       tamanho: arquivo.size,
     });
@@ -123,14 +128,19 @@ async function preparar(urlBase: string, arquivo: File): Promise<PreparacaoEnvio
  * Com R2: preparar → PUT direto no bucket → confirmar. Sem R2 (dev, E2E) o
  * backend responde `modo: "multipart"` no preparar, e o arquivo vai pelo
  * POST multipart de `urlBase`, como antes.
+ *
+ * `opcoes`: rota cujo preparar precisa de mais que nome e tamanho
+ * (`noPreparar`, ex.: a unidade da planta) ou cuja confirmação usa outros
+ * nomes de campo (`naConfirmacao`, que substitui `campos` só ali).
  */
 export async function enviarArquivo<T>(
   urlBase: string,
   arquivo: File,
   aoProgredir?: AoProgredir,
   campos: CamposDoEnvio = {},
+  opcoes: { noPreparar?: CamposDoEnvio; naConfirmacao?: CamposDoEnvio } = {},
 ): Promise<T> {
-  const preparacao = await preparar(urlBase, arquivo);
+  const preparacao = await preparar(urlBase, arquivo, opcoes.noPreparar);
   if (preparacao.modo === "multipart") {
     return enviarMultipart<T>(urlBase, arquivo, aoProgredir, campos);
   }
@@ -155,7 +165,7 @@ export async function enviarArquivo<T>(
   }
   const { data } = await api.post<T>(`${urlBase}confirmar-envio/`, {
     token: preparacao.token,
-    ...campos,
+    ...(opcoes.naConfirmacao ?? campos),
   });
   return data;
 }

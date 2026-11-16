@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import {
   atualizarEquipamento,
+  atualizarPlanta,
   atualizarSala,
   atualizarTipoEquipamento,
   atualizarTipoSala,
+  buscarInspecao,
   buscarRonda,
   buscarUnidadeManutencao,
   criarEquipamento,
@@ -14,9 +16,12 @@ import {
   criarSala,
   criarTipoEquipamento,
   criarTipoSala,
+  desenharSala,
   encerrarRonda,
+  enviarPlanta,
   hojeDasRondas,
   listarEquipamentos,
+  listarPlantas,
   listarRondas,
   listarRondasDoDia,
   listarSalas,
@@ -24,6 +29,7 @@ import {
   listarTiposSala,
   listarUnidadesManutencao,
   reemitirQrCode,
+  removerPlanta,
   remarcarRonda,
   salvarPerfilManutencao,
 } from "@/lib/gestaoManutencao";
@@ -52,6 +58,8 @@ const CHAVE_TIPOS_SALA = "gestao-manutencao-tipos-sala";
 const CHAVE_TIPOS_EQUIPAMENTO = "gestao-manutencao-tipos-equipamento";
 const CHAVE_RONDAS = "gestao-manutencao-rondas";
 const CHAVE_RONDA = "gestao-manutencao-ronda";
+const CHAVE_PLANTAS = "gestao-manutencao-plantas";
+const CHAVE_INSPECAO = "gestao-manutencao-inspecao";
 
 /** Troca o tipo gravado na lista em cache, ou o acrescenta se é novo. */
 function comOGravado<T extends { id: number }>(lista: T[] | undefined, gravado: T): T[] {
@@ -126,6 +134,9 @@ export function useSalasManutencao(unidade: number | null) {
   async function criar(payload: NovaSalaPayload) {
     const sala = await criarSala(payload);
     await mutate((lista) => [...(lista ?? []), sala], { revalidate: false });
+    // A resposta da criação vem sem a cor da planta (`situacao`): a lista
+    // de novo a traz.
+    void mutate();
     atualizarUnidade();
     return sala;
   }
@@ -134,6 +145,17 @@ export function useSalasManutencao(unidade: number | null) {
     const sala = await atualizarSala(id, payload);
     await trocar(sala);
     if (payload.ativa !== undefined) atualizarUnidade();
+    return sala;
+  }
+
+  /** Desenha a sala na planta, ou tira dela (`planta` nula). */
+  async function desenhar(
+    id: number,
+    planta: Parameters<typeof desenharSala>[1],
+    area: Parameters<typeof desenharSala>[2],
+  ) {
+    const sala = await desenharSala(id, planta, area);
+    await trocar(sala);
     return sala;
   }
 
@@ -154,8 +176,64 @@ export function useSalasManutencao(unidade: number | null) {
     recarregar: () => void mutate(),
     criar,
     atualizar,
+    desenhar,
     reemitir,
   };
+}
+
+/** Plantas da unidade, uma por andar, em ordem (STC-1098). */
+export function usePlantas(unidade: number | null) {
+  const { mutate: mutateGlobal } = useSWRConfig();
+  const { data, error, isLoading, mutate } = useSWR(
+    unidade === null ? null : [CHAVE_PLANTAS, unidade],
+    () => listarPlantas(unidade as number),
+  );
+
+  async function enviar(
+    andar: { nome: string; ordem: number },
+    arquivo: File,
+    aoProgredir?: (fracao: number) => void,
+  ) {
+    const planta = await enviarPlanta(unidade as number, andar, arquivo, aoProgredir);
+    await mutate((lista) => [...(lista ?? []), planta], { revalidate: false });
+    return planta;
+  }
+
+  async function renomear(id: number, nome: string) {
+    const planta = await atualizarPlanta(id, { nome });
+    await mutate((lista) => lista?.map((item) => (item.id === id ? planta : item)), {
+      revalidate: false,
+    });
+    return planta;
+  }
+
+  async function remover(id: number) {
+    await removerPlanta(id);
+    await mutate((lista) => lista?.filter((item) => item.id !== id), { revalidate: false });
+    // As salas desenhadas nela saem da planta no backend.
+    if (unidade !== null) void mutateGlobal([CHAVE_SALAS, unidade]);
+  }
+
+  const plantas = data?.toSorted((a, b) => a.ordem - b.ordem || a.id - b.id);
+
+  return {
+    plantas,
+    isLoading,
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+    enviar,
+    renomear,
+    remover,
+  };
+}
+
+/** Inspeção mostrada no painel da sala (a última finalizada). */
+export function useInspecao(id: number | null) {
+  const { data, error, isLoading } = useSWR(
+    id === null ? null : [CHAVE_INSPECAO, id],
+    () => buscarInspecao(id as number),
+  );
+  return { inspecao: data, isLoading, mensagemErro: error ? extrairMensagemErro(error) : null };
 }
 
 /** Equipamentos da sala; só busca com a sala aberta na tela. */

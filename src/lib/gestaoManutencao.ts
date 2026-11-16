@@ -2,7 +2,12 @@ import api from "./api";
 import { hojeNoFusoDoServidor } from "./kanban";
 import { buscarArquivo, type ArquivoBaixado } from "./download";
 import { ordenarPor, type Ordenacao } from "./ordenacao";
+import { enviarArquivo, type AoProgredir } from "./uploadDireto";
 import type {
+  AreaNaPlanta,
+  InspecaoSalaResumo,
+  PlantaUnidade,
+  SituacaoDaSala,
   CategoriaEquipamento,
   Equipamento,
   EquipamentoNovo,
@@ -31,6 +36,7 @@ const MODULO_URL = "/modulos/gestao-manutencao/";
 const UNIDADES_URL = `${MODULO_URL}unidades-manutencao/`;
 const SALAS_URL = `${MODULO_URL}salas/`;
 const RONDAS_URL = `${MODULO_URL}rondas/`;
+const PLANTAS_URL = `${MODULO_URL}plantas/`;
 
 export const ROTA_RONDAS = "/modulos/gestao-manutencao";
 export const ROTA_UNIDADES = "/modulos/gestao-manutencao/unidades";
@@ -75,10 +81,119 @@ export async function criarSala(payload: NovaSalaPayload): Promise<Sala> {
 
 export async function atualizarSala(
   id: number,
-  payload: Partial<Pick<Sala, "nome" | "tipo_sala" | "ativa">>,
+  payload: Partial<Pick<Sala, "nome" | "tipo_sala" | "ativa" | "planta" | "area">>,
 ): Promise<Sala> {
   const { data } = await api.patch<Sala>(`${SALAS_URL}${id}/`, payload);
   return data;
+}
+
+// ── Planta da unidade (STC-1098) ───────────────────────────────────────
+
+export function rotaDaUnidade(unidade: number): string {
+  return `${ROTA_UNIDADES}/${unidade}`;
+}
+
+export async function listarPlantas(unidade: number): Promise<PlantaUnidade[]> {
+  const { data } = await api.get<PlantaUnidade[]>(PLANTAS_URL, { params: { unidade } });
+  return data;
+}
+
+/** PDF, PNG ou JPG; o PDF vira imagem no backend. Direto ao R2 quando há
+ * bucket, multipart em dev. */
+export function enviarPlanta(
+  unidade: number,
+  andar: { nome: string; ordem: number },
+  arquivo: File,
+  aoProgredir?: AoProgredir,
+): Promise<PlantaUnidade> {
+  return enviarArquivo<PlantaUnidade>(
+    PLANTAS_URL,
+    arquivo,
+    aoProgredir,
+    { unidade: String(unidade), nome: andar.nome, ordem: String(andar.ordem) },
+    {
+      noPreparar: { unidade: String(unidade) },
+      naConfirmacao: {
+        unidade: String(unidade),
+        nome_do_andar: andar.nome,
+        ordem: String(andar.ordem),
+      },
+    },
+  );
+}
+
+export async function atualizarPlanta(
+  id: number,
+  payload: Partial<Pick<PlantaUnidade, "nome" | "ordem">>,
+): Promise<PlantaUnidade> {
+  const { data } = await api.patch<PlantaUnidade>(`${PLANTAS_URL}${id}/`, payload);
+  return data;
+}
+
+export async function removerPlanta(id: number): Promise<void> {
+  await api.delete(`${PLANTAS_URL}${id}/`);
+}
+
+export async function desenharSala(
+  sala: number,
+  planta: number | null,
+  area: AreaNaPlanta | null,
+): Promise<Sala> {
+  return atualizarSala(sala, { planta, area });
+}
+
+export async function buscarInspecao(id: number): Promise<InspecaoSalaResumo> {
+  const { data } = await api.get<InspecaoSalaResumo>(`${MODULO_URL}inspecoes-sala/${id}/`);
+  return data;
+}
+
+export const ROTULO_SITUACAO_DA_SALA: Record<SituacaoDaSala, string> = {
+  ocorrencia_aberta: "Ocorrência aberta",
+  nao_conforme: "Não conforme na última inspeção",
+  conforme: "Conforme",
+  sem_inspecao: "Sem inspeção há 30 dias",
+};
+
+export const ORDEM_SITUACAO_DA_SALA: SituacaoDaSala[] = [
+  "ocorrencia_aberta",
+  "nao_conforme",
+  "conforme",
+  "sem_inspecao",
+];
+
+/** Nome sugerido para a próxima planta: "Térreo" na primeira, depois o
+ * andar seguinte ao número de plantas. */
+export function nomeSugeridoDoAndar(plantas: Pick<PlantaUnidade, "nome">[]): string {
+  if (plantas.length === 0) return "Térreo";
+  const nomes = new Set(plantas.map((planta) => planta.nome.toLowerCase()));
+  for (let andar = plantas.length; andar < plantas.length + 20; andar += 1) {
+    const nome = `${andar}º andar`;
+    if (!nomes.has(nome.toLowerCase())) return nome;
+  }
+  return "";
+}
+
+/** Retângulo normalizado entre dois pontos (0 a 1), em qualquer direção do
+ * arraste, preso à imagem. Nulo se for pequeno demais para ser uma sala. */
+export function areaEntrePontos(
+  inicio: { x: number; y: number },
+  fim: { x: number; y: number },
+  minimo = 0.01,
+): AreaNaPlanta | null {
+  const prender = (valor: number) => Math.min(1, Math.max(0, valor));
+  const x1 = prender(Math.min(inicio.x, fim.x));
+  const y1 = prender(Math.min(inicio.y, fim.y));
+  const x2 = prender(Math.max(inicio.x, fim.x));
+  const y2 = prender(Math.max(inicio.y, fim.y));
+  if (x2 - x1 < minimo || y2 - y1 < minimo) return null;
+  // Quatro casas: a origem arredondada e o tamanho para baixo, para a borda
+  // nunca passar de 1 na conta do backend (x <= 1 - largura).
+  const origem = (valor: number) => Math.round(valor * 10000) / 10000;
+  // A folga mínima corrige o ponto flutuante: (0,3 - 0,1) * 10000 dá 1999,99...
+  const tamanho = (de: number, ate: number) => Math.floor((ate - de) * 10000 + 1e-6) / 10000;
+  const x = origem(x1);
+  const y = origem(y1);
+  return { x, y, largura: tamanho(x, x2), altura: tamanho(y, y2) };
 }
 
 export async function listarEquipamentos(sala: number): Promise<Equipamento[]> {

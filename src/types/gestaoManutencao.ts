@@ -60,6 +60,17 @@ export interface UnidadeManutencaoDetalhe extends UnidadeManutencao {
 
 export type PerfilManutencaoPayload = Partial<PerfilManutencao>;
 
+/** Retângulo da sala na planta, relativo à imagem (0 a 1). */
+export interface AreaNaPlanta {
+  x: number;
+  y: number;
+  largura: number;
+  altura: number;
+}
+
+/** O que pinta a sala na planta (STC-1097). */
+export type SituacaoDaSala = "ocorrencia_aberta" | "nao_conforme" | "conforme" | "sem_inspecao";
+
 export interface Sala {
   id: number;
   unidade: number;
@@ -67,6 +78,47 @@ export interface Sala {
   tipo_sala_nome: string;
   nome: string;
   ativa: boolean;
+  /** Planta do andar onde a sala foi desenhada; nula fora da planta. */
+  planta: number | null;
+  area: AreaNaPlanta | null;
+  /** Nula logo depois de criada; a lista seguinte traz a cor. */
+  situacao: SituacaoDaSala | null;
+  ultima_inspecao: { id: number; fim: string } | null;
+}
+
+/** Planta baixa de um andar (STC-1097), sempre imagem. */
+export interface PlantaUnidade {
+  id: number;
+  unidade: number;
+  nome: string;
+  ordem: number;
+  /** URL da imagem. */
+  imagem: string;
+  largura: number;
+  altura: number;
+  created_at: string;
+}
+
+/** Inspeção da sala, como o painel da planta a mostra (STC-1036). */
+export interface InspecaoSalaResumo {
+  id: number;
+  situacao: string;
+  inicio: string | null;
+  fim: string | null;
+  duracao_segundos: number | null;
+  duracao_suspeita: boolean | null;
+  equipamentos: {
+    id: number;
+    tipo_equipamento_nome: string;
+    categoria: CategoriaEquipamento;
+    identificacao: string;
+    itens: {
+      id: number;
+      descricao: string;
+      resultado: "conforme" | "nao_conforme" | "nao_se_aplica" | null;
+    }[];
+  }[];
+  ocorrencias_abertas: { id: number; descricao: string; status: string; aberta_em: string }[];
 }
 
 export interface EquipamentoNovo {
