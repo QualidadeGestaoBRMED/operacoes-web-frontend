@@ -125,7 +125,11 @@ function Abas({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
   const ativa = aba ?? "planta";
 
   return (
-    <Tabs value={ativa} onValueChange={(valor) => setAba(valor as Aba)} className="min-w-0 gap-0">
+    <Tabs
+      value={ativa}
+      onValueChange={(valor) => setAba(valor as Aba)}
+      className="min-w-0 flex-1 gap-0"
+    >
       <TabsList
         variant="line"
         className="h-11 w-full justify-start gap-4 rounded-none border-b border-border bg-transparent px-4 sm:px-7"
@@ -141,11 +145,13 @@ function Abas({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
       </TabsList>
       {/* As duas abas ficam montadas (escondida a inativa): trocar de aba não
           descarta a sala nova em cadastro nem o andar e o zoom da planta. */}
+      {/* Ativa em coluna flexível, para a planta vazia ocupar a altura que
+          sobra; a inativa fica escondida pelo atributo `hidden`. */}
       <TabsContent
         value="planta"
         forceMount
         hidden={ativa !== "planta"}
-        className="px-4 py-4 sm:px-7"
+        className="flex-1 flex-col px-4 py-4 data-[state=active]:flex sm:px-7"
       >
         <VisaoPlanta unidade={unidade} onVerNaLista={() => setAba("salas")} />
       </TabsContent>
@@ -243,7 +249,7 @@ export function PaginaUnidade({ unidadeId }: { unidadeId: number }) {
           </div>
         )}
       </header>
-      <div className="pt-3">
+      <div className="flex flex-1 flex-col pt-3">
         <Abas unidade={unidade} />
       </div>
       <ModalPerfil unidade={unidade} aberto={perfilAberto} onFechar={() => setPerfilAberto(false)} />

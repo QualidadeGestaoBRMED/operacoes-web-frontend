@@ -343,7 +343,9 @@ export function VisaoPlanta({
 
   if (!planta) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-12 text-center">
+      // Ocupa a altura que sobra na tela, com o convite no meio (sem um vão
+      // vazio embaixo).
+      <div className="flex min-h-[320px] flex-1 flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-border px-6 py-12 text-center">
         <MapPinned aria-hidden className="size-8 text-muted-foreground" />
         <p className="text-sm font-medium">A unidade ainda não tem planta.</p>
         <p className="max-w-md text-[13px] text-muted-foreground">
