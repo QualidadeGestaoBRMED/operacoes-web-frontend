@@ -19,7 +19,8 @@
 | STC-1031 Menu do módulo, tela Unidades e modal Detalhe da Unidade | P2 | ✅ Mergeada (PR #169) |
 | STC-1032 Parâmetros de Manutenção: aba Catálogo | P2 | ✅ Mergeada (PR #171) |
 | STC-1035 Tela Rondas e modais Nova ronda, Remarcar e Encerrar | P3 | ✅ Mergeada (PR #172) |
-| STC-1089 Etiquetas "Sem responsável" e "Sem sala ativa" na tela Unidades | P3 | ✅ Concluída na branch (backend: STC-1088, mergeada) |
+| STC-1089 Etiquetas "Sem responsável" e "Sem sala ativa" na tela Unidades | P3 | ✅ Mergeada (PR #173) |
+| STC-1098 Página da unidade com Planta e Salas e o modo de editar a planta | Planta (STC-1096) | ✅ Concluída na branch (backend: STC-1097, mergeada) |
 | STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | A fazer (19/11) |
 | STC-1039 Fotografia no celular e aba Controles da ronda | P4 | A fazer (19/11) |
 | STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | A fazer (25/11) |
@@ -182,6 +183,21 @@ Como ficou na STC-1035:
 - **Nova ronda:** unidade sem sala ativa avisa que a ronda ficaria Não realizada no fim do dia, sem bloquear.
 - Cadastrar, desativar ou reativar sala atualiza a lista de Unidades e o detalhe em segundo plano.
 - **Testes:** etiquetas e prioridade (sem perfil, perfil desativado) e cartão e seletor em `PainelUnidades.test.tsx`; aba inicial em `DetalheUnidadeModal.test.tsx` (3, novo); aviso da aba Salas em `AbaSalasEquipamentos.test.tsx`; aviso da Nova ronda em `ModaisRonda.test.tsx`; regra em `gestaoManutencao.test.ts`.
+
+## Planta interativa da unidade (STC-1096, STC-1098) · antes do piloto
+
+Decidido em 16/11/2026 tratar a planta como entrega do módulo, antes do piloto de 07/12 (fora da SRS aprovada; regras padrão a confirmar com a Nathalya, na STC-1096). Backend na STC-1097: `plantas/?unidade=` e, em `salas/`, `planta`, `area`, `situacao` e `ultima_inspecao`.
+
+### Como ficou na STC-1098
+
+- **Página da unidade** (`/modulos/gestao-manutencao/unidades/{id}`, `unidade/PaginaUnidade.tsx`), no lugar do modal Detalhe da Unidade (removido, com o teste dele): cabeçalho com o resumo (modelo, responsável, frequência, última e próxima ronda, ocorrências e duração suspeita para quem gere), botões **Perfil de manutenção** (modal com `AbaPerfilManutencao`) e **Ver as rondas**, e as abas **Planta** e **Salas e equipamentos** (`AbaSalasEquipamentos`, sem mudança). Abre na Planta quando a unidade tem planta, senão em Salas.
+- **Aviso do perfil** (o que a STC-1089 fazia abrindo o modal na aba Perfil): para quem gere, sem perfil ou com o responsável que não vale mais, uma faixa âmbar com **Abrir o perfil**.
+- **Entrada pela tela Unidades:** a linha leva à página (`router.push`); quem vê uma unidade só é levado direto a ela, e o link antigo `?unidade=<id>` também. Na página, o "← Unidades" só aparece para quem vê mais de uma (senão voltaria e seria levado de novo). O menu marca Unidades pelo prefixo.
+- **Visão Planta** (`planta/VisaoPlanta.tsx`): a imagem da planta com as salas por cima em posição relativa (`left/top/width/height` em %); cor pela `situacao` (vermelho, âmbar, verde, cinza, em `SeloSituacaoDaSala.tsx`) com legenda; seletor de andar só com mais de uma planta; zoom de 100% a 300% com rolagem na moldura (o toque arrasta no celular). Clicar na sala abre o painel (`PainelDaSala.tsx`, Sheet: por baixo no celular, à direita no computador) com a situação, a última inspeção finalizada (data, duração, resultado por equipamento e ocorrências abertas, pela rota da inspeção) ou, sem inspeção, os equipamentos cadastrados; **Ver em Salas e equipamentos** troca de aba.
+- **Editar planta** (só quem gere): enviar a planta de um andar (`ModalEnviarPlanta.tsx`, PDF, PNG ou JPG, nome sugerido "Térreo" e depois "1º andar"...), renomear e remover o andar (confirmação explica que as salas saem da planta e a área fica no histórico); **Marcar** a sala fora da planta e arrastar sobre a imagem (`areaEntrePontos`: qualquer direção, presa à imagem, quatro casas com a borda nunca passando de 1); **Redesenhar** e **Tirar da planta**; Esc cancela o desenho.
+- **Envio da planta** (`enviarPlanta`): `enviarArquivo` ganhou `opcoes.noPreparar` (a unidade, que o preparar da planta exige) e `opcoes.naConfirmacao` (a confirmação chama o andar de `nome_do_andar`), sem mudar os outros chamadores.
+- **Sala nova:** depois de criar, a lista de salas é buscada de novo, porque a resposta da criação vem sem a cor.
+- **Testes:** `planta/VisaoPlanta.test.tsx` (8: cor e painel, troca de andar, um andar sem seletor, marcar arrastando, tirar da planta, sem planta para quem gere e para quem só vê, sem Editar para quem só vê), `unidade/PaginaUnidade.test.tsx` (4: resumo e aba inicial sem e com planta, aviso do perfil e do responsável só para quem gere), `PainelUnidades.test.tsx` (linha abre a página; `?unidade=` e unidade única redirecionam), `gestaoManutencao.test.ts` (área entre pontos, nome sugerido) e `uploadDireto.test.ts` (campos do preparar e da confirmação).
 
 ## Pacote P4 — Ronda no celular (STC-1038, STC-1039) · 19/11 (ponto de controle)
 
