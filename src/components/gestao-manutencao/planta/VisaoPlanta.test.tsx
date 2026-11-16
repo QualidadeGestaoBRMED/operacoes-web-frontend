@@ -197,6 +197,34 @@ describe("VisaoPlanta", () => {
     );
   });
 
+  it("editar mostra a instrução, a coluna vazia e o andar com renomear e remover no menu", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([sala(3, "Copa")]);
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    expect(
+      screen.getByText("Escolha uma sala e arraste sobre a planta para marcar onde ela fica."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Nenhuma sala marcada ainda.")).toBeInTheDocument();
+    // Remover não fica na fileira, só no menu do andar.
+    expect(screen.queryByRole("button", { name: /Remover/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mais ações do andar Térreo" }));
+    expect(await screen.findByRole("menuitem", { name: "Renomear andar" })).toBeInTheDocument();
+    await user.click(screen.getByRole("menuitem", { name: "Remover planta" }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("Remover a planta Térreo?");
+  });
+
+  it("unidade sem sala cadastrada: editar diz para cadastrar, sem as colunas", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([]);
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    expect(screen.getByText(/Nenhuma sala cadastrada na unidade/)).toBeInTheDocument();
+    expect(screen.queryByText(/Fora da planta/)).not.toBeInTheDocument();
+  });
+
   it("tirar a sala da planta manda planta e área nulas", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     const consultorio = sala(1, "Consultório 1", { planta: 10, area: AREA });
