@@ -7,15 +7,28 @@ import { urlDoBucketR2 } from "./bucketR2";
 // nome do servidor).
 const FORMATO_ORIGEM = /^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/i;
 
+// A CSP é montada a cada requisição: o aviso de valor descartado sai uma
+// vez só por processo.
+let avisouOrigemDescartada = false;
+
 function origemDoBackend(): string | null {
   const valor = process.env.NEXT_PUBLIC_API_URL?.trim();
   if (!valor) return null;
+  let origem: string | null = null;
   try {
-    const origem = new URL(valor).origin;
-    return FORMATO_ORIGEM.test(origem) ? origem : null;
+    origem = new URL(valor).origin;
   } catch {
-    return null;
+    origem = null;
   }
+  if (origem && FORMATO_ORIGEM.test(origem)) return origem;
+  // Sem isso, a imagem da planta só falharia na tela, sem pista da causa.
+  if (!avisouOrigemDescartada) {
+    avisouOrigemDescartada = true;
+    console.warn(
+      "NEXT_PUBLIC_API_URL fora do formato esperado: a imagem vinda do backend não foi liberada na CSP (img-src).",
+    );
+  }
+  return null;
 }
 
 // Nonce gerado por requisição (consumido em auth.ts, callback authorized) --
