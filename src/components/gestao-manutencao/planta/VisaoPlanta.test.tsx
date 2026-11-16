@@ -138,6 +138,31 @@ describe("VisaoPlanta", () => {
     expect(within(painel).getByText("Nenhuma inspeção finalizada.")).toBeInTheDocument();
   });
 
+  it("falha ao carregar as salas avisa e oferece tentar de novo (code review do bot)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockRejectedValue(new Error("sem rede"));
+    renderizar();
+    expect(await screen.findByText(/Não foi possível carregar as salas/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
+    // Não afirma que a unidade não tem sala.
+    await userEvent.setup().click(screen.getByRole("button", { name: "Editar planta" }));
+    expect(screen.queryByText(/Nenhuma sala cadastrada/)).not.toBeInTheDocument();
+  });
+
+  it("painel da sala sem inspeção avisa quando os equipamentos não carregam (code review do bot)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Consultório 1", { planta: 10, area: AREA }),
+    ]);
+    vi.mocked(listarEquipamentos).mockRejectedValue(new Error("sem rede"));
+    renderizar({ pode_gerir: false });
+    await userEvent.setup().click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+    const painel = await screen.findByRole("dialog");
+    expect(
+      await within(painel).findByText(/Não foi possível carregar os equipamentos/),
+    ).toBeInTheDocument();
+  });
+
   it("troca de andar mostra a planta e as salas daquele andar", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([PRIMEIRO, TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([
