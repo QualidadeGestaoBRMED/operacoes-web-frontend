@@ -1,0 +1,258 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ArrowLeft, CalendarCheck, DoorOpen, MapPinned, Settings2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  usePlantas,
+  useUnidadeManutencao,
+  useUnidadesManutencao,
+} from "@/hooks/useGestaoManutencao";
+import { formatarDataISO } from "@/lib/gestaoRH";
+import {
+  motivosSemRondas,
+  rotaDasRondasDaUnidade,
+  ROTA_UNIDADES,
+  ROTULO_MODELO,
+  textoDaFrequencia,
+} from "@/lib/gestaoManutencao";
+import type { UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
+import { VisaoPlanta } from "../planta/VisaoPlanta";
+import { AbaPerfilManutencao } from "../unidades/AbaPerfilManutencao";
+import { AbaSalasEquipamentos } from "../unidades/AbaSalasEquipamentos";
+
+type Aba = "planta" | "salas";
+
+const CLASSE_ABA = "flex-none gap-1.5 rounded-none px-1 text-[13px] data-[state=active]:shadow-none";
+
+function CampoMeta({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <span className="text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
+        {rotulo}
+      </span>
+      <div className="truncate text-[13px] font-medium text-foreground">{children}</div>
+    </div>
+  );
+}
+
+function ResumoDaUnidade({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
+  const perfil = unidade.perfil;
+  return (
+    <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap">
+      <CampoMeta rotulo="Modelo">
+        {perfil ? ROTULO_MODELO[perfil.modelo_atendimento] : "Não cadastrado"}
+        {perfil && !perfil.ativo && (
+          <span className="font-normal text-muted-foreground"> · desativado</span>
+        )}
+      </CampoMeta>
+      <CampoMeta rotulo="Responsável">{unidade.responsavel?.nome ?? "—"}</CampoMeta>
+      <CampoMeta rotulo="Frequência">{perfil ? textoDaFrequencia(perfil) : "—"}</CampoMeta>
+      <CampoMeta rotulo="Última ronda">
+        {unidade.ultima_ronda ? formatarDataISO(unidade.ultima_ronda) : "—"}
+      </CampoMeta>
+      <CampoMeta rotulo="Próxima ronda">
+        {unidade.proxima_ronda ? formatarDataISO(unidade.proxima_ronda) : "—"}
+      </CampoMeta>
+      <CampoMeta rotulo="Ocorrências abertas">{unidade.ocorrencias_abertas}</CampoMeta>
+      {unidade.salas_duracao_suspeita !== null && (
+        <CampoMeta rotulo="Duração suspeita (30 dias)">
+          {unidade.salas_duracao_suspeita}{" "}
+          {unidade.salas_duracao_suspeita === 1 ? "sala" : "salas"}
+        </CampoMeta>
+      )}
+    </div>
+  );
+}
+
+/** Por que quem gere a unidade precisa abrir o perfil agora (sem ele, ou
+ * com o responsável que não vale mais, a unidade não recebe rondas). */
+function avisoDoPerfil(unidade: UnidadeManutencaoDetalhe): string | null {
+  if (!unidade.pode_gerir || !unidade.ativa) return null;
+  if (!unidade.perfil) return "A unidade ainda não tem perfil de manutenção: sem ele, não há rondas.";
+  if (motivosSemRondas(unidade).semResponsavel) {
+    return "O responsável pelas rondas não vale mais: troque-o no perfil de manutenção.";
+  }
+  return null;
+}
+
+function ModalPerfil({
+  unidade,
+  aberto,
+  onFechar,
+}: {
+  unidade: UnidadeManutencaoDetalhe;
+  aberto: boolean;
+  onFechar: () => void;
+}) {
+  const { salvarPerfil } = useUnidadeManutencao(unidade.id);
+  return (
+    <Dialog open={aberto} onOpenChange={(valor) => !valor && onFechar()}>
+      <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-2xl">
+        <DialogHeader className="border-b border-border px-5 py-4">
+          <DialogTitle>Perfil de manutenção</DialogTitle>
+          <DialogDescription>{unidade.nome}</DialogDescription>
+        </DialogHeader>
+        <div className="scrollbar-discreta flex-1 overflow-y-auto p-5">
+          {aberto && <AbaPerfilManutencao unidade={unidade} onSalvar={salvarPerfil} />}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Abas({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
+  const { plantas } = usePlantas(unidade.id);
+  // ?aba=salas (vindo do painel da sala na Planta das unidades) abre em
+  // Salas. Sem ela, sem planta, também; decidido uma vez, quando as plantas
+  // chegam, para não trocar a aba de quem já escolheu.
+  const pedida = useSearchParams().get("aba") === "salas" ? "salas" : null;
+  const [aba, setAba] = useState<Aba | null>(pedida);
+  useEffect(() => {
+    if (aba === null && plantas) setAba(plantas.length > 0 ? "planta" : "salas");
+  }, [aba, plantas]);
+  const ativa = aba ?? "planta";
+
+  return (
+    <Tabs
+      value={ativa}
+      onValueChange={(valor) => setAba(valor as Aba)}
+      className="min-w-0 flex-1 gap-0"
+    >
+      <TabsList
+        variant="line"
+        className="h-11 w-full justify-start gap-4 rounded-none border-b border-border bg-transparent px-4 sm:px-7"
+      >
+        <TabsTrigger value="planta" className={CLASSE_ABA}>
+          <MapPinned aria-hidden className="size-3.5" />
+          Planta
+        </TabsTrigger>
+        <TabsTrigger value="salas" className={CLASSE_ABA}>
+          <DoorOpen aria-hidden className="size-3.5" />
+          Salas e equipamentos
+        </TabsTrigger>
+      </TabsList>
+      {/* As duas abas ficam montadas (escondida a inativa): trocar de aba não
+          descarta a sala nova em cadastro nem o andar e o zoom da planta. */}
+      {/* Ativa em coluna flexível, para a planta vazia ocupar a altura que
+          sobra; a inativa fica escondida pelo atributo `hidden`. */}
+      <TabsContent
+        value="planta"
+        forceMount
+        hidden={ativa !== "planta"}
+        className="flex-1 flex-col px-4 py-4 data-[state=active]:flex sm:px-7"
+      >
+        <VisaoPlanta unidade={unidade} onVerNaLista={() => setAba("salas")} />
+      </TabsContent>
+      <TabsContent
+        value="salas"
+        forceMount
+        hidden={ativa !== "salas"}
+        className="px-4 py-4 sm:px-7"
+      >
+        {/* Sem `onIrParaPerfil`: o aviso de perfil fica só no cabeçalho. */}
+        <AbaSalasEquipamentos unidade={unidade} />
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+/**
+ * Página da unidade (STC-1098): o resumo, a planta e as salas. Substitui o
+ * modal Detalhe da Unidade; o perfil de manutenção abre no botão do
+ * cabeçalho.
+ */
+export function PaginaUnidade({ unidadeId }: { unidadeId: number }) {
+  const { unidade, isLoading, mensagemErro, recarregar } = useUnidadeManutencao(unidadeId);
+  const { unidades } = useUnidadesManutencao();
+  const [perfilAberto, setPerfilAberto] = useState(false);
+  // Quem tem uma unidade só chega direto aqui: voltar para a lista o traria
+  // de volta.
+  const comVolta = (unidades?.length ?? 0) > 1;
+
+  if (mensagemErro && !unidade) {
+    return (
+      <div className="flex flex-col items-center gap-3 p-10 text-sm text-destructive">
+        Não foi possível carregar a unidade: {mensagemErro}
+        <Button type="button" variant="outline" size="sm" onClick={recarregar}>
+          Tentar novamente
+        </Button>
+      </div>
+    );
+  }
+
+  if (isLoading || !unidade) {
+    return (
+      <div className="flex flex-col gap-4 px-4 py-5 sm:px-7">
+        <Skeleton className="h-7 w-64" />
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-80 w-full rounded-lg" />
+      </div>
+    );
+  }
+
+  const aviso = avisoDoPerfil(unidade);
+
+  return (
+    <div className="scrollbar-discreta flex h-full min-h-0 flex-col overflow-y-auto">
+      <header className="flex flex-col gap-4 px-4 pt-4 sm:px-7">
+        {comVolta && (
+          <Link
+            href={ROTA_UNIDADES}
+            className="inline-flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+          >
+            <ArrowLeft aria-hidden className="size-3.5" />
+            Unidades
+          </Link>
+        )}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-semibold">{unidade.nome}</h1>
+            {!unidade.ativa && (
+              <p className="text-[12.5px] text-muted-foreground">Unidade desativada</p>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setPerfilAberto(true)}>
+              <Settings2 aria-hidden />
+              Perfil de manutenção
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href={rotaDasRondasDaUnidade(unidade.id)}>
+                <CalendarCheck aria-hidden />
+                Ver as rondas
+              </Link>
+            </Button>
+          </div>
+        </div>
+        <ResumoDaUnidade unidade={unidade} />
+        {aviso && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-600/25 bg-amber-600/5 px-3 py-2 text-[12.5px]"
+          >
+            {aviso}
+            <Button type="button" size="sm" variant="outline" onClick={() => setPerfilAberto(true)}>
+              Abrir o perfil
+            </Button>
+          </div>
+        )}
+      </header>
+      <div className="flex flex-1 flex-col pt-3">
+        <Abas unidade={unidade} />
+      </div>
+      <ModalPerfil unidade={unidade} aberto={perfilAberto} onFechar={() => setPerfilAberto(false)} />
+    </div>
+  );
+}

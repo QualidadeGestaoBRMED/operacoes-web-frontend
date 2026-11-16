@@ -1,5 +1,36 @@
 import { urlDoBucketR2 } from "./bucketR2";
 
+// Origem do backend, só para imagem e só sem R2 (dev, E2E): lá a imagem da
+// planta (STC-1098) vem do próprio backend (`http://localhost:8000/media/...`,
+// STC-1100). Formato estrito, como o do bucket: o valor entra direto no
+// header, e um ";" abriria diretivas novas (o parser de URL aceita ";" no
+// nome do servidor).
+const FORMATO_ORIGEM = /^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/i;
+
+// A CSP é montada a cada requisição: o aviso de valor descartado sai uma
+// vez só por processo.
+let avisouOrigemDescartada = false;
+
+function origemDoBackend(): string | null {
+  const valor = process.env.NEXT_PUBLIC_API_URL?.trim();
+  if (!valor) return null;
+  let origem: string | null = null;
+  try {
+    origem = new URL(valor).origin;
+  } catch {
+    origem = null;
+  }
+  if (origem && FORMATO_ORIGEM.test(origem)) return origem;
+  // Sem isso, a imagem da planta só falharia na tela, sem pista da causa.
+  if (!avisouOrigemDescartada) {
+    avisouOrigemDescartada = true;
+    console.warn(
+      "NEXT_PUBLIC_API_URL fora do formato esperado: a imagem vinda do backend não foi liberada na CSP (img-src).",
+    );
+  }
+  return null;
+}
+
 // Nonce gerado por requisição (consumido em auth.ts, callback authorized) --
 // não dá pra gerar isso em next.config.ts: headers() lá é estático,
 // resolvido uma vez no build/start, incompatível com um valor aleatório por
@@ -13,6 +44,9 @@ export function construirCsp(nonce: string): string {
   // direto do navegador, em connect-src e frame-src.
   const bucket = urlDoBucketR2();
   const comBucket = (diretiva: string) => (bucket ? `${diretiva} ${bucket}` : diretiva);
+  // Imagem de arquivo enviado (planta da unidade, foto de início): do bucket,
+  // por URL assinada; sem R2, do backend. Com bucket, o backend nunca entra.
+  const origemDasImagens = bucket ?? origemDoBackend();
   return [
     "default-src 'self'",
     // Achado no code review do Tech Lead (STC-239): 'unsafe-inline' reduzia
@@ -25,11 +59,12 @@ export function construirCsp(nonce: string): string {
     // runtime). App usa style={{...}} de verdade em alguns componentes
     // (DemandaCard, KanbanColumn, SeletorEtiquetas, ModuleTile).
     "style-src 'self' 'unsafe-inline'",
-    // Levantamento real do que a aplicação carrega hoje: só o avatar do
-    // Google na Topbar (googleusercontent.com) além de assets locais --
-    // nenhum uso de data:/blob: pra imagem em lugar nenhum (sem preview de
-    // anexo, sem canvas, sem upload com preview).
-    "img-src 'self' https://*.googleusercontent.com",
+    // O avatar do Google na Topbar (googleusercontent.com), os assets locais
+    // e a imagem de arquivo enviado (planta da unidade, STC-1098): do bucket
+    // ou, sem R2, do backend (origemDasImagens, acima). Nenhum data:/blob:.
+    origemDasImagens
+      ? `img-src 'self' https://*.googleusercontent.com ${origemDasImagens}`
+      : "img-src 'self' https://*.googleusercontent.com",
     // Geist Mono via next/font/google se auto-hospeda no build -- nenhum
     // request pra fonts.googleapis.com/fonts.gstatic.com em runtime.
     "font-src 'self'",

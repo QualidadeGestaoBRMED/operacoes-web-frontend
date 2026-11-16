@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PerfilManutencao, Ronda, UnidadeManutencao } from "@/types/gestaoManutencao";
 import {
+  andarRepetido,
+  areaEntrePontos,
   hojeDasRondas,
+  nomeSugeridoDoAndar,
+  problemaNoArquivoDaPlanta,
   horarioDaRonda,
   motivosSemRondas,
   ordenarUnidades,
@@ -237,5 +241,48 @@ describe("Por que a unidade não recebe rondas (STC-1089)", () => {
         unidade(1, "A", { perfil: perfil({}), responsavel_valido: true, tem_sala_ativa: true }),
       ),
     ).toEqual({ semResponsavel: false, semSalaAtiva: false });
+  });
+});
+
+describe("Planta da unidade (STC-1098)", () => {
+  it("área entre dois pontos em qualquer direção, presa à imagem e com quatro casas", () => {
+    expect(areaEntrePontos({ x: 0.3, y: 0.3 }, { x: 0.1, y: 0.1 })).toEqual({
+      x: 0.1,
+      y: 0.1,
+      largura: 0.2,
+      altura: 0.2,
+    });
+    const presa = areaEntrePontos({ x: 0.8, y: -0.2 }, { x: 1.3, y: 0.5 })!;
+    expect(presa).toEqual({ x: 0.8, y: 0, largura: 0.2, altura: 0.5 });
+    // A conta do backend: x <= 1 - largura.
+    expect(presa.x <= 1 - presa.largura).toBe(true);
+    // Clique sem arraste não é sala.
+    expect(areaEntrePontos({ x: 0.5, y: 0.5 }, { x: 0.505, y: 0.6 })).toBeNull();
+  });
+
+  it("nome sugerido do andar", () => {
+    expect(nomeSugeridoDoAndar([])).toBe("Térreo");
+    expect(nomeSugeridoDoAndar([{ nome: "Térreo" }])).toBe("1º andar");
+    expect(nomeSugeridoDoAndar([{ nome: "Térreo" }, { nome: "2º andar" }])).toBe("3º andar");
+  });
+
+  it("arquivo da planta conferido na escolha: formato, AutoCAD e 35 MB", () => {
+    expect(problemaNoArquivoDaPlanta({ name: "planta.PDF", size: 1000 })).toBeNull();
+    expect(problemaNoArquivoDaPlanta({ name: "planta.jpeg", size: 1000 })).toBeNull();
+    expect(problemaNoArquivoDaPlanta({ name: "planta.webp", size: 1000 })).toBe(
+      "Envie a planta em PDF, PNG ou JPG.",
+    );
+    expect(problemaNoArquivoDaPlanta({ name: "planta.dwg", size: 1000 })).toMatch(/AutoCAD/);
+    expect(problemaNoArquivoDaPlanta({ name: "planta", size: 1000 })).not.toBeNull();
+    expect(problemaNoArquivoDaPlanta({ name: "planta.pdf", size: 36 * 1024 * 1024 })).toBe(
+      "Arquivo maior que o limite de 35 MB.",
+    );
+  });
+
+  it("andar repetido como o backend compara", () => {
+    const plantas = [{ nome: "Térreo" }];
+    expect(andarRepetido(" térreo ", plantas)).toBe(true);
+    expect(andarRepetido("1º andar", plantas)).toBe(false);
+    expect(andarRepetido("  ", plantas)).toBe(false);
   });
 });

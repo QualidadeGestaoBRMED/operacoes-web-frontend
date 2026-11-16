@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SWRConfig } from "swr";
@@ -16,15 +16,11 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/gestaoManutencao")>()),
   listarUnidadesManutencao: vi.fn(),
 }));
-vi.mock("./DetalheUnidadeModal", () => ({
-  DetalheUnidadeModal: ({ unidadeId }: { unidadeId: number | null }) => (
-    <div data-testid="modal">{unidadeId ?? "fechado"}</div>
-  ),
-}));
 
 import { listarUnidadesManutencao } from "@/lib/gestaoManutencao";
 
 const replace = vi.fn();
+const push = vi.fn();
 
 function unidade(id: number, nome: string, dados: Partial<UnidadeManutencao> = {}): UnidadeManutencao {
   return {
@@ -75,7 +71,8 @@ function renderizar(unidades: UnidadeManutencao[], busca = "") {
 
 beforeEach(() => {
   replace.mockReset();
-  vi.mocked(useRouter).mockReturnValue({ replace } as unknown as ReturnType<typeof useRouter>);
+  push.mockReset();
+  vi.mocked(useRouter).mockReturnValue({ replace, push } as unknown as ReturnType<typeof useRouter>);
 });
 
 describe("PainelUnidades", () => {
@@ -167,14 +164,35 @@ describe("PainelUnidades", () => {
     expect(nomes.at(-1)).toBe("Angra");
   });
 
-  it("a linha abre o detalhe pela URL, e a URL abre o detalhe", async () => {
+  it("a linha abre a página da unidade (STC-1098)", async () => {
     const user = userEvent.setup();
-    renderizar([NITEROI], "unidade=1");
-    expect(screen.getByTestId("modal")).toHaveTextContent("1");
+    renderizar([NITEROI, unidade(2, "Macaé")]);
     await user.click(await screen.findByRole("button", { name: "Niterói" }));
-    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades?unidade=1", {
-      scroll: false,
-    });
+    expect(push).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades/1");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("link antigo com ?unidade= e quem vê uma unidade só vão para a página dela (STC-1098)", async () => {
+    renderizar([NITEROI, unidade(2, "Macaé")], "unidade=2");
+    await vi.waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades/2"),
+    );
+    replace.mockReset();
+    cleanup();
+    renderizar([NITEROI]);
+    await vi.waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades/1"),
+    );
+  });
+
+  it("Lista e Planta no topo, como Mapa e Lista da Legalização (STC-1098)", async () => {
+    renderizar([NITEROI, unidade(2, "Macaé")]);
+    await screen.findByRole("button", { name: "Niterói" });
+    expect(screen.getByRole("link", { name: "Lista" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Planta" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/unidades/planta",
+    );
   });
 
   it("cada linha tem o atalho para as rondas da unidade (STC-1035)", async () => {
