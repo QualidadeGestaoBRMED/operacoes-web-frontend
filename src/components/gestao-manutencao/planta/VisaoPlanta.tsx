@@ -348,8 +348,8 @@ export function VisaoPlanta({
         <p className="text-sm font-medium">A unidade ainda não tem planta.</p>
         <p className="max-w-md text-[13px] text-muted-foreground">
           {podeGerir
-            ? "Envie a planta baixa de cada andar e marque as salas sobre ela. As salas continuam em Salas e equipamentos."
-            : "Quando a coordenação enviar a planta, as salas aparecem pintadas pela situação. As salas estão em Salas e equipamentos."}
+            ? "Envie a planta baixa de cada andar e marque as salas sobre ela."
+            : "Quando a coordenação enviar a planta, as salas aparecem nela pintadas pela situação."}
         </p>
         {podeGerir && (
           <Button type="button" size="sm" onClick={() => setEnviarAberto(true)}>
@@ -558,7 +558,7 @@ export function VisaoPlanta({
           <AlertDialogHeader>
             <AlertDialogTitle>Remover a planta {removendo?.nome}?</AlertDialogTitle>
             <AlertDialogDescription>
-              As salas marcadas nela saem da planta e continuam em Salas e equipamentos. A área de
+              As salas marcadas nela saem da planta e continuam cadastradas na unidade. A área de
               cada uma fica registrada no histórico de cadastro.
             </AlertDialogDescription>
           </AlertDialogHeader>

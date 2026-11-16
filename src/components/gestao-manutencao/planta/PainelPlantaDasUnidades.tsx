@@ -100,7 +100,7 @@ export function PainelPlantaDasUnidades() {
         {escolhida && (
           <Link
             href={rotaDaUnidade(escolhida.id)}
-            className="ml-auto text-[12.5px] font-medium text-secondary hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+            className="text-[12.5px] font-medium text-secondary hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
           >
             Abrir a unidade →
           </Link>
