@@ -114,9 +114,11 @@ function ImagemDaPlanta({
 }) {
   const refImagem = useRef<HTMLDivElement>(null);
   const [arraste, setArraste] = useState<{ inicio: Ponto; atual: Ponto } | null>(null);
-  // A URL que não carregou (assinatura vencida, bucket fora da CSP, rede):
-  // uma URL nova, depois de recarregar, tenta de novo.
+  // A URL que não carregou (assinatura vencida, bucket fora da CSP, rede).
+  // Tentar de novo limpa a falha e monta a imagem outra vez (`tentativa`):
+  // sem R2 a URL nunca muda, e numa falha passageira a assinatura ainda vale.
   const [urlComFalha, setUrlComFalha] = useState<string | null>(null);
+  const [tentativa, setTentativa] = useState(0);
 
   if (urlComFalha === planta.imagem) {
     return (
@@ -125,7 +127,16 @@ function ImagemDaPlanta({
         className="flex min-h-[240px] flex-col items-center justify-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-6 py-10 text-center text-sm text-destructive"
       >
         Não foi possível mostrar a imagem da planta {planta.nome}.
-        <Button type="button" variant="outline" size="sm" onClick={onRecarregar}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setUrlComFalha(null);
+            setTentativa((atual) => atual + 1);
+            onRecarregar();
+          }}
+        >
           Tentar novamente
         </Button>
       </div>
@@ -148,6 +159,7 @@ function ImagemDaPlanta({
       <div ref={refImagem} className="relative" style={{ width: `${zoom * 100}%` }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada do R2, fora do otimizador do Next */}
         <img
+          key={tentativa}
           src={planta.imagem}
           alt={`Planta: ${planta.nome}`}
           draggable={false}
