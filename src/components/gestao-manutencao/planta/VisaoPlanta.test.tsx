@@ -16,7 +16,13 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   enviarPlanta: vi.fn(),
 }));
 
-import { desenharSala, listarEquipamentos, listarPlantas, listarSalas } from "@/lib/gestaoManutencao";
+import {
+  buscarInspecao,
+  desenharSala,
+  listarEquipamentos,
+  listarPlantas,
+  listarSalas,
+} from "@/lib/gestaoManutencao";
 
 function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutencaoDetalhe {
   return {
@@ -189,6 +195,24 @@ describe("VisaoPlanta", () => {
     expect(
       await within(painel).findByText(/Não foi possível carregar os equipamentos/),
     ).toBeInTheDocument();
+  });
+
+  it("sala com inspeção e ocorrência aberta não afirma origem fora de ronda enquanto carrega ou falha (quinta rodada do bot)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Consultório 1", {
+        planta: 10,
+        area: AREA,
+        situacao: "ocorrencia_aberta",
+        ultima_inspecao: { id: 77, fim: "2026-11-16T10:00:00Z" },
+      }),
+    ]);
+    vi.mocked(buscarInspecao).mockRejectedValue(new Error("sem rede"));
+    renderizar({ pode_gerir: false });
+    await userEvent.setup().click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+    const painel = await screen.findByRole("dialog");
+    expect(await within(painel).findByText(/Não foi possível carregar a inspeção/)).toBeInTheDocument();
+    expect(within(painel).queryByText(/registrada fora de uma ronda/)).not.toBeInTheDocument();
   });
 
   it("troca de andar mostra a planta e as salas daquele andar", async () => {
