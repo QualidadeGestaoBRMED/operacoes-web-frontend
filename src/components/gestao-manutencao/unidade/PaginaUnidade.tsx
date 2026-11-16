@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, CalendarCheck, DoorOpen, MapPinned, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -113,9 +114,11 @@ function ModalPerfil({
 
 function Abas({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
   const { plantas } = usePlantas(unidade.id);
-  // Sem planta, a página abre em Salas e equipamentos; decidido uma vez,
-  // quando as plantas chegam, para não trocar a aba de quem já escolheu.
-  const [aba, setAba] = useState<Aba | null>(null);
+  // ?aba=salas (vindo do painel da sala na Planta das unidades) abre em
+  // Salas. Sem ela, sem planta, também; decidido uma vez, quando as plantas
+  // chegam, para não trocar a aba de quem já escolheu.
+  const pedida = useSearchParams().get("aba") === "salas" ? "salas" : null;
+  const [aba, setAba] = useState<Aba | null>(pedida);
   useEffect(() => {
     if (aba === null && plantas) setAba(plantas.length > 0 ? "planta" : "salas");
   }, [aba, plantas]);

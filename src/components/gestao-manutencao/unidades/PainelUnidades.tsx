@@ -29,6 +29,7 @@ import { proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
 import type { UnidadeManutencao } from "@/types/gestaoManutencao";
 import { TabelaUnidades } from "./TabelaUnidades";
+import { ToggleListaPlanta } from "./ToggleListaPlanta";
 
 function numeroDaUrl(valor: string | null): number | null {
   if (!valor || !/^\d+$/.test(valor)) return null;
@@ -145,6 +146,7 @@ export function PainelUnidades() {
 
   return (
     <div ref={refPai} className={cn("flex h-full min-h-0 flex-col", ehMobile && "overflow-y-auto")}>
+      <ToggleListaPlanta ativo="lista" />
       {mensagemErro && !unidades ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-sm text-destructive">
           Não foi possível carregar as unidades: {mensagemErro}
