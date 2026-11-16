@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MapPinned, Minus, PencilRuler, Plus, Upload } from "lucide-react";
+import {
+  EllipsisVertical,
+  MapPinned,
+  Minus,
+  Pencil,
+  PencilRuler,
+  Plus,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -21,6 +30,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -436,22 +451,40 @@ export function VisaoPlanta({
 
       {editando && (
         <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3">
-          <div className="flex flex-wrap gap-2">
+          {/* O andar aberto, com renomear e remover no menu (ação destrutiva
+              fora da fileira, como "Desativar sala"); enviar outro andar é da
+              unidade e fica à parte. */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1 text-[13px]">
+              <span className="text-muted-foreground">Andar:</span>
+              <span className="truncate font-semibold">{planta.nome}</span>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    aria-label={`Mais ações do andar ${planta.nome}`}
+                  >
+                    <EllipsisVertical aria-hidden className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem onSelect={() => setRenomeando(planta)}>
+                    <Pencil aria-hidden className="size-3.5" />
+                    Renomear andar
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onSelect={() => setRemovendo(planta)}>
+                    <Trash2 aria-hidden className="size-3.5" />
+                    Remover planta
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
             <Button type="button" size="sm" variant="outline" onClick={() => setEnviarAberto(true)}>
               <Upload aria-hidden />
               Enviar planta de outro andar
-            </Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => setRenomeando(planta)}>
-              Renomear {planta.nome}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="text-destructive"
-              onClick={() => setRemovendo(planta)}
-            >
-              Remover a planta {planta.nome}
             </Button>
           </div>
           {desenhando ? (
@@ -461,61 +494,73 @@ export function VisaoPlanta({
                 Cancelar
               </Button>
             </div>
+          ) : ativas.length === 0 ? (
+            <p className="text-[12.5px] text-muted-foreground">
+              Nenhuma sala cadastrada na unidade: cadastre as salas para marcá-las na planta.
+            </p>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <h3 className="text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
-                  Fora da planta ({semArea.length})
-                </h3>
-                {semArea.length === 0 ? (
-                  <p className="text-[12.5px] text-muted-foreground">Todas as salas estão marcadas.</p>
-                ) : (
-                  <ul className="flex flex-wrap gap-1.5">
-                    {semArea.map((sala) => (
-                      <li key={sala.id}>
+            <div className="flex flex-col gap-3">
+              <p className="text-[12.5px] text-muted-foreground">
+                Escolha uma sala e arraste sobre a planta para marcar onde ela fica.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <h3 className="text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
+                    Fora da planta ({semArea.length})
+                  </h3>
+                  {semArea.length === 0 ? (
+                    <p className="text-[12.5px] text-muted-foreground">Todas as salas estão marcadas.</p>
+                  ) : (
+                    <ul className="flex flex-wrap gap-1.5">
+                      {semArea.map((sala) => (
+                        <li key={sala.id}>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-[12.5px]"
+                            onClick={() => setDesenhando(sala)}
+                          >
+                            Marcar {sala.nome}
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <h3 className="text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
+                    Nesta planta ({nestaPlanta.length})
+                  </h3>
+                  {nestaPlanta.length === 0 && (
+                    <p className="text-[12.5px] text-muted-foreground">Nenhuma sala marcada ainda.</p>
+                  )}
+                  <ul className="flex flex-col gap-1">
+                    {nestaPlanta.map((sala) => (
+                      <li key={sala.id} className="flex flex-wrap items-center gap-1.5 text-[13px]">
+                        <span className="min-w-0 flex-1 truncate">{sala.nome}</span>
                         <Button
                           type="button"
                           size="sm"
-                          variant="outline"
+                          variant="ghost"
                           className="h-7 text-[12.5px]"
                           onClick={() => setDesenhando(sala)}
                         >
-                          Marcar {sala.nome}
+                          Redesenhar
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 text-[12.5px]"
+                          onClick={() => void tirar(sala)}
+                        >
+                          Tirar da planta
                         </Button>
                       </li>
                     ))}
                   </ul>
-                )}
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <h3 className="text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
-                  Nesta planta ({nestaPlanta.length})
-                </h3>
-                <ul className="flex flex-col gap-1">
-                  {nestaPlanta.map((sala) => (
-                    <li key={sala.id} className="flex flex-wrap items-center gap-1.5 text-[13px]">
-                      <span className="min-w-0 flex-1 truncate">{sala.nome}</span>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 text-[12.5px]"
-                        onClick={() => setDesenhando(sala)}
-                      >
-                        Redesenhar
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 text-[12.5px]"
-                        onClick={() => void tirar(sala)}
-                      >
-                        Tirar da planta
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
+                </div>
               </div>
             </div>
           )}
