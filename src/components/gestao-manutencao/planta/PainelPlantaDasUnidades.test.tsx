@@ -90,9 +90,10 @@ describe("PainelPlantaDasUnidades", () => {
     renderizar([NITEROI, MACAE], "unidade=2");
     expect(await screen.findByAltText("Planta: Térreo")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Planta" })).toHaveAttribute("aria-current", "page");
+    // A Planta é a visão padrão de Unidades; a Lista tem rota própria.
     expect(screen.getByRole("link", { name: "Lista" })).toHaveAttribute(
       "href",
-      "/modulos/gestao-manutencao/unidades",
+      "/modulos/gestao-manutencao/unidades/lista",
     );
     expect(screen.getByRole("link", { name: /Abrir a unidade/ })).toHaveAttribute(
       "href",
@@ -104,13 +105,13 @@ describe("PainelPlantaDasUnidades", () => {
   it("sem unidade na URL, abre a última vista ou a primeira em ordem de nome", async () => {
     renderizar([NITEROI, MACAE]);
     await vi.waitFor(() =>
-      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades/planta?unidade=2"),
+      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades?unidade=2"),
     );
     replace.mockReset();
     window.localStorage.setItem("atlas.manutencao.planta.unidade", "1");
     renderizar([NITEROI, MACAE]);
     await vi.waitFor(() =>
-      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades/planta?unidade=1"),
+      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades?unidade=1"),
     );
   });
 
@@ -131,7 +132,7 @@ describe("PainelPlantaDasUnidades", () => {
     const { toast } = await import("sonner");
     renderizar([NITEROI, MACAE], "unidade=999");
     await vi.waitFor(() =>
-      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades/planta?unidade=2"),
+      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades?unidade=2"),
     );
     expect(toast.info).toHaveBeenCalledWith(
       "A unidade do endereço não está disponível. Mostrando Macaé.",
