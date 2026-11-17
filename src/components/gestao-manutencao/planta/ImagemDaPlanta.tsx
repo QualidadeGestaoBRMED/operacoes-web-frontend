@@ -336,6 +336,7 @@ export function ImagemDaPlanta({
   onRecarregar,
   salasDaRonda = {},
   destacada = null,
+  onAlturaNaTela,
 }: {
   planta: PlantaUnidade;
   salas: Sala[];
@@ -343,6 +344,8 @@ export function ImagemDaPlanta({
   salasDaRonda?: Record<number, SituacaoSalaDaRonda>;
   /** Sala em destaque (a apontada na lista do Editar planta). */
   destacada?: number | null;
+  /** Altura que a planta ocupa na tela (a lista ao lado acompanha). */
+  onAlturaNaTela?: (altura: number | null) => void;
   zoom: number;
   /** Zoom pela pinça, entre `ZOOM_MINIMO` e `ZOOM_MAXIMO`. */
   onZoom: (zoom: number) => void;
@@ -515,6 +518,26 @@ export function ImagemDaPlanta({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moldura, onZoom]);
 
+  // Um pixel de folga de cada lado para o contorno da planta aparecer, e em
+  // pixels inteiros: uma fração a mais faria a barra de rolagem aparecer em
+  // 100% e mudar o espaço medido.
+  const cabe = espaco
+    ? tamanhoQueCabe({ largura: espaco.largura - 2, altura: espaco.altura - 2 }, planta)
+    : null;
+  const tamanho = cabe
+    ? { largura: Math.floor(cabe.largura * zoom), altura: Math.floor(cabe.altura * zoom) }
+    : null;
+
+  // A planta na tela: inteira em 100% (mais 1 px do contorno em cima e
+  // embaixo), a moldura toda quando o zoom passa dela.
+  const alturaNaTela =
+    tamanho && espaco && urlComFalha !== planta.imagem
+      ? Math.min(tamanho.altura + 2, espaco.altura)
+      : null;
+  useEffect(() => {
+    onAlturaNaTela?.(alturaNaTela);
+  }, [alturaNaTela, onAlturaNaTela]);
+
   if (urlComFalha === planta.imagem) {
     return (
       <div
@@ -635,16 +658,6 @@ export function ImagemDaPlanta({
   }
 
   const ajustando = editando && !desenhando;
-  // Em pixels inteiros: uma fração a mais faria a barra de rolagem aparecer
-  // em 100% e mudar o espaço medido.
-  // Um pixel de folga de cada lado para o contorno da planta aparecer.
-  const cabe = espaco
-    ? tamanhoQueCabe({ largura: espaco.largura - 2, altura: espaco.altura - 2 }, planta)
-    : null;
-  const tamanho = cabe
-    ? { largura: Math.floor(cabe.largura * zoom), altura: Math.floor(cabe.altura * zoom) }
-    : null;
-
   // Com zoom, arrastar com o mouse leva às partes da planta. O ponteiro só é
   // capturado depois que anda: um clique simples continua abrindo a sala.
   function aoPressionarNaMoldura(evento: React.PointerEvent<HTMLDivElement>) {

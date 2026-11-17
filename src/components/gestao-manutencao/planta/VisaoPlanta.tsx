@@ -203,6 +203,8 @@ export function VisaoPlanta({
   const [removendo, setRemovendo] = useState<PlantaUnidade | null>(null);
   // Sala marcada em destaque na planta (mouse ou foco na lista).
   const [destacada, setDestacada] = useState<number | null>(null);
+  // A lista do Editar planta termina junto com a planta na tela.
+  const [alturaDaPlanta, setAlturaDaPlanta] = useState<number | null>(null);
 
   // A ronda de hoje em andamento na unidade: a faixa e o selo de cada sala.
   const hoje = useHojeDasRondas();
@@ -486,6 +488,7 @@ export function VisaoPlanta({
               desenhando={desenhando}
               editando={editando}
               destacada={destacada}
+              onAlturaNaTela={setAlturaDaPlanta}
               onAbrir={(sala) => setSalaAberta(sala.id)}
               onMarcar={(pontos) => desenhando && void marcar(desenhando, pontos)}
               onAjustar={ajustar}
@@ -497,10 +500,20 @@ export function VisaoPlanta({
           {editando && (
             <aside
               aria-label="Salas da planta"
-              className="relative max-h-80 shrink-0 overflow-y-auto rounded-lg border border-border bg-muted/30 p-2.5 lg:max-h-none lg:w-72 lg:overflow-visible lg:p-0"
+              // Cartão como a planta. No computador, da altura da planta na
+              // tela (sem medida, a da moldura).
+              style={
+                alturaDaPlanta === null
+                  ? undefined
+                  : ({ "--altura-da-planta": `${alturaDaPlanta}px` } as React.CSSProperties)
+              }
+              className={cn(
+                "relative mt-px max-h-80 shrink-0 overflow-y-auto rounded-lg bg-white p-2.5 ring-1 ring-border lg:max-h-none lg:w-72 lg:overflow-visible lg:p-0",
+                alturaDaPlanta !== null && "lg:h-(--altura-da-planta) lg:self-start",
+              )}
             >
-              {/* No computador, a lista acompanha a altura da planta e rola
-                  sozinha (filho absoluto, que não estica a página). */}
+              {/* No computador, a lista rola sozinha (filho absoluto, que não
+                  estica a página). */}
               <div className="scrollbar-discreta lg:absolute lg:inset-0 lg:overflow-y-auto lg:p-2.5">
                 <PainelDeEdicao
                   salas={salas ? ativas : null}

@@ -120,10 +120,13 @@ export function PainelDeEdicao({
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="px-1 text-[12.5px] text-muted-foreground">
-        Escolha uma sala e marque os cantos dela na planta. Para ajustar uma sala marcada, arraste
-        um canto ou o meio da área.
-      </p>
+      <div className="flex flex-col gap-0.5 px-1">
+        <h2 className="text-[13px] font-semibold text-foreground">Salas</h2>
+        <p className="text-[12px] text-muted-foreground">
+          Escolha uma sala e marque os cantos dela na planta. Para ajustar uma sala marcada,
+          arraste um canto ou o meio da área.
+        </p>
+      </div>
       {salas.length >= SALAS_PARA_BUSCAR && (
         <div className="relative">
           <Search
