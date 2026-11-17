@@ -377,6 +377,58 @@ describe("VisaoPlanta", () => {
     );
   });
 
+  it("botão direito não marca canto; no toque, fechar no primeiro canto tem folga maior", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const copa = sala(3, "Copa");
+    vi.mocked(listarSalas).mockResolvedValue([copa]);
+    vi.mocked(desenharSala).mockResolvedValue({ ...copa, planta: 10, area: AREA });
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    await user.click(screen.getByRole("button", { name: "Marcar Copa" }));
+
+    const camada = screen.getByTestId("camada-de-desenho");
+    const em = naTela(camada.parentElement!);
+    const toque = (x: number, y: number) => ({ ...em(x, y), pointerType: "touch" });
+    // O menu do botão direito no meio da marcação não vira canto.
+    fireEvent.pointerDown(camada, { ...em(0.9, 0.9), button: 2 });
+    fireEvent.pointerUp(camada, { ...em(0.9, 0.9), button: 2 });
+    for (const canto of AREA.pontos) clicar(camada, toque(canto.x, canto.y));
+    // A 20 px do primeiro canto: no mouse seria um canto novo, no toque fecha.
+    clicar(camada, { ...toque(0.1, 0.1), clientX: 120 });
+
+    await vi.waitFor(() => expect(desenharSala).toHaveBeenCalledWith(3, 10, AREA));
+  });
+
+  it("ajuste pelo teclado em duas salas seguidas salva as duas", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const copa = sala(1, "Copa", { planta: 10, area: AREA });
+    const recepcao = sala(2, "Recepção", { planta: 10, area: deslocada(0.4) });
+    vi.mocked(listarSalas).mockResolvedValue([copa, recepcao]);
+    vi.mocked(desenharSala).mockImplementation(async (id, _planta, area) => ({
+      ...(id === 1 ? copa : recepcao),
+      area,
+    }));
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+
+    screen.getByRole("button", { name: /^Canto 1 de Copa/ }).focus();
+    await user.keyboard("{ArrowUp}");
+    // Antes da pausa, passa para a outra sala: a Copa salva na hora.
+    screen.getByRole("button", { name: /^Canto 1 de Recepção/ }).focus();
+    expect(desenharSala).not.toHaveBeenCalled();
+    await user.keyboard("{ArrowUp}");
+    expect(desenharSala).toHaveBeenCalledWith(1, 10, {
+      pontos: [{ x: 0.1, y: 0.09 }, ...AREA.pontos.slice(1)],
+    });
+    await vi.waitFor(() =>
+      expect(desenharSala).toHaveBeenCalledWith(2, 10, {
+        pontos: [{ x: 0.5, y: 0.09 }, ...deslocada(0.4).pontos.slice(1)],
+      }),
+    );
+  });
+
   it("marcar e ajustar uma sala só pelo teclado", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     const copa = sala(3, "Copa");
