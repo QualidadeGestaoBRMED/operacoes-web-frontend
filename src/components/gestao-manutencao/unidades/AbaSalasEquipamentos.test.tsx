@@ -21,6 +21,8 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   listarUnidadesManutencao: vi.fn(),
   listarPlantas: vi.fn(),
   buscarInspecao: vi.fn(),
+  reordenarSalas: vi.fn(),
+  reordenarEquipamentos: vi.fn(),
 }));
 
 import {
@@ -36,7 +38,10 @@ import {
   listarPlantas,
   listarUnidadesManutencao,
   buscarInspecao,
+  reordenarEquipamentos,
+  reordenarSalas,
 } from "@/lib/gestaoManutencao";
+import type { Equipamento } from "@/types/gestaoManutencao";
 
 const CONSULTORIO: TipoSala = {
   id: 1,
@@ -59,6 +64,9 @@ const SALA: Sala = {
   area: null,
   situacao: "sem_inspecao",
   ultima_inspecao: null,
+  equipamentos_ativos: 1,
+  itens_verificacao: 2,
+  ordem: 0,
 };
 
 function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutencaoDetalhe {
@@ -106,6 +114,7 @@ beforeEach(() => {
       categoria: "mobiliario",
       identificacao: "PAT-9",
       ativo: true,
+      ordem: 1,
     },
   ]);
 });
@@ -150,6 +159,7 @@ describe("AbaSalasEquipamentos", () => {
         categoria: "mobiliario",
         identificacao: "",
         ativo: true,
+        ordem: 2,
       },
       {
         id: 21,
@@ -159,6 +169,7 @@ describe("AbaSalasEquipamentos", () => {
         categoria: "infraestrutura",
         identificacao: "",
         ativo: true,
+        ordem: 3,
       },
     ]);
     vi.mocked(buscarInspecao).mockResolvedValue({
@@ -329,6 +340,7 @@ describe("AbaSalasEquipamentos", () => {
       categoria: "mobiliario",
       identificacao: "PAT-9",
       ativo: false,
+      ordem: 4,
     });
     vi.mocked(criarEquipamento).mockResolvedValue({
       id: 21,
@@ -338,6 +350,7 @@ describe("AbaSalasEquipamentos", () => {
       categoria: "infraestrutura",
       identificacao: "",
       ativo: true,
+      ordem: 5,
     });
     renderizar();
     await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
@@ -365,6 +378,7 @@ describe("AbaSalasEquipamentos", () => {
       categoria: "mobiliario",
       identificacao: "PAT-10",
       ativo: true,
+      ordem: 6,
     });
     renderizar();
     await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
@@ -436,5 +450,111 @@ describe("AbaSalasEquipamentos", () => {
     } });
     await screen.findByText("Consultório 1");
     expect(screen.queryByText(/Nenhuma sala ativa/)).not.toBeInTheDocument();
+  });
+
+  describe("ordem do roteiro e lista compacta (STC-1111)", () => {
+    const sala = (id: number, nome: string, ordem: number, dados: Partial<Sala> = {}): Sala => ({
+      ...SALA,
+      id,
+      nome,
+      ordem,
+      ...dados,
+    });
+    const equipamento = (id: number, nome: string, categoria: Equipamento["categoria"], ordem: number): Equipamento => ({
+      id,
+      sala: 5,
+      tipo_equipamento: id,
+      tipo_equipamento_nome: nome,
+      categoria,
+      identificacao: "",
+      ativo: true,
+      ordem,
+    });
+
+    it("salas fechadas na ordem do roteiro, com o contador, o resumo e a posição", async () => {
+      vi.mocked(listarSalas).mockResolvedValue([
+        sala(7, "Copa", 1, { equipamentos_ativos: 1, itens_verificacao: 1 }),
+        sala(9, "Arquivo", 0, { ativa: false }),
+        sala(5, "Consultório 1", 0, { equipamentos_ativos: 4, itens_verificacao: 5 }),
+      ]);
+      renderizar();
+      const consultorio = await screen.findByRole("button", { name: /^Consultório 1/ });
+      expect(consultorio).toHaveAttribute("aria-expanded", "false");
+      expect(consultorio).toHaveTextContent("4 equipamentos · 5 itens");
+      expect(consultorio).toHaveAccessibleName(expect.stringMatching(/1ª no roteiro da ronda/));
+      expect(screen.getByRole("button", { name: /^Copa/ })).toHaveTextContent("1 equipamento · 1 item");
+      expect(screen.getByText(/^3 salas · 1 desativada/)).toBeInTheDocument();
+      // Ativas na ordem do roteiro; a desativada no fim, fora dele.
+      const nomes = screen
+        .getAllByRole("button", { name: /^(Consultório 1|Copa|Arquivo)/ })
+        .map((botao) => botao.textContent);
+      expect(nomes.map((texto) => texto?.match(/Consultório 1|Copa|Arquivo/)?.[0])).toEqual([
+        "Consultório 1",
+        "Copa",
+        "Arquivo",
+      ]);
+      expect(screen.queryByRole("button", { name: /^Mover Arquivo/ })).not.toBeInTheDocument();
+    });
+
+    it("quem gere muda a ordem das salas pela alça, e a lista fica na ordem nova", async () => {
+      vi.mocked(listarSalas).mockResolvedValue([sala(5, "Consultório 1", 0), sala(7, "Copa", 1)]);
+      vi.mocked(reordenarSalas).mockResolvedValue([sala(7, "Copa", 0), sala(5, "Consultório 1", 1)]);
+      renderizar();
+      const user = userEvent.setup();
+      (await screen.findByRole("button", { name: "Mover Consultório 1, posição 1 de 2" })).focus();
+      await user.keyboard("{ArrowDown}");
+      expect(reordenarSalas).toHaveBeenCalledWith(1, [7, 5]);
+      expect(await screen.findByRole("button", { name: "Mover Consultório 1, posição 2 de 2" })).toBeInTheDocument();
+    });
+
+    it("quem só vê a unidade não vê a alça", async () => {
+      vi.mocked(listarSalas).mockResolvedValue([sala(5, "Consultório 1", 0), sala(7, "Copa", 1)]);
+      renderizar({ pode_gerir: false });
+      await screen.findByRole("button", { name: /^Consultório 1/ });
+      expect(screen.queryByRole("button", { name: /^Mover/ })).not.toBeInTheDocument();
+    });
+
+    it("com muitas salas, a busca encontra pelo nome sem acento e tira a alça enquanto filtra", async () => {
+      vi.mocked(listarSalas).mockResolvedValue([
+        sala(5, "Consultório 1", 0),
+        ...["Copa", "Expurgo", "Recepção", "Arquivo", "Sala de coleta", "Almoxarifado", "Vestiário"].map(
+          (nome, indice) => sala(10 + indice, nome, indice + 1),
+        ),
+      ]);
+      renderizar();
+      const user = userEvent.setup();
+      await user.type(await screen.findByRole("searchbox", { name: "Buscar sala pelo nome" }), "recepcao");
+      expect(screen.getByRole("button", { name: /^Recepção/ })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Copa/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Mover/ })).not.toBeInTheDocument();
+      expect(screen.getByText("Limpe a busca para mudar a ordem das salas.")).toBeInTheDocument();
+    });
+
+    it("com poucas salas, sem busca", async () => {
+      renderizar();
+      await screen.findByRole("button", { name: /^Consultório 1/ });
+      expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    });
+
+    it("equipamentos mudam de ordem dentro da categoria; o servidor recebe todos os ativos da sala", async () => {
+      vi.mocked(listarEquipamentos).mockResolvedValue([
+        equipamento(30, "Maca", "mobiliario", 0),
+        equipamento(31, "Ar-condicionado", "infraestrutura", 1),
+        equipamento(32, "Iluminação", "infraestrutura", 2),
+      ]);
+      vi.mocked(reordenarEquipamentos).mockResolvedValue([]);
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+      // Na ordem salva, não pelo nome.
+      const infraestrutura = await screen.findByRole("button", { name: "Mover Ar-condicionado, posição 1 de 2" });
+      expect(screen.getByRole("button", { name: "Mover Iluminação, posição 2 de 2" })).toBeInTheDocument();
+      // Sozinha na categoria, a maca não tem o que reordenar.
+      expect(screen.queryByRole("button", { name: /^Mover Maca/ })).not.toBeInTheDocument();
+      infraestrutura.focus();
+      await user.keyboard("{ArrowDown}");
+      // Infraestrutura primeiro (a ordem das categorias da inspeção), depois mobiliário.
+      expect(reordenarEquipamentos).toHaveBeenCalledWith(5, [32, 31, 30]);
+    });
   });
 });

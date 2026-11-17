@@ -106,6 +106,21 @@ describe("PaginaRonda", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("Encerrar esta ronda");
   });
 
+  it("quem faz a ronda vê a próxima sala do roteiro; quem só acompanha, não", async () => {
+    vi.mocked(buscarRonda).mockResolvedValue(ronda());
+    const { unmount } = renderizar();
+    const linhas = within(await screen.findByRole("list")).getAllByRole("listitem");
+    // A primeira pendente na ordem (a Copa já está em inspeção).
+    expect(within(linhas[2]).getByText("Próxima sala")).toBeInTheDocument();
+    expect(screen.getAllByText("Próxima sala")).toHaveLength(1);
+    unmount();
+
+    usuario.usuarioId = 77;
+    renderizar();
+    await screen.findByRole("list");
+    expect(screen.queryByText("Próxima sala")).not.toBeInTheDocument();
+  });
+
   it("com todas as salas finalizadas, Encerrar ronda vira o botão principal", async () => {
     vi.mocked(buscarRonda).mockResolvedValue(
       ronda({ salas: [sala(1, "Recepção", { inspecao: 30, situacao: "finalizada" })] }),
