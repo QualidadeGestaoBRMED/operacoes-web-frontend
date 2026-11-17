@@ -245,20 +245,24 @@ export function EquipamentosDaSala({
   /** A última inspeção finalizada da sala, para o resultado de cada equipamento. */
   ultimaInspecao?: Pick<InspecaoSala, "equipamentos"> | null;
 }) {
-  const { equipamentos, mensagemErro, recarregar, criar, atualizar, reordenar } = useEquipamentosDaSala(
-    sala.id,
-  );
+  const { equipamentos, mensagemErro, recarregar, criar, criarVarios, atualizar, reordenar } =
+    useEquipamentosDaSala(sala.id);
   const podeIncluir = podeGerir && sala.ativa;
   // O catálogo serve ao "Incluir" e aos itens de verificação de cada linha.
   const { tiposEquipamento } = useTiposEquipamentoManutencao(true);
   const itensPorTipo = new Map(tiposEquipamento?.map((tipo) => [tipo.id, tipo.itens]));
   const [incluindo, setIncluindo] = useState(false);
 
-  async function incluir(tipo: TipoEquipamento) {
+  async function incluir(tipo: TipoEquipamento, quantidade: number) {
     setIncluindo(true);
     try {
-      await criar({ tipo_equipamento: tipo.id });
-      toast.success(`${tipo.nome} incluído.`);
+      if (quantidade === 1) {
+        await criar({ tipo_equipamento: tipo.id });
+        toast.success(`${tipo.nome} incluído.`);
+      } else {
+        await criarVarios(tipo.id, quantidade);
+        toast.success(`${tipo.nome}: ${quantidade} incluídos.`);
+      }
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
     } finally {
@@ -371,7 +375,8 @@ export function EquipamentosDaSala({
         <MenuIncluirEquipamento
           tipos={tiposEquipamento}
           incluindo={incluindo}
-          onEscolher={(tipo) => void incluir(tipo)}
+          onEscolher={(tipo, quantidade) => void incluir(tipo, quantidade)}
+          comQuantidade
         />
       )}
     </div>

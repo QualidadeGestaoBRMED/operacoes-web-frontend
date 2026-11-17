@@ -362,6 +362,25 @@ export async function atualizarEquipamento(
   return data;
 }
 
+/** Quantas unidades do mesmo tipo incluir de uma vez na sala (STC-1117). */
+export const MAXIMO_POR_INCLUSAO = 20;
+
+/**
+ * Várias unidades do mesmo tipo na sala, num pedido só (STC-1117): cada uma
+ * é um equipamento, no fim da ordem da sala. Devolve os criados.
+ */
+export async function criarEquipamentos(
+  sala: number,
+  tipoEquipamento: number,
+  quantidade: number,
+): Promise<Equipamento[]> {
+  const { data } = await api.post<Equipamento[]>(`${SALAS_URL}${sala}/equipamentos/`, {
+    tipo_equipamento: tipoEquipamento,
+    quantidade,
+  });
+  return data;
+}
+
 /** Ordem dos equipamentos na inspeção (STC-1110): os ids de todos os ativos da sala. */
 export async function reordenarEquipamentos(sala: number, equipamentos: number[]): Promise<Equipamento[]> {
   const { data } = await api.post<Equipamento[]>(`${SALAS_URL}${sala}/equipamentos/reordenar/`, {
