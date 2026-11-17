@@ -32,6 +32,21 @@ export const COR_DA_SITUACAO: Record<
   },
 };
 
+/**
+ * O "?" da sala Não conforme sem ocorrência aberta (tratada na hora): vale
+ * conferir. O mesmo no nome da sala na planta e na legenda.
+ */
+export function MarcaConferir() {
+  return (
+    <span
+      aria-hidden
+      className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full bg-amber-600 text-[10px] leading-none font-bold text-white"
+    >
+      ?
+    </span>
+  );
+}
+
 export function SeloSituacaoDaSala({
   situacao,
   className,

@@ -22,7 +22,7 @@ import type {
   Sala,
   SituacaoSalaDaRonda,
 } from "@/types/gestaoManutencao";
-import { COR_DA_SITUACAO } from "./SeloSituacaoDaSala";
+import { COR_DA_SITUACAO, MarcaConferir } from "./SeloSituacaoDaSala";
 
 // Distância, em px na tela, que separa um clique de um arraste e que conta
 // como "no primeiro canto" para fechar o contorno.
@@ -806,11 +806,7 @@ export function ImagemDaPlanta({
                 <span className="flex max-w-full items-center gap-0.5 rounded bg-white/85 px-1 text-[11px] leading-tight font-semibold text-slate-800">
                   {/* Não conforme tratado na hora, sem ocorrência aberta: vale
                       conferir. */}
-                  {sala.situacao === "nao_conforme" && (
-                    <span className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full bg-amber-600 text-[10px] text-white">
-                      ?
-                    </span>
-                  )}
+                  {sala.situacao === "nao_conforme" && <MarcaConferir />}
                   <span className="truncate">{sala.nome}</span>
                 </span>
               </span>

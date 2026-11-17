@@ -57,13 +57,14 @@ import type {
   PlantaUnidade,
   PontoNaPlanta,
   Sala,
+  SituacaoDaSala,
   SituacaoSalaDaRonda,
   UnidadeManutencaoDetalhe,
 } from "@/types/gestaoManutencao";
 import { ImagemDaPlanta, ZOOM_MAXIMO, ZOOM_MINIMO } from "./ImagemDaPlanta";
 import { ModalEnviarPlanta } from "./ModalEnviarPlanta";
 import { PainelDaSala } from "./PainelDaSala";
-import { COR_DA_SITUACAO } from "./SeloSituacaoDaSala";
+import { COR_DA_SITUACAO, MarcaConferir } from "./SeloSituacaoDaSala";
 
 // Ronda em andamento na planta: busca de novo a cada 20 s com a aba visível.
 const ATUALIZAR_RONDA_MS = 20_000;
@@ -71,24 +72,34 @@ const ATUALIZAR_RONDA_MS = 20_000;
 // Passos dos botões de zoom; a pinça passa por qualquer valor entre eles.
 const ZOOMS = [1, 1.5, 2, 3];
 
+// Rótulos curtos da legenda; o painel da sala e o leitor de tela usam os
+// completos (`ROTULO_SITUACAO_DA_SALA`).
+const LEGENDA_DA_SITUACAO: Record<SituacaoDaSala, string> = {
+  ocorrencia_aberta: "Ocorrência aberta",
+  nao_conforme: "Não conforme",
+  conforme: "Conforme",
+  sem_inspecao: "Sem inspeção há 30 dias",
+};
+
+/** Como a legenda do Mapa de Conformidade da Legalização. */
 function Legenda() {
   return (
-    <ul className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-muted-foreground">
-      {ORDEM_SITUACAO_DA_SALA.map((situacao) => (
-        <li key={situacao} className="inline-flex items-center gap-1.5">
-          <span
-            aria-hidden
-            className={cn(
-              "inline-flex size-3 items-center justify-center rounded-sm border text-[9px] leading-none font-bold text-amber-800",
-              COR_DA_SITUACAO[situacao].area,
-            )}
-          >
-            {situacao === "nao_conforme" && "?"}
-          </span>
-          {ROTULO_SITUACAO_DA_SALA[situacao]}
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[11.5px] text-muted-foreground">
+      <strong className="font-semibold text-foreground">Legenda:</strong>
+      <ul className="contents">
+        {ORDEM_SITUACAO_DA_SALA.map((situacao) => (
+          <li key={situacao} className="flex items-center gap-1.5 whitespace-nowrap">
+            {/* Preenchimento e borda como a sala na planta. */}
+            <span
+              aria-hidden
+              className={cn("size-3 shrink-0 rounded-[3px] border-[1.5px]", COR_DA_SITUACAO[situacao].area)}
+            />
+            {situacao === "nao_conforme" && <MarcaConferir />}
+            <span title={ROTULO_SITUACAO_DA_SALA[situacao]}>{LEGENDA_DA_SITUACAO[situacao]}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
