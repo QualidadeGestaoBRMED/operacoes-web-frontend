@@ -1,4 +1,6 @@
+import { isAxiosError } from "axios";
 import api from "./api";
+import { extrairMensagemErro } from "./erros";
 import { hojeNoFusoDoServidor } from "./kanban";
 import { buscarArquivo, type ArquivoBaixado } from "./download";
 import { ordenarPor, type Ordenacao } from "./ordenacao";
@@ -128,6 +130,18 @@ export function naOrdemDoRoteiro<T extends { ordem: number; id: number }>(
   return itens.toSorted(
     (a, b) => Number(ativo(b)) - Number(ativo(a)) || a.ordem - b.ordem || a.id - b.id,
   );
+}
+
+/**
+ * Aviso de ordem não salva. A recusa (400) vem quando a lista mudou por
+ * outro lado (sala ou equipamento criado, reativado ou desativado em outra
+ * tela): diz isso, em vez dos ids que o servidor cita.
+ */
+export function mensagemDaOrdem(falha: unknown, lista: "salas" | "equipamentos"): string {
+  if (isAxiosError(falha) && falha.response?.status === 400) {
+    return `A lista de ${lista} mudou enquanto você reordenava. Confira a ordem e tente de novo.`;
+  }
+  return `A ordem não foi salva: ${extrairMensagemErro(falha)}`;
 }
 
 /** A lista com o item de `de` levado para a posição `para`. */

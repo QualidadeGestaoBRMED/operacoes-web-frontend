@@ -22,6 +22,7 @@ import {
   dataCurta,
   duracaoLegivel,
   horaCurta,
+  mensagemDaOrdem,
   naOrdemDoRoteiro,
   normalizarBusca,
   rotaDaInspecao,
@@ -36,6 +37,8 @@ import { FormSala } from "./FormSala";
 type Tela = { modo: "lista" } | { modo: "nova" } | { modo: "editar"; sala: Sala };
 
 const FORA_DA_PLANTA = "Fora da planta";
+
+const CLASSE_CARTAO_DA_SALA = "rounded-lg border border-border bg-card";
 
 // A partir de quantas salas a aba mostra a busca.
 const SALAS_PARA_BUSCA = 8;
@@ -378,8 +381,26 @@ export function AbaSalasEquipamentos({
     try {
       await reordenar(ids);
     } catch (falha) {
-      toast.error(`A ordem não foi salva: ${extrairMensagemErro(falha)}`);
+      toast.error(mensagemDaOrdem(falha, "salas"));
     }
+  }
+
+  function cartaoDaSala(sala: Sala, alca: ReactNode) {
+    return (
+      <ItemSala
+        sala={sala}
+        podeGerir={podeGerir}
+        aberta={abertas.has(sala.id)}
+        onAlternar={() => alternar(sala.id)}
+        onEditar={() => setTela({ modo: "editar", sala })}
+        onAtualizar={(payload) => atualizar(sala.id, payload)}
+        onReemitir={() => reemitir(sala.id)}
+        etiquetas={etiquetas}
+        naPlanta={naPlanta(sala)}
+        posicao={posicaoNoRoteiro.get(sala.id) ?? null}
+        alca={alca}
+      />
+    );
   }
 
   if (tela.modo !== "lista") {
@@ -511,33 +532,35 @@ export function AbaSalasEquipamentos({
               Nenhuma sala com &quot;{busca.trim()}&quot;.
             </p>
           ) : (
-            <ListaReordenavel
-              itens={visiveis}
-              rotulo={(sala) => sala.nome}
-              // Só as ativas entram no roteiro; as desativadas ficam no fim, fixas.
-              habilitado={podeOrdenar}
-              onReordenar={(ids) =>
-                void salvarOrdem(ids.filter((id) => posicaoNoRoteiro.has(id)))
-              }
-              className="flex flex-col gap-2"
-              classNameDoItem="rounded-lg border border-border bg-card"
-            >
-              {(sala, alca) => (
-                <ItemSala
-                  sala={sala}
-                  podeGerir={podeGerir}
-                  aberta={abertas.has(sala.id)}
-                  onAlternar={() => alternar(sala.id)}
-                  onEditar={() => setTela({ modo: "editar", sala })}
-                  onAtualizar={(payload) => atualizar(sala.id, payload)}
-                  onReemitir={() => reemitir(sala.id)}
-                  etiquetas={etiquetas}
-                  naPlanta={naPlanta(sala)}
-                  posicao={posicaoNoRoteiro.get(sala.id) ?? null}
-                  alca={sala.ativa ? alca : podeOrdenar ? <span aria-hidden className="size-7 shrink-0" /> : null}
-                />
+            <>
+              {/* Só as ativas entram no roteiro e se movem; as desativadas
+                  ficam embaixo, numa lista fixa, sem contar nas posições. */}
+              <ListaReordenavel
+                itens={visiveis.filter((sala) => sala.ativa)}
+                rotulo={(sala) => sala.nome}
+                habilitado={podeOrdenar}
+                onReordenar={(ids) => void salvarOrdem(ids)}
+                className="flex flex-col gap-2"
+                classNameDoItem={CLASSE_CARTAO_DA_SALA}
+              >
+                {(sala, alca) => cartaoDaSala(sala, alca)}
+              </ListaReordenavel>
+              {visiveis.some((sala) => !sala.ativa) && (
+                <ul className="flex flex-col gap-2">
+                  {visiveis
+                    .filter((sala) => !sala.ativa)
+                    .map((sala) => (
+                      <li key={sala.id} className={CLASSE_CARTAO_DA_SALA}>
+                        {cartaoDaSala(
+                          sala,
+                          // O lugar da alça, para o nome alinhar com as ativas.
+                          podeOrdenar ? <span aria-hidden className="size-7 shrink-0" /> : null,
+                        )}
+                      </li>
+                    ))}
+                </ul>
               )}
-            </ListaReordenavel>
+            </>
           )}
         </div>
       )}

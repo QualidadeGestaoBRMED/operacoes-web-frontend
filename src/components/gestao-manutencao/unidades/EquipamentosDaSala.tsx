@@ -18,6 +18,7 @@ import {
 } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import {
+  mensagemDaOrdem,
   naOrdemDoRoteiro,
   ORDEM_CATEGORIA,
   ROTULO_SITUACAO_NA_ULTIMA,
@@ -36,6 +37,10 @@ import { ItensDeVerificacao } from "../ItensDeVerificacao";
 import { ListaReordenavel } from "../ListaReordenavel";
 import { TituloDaCategoria } from "../TituloDaCategoria";
 import { MenuIncluirEquipamento } from "./MenuIncluirEquipamento";
+
+// O fundo no hover liga o nome às ações, que ficam na outra ponta da linha.
+const CLASSE_LINHA_DO_EQUIPAMENTO =
+  "group/equipamento -mx-2 flex min-h-9 items-center gap-2 rounded-md bg-card px-2 py-0.5 transition-colors hover:bg-muted/70";
 
 const COR_NA_ULTIMA: Record<SituacaoNaUltimaInspecao, string> = {
   conforme: "bg-emerald-600/12 text-emerald-800",
@@ -303,8 +308,21 @@ export function EquipamentosDaSala({
     try {
       await reordenar(ids);
     } catch (falha) {
-      toast.error(`A ordem não foi salva: ${extrairMensagemErro(falha)}`);
+      toast.error(mensagemDaOrdem(falha, "equipamentos"));
     }
+  }
+
+  function linhaDoEquipamento(equipamento: Equipamento, alca: ReactNode) {
+    return (
+      <LinhaEquipamento
+        equipamento={equipamento}
+        itens={tiposEquipamento ? (itensPorTipo.get(equipamento.tipo_equipamento) ?? []) : undefined}
+        podeGerir={podeGerir}
+        onAtualizar={atualizar}
+        naUltima={ultimaInspecao ? situacaoNaInspecao(ultimaInspecao, equipamento.id) : null}
+        alca={alca}
+      />
+    );
   }
 
   return (
@@ -315,29 +333,36 @@ export function EquipamentosDaSala({
         porCategoria.map((grupo) => (
           <div key={grupo.categoria}>
             <TituloDaCategoria categoria={grupo.categoria} quantidade={grupo.itens.length} />
+            {/* Só os ativos se movem; os desativados ficam embaixo, fixos,
+                sem contar nas posições. */}
             <ListaReordenavel
-              itens={grupo.itens}
+              itens={grupo.itens.filter((item) => item.ativo)}
               rotulo={(equipamento) =>
                 [equipamento.tipo_equipamento_nome, equipamento.identificacao].filter(Boolean).join(" ")
               }
               habilitado={podeOrdenar && grupo.itens.filter((item) => item.ativo).length > 1}
               onReordenar={(ids) => void salvarOrdem(grupo.categoria, ids)}
-              // O fundo no hover liga o nome às ações, que ficam na outra ponta da linha.
-              classNameDoItem="group/equipamento -mx-2 flex min-h-9 items-center gap-2 rounded-md bg-card px-2 py-0.5 transition-colors hover:bg-muted/70"
+              classNameDoItem={CLASSE_LINHA_DO_EQUIPAMENTO}
             >
-              {(equipamento, alca) => (
-                <LinhaEquipamento
-                  equipamento={equipamento}
-                  itens={tiposEquipamento ? (itensPorTipo.get(equipamento.tipo_equipamento) ?? []) : undefined}
-                  podeGerir={podeGerir}
-                  onAtualizar={atualizar}
-                  naUltima={ultimaInspecao ? situacaoNaInspecao(ultimaInspecao, equipamento.id) : null}
-                  // O desativado fica fora da ordem: no lugar da alça, um
-                  // espaço para o nome alinhar com os outros.
-                  alca={equipamento.ativo ? alca : alca && <span aria-hidden className="size-7 shrink-0" />}
-                />
-              )}
+              {(equipamento, alca) => linhaDoEquipamento(equipamento, alca)}
             </ListaReordenavel>
+            {grupo.itens.some((item) => !item.ativo) && (
+              <ul>
+                {grupo.itens
+                  .filter((item) => !item.ativo)
+                  .map((equipamento) => (
+                    <li key={equipamento.id} className={CLASSE_LINHA_DO_EQUIPAMENTO}>
+                      {linhaDoEquipamento(
+                        equipamento,
+                        // O lugar da alça, para o nome alinhar com os ativos.
+                        podeOrdenar && grupo.itens.filter((item) => item.ativo).length > 1 ? (
+                          <span aria-hidden className="size-7 shrink-0" />
+                        ) : null,
+                      )}
+                    </li>
+                  ))}
+              </ul>
+            )}
           </div>
         ))
       )}

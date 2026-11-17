@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import useSWR, { useSWRConfig } from "swr";
+import { useEffect, useRef, useState } from "react";
+import useSWR, { useSWRConfig, type KeyedMutator } from "swr";
 import {
   atualizarEquipamento,
   atualizarPlanta,
@@ -115,6 +115,37 @@ export function useUnidadeManutencao(id: number | null) {
 }
 
 /** Salas da unidade (ativas e desativadas), em ordem de nome. */
+/**
+ * Reordenar uma lista em cache (STC-1111): ela muda na hora, na ordem nova,
+ * e a resposta do servidor só vale se for do último pedido. Com vários
+ * movimentos seguidos, uma resposta atrasada não devolve a tela a uma ordem
+ * antiga. A falha do último pedido busca a lista de novo e chega a quem
+ * chamou; a de um pedido já superado não importa (o último decide).
+ */
+function useReordenacao<T extends { id: number; ordem: number }>(
+  mutate: KeyedMutator<T[]>,
+  enviar: (ids: number[]) => Promise<T[]>,
+) {
+  const ultimo = useRef(0);
+  return async function reordenar(ids: number[]) {
+    const pedido = ++ultimo.current;
+    const posicao = new Map(ids.map((id, indice) => [id, indice]));
+    await mutate(
+      (lista) =>
+        lista?.map((item) => (posicao.has(item.id) ? { ...item, ordem: posicao.get(item.id)! } : item)),
+      { revalidate: false },
+    );
+    try {
+      const lista = await enviar(ids);
+      if (pedido === ultimo.current) await mutate(lista, { revalidate: false });
+    } catch (falha) {
+      if (pedido !== ultimo.current) return;
+      void mutate();
+      throw falha;
+    }
+  };
+}
+
 export function useSalasManutencao(unidade: number | null) {
   const { mutate: mutateGlobal } = useSWRConfig();
   const { data, error, isLoading, mutate } = useSWR(
@@ -156,21 +187,7 @@ export function useSalasManutencao(unidade: number | null) {
    * Roteiro da ronda (STC-1111): a lista muda na hora, na ordem nova, e
    * volta à do servidor se a gravação falhar.
    */
-  async function reordenar(ids: number[]) {
-    const posicao = new Map(ids.map((id, indice) => [id, indice]));
-    await mutate(
-      (lista) =>
-        lista?.map((sala) => (posicao.has(sala.id) ? { ...sala, ordem: posicao.get(sala.id)! } : sala)),
-      { revalidate: false },
-    );
-    try {
-      const salas = await reordenarSalas(unidade as number, ids);
-      await mutate(salas, { revalidate: false });
-    } catch (falha) {
-      void mutate();
-      throw falha;
-    }
-  }
+  const reordenar = useReordenacao(mutate, (ids) => reordenarSalas(unidade as number, ids));
 
   /** Desenha a sala na planta, ou tira dela (`planta` nula). */
   async function desenhar(
@@ -324,21 +341,7 @@ export function useEquipamentosDaSala(sala: number | null) {
   }
 
   /** Ordem dos equipamentos na inspeção (STC-1111), na hora; volta se falhar. */
-  async function reordenar(ids: number[]) {
-    const posicao = new Map(ids.map((id, indice) => [id, indice]));
-    await mutate(
-      (lista) =>
-        lista?.map((item) => (posicao.has(item.id) ? { ...item, ordem: posicao.get(item.id)! } : item)),
-      { revalidate: false },
-    );
-    try {
-      const equipamentos = await reordenarEquipamentos(sala as number, ids);
-      await mutate(equipamentos, { revalidate: false });
-    } catch (falha) {
-      void mutate();
-      throw falha;
-    }
-  }
+  const reordenar = useReordenacao(mutate, (ids) => reordenarEquipamentos(sala as number, ids));
 
   return {
     equipamentos: data,
