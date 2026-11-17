@@ -105,16 +105,27 @@ describe("PaginaRonda", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent("Encerrar esta ronda");
   });
 
+  it("com todas as salas finalizadas, Encerrar ronda vira o botão principal", async () => {
+    vi.mocked(buscarRonda).mockResolvedValue(
+      ronda({ salas: [sala(1, "Recepção", { inspecao: 30, situacao: "finalizada" })] }),
+    );
+    renderizar();
+    const encerrar = await screen.findByRole("button", { name: "Encerrar ronda" });
+    expect(encerrar.getAttribute("data-variant") ?? encerrar.className).not.toMatch(/outline/);
+  });
+
   it("quem gere libera a sala pendente sem QR Code, com justificativa", async () => {
     usuario.usuarioId = 50;
     vi.mocked(buscarRonda).mockResolvedValue(ronda({ pode_gerir: true }));
     vi.mocked(liberarSalaSemQr).mockResolvedValue(ronda());
     renderizar();
     const user = userEvent.setup();
-    // Só a sala pendente pode ser liberada.
-    const liberar = await screen.findAllByRole("button", { name: "Liberar sem QR Code" });
-    expect(liberar).toHaveLength(1);
-    await user.click(liberar[0]);
+    // Só a sala pendente pode ser liberada, pelo menu da sala.
+    const menus = await screen.findAllByRole("button", { name: /^Ações de/ });
+    expect(menus).toHaveLength(1);
+    expect(menus[0]).toHaveAccessibleName("Ações de Expurgo");
+    await user.click(menus[0]);
+    await user.click(await screen.findByRole("menuitem", { name: "Liberar sem QR Code" }));
     const modal = await screen.findByRole("dialog");
     expect(within(modal).getByRole("button", { name: "Liberar sala" })).toBeDisabled();
     await user.type(within(modal).getByLabelText("Justificativa"), "Etiqueta arrancada");
@@ -141,7 +152,7 @@ describe("PaginaRonda", () => {
     renderizar();
     await screen.findByText("Liberada sem QR Code");
     expect(screen.queryByRole("button", { name: "Iniciar inspeção" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Liberar sem QR Code" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Ações de/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Encerrar ronda" })).not.toBeInTheDocument();
   });
 
@@ -152,6 +163,6 @@ describe("PaginaRonda", () => {
     );
     renderizar();
     await screen.findByRole("heading", { name: "Niterói" });
-    expect(screen.queryByRole("button", { name: "Liberar sem QR Code" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Ações de/ })).not.toBeInTheDocument();
   });
 });
