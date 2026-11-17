@@ -597,6 +597,40 @@ export function duracaoLegivel(segundos: number): string {
   return `${horas} h ${String(minutos % 60).padStart(2, "0")} min`;
 }
 
+const FORMATO_DA_DATA_CURTA = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  timeZone: "America/Sao_Paulo",
+});
+
+/** "17/11", no fuso do servidor, de um instante (data e hora). */
+export function dataCurta(iso: string): string {
+  return FORMATO_DA_DATA_CURTA.format(new Date(iso));
+}
+
+export type SituacaoNaUltimaInspecao = "conforme" | "nao_conforme" | "nao_inspecionado";
+
+export const ROTULO_SITUACAO_NA_ULTIMA: Record<SituacaoNaUltimaInspecao, string> = {
+  conforme: "Conforme",
+  nao_conforme: "Não conforme",
+  nao_inspecionado: "Não inspecionado",
+};
+
+/**
+ * Como o equipamento ficou na inspeção: Não conforme com algum item Não
+ * conforme; fora dela (incluído depois), Não inspecionado.
+ */
+export function situacaoNaInspecao(
+  inspecao: Pick<InspecaoSala, "equipamentos">,
+  equipamento: number,
+): SituacaoNaUltimaInspecao {
+  const naInspecao = inspecao.equipamentos.find((item) => item.id === equipamento);
+  if (!naInspecao) return "nao_inspecionado";
+  return naInspecao.itens.some((item) => item.resultado === "nao_conforme")
+    ? "nao_conforme"
+    : "conforme";
+}
+
 export const ROTULO_RESULTADO: Record<ResultadoDoItem, string> = {
   conforme: "Conforme",
   nao_conforme: "Não conforme",
