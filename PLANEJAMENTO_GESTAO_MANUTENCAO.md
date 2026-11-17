@@ -22,7 +22,8 @@
 | STC-1089 Etiquetas "Sem responsável" e "Sem sala ativa" na tela Unidades | P3 | ✅ Mergeada (PR #173) |
 | STC-1098 Página da unidade com Planta e Salas e o modo de editar a planta | Planta (STC-1096) | ✅ Mergeada (PR #174) |
 | STC-1109 Sala na planta em polígono, planta inteira na tela e ronda em andamento | Planta (STC-1096) | ✅ Mergeada (PR #175) |
-| STC-1111 Ordenar as salas da ronda e os equipamentos da sala | Planta (STC-1096) | ✅ Concluída na branch (backend: STC-1116) |
+| STC-1111 Ordenar as salas da ronda e os equipamentos da sala | Planta (STC-1096) | ✅ Mergeada (PR #177) |
+| STC-1118 Quantidade ao incluir equipamento na sala | P4 | ✅ Concluída na branch (backend: STC-1117) |
 | STC-1113 Nova sala e Editar sala em modal | Melhoria | A fazer |
 | STC-1114 Chamadas repetidas da sessão e das notificações a cada página | Melhoria | A fazer (backlog) |
 | STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | ✅ Mergeada (PR #176) |
@@ -270,6 +271,16 @@ Roteiro sugerido da ronda (backend na STC-1110; resumo da sala na STC-1116), mai
   - No celular, o cabeçalho da sala espremia o nome até sumir (visto na captura de tela).
   - Conferido: as quatro categorias são as mesmas no backend, as listas aninhadas (salas e equipamentos) não disputam o arraste, e as setas na alça não rolam a página.
 - **Testes:** `ListaReordenavel.test.tsx` (teclado com aviso, arraste com o ponteiro, sem permissão), `unidades/AbaSalasEquipamentos.test.tsx` (lista compacta e resumo, reordenar salas, quem só vê, busca sem acento, equipamentos dentro da categoria, resumo atualizado ao desativar equipamento, resposta atrasada, desativada fora das posições, aviso da lista que mudou), `planta/VisaoPlanta.test.tsx` (número no roteiro), `rondas/PaginaRonda.test.tsx` (próxima sala).
+
+### Como ficou na STC-1118
+
+Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma linha (uma unidade física, com a sua identificação); itens iguais conferidos juntos (ex.: Cadeiras) continuam como um equipamento só. Para o cadastro da implantação não ser clique a clique, o "Incluir equipamento ou estrutura" da sala pede a quantidade.
+
+- **"Quantos?"** (`MenuIncluirEquipamento` com `comQuantidade`): escolhido o tipo, aparece a linha "Ar-condicionado · Quantos? [1] Incluir · Cancelar", com o foco no número já selecionado; Enter inclui, Esc cancela; fora de 1 a 20, "De 1 a 20 por vez." e o Incluir desativado. Sem `<form>` próprio, porque o menu fica também dentro do formulário da Nova sala (o Enter não envia a sala).
+- **Nova sala:** a quantidade vira uma linha por unidade, cada uma com a Identificação (opcional).
+- **Sala já criada:** com 1, a inclusão de sempre; com mais, um pedido só (`criarEquipamentos`, STC-1117), aviso "Ar-condicionado: 3 incluídos." e o resumo da sala atualizado.
+- **Tipo de sala** (Parâmetros): sem "Quantos?"; escolher já inclui, como antes, porque o tipo de sala lista cada tipo uma vez.
+- **Testes:** `unidades/AbaSalasEquipamentos.test.tsx` (inclusão de várias na sala já criada com foco e resumo, quantidade fora do limite e Esc, Nova sala com uma linha por unidade sem enviar a sala, inclusão de um com o "Quantos?"), `admin/gestao-manutencao/ParametrosManutencaoAdmin.test.tsx` (tipo de sala sem "Quantos?").
 
 ### Como ficou na STC-1038
 
