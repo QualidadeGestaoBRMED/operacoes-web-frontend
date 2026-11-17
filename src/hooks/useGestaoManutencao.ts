@@ -26,6 +26,8 @@ import {
   listarRondas,
   listarRondasDoDia,
   listarSalas,
+  reordenarEquipamentos,
+  reordenarSalas,
   listarTiposEquipamento,
   listarTiposSala,
   listarUnidadesManutencao,
@@ -150,6 +152,26 @@ export function useSalasManutencao(unidade: number | null) {
     return sala;
   }
 
+  /**
+   * Roteiro da ronda (STC-1111): a lista muda na hora, na ordem nova, e
+   * volta à do servidor se a gravação falhar.
+   */
+  async function reordenar(ids: number[]) {
+    const posicao = new Map(ids.map((id, indice) => [id, indice]));
+    await mutate(
+      (lista) =>
+        lista?.map((sala) => (posicao.has(sala.id) ? { ...sala, ordem: posicao.get(sala.id)! } : sala)),
+      { revalidate: false },
+    );
+    try {
+      const salas = await reordenarSalas(unidade as number, ids);
+      await mutate(salas, { revalidate: false });
+    } catch (falha) {
+      void mutate();
+      throw falha;
+    }
+  }
+
   /** Desenha a sala na planta, ou tira dela (`planta` nula). */
   async function desenhar(
     id: number,
@@ -178,6 +200,7 @@ export function useSalasManutencao(unidade: number | null) {
     recarregar: () => void mutate(),
     criar,
     atualizar,
+    reordenar,
     desenhar,
     reemitir,
   };
@@ -291,6 +314,23 @@ export function useEquipamentosDaSala(sala: number | null) {
     return equipamento;
   }
 
+  /** Ordem dos equipamentos na inspeção (STC-1111), na hora; volta se falhar. */
+  async function reordenar(ids: number[]) {
+    const posicao = new Map(ids.map((id, indice) => [id, indice]));
+    await mutate(
+      (lista) =>
+        lista?.map((item) => (posicao.has(item.id) ? { ...item, ordem: posicao.get(item.id)! } : item)),
+      { revalidate: false },
+    );
+    try {
+      const equipamentos = await reordenarEquipamentos(sala as number, ids);
+      await mutate(equipamentos, { revalidate: false });
+    } catch (falha) {
+      void mutate();
+      throw falha;
+    }
+  }
+
   return {
     equipamentos: data,
     isLoading,
@@ -298,6 +338,7 @@ export function useEquipamentosDaSala(sala: number | null) {
     recarregar: () => void mutate(),
     criar,
     atualizar,
+    reordenar,
   };
 }
 
