@@ -214,7 +214,15 @@ describe("PaginaInspecao", () => {
     vi.mocked(buscarInspecao).mockResolvedValue(respondida);
     const { unmount } = renderizar();
     expect(await screen.findByText(/Leia o QR Code da sala para finalizar/)).toBeInTheDocument();
+    // Troca de resposta a caminho: nada falta, mas ainda não dá para finalizar.
+    vi.mocked(responderItem).mockReturnValue(new Promise(() => {}));
+    const primeiro = screen.getAllByRole("radiogroup")[0];
+    await userEvent.setup().click(within(primeiro).getByRole("radio", { name: "Não conforme" }));
+    expect(screen.getByText("Salvando as respostas…")).toBeInTheDocument();
+    expect(screen.queryByText(/Faltam 0/)).not.toBeInTheDocument();
     unmount();
+    window.localStorage.clear();
+    vi.mocked(responderItem).mockReset();
 
     vi.mocked(buscarInspecao).mockResolvedValue({
       ...respondida,

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders } from "axios";
 import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { InspecaoSala, LeituraDoQr, RondaDetalhe } from "@/types/gestaoManutencao";
+import type { InspecaoSala, LeituraDoQr, RespostaGravada, RondaDetalhe } from "@/types/gestaoManutencao";
 import { PaginaDaSala } from "./PaginaDaSala";
 
 const replace = vi.fn();
@@ -14,6 +14,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   iniciarInspecao: vi.fn(),
   finalizarInspecao: vi.fn(),
   criarRondaNaoProgramada: vi.fn(),
+  responderItem: vi.fn(),
 }));
 
 import {
@@ -21,6 +22,7 @@ import {
   finalizarInspecao,
   iniciarInspecao,
   lerQrDaSala,
+  responderItem,
 } from "@/lib/gestaoManutencao";
 
 const SALA = { id: 5, nome: "Consultório 1", unidade: 1, unidade_nome: "Niterói", tipo_sala_nome: "Consultório" };
@@ -46,6 +48,9 @@ function renderizar() {
 
 beforeEach(() => {
   replace.mockReset();
+  window.localStorage.clear();
+  vi.mocked(responderItem).mockReset();
+  vi.mocked(finalizarInspecao).mockReset();
 });
 
 describe("PaginaDaSala", () => {
@@ -81,6 +86,38 @@ describe("PaginaDaSala", () => {
       "href",
       "/modulos/gestao-manutencao/rondas/3",
     );
+  });
+
+  it("finalizar: a resposta trocada sem conexão vai antes do fim", async () => {
+    const guardada = { equipamento: 20, item_verificacao: 100, resultado: "nao_conforme" };
+    window.localStorage.setItem("atlas.manutencao.respostas.70", JSON.stringify({ "20-100": guardada }));
+    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "finalizar", inspecao: 70 }));
+    vi.mocked(responderItem).mockResolvedValue({} as RespostaGravada);
+    vi.mocked(finalizarInspecao).mockResolvedValue({ id: 70 } as InspecaoSala);
+    renderizar();
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Finalizar inspeção da sala" }));
+    expect(responderItem).toHaveBeenCalledWith(70, guardada);
+    expect(vi.mocked(responderItem).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(finalizarInspecao).mock.invocationCallOrder[0],
+    );
+    expect(await screen.findByText("Sala finalizada.")).toBeInTheDocument();
+  });
+
+  it("finalizar sem conseguir enviar a resposta guardada: não finaliza e diz por quê", async () => {
+    window.localStorage.setItem(
+      "atlas.manutencao.respostas.70",
+      JSON.stringify({ "20-100": { equipamento: 20, item_verificacao: 100, resultado: "conforme" } }),
+    );
+    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "finalizar", inspecao: 70 }));
+    vi.mocked(responderItem).mockRejectedValue(new AxiosError("Network Error", "ERR_NETWORK"));
+    renderizar();
+    const botao = await screen.findByRole("button", { name: "Finalizar inspeção da sala" });
+    await userEvent.setup().click(botao);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/ainda não chegaram ao servidor/);
+    expect(finalizarInspecao).not.toHaveBeenCalled();
+    expect(botao).toBeEnabled();
   });
 
   it("sem ronda de hoje: começa a ronda não programada e já inicia a sala", async () => {
