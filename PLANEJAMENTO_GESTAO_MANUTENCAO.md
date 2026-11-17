@@ -280,7 +280,8 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
 - **Nova sala:** a quantidade vira uma linha por unidade, cada uma com a Identificação (opcional).
 - **Sala já criada:** com 1, a inclusão de sempre; com mais, um pedido só (`criarEquipamentos`, STC-1117), aviso "Ar-condicionado: 3 incluídos." e o resumo da sala atualizado.
 - **Tipo de sala** (Parâmetros): sem "Quantos?"; escolher já inclui, como antes, porque o tipo de sala lista cada tipo uma vez.
-- **Testes:** `unidades/AbaSalasEquipamentos.test.tsx` (inclusão de várias na sala já criada com foco e resumo, quantidade fora do limite e Esc, Nova sala com uma linha por unidade sem enviar a sala, inclusão de um com o "Quantos?"), `admin/gestao-manutencao/ParametrosManutencaoAdmin.test.tsx` (tipo de sala sem "Quantos?").
+- **Análise de falhas:** com a inclusão recusada, o "Quantos?" fechava e o tipo e o número se perdiam (agora continua aberto); escolher de novo o mesmo tipo com a linha aberta deixava o foco solto (agora volta ao campo); duas salas abertas repetiam o id do aviso de limite (agora `useId`). Conferido: o menu com "Quantos?" não fica dentro de modal (o Esc só fecha a linha), duplo Enter não inclui duas vezes, o limite de 20 é o mesmo do backend.
+- **Testes:** `unidades/AbaSalasEquipamentos.test.tsx` (inclusão de várias na sala já criada com foco e resumo, quantidade fora do limite e Esc, Nova sala com uma linha por unidade sem enviar a sala, inclusão de um com o "Quantos?", inclusão recusada com o "Quantos?" aberto, foco ao escolher o mesmo tipo), `admin/gestao-manutencao/ParametrosManutencaoAdmin.test.tsx` (tipo de sala sem "Quantos?").
 
 ### Como ficou na STC-1038
 
