@@ -867,8 +867,11 @@ export function ImagemDaPlanta({
               </span>
             );
           })}
+          {/* Os cantos numa lista só, na ordem das salas e não na do desenho:
+              a ordem do desenho muda enquanto um canto é ajustado, e o botão
+              com foco seria remontado (o foco cairia para o início). */}
           {ajustando &&
-            emOrdemDeDesenho.map((sala) =>
+            salas.flatMap((sala) =>
               pontosDa(sala).map((canto, indice) => (
                 <button
                   key={`${sala.id}-${indice}`}

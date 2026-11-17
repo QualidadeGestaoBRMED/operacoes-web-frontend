@@ -482,7 +482,7 @@ export function VisaoPlanta({
               <span aria-hidden className="size-2 animate-pulse rounded-full bg-secondary" />
               Ronda em andamento
             </span>
-            {rondaAoVivo.salas_total !== null && (
+            {rondaAoVivo.salas_total !== null && rondaAoVivo.salas_finalizadas !== null && (
               <span>
                 · {rondaAoVivo.salas_finalizadas} de {rondaAoVivo.salas_total} salas
               </span>
