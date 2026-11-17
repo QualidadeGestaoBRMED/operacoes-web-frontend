@@ -507,6 +507,32 @@ describe("VisaoPlanta", () => {
     );
   });
 
+  it("sala dentro de outra fica por cima, mesmo vindo antes no nome", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const suite = {
+      pontos: [
+        { x: 0.1, y: 0.1 },
+        { x: 0.6, y: 0.1 },
+        { x: 0.6, y: 0.6 },
+        { x: 0.1, y: 0.6 },
+      ],
+    };
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Banheiro", { planta: 10, area: AREA }),
+      sala(2, "Consultório 1", { planta: 10, area: suite }),
+    ]);
+    renderizar({ pode_gerir: false });
+    await screen.findByRole("button", { name: /^Banheiro/ });
+    // No SVG, o que vem depois fica por cima: a maior primeiro.
+    const ordem = [...document.querySelectorAll("polygon")].map((area) =>
+      area.getAttribute("aria-label"),
+    );
+    expect(ordem).toEqual([
+      "Consultório 1: Sem inspeção há 30 dias",
+      "Banheiro: Sem inspeção há 30 dias",
+    ]);
+  });
+
   it("sala em L aparece com o formato exato", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([
