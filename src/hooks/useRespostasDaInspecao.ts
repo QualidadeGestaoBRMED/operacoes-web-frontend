@@ -1,0 +1,200 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { isAxiosError } from "axios";
+import { extrairMensagemErro } from "@/lib/erros";
+import { responderItem } from "@/lib/gestaoManutencao";
+import type { RespostaGravada, ResultadoDoItem } from "@/types/gestaoManutencao";
+
+/**
+ * Respostas da Inspeção da Sala (STC-1038) que ainda não chegaram ao
+ * servidor. Cada toque aparece na hora e é enviado; sem conexão (ou com o
+ * servidor fora), a resposta fica pendente, guardada neste aparelho, e é
+ * reenviada sozinha a cada poucos segundos e quando a conexão volta. Uma
+ * recusa do servidor (sala já finalizada, item desativado) não adianta
+ * reenviar: sai da fila, com o motivo na tela.
+ */
+
+export type EstadoDaResposta = "salvando" | "pendente" | "erro";
+
+export interface RespostaLocal {
+  equipamento: number;
+  item_verificacao: number;
+  resultado: ResultadoDoItem;
+  estado: EstadoDaResposta;
+  mensagem?: string;
+}
+
+const REENVIO_MS = 5000;
+
+export function chaveDaResposta(equipamento: number, item: number): string {
+  return `${equipamento}-${item}`;
+}
+
+function chaveNoAparelho(inspecao: number): string {
+  return `atlas.manutencao.respostas.${inspecao}`;
+}
+
+type Guardadas = Record<string, { equipamento: number; item_verificacao: number; resultado: ResultadoDoItem }>;
+
+function lerGuardadas(inspecao: number): Guardadas {
+  try {
+    const bruto = window.localStorage.getItem(chaveNoAparelho(inspecao));
+    return bruto ? (JSON.parse(bruto) as Guardadas) : {};
+  } catch {
+    return {};
+  }
+}
+
+function gravarGuardadas(inspecao: number, guardadas: Guardadas) {
+  try {
+    if (Object.keys(guardadas).length === 0) {
+      window.localStorage.removeItem(chaveNoAparelho(inspecao));
+    } else {
+      window.localStorage.setItem(chaveNoAparelho(inspecao), JSON.stringify(guardadas));
+    }
+  } catch {
+    // Sem armazenamento (navegação privada): a fila fica só na memória.
+  }
+}
+
+/** Falha que passa com o tempo: sem resposta (rede), limite ou servidor fora. */
+function vaiPassar(erro: unknown): boolean {
+  if (!isAxiosError(erro)) return false;
+  const status = erro.response?.status;
+  return status === undefined || status === 429 || status >= 500;
+}
+
+export function useRespostasDaInspecao(
+  inspecao: number | null,
+  ativo: boolean,
+  onGravada: (resposta: RespostaGravada) => void,
+) {
+  const [locais, setLocais] = useState<Record<string, RespostaLocal>>({});
+  const locaisRef = useRef(locais);
+  locaisRef.current = locais;
+  const emEnvio = useRef(new Set<string>());
+  const temporizador = useRef<number | null>(null);
+  const onGravadaRef = useRef(onGravada);
+  onGravadaRef.current = onGravada;
+
+  const atualizar = useCallback(
+    (chave: string, valor: RespostaLocal | null) => {
+      setLocais((atuais) => {
+        const proximos = { ...atuais };
+        if (valor) proximos[chave] = valor;
+        else delete proximos[chave];
+        locaisRef.current = proximos;
+        return proximos;
+      });
+      if (inspecao === null) return;
+      const guardadas = lerGuardadas(inspecao);
+      if (valor && valor.estado !== "erro") {
+        guardadas[chave] = {
+          equipamento: valor.equipamento,
+          item_verificacao: valor.item_verificacao,
+          resultado: valor.resultado,
+        };
+      } else {
+        delete guardadas[chave];
+      }
+      gravarGuardadas(inspecao, guardadas);
+    },
+    [inspecao],
+  );
+
+  const enviar = useCallback(
+    async (chave: string) => {
+      if (inspecao === null || emEnvio.current.has(chave)) return;
+      const local = locaisRef.current[chave];
+      if (!local || local.estado === "erro") return;
+      emEnvio.current.add(chave);
+      const enviado = local.resultado;
+      try {
+        const gravada = await responderItem(inspecao, {
+          equipamento: local.equipamento,
+          item_verificacao: local.item_verificacao,
+          resultado: enviado,
+        });
+        onGravadaRef.current(gravada);
+        emEnvio.current.delete(chave);
+        // Trocou de resposta enquanto esta ia: manda a nova.
+        const agora = locaisRef.current[chave];
+        if (agora && agora.resultado !== enviado) {
+          void enviar(chave);
+        } else {
+          atualizar(chave, null);
+        }
+      } catch (erro) {
+        emEnvio.current.delete(chave);
+        const atual = locaisRef.current[chave] ?? local;
+        if (vaiPassar(erro)) {
+          atualizar(chave, { ...atual, estado: "pendente" });
+          if (temporizador.current === null) {
+            temporizador.current = window.setTimeout(() => {
+              temporizador.current = null;
+              reenviarPendentes();
+            }, REENVIO_MS);
+          }
+        } else {
+          atualizar(chave, { ...atual, estado: "erro", mensagem: extrairMensagemErro(erro) });
+        }
+      }
+    },
+    // reenviarPendentes é declarada abaixo e só lê refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [inspecao, atualizar],
+  );
+
+  function reenviarPendentes() {
+    for (const [chave, local] of Object.entries(locaisRef.current)) {
+      if (local.estado === "pendente") void enviar(chave);
+    }
+  }
+
+  const responder = useCallback(
+    (equipamento: number, item: number, resultado: ResultadoDoItem) => {
+      const chave = chaveDaResposta(equipamento, item);
+      atualizar(chave, { equipamento, item_verificacao: item, resultado, estado: "salvando" });
+      void enviar(chave);
+    },
+    [atualizar, enviar],
+  );
+
+  // Abrindo a inspeção: as respostas que ficaram neste aparelho sem chegar
+  // ao servidor (a página fechou sem conexão) voltam para a fila.
+  useEffect(() => {
+    if (inspecao === null || !ativo) return;
+    const guardadas = lerGuardadas(inspecao);
+    const chaves = Object.keys(guardadas);
+    if (chaves.length === 0) return;
+    const restauradas: Record<string, RespostaLocal> = {};
+    for (const chave of chaves) restauradas[chave] = { ...guardadas[chave], estado: "pendente" };
+    locaisRef.current = { ...restauradas, ...locaisRef.current };
+    setLocais(locaisRef.current);
+    for (const chave of chaves) void enviar(chave);
+  }, [inspecao, ativo, enviar]);
+
+  // A conexão voltou: reenvia na hora, sem esperar o próximo ciclo.
+  useEffect(() => {
+    const aoVoltar = () => reenviarPendentes();
+    window.addEventListener("online", aoVoltar);
+    return () => {
+      window.removeEventListener("online", aoVoltar);
+      if (temporizador.current !== null) window.clearTimeout(temporizador.current);
+    };
+    // reenviarPendentes só lê refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const pendentes = Object.values(locais).filter((local) => local.estado !== "erro").length;
+
+  return {
+    /** A resposta deste aparelho ainda não confirmada, se houver. */
+    local: (equipamento: number, item: number) => locais[chaveDaResposta(equipamento, item)],
+    responder,
+    /** Respostas ainda a caminho do servidor (salvando ou pendentes). */
+    pendentes,
+    semConexao: Object.values(locais).some((local) => local.estado === "pendente"),
+  };
+}

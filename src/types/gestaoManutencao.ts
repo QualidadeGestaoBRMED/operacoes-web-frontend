@@ -105,31 +105,121 @@ export interface PlantaUnidade {
   created_at: string;
 }
 
-/** Inspeção da sala, como o painel da planta a mostra (STC-1036). */
-export interface InspecaoSalaResumo {
+// ── Inspeção da sala pelo QR Code (STC-1036, STC-1037, STC-1038) ─────────
+
+export type ResultadoDoItem = "conforme" | "nao_conforme" | "nao_se_aplica";
+
+/** O que quem leu o QR Code pode fazer na sala hoje. */
+export type AcaoDoQr =
+  | "iniciar"
+  | "continuar"
+  | "finalizar"
+  | "iniciar_ronda_nao_programada"
+  | "consultar"
+  | "sem_permissao";
+
+export interface SalaDaInspecao {
   id: number;
-  situacao: string;
+  nome: string;
+  unidade: number;
+  unidade_nome: string;
+  tipo_sala_nome: string;
+}
+
+export interface RondaDaInspecao {
+  id: number;
+  origem: OrigemRonda;
+  situacao: SituacaoRonda;
+  data_prevista: string;
+  responsavel: ResponsavelDaRonda;
+}
+
+/** Leitura do QR Code (`salas/qr/{codigo}/`). Sem permissão, só a ação. */
+export interface LeituraDoQr {
+  acao: AcaoDoQr;
+  sala: SalaDaInspecao | null;
+  ronda: RondaDaInspecao | null;
+  inspecao: number | null;
+  /** Para o modo consulta: a última inspeção finalizada da sala. */
+  ultima_inspecao: number | null;
+}
+
+export interface ItemDaInspecao {
+  id: number;
+  descricao: string;
+  criterio_conformidade: string;
+  resultado: ResultadoDoItem | null;
+}
+
+export interface EquipamentoDaInspecao {
+  id: number;
+  tipo_equipamento_nome: string;
+  categoria: CategoriaEquipamento;
+  identificacao: string;
+  itens: ItemDaInspecao[];
+}
+
+export interface OcorrenciaAbertaDaSala {
+  id: number;
+  descricao: string;
+  status: string;
+  /** Nulo na ocorrência da sala sem equipamento. */
+  equipamento: number | null;
+  item_verificacao: number | null;
+  aberta_em: string;
+}
+
+/**
+ * Inspeção da sala nos dois modos: `execucao` para o responsável com a
+ * sala Em inspeção; `consulta` nos demais casos.
+ */
+export interface InspecaoSala {
+  id: number;
+  ronda: RondaDaInspecao;
+  sala: SalaDaInspecao;
+  situacao: SituacaoSalaDaRonda;
+  origem: "qr_code" | "liberada_sem_qr";
+  liberada_por: string | null;
+  justificativa_liberacao: string;
   inicio: string | null;
   fim: string | null;
   duracao_segundos: number | null;
+  /** Só para quem gere a unidade. */
   duracao_suspeita: boolean | null;
-  equipamentos: {
-    id: number;
-    tipo_equipamento_nome: string;
-    categoria: CategoriaEquipamento;
-    identificacao: string;
-    itens: {
-      id: number;
-      descricao: string;
-      resultado: "conforme" | "nao_conforme" | "nao_se_aplica" | null;
-    }[];
-  }[];
+  /** URL da foto de início, para o responsável e quem gere. */
+  foto_inicio: string | null;
+  falta_foto_inicio: boolean;
+  controles: {
+    foto_inicio_obrigatoria?: boolean;
+    fotos_so_camera?: boolean;
+    duracao_suspeita_ativa?: boolean;
+    tempo_minimo_sala_segundos?: number;
+  };
+  modo: "execucao" | "consulta";
+  itens_sem_resposta: number;
+  equipamentos: EquipamentoDaInspecao[];
   /**
    * Todas as ocorrências abertas da sala, e não só as desta inspeção:
    * inclusive as registradas fora de ronda (`ocorrencias_abertas_da_sala`
    * no backend, STC-1036).
    */
-  ocorrencias_abertas: { id: number; descricao: string; status: string; aberta_em: string }[];
+  ocorrencias_abertas: OcorrenciaAbertaDaSala[];
+}
+
+/** O que o painel da sala na planta usa da inspeção. */
+export type InspecaoSalaResumo = Pick<
+  InspecaoSala,
+  "id" | "situacao" | "inicio" | "fim" | "duracao_segundos" | "duracao_suspeita" | "equipamentos" | "ocorrencias_abertas"
+>;
+
+/** A resposta gravada de um item (`inspecoes-sala/{id}/respostas/`). */
+export interface RespostaGravada {
+  equipamento: number;
+  item_verificacao: number;
+  resultado: ResultadoDoItem;
+  ocorrencia: number | null;
+  respondida_em: string;
+  itens_sem_resposta: number;
 }
 
 export interface EquipamentoNovo {

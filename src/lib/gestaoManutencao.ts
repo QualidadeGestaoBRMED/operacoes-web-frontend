@@ -5,7 +5,10 @@ import { ordenarPor, type Ordenacao } from "./ordenacao";
 import { enviarArquivo, type AoProgredir } from "./uploadDireto";
 import type {
   AreaNaPlanta,
-  InspecaoSalaResumo,
+  InspecaoSala,
+  LeituraDoQr,
+  RespostaGravada,
+  ResultadoDoItem,
   PlantaUnidade,
   SituacaoDaSala,
   CategoriaEquipamento,
@@ -40,6 +43,24 @@ const PLANTAS_URL = `${MODULO_URL}plantas/`;
 
 export const ROTA_RONDAS = "/modulos/gestao-manutencao";
 export const ROTA_UNIDADES = "/modulos/gestao-manutencao/unidades";
+
+/** Tela Ronda (STC-1038): as salas da ronda e a situação de cada uma. */
+export function rotaDaRonda(ronda: number): string {
+  return `${ROTA_RONDAS}/rondas/${ronda}`;
+}
+
+/** Inspeção da Sala (STC-1038), em execução ou em consulta. */
+export function rotaDaInspecao(inspecao: number): string {
+  return `${ROTA_RONDAS}/inspecoes/${inspecao}`;
+}
+
+/**
+ * Página aberta pela câmera do celular ao ler a etiqueta da sala; é o
+ * endereço gravado no QR Code (STC-1030).
+ */
+export function rotaDaSalaPeloQr(codigo: string): string {
+  return `${ROTA_RONDAS}/sala/${encodeURIComponent(codigo)}`;
+}
 
 /** Rondas já filtradas pela unidade: o atalho da tela Unidades. */
 export function rotaDasRondasDaUnidade(unidade: number): string {
@@ -153,8 +174,73 @@ export async function desenharSala(
   return atualizarSala(sala, { planta, area });
 }
 
-export async function buscarInspecao(id: number): Promise<InspecaoSalaResumo> {
-  const { data } = await api.get<InspecaoSalaResumo>(`${MODULO_URL}inspecoes-sala/${id}/`);
+const INSPECOES_URL = `${MODULO_URL}inspecoes-sala/`;
+
+export async function buscarInspecao(id: number): Promise<InspecaoSala> {
+  const { data } = await api.get<InspecaoSala>(`${INSPECOES_URL}${id}/`);
+  return data;
+}
+
+// ── Execução da ronda pelo QR Code (STC-1038) ──────────────────────────
+
+/** O que quem leu o QR Code pode fazer na sala hoje (sem alterar nada). */
+export async function lerQrDaSala(codigo: string): Promise<LeituraDoQr> {
+  const { data } = await api.get<LeituraDoQr>(
+    `${SALAS_URL}qr/${encodeURIComponent(codigo)}/`,
+  );
+  return data;
+}
+
+/**
+ * Inicia a inspeção: com o `codigo` lido no QR Code ou, para a sala
+ * liberada sem QR Code pela tela Ronda, com a `sala`. A hora é a do
+ * servidor, no toque.
+ */
+export async function iniciarInspecao(
+  payload: { ronda: number } & ({ codigo: string } | { sala: number }),
+): Promise<InspecaoSala> {
+  const { data } = await api.post<InspecaoSala>(INSPECOES_URL, payload);
+  return data;
+}
+
+/** Ronda não programada, de hoje e de quem leu o QR Code. */
+export async function criarRondaNaoProgramada(unidade: number): Promise<RondaDetalhe> {
+  const { data } = await api.post<RondaDetalhe>(RONDAS_URL, {
+    origem: "nao_programada",
+    unidade,
+  });
+  return data;
+}
+
+/** Grava a resposta de um item; o reenvio substitui a anterior. */
+export async function responderItem(
+  inspecao: number,
+  payload: { equipamento: number; item_verificacao: number; resultado: ResultadoDoItem },
+): Promise<RespostaGravada> {
+  const { data } = await api.put<RespostaGravada>(`${INSPECOES_URL}${inspecao}/respostas/`, payload);
+  return data;
+}
+
+/** Finaliza a sala: com o código lido no QR Code, ou sem ele na liberada. */
+export async function finalizarInspecao(inspecao: number, codigo?: string): Promise<InspecaoSala> {
+  const { data } = await api.post<InspecaoSala>(
+    `${INSPECOES_URL}${inspecao}/finalizar/`,
+    codigo ? { codigo } : {},
+  );
+  return data;
+}
+
+/** Foto de início (multipart ou direto ao R2, como a planta). */
+export function enviarFotoInicio(inspecao: number, arquivo: File): Promise<InspecaoSala> {
+  return enviarArquivo<InspecaoSala>(`${INSPECOES_URL}${inspecao}/foto-inicio/`, arquivo);
+}
+
+/** Quem gere a unidade libera a sala da ronda de hoje sem o QR Code. */
+export async function liberarSalaSemQr(
+  ronda: number,
+  payload: { sala: number; justificativa: string },
+): Promise<RondaDetalhe> {
+  const { data } = await api.post<RondaDetalhe>(`${RONDAS_URL}${ronda}/liberar-sem-qr/`, payload);
   return data;
 }
 

@@ -9,6 +9,7 @@ import {
   atualizarTipoEquipamento,
   atualizarTipoSala,
   buscarInspecao,
+  lerQrDaSala,
   buscarRonda,
   buscarUnidadeManutencao,
   criarEquipamento,
@@ -60,6 +61,7 @@ const CHAVE_RONDAS = "gestao-manutencao-rondas";
 const CHAVE_RONDA = "gestao-manutencao-ronda";
 const CHAVE_PLANTAS = "gestao-manutencao-plantas";
 const CHAVE_INSPECAO = "gestao-manutencao-inspecao";
+const CHAVE_LEITURA_DO_QR = "gestao-manutencao-leitura-do-qr";
 
 /** Troca o tipo gravado na lista em cache, ou o acrescenta se é novo. */
 function comOGravado<T extends { id: number }>(lista: T[] | undefined, gravado: T): T[] {
@@ -227,13 +229,42 @@ export function usePlantas(unidade: number | null) {
   };
 }
 
-/** Inspeção mostrada no painel da sala (a última finalizada). */
+/**
+ * Inspeção da sala: a última finalizada no painel da planta, ou a da tela
+ * Inspeção da Sala (STC-1038), em execução ou em consulta.
+ */
 export function useInspecao(id: number | null) {
-  const { data, error, isLoading } = useSWR(
+  const { data, error, isLoading, mutate } = useSWR(
     id === null ? null : [CHAVE_INSPECAO, id],
     () => buscarInspecao(id as number),
   );
-  return { inspecao: data, isLoading, mensagemErro: error ? extrairMensagemErro(error) : null };
+  return {
+    inspecao: data,
+    isLoading,
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+    /** Troca a inspeção do cache (resposta gravada, foto, fim). */
+    mutate,
+  };
+}
+
+/**
+ * O que quem leu o QR Code pode fazer na sala hoje (STC-1038). Não busca
+ * de novo sozinha: a ação muda pelo que a pessoa faz na própria página.
+ */
+export function useLeituraDoQr(codigo: string | null) {
+  const { data, error, isLoading, mutate } = useSWR(
+    codigo === null ? null : [CHAVE_LEITURA_DO_QR, codigo],
+    () => lerQrDaSala(codigo as string),
+    { revalidateOnFocus: false },
+  );
+  return {
+    leitura: data,
+    isLoading,
+    erro: error,
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+  };
 }
 
 /** Equipamentos da sala; só busca com a sala aberta na tela. */
