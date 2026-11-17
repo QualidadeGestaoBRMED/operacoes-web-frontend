@@ -760,6 +760,15 @@ describe("VisaoPlanta", () => {
     expect(buscarRonda).not.toHaveBeenCalled();
   });
 
+  it("a dica de clicar na sala aparece com salas na planta e some no Editar planta", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([sala(1, "Copa", { planta: 10, area: AREA })]);
+    renderizar();
+    expect(await screen.findByText("Clique numa sala para ver os detalhes.")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Editar planta" }));
+    expect(screen.queryByText("Clique numa sala para ver os detalhes.")).not.toBeInTheDocument();
+  });
+
   it("com planta, quem só vê não tem o botão Editar planta", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([sala(1, "Copa")]);
