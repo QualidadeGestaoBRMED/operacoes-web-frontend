@@ -556,8 +556,48 @@ describe("VisaoPlanta", () => {
     renderizar();
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Editar planta" }));
-    await user.click(screen.getByRole("button", { name: "Tirar da planta" }));
+    // Redesenhar e Tirar da planta ficam no menu da sala.
+    await user.click(screen.getByRole("button", { name: "Ações de Consultório 1" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Tirar da planta" }));
     expect(desenharSala).toHaveBeenCalledWith(1, null, null);
+  });
+
+  it("com muitas salas, a lista ao lado da planta tem busca, sem acento", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const nomes = ["Copa", "Recepção", "Expurgo", "Almoxarifado", "Raio X", "Ultrassom", "DML"];
+    vi.mocked(listarSalas).mockResolvedValue([
+      ...nomes.map((nome, indice) => sala(indice + 1, nome)),
+      sala(20, "Consultório 1", { planta: 10, area: AREA }),
+    ]);
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    const lista = screen.getByRole("complementary", { name: "Salas da planta" });
+
+    await user.type(within(lista).getByRole("searchbox", { name: "Buscar sala" }), "recepcao");
+    expect(within(lista).getByRole("button", { name: "Marcar Recepção" })).toBeInTheDocument();
+    expect(within(lista).queryByRole("button", { name: "Marcar Copa" })).not.toBeInTheDocument();
+    // Nenhuma marcada com esse nome: a seção diz, sem sumir.
+    expect(within(lista).getByText("Nenhuma sala com esse nome.")).toBeInTheDocument();
+  });
+
+  it("poucas salas: sem busca; apontar a sala marcada destaca a área dela na planta", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Consultório 1", { planta: 10, area: AREA }),
+    ]);
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    expect(screen.queryByRole("searchbox", { name: "Buscar sala" })).not.toBeInTheDocument();
+
+    const area = document.querySelector("polygon")!;
+    expect(area.getAttribute("class")).not.toContain("stroke-secondary");
+    await user.hover(screen.getByText("Consultório 1", { selector: "span[title]" }));
+    expect(area.getAttribute("class")).toContain("stroke-secondary");
+    const lista = screen.getByRole("complementary", { name: "Salas da planta" });
+    await user.unhover(lista.querySelector("ul")!);
+    expect(area.getAttribute("class")).not.toContain("stroke-secondary");
   });
 
   it("sem planta: quem gere é convidado a enviar; quem só vê, não", async () => {
