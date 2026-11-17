@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PerfilManutencao, Ronda, UnidadeManutencao } from "@/types/gestaoManutencao";
 import {
   andarRepetido,
+  situacaoNaInspecao,
   hojeDasRondas,
   nomeSugeridoDoAndar,
   problemaNoArquivoDaPlanta,
@@ -268,5 +269,32 @@ describe("Planta da unidade (STC-1098)", () => {
     expect(andarRepetido(" térreo ", plantas)).toBe(true);
     expect(andarRepetido("1º andar", plantas)).toBe(false);
     expect(andarRepetido("  ", plantas)).toBe(false);
+  });
+});
+
+describe("Situação do equipamento na última inspeção", () => {
+  const item = (resultado: "conforme" | "nao_conforme" | "nao_se_aplica" | null) => ({
+    id: Math.random(),
+    descricao: "Item",
+    criterio_conformidade: "",
+    resultado,
+  });
+  const inspecao = {
+    equipamentos: [
+      { id: 1, tipo_equipamento_nome: "Ar", categoria: "infraestrutura" as const, identificacao: "", itens: [item("conforme"), item("nao_conforme")] },
+      { id: 2, tipo_equipamento_nome: "Maca", categoria: "mobiliario" as const, identificacao: "", itens: [item("nao_se_aplica")] },
+      // Incluído depois, sem nenhuma resposta (análise de falhas da STC-1118).
+      { id: 3, tipo_equipamento_nome: "Ar", categoria: "infraestrutura" as const, identificacao: "", itens: [item(null), item(null)] },
+    ],
+  };
+
+  it("Não conforme com algum item Não conforme; Conforme com tudo respondido sem ele", () => {
+    expect(situacaoNaInspecao(inspecao, 1)).toBe("nao_conforme");
+    expect(situacaoNaInspecao(inspecao, 2)).toBe("conforme");
+  });
+
+  it("sem nenhuma resposta ou fora da inspeção, Não inspecionado (nunca Conforme)", () => {
+    expect(situacaoNaInspecao(inspecao, 3)).toBe("nao_inspecionado");
+    expect(situacaoNaInspecao(inspecao, 99)).toBe("nao_inspecionado");
   });
 });
