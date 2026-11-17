@@ -1,4 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
+import { AxiosError, AxiosHeaders } from "axios";
+import { toast } from "sonner";
 import userEvent from "@testing-library/user-event";
 import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -505,6 +507,59 @@ describe("AbaSalasEquipamentos", () => {
       await user.keyboard("{ArrowDown}");
       expect(reordenarSalas).toHaveBeenCalledWith(1, [7, 5]);
       expect(await screen.findByRole("button", { name: "Mover Consultório 1, posição 2 de 2" })).toBeInTheDocument();
+    });
+
+    it("movimentos seguidos: a resposta atrasada do primeiro não devolve a lista à ordem antiga", async () => {
+      vi.mocked(listarSalas).mockResolvedValue([sala(5, "A", 0), sala(7, "B", 1), sala(8, "C", 2)]);
+      let responderPrimeiro: (salas: Sala[]) => void = () => {};
+      vi.mocked(reordenarSalas)
+        .mockReturnValueOnce(new Promise((resolver) => (responderPrimeiro = resolver)))
+        .mockResolvedValueOnce([sala(7, "B", 0), sala(8, "C", 1), sala(5, "A", 2)]);
+      renderizar();
+      const user = userEvent.setup();
+      (await screen.findByRole("button", { name: "Mover A, posição 1 de 3" })).focus();
+      await user.keyboard("{ArrowDown}");
+      await user.keyboard("{ArrowDown}");
+      expect(reordenarSalas).toHaveBeenLastCalledWith(1, [7, 8, 5]);
+      expect(await screen.findByRole("button", { name: "Mover A, posição 3 de 3" })).toBeInTheDocument();
+      // A resposta do primeiro movimento chega por último.
+      await act(async () => responderPrimeiro([sala(7, "B", 0), sala(5, "A", 1), sala(8, "C", 2)]));
+      expect(screen.getByRole("button", { name: "Mover A, posição 3 de 3" })).toBeInTheDocument();
+    });
+
+    it("sala desativada fica fora da lista que se move e das posições", async () => {
+      vi.mocked(listarSalas).mockResolvedValue([
+        sala(5, "Consultório 1", 0),
+        sala(7, "Copa", 1),
+        sala(9, "Arquivo", 2, { ativa: false }),
+      ]);
+      renderizar();
+      expect(await screen.findByRole("button", { name: "Mover Copa, posição 2 de 2" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Mover Arquivo/ })).not.toBeInTheDocument();
+    });
+
+    it("ordem recusada porque a lista mudou em outra tela: aviso claro e a lista de novo", async () => {
+      vi.mocked(listarSalas).mockResolvedValue([sala(5, "Consultório 1", 0), sala(7, "Copa", 1)]);
+      vi.mocked(reordenarSalas).mockRejectedValue(
+        new AxiosError("falha", "ERR_BAD_REQUEST", undefined, undefined, {
+          status: 400,
+          statusText: "",
+          headers: {},
+          config: { headers: new AxiosHeaders() },
+          data: { salas: ["Faltam itens ativos na ordem: [12]."] },
+        }),
+      );
+      renderizar();
+      const user = userEvent.setup();
+      (await screen.findByRole("button", { name: "Mover Consultório 1, posição 1 de 2" })).focus();
+      await user.keyboard("{ArrowDown}");
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          "A lista de salas mudou enquanto você reordenava. Confira a ordem e tente de novo.",
+        ),
+      );
+      // Busca a lista do servidor de novo.
+      await vi.waitFor(() => expect(vi.mocked(listarSalas).mock.calls.length).toBeGreaterThan(1));
     });
 
     it("quem só vê a unidade não vê a alça", async () => {
