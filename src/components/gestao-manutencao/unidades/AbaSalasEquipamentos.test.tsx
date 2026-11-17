@@ -25,6 +25,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   buscarInspecao: vi.fn(),
   reordenarSalas: vi.fn(),
   reordenarEquipamentos: vi.fn(),
+  criarEquipamentos: vi.fn(),
 }));
 
 import {
@@ -42,6 +43,7 @@ import {
   buscarInspecao,
   reordenarEquipamentos,
   reordenarSalas,
+  criarEquipamentos,
 } from "@/lib/gestaoManutencao";
 import type { Equipamento } from "@/types/gestaoManutencao";
 
@@ -366,6 +368,9 @@ describe("AbaSalasEquipamentos", () => {
 
     await user.click(screen.getByRole("button", { name: "Incluir equipamento ou estrutura" }));
     await user.click(await screen.findByRole("menuitem", { name: "Ar-condicionado" }));
+    // Pede quantos, já com 1.
+    expect(await screen.findByRole("spinbutton", { name: "Quantos?" })).toHaveValue(1);
+    await user.click(screen.getByRole("button", { name: "Incluir" }));
     expect(criarEquipamento).toHaveBeenCalledWith(5, { tipo_equipamento: 10 });
     expect(await screen.findByText("Ar-condicionado")).toBeInTheDocument();
   });
@@ -626,6 +631,87 @@ describe("AbaSalasEquipamentos", () => {
       await user.keyboard("{ArrowDown}");
       // Infraestrutura primeiro (a ordem das categorias da inspeção), depois mobiliário.
       expect(reordenarEquipamentos).toHaveBeenCalledWith(5, [32, 31, 30]);
+    });
+  });
+
+  describe("quantidade ao incluir equipamento (STC-1118)", () => {
+    const ar = (id: number, ordem: number): Equipamento => ({
+      id,
+      sala: 5,
+      tipo_equipamento: 10,
+      tipo_equipamento_nome: "Ar-condicionado",
+      categoria: "infraestrutura",
+      identificacao: "",
+      ativo: true,
+      ordem,
+    });
+
+    beforeEach(() => {
+      vi.mocked(criarSala).mockClear();
+      vi.mocked(criarEquipamento).mockClear();
+      vi.mocked(criarEquipamentos).mockReset();
+      vi.mocked(toast.success).mockClear();
+    });
+
+    async function escolherAr(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole("button", { name: "Incluir equipamento ou estrutura" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Ar-condicionado" }));
+      return screen.findByRole("spinbutton", { name: "Quantos?" });
+    }
+
+    it("sala já criada: inclui as unidades num pedido só e o resumo da sala atualiza", async () => {
+      vi.mocked(criarEquipamentos).mockResolvedValue([ar(40, 1), ar(41, 2), ar(42, 3)]);
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+      await screen.findByText("Maca");
+      const chamadasDaLista = vi.mocked(listarSalas).mock.calls.length;
+      const quantos = await escolherAr(user);
+      // O foco já está no campo, com o 1 selecionado: digitar troca o número.
+      await vi.waitFor(() => expect(quantos).toHaveFocus());
+      await user.keyboard("3{Enter}");
+      expect(criarEquipamentos).toHaveBeenCalledWith(5, 10, 3);
+      expect(criarEquipamento).not.toHaveBeenCalled();
+      expect(await screen.findAllByText("Ar-condicionado")).toHaveLength(3);
+      expect(toast.success).toHaveBeenCalledWith("Ar-condicionado: 3 incluídos.");
+      await vi.waitFor(() => expect(vi.mocked(listarSalas).mock.calls.length).toBeGreaterThan(chamadasDaLista));
+      expect(screen.queryByRole("spinbutton", { name: "Quantos?" })).not.toBeInTheDocument();
+    });
+
+    it("quantidade fora de 1 a 20 não inclui e diz o limite; Esc cancela", async () => {
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+      await screen.findByText("Maca");
+      const quantos = await escolherAr(user);
+      for (const valor of ["0", "21", "-2"]) {
+        await user.clear(quantos);
+        await user.type(quantos, valor);
+        expect(screen.getByText("De 1 a 20 por vez.")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Incluir" })).toBeDisabled();
+      }
+      await user.keyboard("{Enter}");
+      expect(criarEquipamentos).not.toHaveBeenCalled();
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("spinbutton", { name: "Quantos?" })).not.toBeInTheDocument();
+    });
+
+    it("Nova sala: a quantidade vira uma linha por unidade, e o Enter não envia a sala", async () => {
+      vi.mocked(criarSala).mockResolvedValue({ ...SALA, id: 6, nome: "Consultório 2" });
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Nova sala" }));
+      await user.type(screen.getByLabelText("Nome da sala"), "Consultório 2");
+      await user.click(await screen.findByRole("combobox", { name: "Tipo de sala" }));
+      await user.click(await screen.findByRole("option", { name: "Consultório" }));
+      expect(screen.getAllByLabelText("Identificação de Ar-condicionado")).toHaveLength(2);
+
+      const quantos = await escolherAr(user);
+      await user.clear(quantos);
+      await user.type(quantos, "3{Enter}");
+
+      expect(criarSala).not.toHaveBeenCalled();
+      expect(screen.getAllByLabelText("Identificação de Ar-condicionado")).toHaveLength(5);
     });
   });
 });
