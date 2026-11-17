@@ -64,8 +64,15 @@ import { COR_DA_SITUACAO, IconeAtencao } from "./SeloSituacaoDaSala";
 // Ronda em andamento na planta: busca de novo a cada 20 s com a aba visível.
 const ATUALIZAR_RONDA_MS = 20_000;
 
-// Passos dos botões de zoom; a pinça passa por qualquer valor entre eles.
-const ZOOMS = [1, 1.5, 2, 3];
+// Passo dos botões de zoom: 10%. A pinça passa por qualquer valor; o botão
+// leva ao próximo múltiplo de 10% (de 137%, para 140% ou 130%).
+const PASSO_DO_ZOOM = 0.1;
+
+function proximoZoom(zoom: number, sentido: 1 | -1): number {
+  const passos = zoom / PASSO_DO_ZOOM;
+  const alvo = sentido === 1 ? Math.floor(passos + 1e-6) + 1 : Math.ceil(passos - 1e-6) - 1;
+  return Math.min(ZOOM_MAXIMO, Math.max(ZOOM_MINIMO, Math.round(alvo) / 10));
+}
 
 // Rótulos curtos da legenda; o painel da sala e o leitor de tela usam os
 // completos (`ROTULO_SITUACAO_DA_SALA`).
@@ -327,8 +334,8 @@ export function VisaoPlanta({
     );
   }
 
-  const zoomMenor = ZOOMS.findLast((passo) => passo < zoom - 0.01) ?? ZOOM_MINIMO;
-  const zoomMaior = ZOOMS.find((passo) => passo > zoom + 0.01) ?? ZOOM_MAXIMO;
+  const zoomMenor = proximoZoom(zoom, -1);
+  const zoomMaior = proximoZoom(zoom, 1);
 
   return (
     <>

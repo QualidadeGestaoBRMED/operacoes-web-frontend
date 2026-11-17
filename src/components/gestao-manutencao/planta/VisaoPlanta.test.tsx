@@ -669,10 +669,16 @@ describe("VisaoPlanta", () => {
       await vi.waitFor(() =>
         expect(larga.parentElement).toHaveStyle({ width: "784px", height: "392px" }),
       );
-      // O zoom cresce a partir do tamanho que cabe.
+      // O zoom cresce de 10 em 10% a partir do tamanho que cabe.
       await user.click(screen.getByRole("button", { name: "Aumentar o zoom" }));
-      expect(larga.parentElement).toHaveStyle({ width: "1176px", height: "588px" });
+      expect(screen.getByText("110%")).toBeInTheDocument();
+      expect(larga.parentElement).toHaveStyle({ width: "862px", height: "431px" });
+      await user.click(screen.getByRole("button", { name: "Aumentar o zoom" }));
+      expect(screen.getByText("120%")).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Diminuir o zoom" }));
+      await user.click(screen.getByRole("button", { name: "Diminuir o zoom" }));
+      expect(screen.getByText("100%")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Diminuir o zoom" })).toBeDisabled();
 
       // Mais alta que larga (500 x 1000): a altura manda.
       await user.click(screen.getByRole("button", { name: "Anexo" }));
