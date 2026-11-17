@@ -103,10 +103,16 @@ export function FormSala({
     setDeFora(sugestao.deFora);
   }
 
-  function incluirEquipamento(tipo: TipoEquipamento) {
+  // Uma linha por unidade, cada uma com a sua identificação (STC-1118).
+  function incluirEquipamento(tipo: TipoEquipamento, quantidade: number) {
     setEquipamentos((atuais) => [
       ...atuais,
-      { chave: proximaChave++, tipo_equipamento: tipo.id, nome: tipo.nome, identificacao: "" },
+      ...Array.from({ length: quantidade }, () => ({
+        chave: proximaChave++,
+        tipo_equipamento: tipo.id,
+        nome: tipo.nome,
+        identificacao: "",
+      })),
     ]);
   }
 
@@ -241,7 +247,7 @@ export function FormSala({
               </ul>
             )}
             <div className="pt-1">
-              <MenuIncluirEquipamento tipos={tiposEquipamento} onEscolher={incluirEquipamento} />
+              <MenuIncluirEquipamento tipos={tiposEquipamento} onEscolher={incluirEquipamento} comQuantidade />
             </div>
           </div>
         )}

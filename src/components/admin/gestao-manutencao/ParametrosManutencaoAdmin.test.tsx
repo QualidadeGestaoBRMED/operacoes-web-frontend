@@ -267,6 +267,8 @@ describe("Parâmetros de Manutenção · tipos de sala (STC-1032)", () => {
     expect(screen.queryByRole("menuitem", { name: "Balança" })).not.toBeInTheDocument();
     await user.click(await screen.findByRole("menuitem", { name: "Maca" }));
     expect(within(dialogo).queryByLabelText(/Quantidade/)).not.toBeInTheDocument();
+    // O tipo de sala lista cada tipo uma vez: escolher já inclui, sem "Quantos?" (STC-1118).
+    expect(screen.queryByRole("spinbutton", { name: "Quantos?" })).not.toBeInTheDocument();
     await user.click(within(dialogo).getByRole("button", { name: "Cadastrar tipo" }));
 
     await waitFor(() =>

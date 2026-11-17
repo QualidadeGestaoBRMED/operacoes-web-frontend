@@ -25,6 +25,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   buscarInspecao: vi.fn(),
   reordenarSalas: vi.fn(),
   reordenarEquipamentos: vi.fn(),
+  criarEquipamentos: vi.fn(),
 }));
 
 import {
@@ -42,6 +43,7 @@ import {
   buscarInspecao,
   reordenarEquipamentos,
   reordenarSalas,
+  criarEquipamentos,
 } from "@/lib/gestaoManutencao";
 import type { Equipamento } from "@/types/gestaoManutencao";
 
@@ -362,10 +364,17 @@ describe("AbaSalasEquipamentos", () => {
     await user.click(screen.getByRole("button", { name: "Ações de Maca" }));
     await user.click(await screen.findByRole("menuitem", { name: "Desativar equipamento" }));
     expect(atualizarEquipamento).toHaveBeenCalledWith(5, 20, { ativo: false });
-    expect(await screen.findByRole("button", { name: "Reativar" })).toBeInTheDocument();
+    // O desativado sai da lista; aparece a pedido, para reativar.
+    expect(await screen.findByText("Nenhum equipamento ativo nesta sala.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reativar" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "1 desativado · mostrar" }));
+    expect(screen.getByRole("button", { name: "Reativar" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Incluir equipamento ou estrutura" }));
     await user.click(await screen.findByRole("menuitem", { name: "Ar-condicionado" }));
+    // Pede quantos, já com 1.
+    expect(await screen.findByRole("spinbutton", { name: "Quantos?" })).toHaveValue(1);
+    await user.click(screen.getByRole("button", { name: "Incluir" }));
     expect(criarEquipamento).toHaveBeenCalledWith(5, { tipo_equipamento: 10 });
     expect(await screen.findByText("Ar-condicionado")).toBeInTheDocument();
   });
@@ -626,6 +635,185 @@ describe("AbaSalasEquipamentos", () => {
       await user.keyboard("{ArrowDown}");
       // Infraestrutura primeiro (a ordem das categorias da inspeção), depois mobiliário.
       expect(reordenarEquipamentos).toHaveBeenCalledWith(5, [32, 31, 30]);
+    });
+  });
+
+  describe("quantidade ao incluir equipamento (STC-1118)", () => {
+    const ar = (id: number, ordem: number): Equipamento => ({
+      id,
+      sala: 5,
+      tipo_equipamento: 10,
+      tipo_equipamento_nome: "Ar-condicionado",
+      categoria: "infraestrutura",
+      identificacao: "",
+      ativo: true,
+      ordem,
+    });
+
+    beforeEach(() => {
+      vi.mocked(criarSala).mockClear();
+      vi.mocked(criarEquipamento).mockClear();
+      vi.mocked(criarEquipamentos).mockReset();
+      vi.mocked(toast.success).mockClear();
+      vi.mocked(toast.error).mockClear();
+    });
+
+    async function escolherAr(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(screen.getByRole("button", { name: "Incluir equipamento ou estrutura" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Ar-condicionado" }));
+      return screen.findByRole("spinbutton", { name: "Quantos?" });
+    }
+
+    it("sala já criada: inclui as unidades num pedido só e o resumo da sala atualiza", async () => {
+      vi.mocked(criarEquipamentos).mockResolvedValue([ar(40, 1), ar(41, 2), ar(42, 3)]);
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+      await screen.findByText("Maca");
+      const chamadasDaLista = vi.mocked(listarSalas).mock.calls.length;
+      const quantos = await escolherAr(user);
+      // O foco já está no campo, com o 1 selecionado: digitar troca o número.
+      await vi.waitFor(() => expect(quantos).toHaveFocus());
+      await user.keyboard("3{Enter}");
+      expect(criarEquipamentos).toHaveBeenCalledWith(5, 10, 3);
+      expect(criarEquipamento).not.toHaveBeenCalled();
+      // Iguais sem identificação, numerados na ordem da sala.
+      for (const nome of ["Ar-condicionado 1", "Ar-condicionado 2", "Ar-condicionado 3"]) {
+        expect(await screen.findByText(nome)).toBeInTheDocument();
+      }
+      expect(screen.getByText(/3 Ar-condicionado sem\s+identificação/)).toBeInTheDocument();
+      expect(toast.success).toHaveBeenCalledWith("3 Ar-condicionado incluídos.");
+      await vi.waitFor(() => expect(vi.mocked(listarSalas).mock.calls.length).toBeGreaterThan(chamadasDaLista));
+      expect(screen.queryByRole("spinbutton", { name: "Quantos?" })).not.toBeInTheDocument();
+    });
+
+    it("quantidade fora de 1 a 20 não inclui e diz o limite; Esc cancela", async () => {
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+      await screen.findByText("Maca");
+      const quantos = await escolherAr(user);
+      for (const valor of ["0", "21", "-2"]) {
+        await user.clear(quantos);
+        await user.type(quantos, valor);
+        expect(quantos).toHaveAccessibleDescription("De 1 a 20 por vez.");
+        // Anunciado ao leitor de tela já ao digitar, não só ao focar o campo.
+        expect(screen.getByRole("alert")).toHaveTextContent("De 1 a 20 por vez.");
+        expect(screen.getByRole("button", { name: "Incluir" })).toBeDisabled();
+      }
+      await user.keyboard("{Enter}");
+      expect(criarEquipamentos).not.toHaveBeenCalled();
+      const escapeFora = vi.fn();
+      document.addEventListener("keydown", escapeFora);
+      await user.keyboard("{Escape}");
+      document.removeEventListener("keydown", escapeFora);
+      expect(screen.queryByRole("spinbutton", { name: "Quantos?" })).not.toBeInTheDocument();
+      // O Esc fecha só o "Quantos?", sem chegar a quem estiver em volta.
+      expect(escapeFora).not.toHaveBeenCalled();
+    });
+
+    it("inclusão recusada: o Quantos? continua aberto com o tipo e o número", async () => {
+      vi.mocked(criarEquipamentos).mockRejectedValue(
+        new AxiosError("falha", "ERR_BAD_REQUEST", undefined, undefined, {
+          status: 400,
+          statusText: "",
+          headers: {},
+          config: { headers: new AxiosHeaders() },
+          data: { tipo_equipamento: ["Este tipo de equipamento está desativado."] },
+        }),
+      );
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+      await screen.findByText("Maca");
+      const quantos = await escolherAr(user);
+      await user.clear(quantos);
+      await user.type(quantos, "5{Enter}");
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith("Este tipo de equipamento está desativado."),
+      );
+      expect(screen.getByRole("group", { name: "Incluir Ar-condicionado" })).toBeInTheDocument();
+      expect(screen.getByRole("spinbutton", { name: "Quantos?" })).toHaveValue(5);
+    });
+
+    it("escolher de novo o mesmo tipo volta o foco ao Quantos?, com 1", async () => {
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+      await screen.findByText("Maca");
+      const quantos = await escolherAr(user);
+      await user.clear(quantos);
+      await user.type(quantos, "4");
+      await escolherAr(user);
+      await vi.waitFor(() => expect(screen.getByRole("spinbutton", { name: "Quantos?" })).toHaveFocus());
+      expect(screen.getByRole("spinbutton", { name: "Quantos?" })).toHaveValue(1);
+    });
+
+    it("Nova sala: a quantidade vira uma linha por unidade, e o Enter não envia a sala", async () => {
+      vi.mocked(criarSala).mockResolvedValue({ ...SALA, id: 6, nome: "Consultório 2" });
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Nova sala" }));
+      await user.type(screen.getByLabelText("Nome da sala"), "Consultório 2");
+      await user.click(await screen.findByRole("combobox", { name: "Tipo de sala" }));
+      await user.click(await screen.findByRole("option", { name: "Consultório" }));
+      expect(screen.getAllByLabelText("Identificação de Ar-condicionado")).toHaveLength(2);
+
+      const quantos = await escolherAr(user);
+      await user.clear(quantos);
+      await user.type(quantos, "3{Enter}");
+
+      expect(criarSala).not.toHaveBeenCalled();
+      expect(screen.getAllByLabelText("Identificação de Ar-condicionado")).toHaveLength(5);
+    });
+  });
+
+  describe("desativados escondidos e iguais numerados", () => {
+    const equipamento = (id: number, nome: string, dados: Partial<Equipamento> = {}): Equipamento => ({
+      id,
+      sala: 5,
+      tipo_equipamento: id,
+      tipo_equipamento_nome: nome,
+      categoria: "infraestrutura",
+      identificacao: "",
+      ativo: true,
+      ordem: id,
+      ...dados,
+    });
+
+    it("com identificação, sem número e sem aviso; desativado fora da contagem até mostrar", async () => {
+      vi.mocked(listarEquipamentos).mockResolvedValue([
+        equipamento(1, "Ar-condicionado", { identificacao: "AC-01" }),
+        equipamento(2, "Ar-condicionado", { identificacao: "AC-02" }),
+        equipamento(3, "Ar-condicionado", { ativo: false }),
+        equipamento(4, "Iluminação"),
+      ]);
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+      expect(await screen.findByText("AC-01")).toBeInTheDocument();
+      expect(screen.getAllByText("Ar-condicionado")).toHaveLength(2);
+      expect(screen.queryByText(/sem\s+identificação/)).not.toBeInTheDocument();
+      // A categoria conta só os ativos.
+      expect(screen.getByText("· 3", { exact: false })).toBeInTheDocument();
+      const mostrar = screen.getByRole("button", { name: "1 desativado · mostrar" });
+      expect(mostrar).toHaveAttribute("aria-expanded", "false");
+      await user.click(mostrar);
+      expect(screen.getAllByText("Ar-condicionado")).toHaveLength(3);
+      await user.click(screen.getByRole("button", { name: "Ocultar os desativados" }));
+      expect(screen.getAllByText("Ar-condicionado")).toHaveLength(2);
+    });
+
+    it("quem só vê a unidade não recebe o aviso de identificação", async () => {
+      vi.mocked(listarEquipamentos).mockResolvedValue([
+        equipamento(1, "Ar-condicionado"),
+        equipamento(2, "Ar-condicionado"),
+      ]);
+      renderizar({ pode_gerir: false });
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+      expect(await screen.findByText("Ar-condicionado 2")).toBeInTheDocument();
+      expect(screen.queryByText(/sem\s+identificação/)).not.toBeInTheDocument();
     });
   });
 });

@@ -13,6 +13,7 @@ import {
   buscarRonda,
   buscarUnidadeManutencao,
   criarEquipamento,
+  criarEquipamentos,
   criarRonda,
   criarSala,
   criarTipoEquipamento,
@@ -328,6 +329,14 @@ export function useEquipamentosDaSala(sala: number | null) {
     return equipamento;
   }
 
+  /** Várias unidades do mesmo tipo num pedido só (STC-1118). */
+  async function criarVarios(tipoEquipamento: number, quantidade: number) {
+    const criados = await criarEquipamentos(sala as number, tipoEquipamento, quantidade);
+    await mutate((lista) => [...(lista ?? []), ...criados], { revalidate: false });
+    atualizarResumoDaSala();
+    return criados;
+  }
+
   async function atualizar(
     id: number,
     payload: Partial<Pick<Equipamento, "identificacao" | "ativo">>,
@@ -350,6 +359,7 @@ export function useEquipamentosDaSala(sala: number | null) {
     recarregar: () => void mutate(),
     criar,
     atualizar,
+    criarVarios,
     reordenar,
   };
 }

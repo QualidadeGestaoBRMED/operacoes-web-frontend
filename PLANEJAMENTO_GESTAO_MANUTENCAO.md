@@ -22,7 +22,8 @@
 | STC-1089 Etiquetas "Sem responsável" e "Sem sala ativa" na tela Unidades | P3 | ✅ Mergeada (PR #173) |
 | STC-1098 Página da unidade com Planta e Salas e o modo de editar a planta | Planta (STC-1096) | ✅ Mergeada (PR #174) |
 | STC-1109 Sala na planta em polígono, planta inteira na tela e ronda em andamento | Planta (STC-1096) | ✅ Mergeada (PR #175) |
-| STC-1111 Ordenar as salas da ronda e os equipamentos da sala | Planta (STC-1096) | ✅ Concluída na branch (backend: STC-1116) |
+| STC-1111 Ordenar as salas da ronda e os equipamentos da sala | Planta (STC-1096) | ✅ Mergeada (PR #177) |
+| STC-1118 Quantidade ao incluir equipamento na sala | P4 | ✅ Concluída na branch (backend: STC-1117) |
 | STC-1113 Nova sala e Editar sala em modal | Melhoria | A fazer |
 | STC-1114 Chamadas repetidas da sessão e das notificações a cada página | Melhoria | A fazer (backlog) |
 | STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | ✅ Mergeada (PR #176) |
@@ -270,6 +271,21 @@ Roteiro sugerido da ronda (backend na STC-1110; resumo da sala na STC-1116), mai
   - No celular, o cabeçalho da sala espremia o nome até sumir (visto na captura de tela).
   - Conferido: as quatro categorias são as mesmas no backend, as listas aninhadas (salas e equipamentos) não disputam o arraste, e as setas na alça não rolam a página.
 - **Testes:** `ListaReordenavel.test.tsx` (teclado com aviso, arraste com o ponteiro, sem permissão), `unidades/AbaSalasEquipamentos.test.tsx` (lista compacta e resumo, reordenar salas, quem só vê, busca sem acento, equipamentos dentro da categoria, resumo atualizado ao desativar equipamento, resposta atrasada, desativada fora das posições, aviso da lista que mudou), `planta/VisaoPlanta.test.tsx` (número no roteiro), `rondas/PaginaRonda.test.tsx` (próxima sala).
+
+### Como ficou na STC-1118
+
+Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma linha (uma unidade física, com a sua identificação); itens iguais conferidos juntos (ex.: Cadeiras) continuam como um equipamento só. Para o cadastro da implantação não ser clique a clique, o "Incluir equipamento ou estrutura" da sala pede a quantidade.
+
+- **"Quantos?"** (`MenuIncluirEquipamento` com `comQuantidade`): escolhido o tipo, aparece a linha "Ar-condicionado · Quantos? [1] Incluir · Cancelar", com o foco no número já selecionado; Enter inclui, Esc cancela; fora de 1 a 20, "De 1 a 20 por vez." e o Incluir desativado. Sem `<form>` próprio, porque o menu fica também dentro do formulário da Nova sala (o Enter não envia a sala).
+- **Nova sala:** a quantidade vira uma linha por unidade, cada uma com a Identificação (opcional).
+- **Sala já criada:** com 1, a inclusão de sempre; com mais, um pedido só (`criarEquipamentos`, STC-1117), aviso "3 Ar-condicionado incluídos." e o resumo da sala atualizado.
+- **Tipo de sala** (Parâmetros): sem "Quantos?"; escolher já inclui, como antes, porque o tipo de sala lista cada tipo uma vez.
+- **Desativados escondidos** (pedido de 17/11): a sala mostra só os equipamentos ativos, e a categoria conta só eles; embaixo, "1 desativado · mostrar" abre os desativados (com o Reativar) e "Ocultar os desativados" fecha.
+- **Iguais numerados** (`nomesDosEquipamentos`, pedido de 17/11): mais de um do mesmo tipo sem identificação aparece numerado na ordem da sala ("Ar-condicionado 1", "Ar-condicionado 2"), na aba Salas e na Inspeção da Sala, para os dois falarem do mesmo aparelho; só na tela, sem mudar o cadastro. Quem gere vê o aviso "2 Ar-condicionado sem identificação: preencha o patrimônio em Editar identificação…", porque a numeração muda se a ordem mudar e o patrimônio não.
+- **Code review do bot:** corrigidos o texto do aviso de inclusão (igual ao da issue), o aviso "De 1 a 20 por vez." anunciado ao leitor de tela (`role="alert"`) e o Esc do "Quantos?" sem chegar a um modal em volta. Sem ação: a numeração dos iguais é a mesma nas duas telas, porque o backend devolve os equipamentos da inspeção na ordem da sala (`itens_da_sala`, por `ordem` e `id`), a mesma do `naOrdemDoRoteiro`; numa inspeção antiga, um equipamento incluído ou desativado depois muda a numeração da sala, e é por isso que o aviso pede o patrimônio.
+- **Equipamento sem resposta na última inspeção** (achado no teste desta issue): um equipamento incluído depois de uma inspeção aparecia "Conforme" na aba Salas, porque "nenhum item Não conforme" era lido como Conforme. `situacaoNaInspecao` agora dá "Não inspecionado" ao equipamento sem nenhuma resposta; o backend (STC-1117) também passou a mostrar na inspeção encerrada só o que foi conferido nela.
+- **Análise de falhas:** com a inclusão recusada, o "Quantos?" fechava e o tipo e o número se perdiam (agora continua aberto); escolher de novo o mesmo tipo com a linha aberta deixava o foco solto (agora volta ao campo); duas salas abertas repetiam o id do aviso de limite (agora `useId`). Conferido: o menu com "Quantos?" não fica dentro de modal (o Esc só fecha a linha), duplo Enter não inclui duas vezes, o limite de 20 é o mesmo do backend.
+- **Testes:** `unidades/AbaSalasEquipamentos.test.tsx` (inclusão de várias na sala já criada com foco e resumo, quantidade fora do limite e Esc, Nova sala com uma linha por unidade sem enviar a sala, inclusão de um com o "Quantos?", inclusão recusada com o "Quantos?" aberto, foco ao escolher o mesmo tipo, desativados escondidos, iguais numerados e aviso só para quem gere), `inspecao/PaginaInspecao.test.tsx` (iguais numerados), `lib/gestaoManutencao.test.ts` (nomes, aviso e situação na última inspeção), `admin/gestao-manutencao/ParametrosManutencaoAdmin.test.tsx` (tipo de sala sem "Quantos?").
 
 ### Como ficou na STC-1038
 
