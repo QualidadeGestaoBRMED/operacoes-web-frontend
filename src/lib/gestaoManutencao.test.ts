@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PerfilManutencao, Ronda, UnidadeManutencao } from "@/types/gestaoManutencao";
 import {
   andarRepetido,
+  iguaisSemIdentificacao,
+  nomesDosEquipamentos,
   situacaoNaInspecao,
   hojeDasRondas,
   nomeSugeridoDoAndar,
@@ -296,5 +298,23 @@ describe("Situação do equipamento na última inspeção", () => {
   it("sem nenhuma resposta ou fora da inspeção, Não inspecionado (nunca Conforme)", () => {
     expect(situacaoNaInspecao(inspecao, 3)).toBe("nao_inspecionado");
     expect(situacaoNaInspecao(inspecao, 99)).toBe("nao_inspecionado");
+  });
+});
+
+describe("Nome do equipamento na tela", () => {
+  const ar = (id: number, identificacao = "") => ({ id, tipo_equipamento_nome: "Ar-condicionado", identificacao });
+  const maca = { id: 9, tipo_equipamento_nome: "Maca", identificacao: "" };
+
+  it("iguais sem identificação ganham número na ordem; com identificação ou sozinho, o nome do tipo", () => {
+    const nomes = nomesDosEquipamentos([ar(1), ar(2, "AC-07"), ar(3), maca]);
+    expect([...nomes.values()]).toEqual(["Ar-condicionado 1", "Ar-condicionado", "Ar-condicionado 2", "Maca"]);
+    expect(nomesDosEquipamentos([ar(1), ar(2, "AC-07")]).get(1)).toBe("Ar-condicionado");
+  });
+
+  it("aviso: só os tipos com mais de um sem identificação", () => {
+    expect(iguaisSemIdentificacao([ar(1), ar(2), ar(3, "AC-07"), maca])).toEqual([
+      { nome: "Ar-condicionado", quantidade: 2 },
+    ]);
+    expect(iguaisSemIdentificacao([ar(1), ar(2, " AC-07 ")])).toEqual([]);
   });
 });

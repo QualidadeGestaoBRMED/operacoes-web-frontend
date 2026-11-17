@@ -364,7 +364,11 @@ describe("AbaSalasEquipamentos", () => {
     await user.click(screen.getByRole("button", { name: "Ações de Maca" }));
     await user.click(await screen.findByRole("menuitem", { name: "Desativar equipamento" }));
     expect(atualizarEquipamento).toHaveBeenCalledWith(5, 20, { ativo: false });
-    expect(await screen.findByRole("button", { name: "Reativar" })).toBeInTheDocument();
+    // O desativado sai da lista; aparece a pedido, para reativar.
+    expect(await screen.findByText("Nenhum equipamento ativo nesta sala.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reativar" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "1 desativado · mostrar" }));
+    expect(screen.getByRole("button", { name: "Reativar" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Incluir equipamento ou estrutura" }));
     await user.click(await screen.findByRole("menuitem", { name: "Ar-condicionado" }));
@@ -673,7 +677,11 @@ describe("AbaSalasEquipamentos", () => {
       await user.keyboard("3{Enter}");
       expect(criarEquipamentos).toHaveBeenCalledWith(5, 10, 3);
       expect(criarEquipamento).not.toHaveBeenCalled();
-      expect(await screen.findAllByText("Ar-condicionado")).toHaveLength(3);
+      // Iguais sem identificação, numerados na ordem da sala.
+      for (const nome of ["Ar-condicionado 1", "Ar-condicionado 2", "Ar-condicionado 3"]) {
+        expect(await screen.findByText(nome)).toBeInTheDocument();
+      }
+      expect(screen.getByText(/3 Ar-condicionado sem\s+identificação/)).toBeInTheDocument();
       expect(toast.success).toHaveBeenCalledWith("Ar-condicionado: 3 incluídos.");
       await vi.waitFor(() => expect(vi.mocked(listarSalas).mock.calls.length).toBeGreaterThan(chamadasDaLista));
       expect(screen.queryByRole("spinbutton", { name: "Quantos?" })).not.toBeInTheDocument();
@@ -750,6 +758,55 @@ describe("AbaSalasEquipamentos", () => {
 
       expect(criarSala).not.toHaveBeenCalled();
       expect(screen.getAllByLabelText("Identificação de Ar-condicionado")).toHaveLength(5);
+    });
+  });
+
+  describe("desativados escondidos e iguais numerados", () => {
+    const equipamento = (id: number, nome: string, dados: Partial<Equipamento> = {}): Equipamento => ({
+      id,
+      sala: 5,
+      tipo_equipamento: id,
+      tipo_equipamento_nome: nome,
+      categoria: "infraestrutura",
+      identificacao: "",
+      ativo: true,
+      ordem: id,
+      ...dados,
+    });
+
+    it("com identificação, sem número e sem aviso; desativado fora da contagem até mostrar", async () => {
+      vi.mocked(listarEquipamentos).mockResolvedValue([
+        equipamento(1, "Ar-condicionado", { identificacao: "AC-01" }),
+        equipamento(2, "Ar-condicionado", { identificacao: "AC-02" }),
+        equipamento(3, "Ar-condicionado", { ativo: false }),
+        equipamento(4, "Iluminação"),
+      ]);
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+      expect(await screen.findByText("AC-01")).toBeInTheDocument();
+      expect(screen.getAllByText("Ar-condicionado")).toHaveLength(2);
+      expect(screen.queryByText(/sem\s+identificação/)).not.toBeInTheDocument();
+      // A categoria conta só os ativos.
+      expect(screen.getByText("· 3", { exact: false })).toBeInTheDocument();
+      const mostrar = screen.getByRole("button", { name: "1 desativado · mostrar" });
+      expect(mostrar).toHaveAttribute("aria-expanded", "false");
+      await user.click(mostrar);
+      expect(screen.getAllByText("Ar-condicionado")).toHaveLength(3);
+      await user.click(screen.getByRole("button", { name: "Ocultar os desativados" }));
+      expect(screen.getAllByText("Ar-condicionado")).toHaveLength(2);
+    });
+
+    it("quem só vê a unidade não recebe o aviso de identificação", async () => {
+      vi.mocked(listarEquipamentos).mockResolvedValue([
+        equipamento(1, "Ar-condicionado"),
+        equipamento(2, "Ar-condicionado"),
+      ]);
+      renderizar({ pode_gerir: false });
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+      expect(await screen.findByText("Ar-condicionado 2")).toBeInTheDocument();
+      expect(screen.queryByText(/sem\s+identificação/)).not.toBeInTheDocument();
     });
   });
 });

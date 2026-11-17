@@ -246,6 +246,22 @@ describe("PaginaInspecao", () => {
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
   });
 
+  it("equipamentos iguais sem identificação aparecem numerados, como na aba Salas", async () => {
+    const semPatrimonio = (id: number) => ({
+      id,
+      tipo_equipamento_nome: "Ar-condicionado",
+      categoria: "infraestrutura" as const,
+      identificacao: "",
+      itens: [{ id: 100, descricao: "Filtro limpo", criterio_conformidade: "", resultado: null }],
+    });
+    vi.mocked(buscarInspecao).mockResolvedValue(
+      inspecao({ equipamentos: [semPatrimonio(21), semPatrimonio(22)] }),
+    );
+    renderizar();
+    expect(await screen.findByRole("heading", { name: "Ar-condicionado 1" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Ar-condicionado 2" })).toBeInTheDocument();
+  });
+
   it("consulta: o resultado de cada item e a ocorrência aberta do equipamento, sem responder", async () => {
     vi.mocked(buscarInspecao).mockResolvedValue(
       inspecao({
