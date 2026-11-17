@@ -520,7 +520,7 @@ describe("VisaoPlanta", () => {
     );
   });
 
-  it("editar mostra a instrução, a coluna vazia e o andar com renomear e remover no menu", async () => {
+  it("editar mostra a instrução, a coluna vazia e o andar com renomear e remover à vista", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([sala(3, "Copa")]);
     renderizar();
@@ -530,11 +530,11 @@ describe("VisaoPlanta", () => {
       screen.getByText(/Escolha uma sala e marque os cantos dela na planta\./),
     ).toBeInTheDocument();
     expect(screen.getByText("Nenhuma sala marcada ainda.")).toBeInTheDocument();
-    // Remover não fica na fileira, só no menu do andar.
-    expect(screen.queryByRole("button", { name: /Remover/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Andar Térreo: renomear ou remover" }));
-    expect(await screen.findByRole("menuitem", { name: "Renomear andar" })).toBeInTheDocument();
-    await user.click(screen.getByRole("menuitem", { name: "Remover planta" }));
+    // Renomear e remover à vista, ao lado do nome do andar; remover confirma.
+    await user.click(screen.getByRole("button", { name: "Renomear o andar Térreo" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Renomear andar");
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: "Remover a planta do Térreo" }));
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("Remover a planta Térreo?");
   });
 
