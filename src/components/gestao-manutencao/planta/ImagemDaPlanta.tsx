@@ -401,12 +401,28 @@ export function ImagemDaPlanta({
 
   useEffect(() => {
     if (!moldura || typeof ResizeObserver === "undefined") return;
-    const medir = () => setEspaco({ largura: moldura.clientWidth, altura: moldura.clientHeight });
-    medir();
-    const observador = new ResizeObserver(medir);
+    const observador = new ResizeObserver(() => medirMoldura());
     observador.observe(moldura);
     return () => observador.disconnect();
+    // medirMoldura lê a moldura na hora.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moldura]);
+
+  // O espaço livre muda junto com a tela (a lista do Editar planta abrindo
+  // ao lado, por exemplo): medido antes da pintura, para a planta e a lista
+  // não aparecerem um frame no tamanho antigo. O ResizeObserver cobre o que
+  // muda sem renderizar (a janela).
+  function medirMoldura() {
+    if (!moldura || typeof ResizeObserver === "undefined") return;
+    const largura = moldura.clientWidth;
+    const altura = moldura.clientHeight;
+    // Aba escondida (as abas ficam montadas): sem medida, fica a anterior.
+    if (largura === 0 || altura === 0) return;
+    setEspaco((atual) =>
+      atual?.largura === largura && atual.altura === altura ? atual : { largura, altura },
+    );
+  }
+  useLayoutEffect(medirMoldura);
 
   // A fração da planta sob o ponto (mx, my) da moldura, com a imagem no
   // tamanho `medida` (o da última renderização, por padrão o atual).
@@ -534,7 +550,8 @@ export function ImagemDaPlanta({
     tamanho && espaco && urlComFalha !== planta.imagem
       ? Math.min(tamanho.altura + 2, espaco.altura)
       : null;
-  useEffect(() => {
+  // Antes da pintura, como a medida: a lista ao lado acompanha no mesmo frame.
+  useLayoutEffect(() => {
     onAlturaNaTela?.(alturaNaTela);
   }, [alturaNaTela, onAlturaNaTela]);
 
