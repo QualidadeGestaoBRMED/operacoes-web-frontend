@@ -467,6 +467,38 @@ describe("VisaoPlanta", () => {
     );
   });
 
+  it("ajustar um canto pelo teclado mantém o foco quando a sala passa a vizinha em área", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    // Copa um pouco maior que a Recepção: a Copa é desenhada primeiro.
+    const copa = sala(1, "Copa", {
+      planta: 10,
+      area: {
+        pontos: [
+          { x: 0.1, y: 0.1 },
+          { x: 0.31, y: 0.1 },
+          { x: 0.31, y: 0.3 },
+          { x: 0.1, y: 0.3 },
+        ],
+      },
+    });
+    const recepcao = sala(2, "Recepção", { planta: 10, area: deslocada(0.4) });
+    vi.mocked(listarSalas).mockResolvedValue([copa, recepcao]);
+    vi.mocked(desenharSala).mockImplementation(async (id, _planta, area) => ({
+      ...(id === 1 ? copa : recepcao),
+      area,
+    }));
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+
+    // A Recepção cresce e passa a Copa: a ordem do desenho troca.
+    const canto = screen.getByRole("button", { name: /^Canto 2 de Recepção/ });
+    canto.focus();
+    await user.keyboard("{Shift>}{ArrowRight}{/Shift}");
+    expect(screen.getByRole("button", { name: /^Canto 2 de Recepção/ })).toBe(canto);
+    expect(canto).toHaveFocus();
+  });
+
   it("em Editar planta, arrastar um canto move só ele e arrastar o meio move a área", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     const consultorio = sala(1, "Consultório 1", { planta: 10, area: AREA });
