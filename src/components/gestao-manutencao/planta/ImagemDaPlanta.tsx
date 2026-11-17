@@ -37,6 +37,8 @@ const PASSO_LARGO_DO_TECLADO = 0.05;
 // Ajuste pelo teclado: salva depois de uma pausa nas setas, não a cada tecla.
 const PAUSA_PARA_SALVAR_MS = 600;
 export const ZOOM_MINIMO = 1;
+/** Folga em volta da planta na moldura, em px (`m-2`); a lista ao lado acompanha. */
+export const FOLGA_DA_PLANTA = 8;
 export const ZOOM_MAXIMO = 3;
 
 /**
@@ -535,11 +537,14 @@ export function ImagemDaPlanta({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moldura, onZoom]);
 
-  // Um pixel de folga de cada lado para o contorno da planta aparecer, e em
-  // pixels inteiros: uma fração a mais faria a barra de rolagem aparecer em
-  // 100% e mudar o espaço medido.
+  // Folga em volta da planta para as bolinhas dos cantos (metade delas
+  // fica fora da imagem) caberem inteiras, e em pixels inteiros: uma fração
+  // a mais faria a barra de rolagem aparecer em 100% e mudar o espaço medido.
   const cabe = espaco
-    ? tamanhoQueCabe({ largura: espaco.largura - 2, altura: espaco.altura - 2 }, planta)
+    ? tamanhoQueCabe(
+        { largura: espaco.largura - 2 * FOLGA_DA_PLANTA, altura: espaco.altura - 2 * FOLGA_DA_PLANTA },
+        planta,
+      )
     : null;
   const tamanho = cabe
     ? { largura: Math.floor(cabe.largura * zoom), altura: Math.floor(cabe.altura * zoom) }
@@ -549,7 +554,7 @@ export function ImagemDaPlanta({
   // em 100%, a moldura toda quando o zoom passa dela.
   const alturaNaTela =
     tamanho && espaco && urlComFalha !== planta.imagem
-      ? Math.min(tamanho.altura, espaco.altura - 2)
+      ? Math.min(tamanho.altura, espaco.altura - 2 * FOLGA_DA_PLANTA)
       : null;
   // Antes da pintura, como a medida: a lista ao lado acompanha no mesmo frame.
   useLayoutEffect(() => {
@@ -747,7 +752,9 @@ export function ImagemDaPlanta({
           ref={refImagem}
           // Contorno por `ring` (fora da caixa): borda mudaria o tamanho e
           // tiraria os cantos do lugar.
-          className="relative mx-auto mt-px mb-auto shrink-0 rounded-lg bg-white ring-1 ring-border"
+          // O que passar da folga (o nome de uma sala na borda) é cortado:
+          // nada dela gera rolagem na moldura.
+          className="relative m-2 mx-auto mb-auto shrink-0 overflow-clip rounded-lg bg-white ring-1 ring-border [overflow-clip-margin:8px]"
           style={
             tamanho
               ? { width: tamanho.largura, height: tamanho.altura }
