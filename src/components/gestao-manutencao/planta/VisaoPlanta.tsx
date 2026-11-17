@@ -49,11 +49,12 @@ import type {
   Sala,
   UnidadeManutencaoDetalhe,
 } from "@/types/gestaoManutencao";
-import { ImagemDaPlanta } from "./ImagemDaPlanta";
+import { ImagemDaPlanta, ZOOM_MAXIMO, ZOOM_MINIMO } from "./ImagemDaPlanta";
 import { ModalEnviarPlanta } from "./ModalEnviarPlanta";
 import { PainelDaSala } from "./PainelDaSala";
 import { COR_DA_SITUACAO } from "./SeloSituacaoDaSala";
 
+// Passos dos botões de zoom; a pinça passa por qualquer valor entre eles.
 const ZOOMS = [1, 1.5, 2, 3];
 
 function Legenda() {
@@ -279,11 +280,13 @@ export function VisaoPlanta({
     );
   }
 
-  const indiceZoom = ZOOMS.indexOf(zoom);
+  const zoomMenor = ZOOMS.findLast((passo) => passo < zoom - 0.01) ?? ZOOM_MINIMO;
+  const zoomMaior = ZOOMS.find((passo) => passo > zoom + 0.01) ?? ZOOM_MAXIMO;
 
   return (
     <>
-      <div className="flex flex-col gap-3">
+      {/* Ocupa a altura que sobra na página: a planta cabe nela em 100%. */}
+      <div className="flex flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
           {plantas.length > 1 && (
             <div role="group" aria-label="Andar" className="flex flex-wrap gap-1.5">
@@ -313,8 +316,8 @@ export function VisaoPlanta({
               size="icon"
               className="size-8"
               aria-label="Diminuir o zoom"
-              disabled={indiceZoom <= 0}
-              onClick={() => setZoom(ZOOMS[indiceZoom - 1])}
+              disabled={zoom <= ZOOM_MINIMO}
+              onClick={() => setZoom(zoomMenor)}
             >
               <Minus aria-hidden />
             </Button>
@@ -327,8 +330,8 @@ export function VisaoPlanta({
               size="icon"
               className="size-8"
               aria-label="Aumentar o zoom"
-              disabled={indiceZoom >= ZOOMS.length - 1}
-              onClick={() => setZoom(ZOOMS[indiceZoom + 1])}
+              disabled={zoom >= ZOOM_MAXIMO}
+              onClick={() => setZoom(zoomMaior)}
             >
               <Plus aria-hidden />
             </Button>
@@ -505,6 +508,7 @@ export function VisaoPlanta({
           onAbrir={(sala) => setSalaAberta(sala.id)}
           onMarcar={(pontos) => desenhando && void marcar(desenhando, pontos)}
           onAjustar={ajustar}
+          onZoom={setZoom}
           onRecarregar={recarregar}
         />
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ROTULO_SITUACAO_DA_SALA } from "@/lib/gestaoManutencao";
@@ -13,6 +13,7 @@ import {
   pontoNaImagem,
   problemaNoContorno,
   retanguloEntrePontos,
+  tamanhoQueCabe,
 } from "@/lib/poligono";
 import { cn } from "@/lib/utils";
 import type { PlantaUnidade, PontoNaPlanta, Sala } from "@/types/gestaoManutencao";
@@ -27,6 +28,14 @@ const PASSO_DO_TECLADO = 0.01;
 const PASSO_LARGO_DO_TECLADO = 0.05;
 // Ajuste pelo teclado: salva depois de uma pausa nas setas, não a cada tecla.
 const PAUSA_PARA_SALVAR_MS = 600;
+export const ZOOM_MINIMO = 1;
+export const ZOOM_MAXIMO = 3;
+
+/**
+ * O ponto da planta que fica parado na tela quando o zoom muda: a fração
+ * da imagem (`fx`, `fy`) sob a posição (`mx`, `my`) na moldura.
+ */
+type Ancora = { fx: number; fy: number; mx: number; my: number };
 
 function emPorcento(ponto: PontoNaPlanta): React.CSSProperties {
   return { left: `${ponto.x * 100}%`, top: `${ponto.y * 100}%` };
@@ -74,12 +83,15 @@ function CamadaDeMarcacao({
   planta,
   pontoDo,
   tamanhoNaTela,
+  emPinca,
   onMarcar,
 }: {
   sala: Sala;
   planta: PlantaUnidade;
   pontoDo: (evento: { clientX: number; clientY: number }) => PontoNaPlanta;
   tamanhoNaTela: () => { largura: number; altura: number };
+  /** Dois dedos na tela: o toque é zoom, não canto. */
+  emPinca: () => boolean;
   onMarcar: (pontos: PontoNaPlanta[]) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -129,6 +141,10 @@ function CamadaDeMarcacao({
     const inicio = pressionado.current;
     pressionado.current = null;
     if (!inicio) return;
+    if (emPinca()) {
+      setRetangulo(null);
+      return;
+    }
     if (retangulo) {
       setRetangulo(null);
       fechar(retangulo);
@@ -205,6 +221,7 @@ function CamadaDeMarcacao({
         // O arraste só marca retângulo antes do primeiro canto.
         if (
           inicio &&
+          !emPinca() &&
           cantos.length === 0 &&
           Math.hypot(evento.clientX - inicio.x, evento.clientY - inicio.y) > ARRASTE_MINIMO_PX
         ) {
@@ -275,8 +292,9 @@ function CamadaDeMarcacao({
 /**
  * A imagem da planta com as salas por cima, cada uma no polígono dela
  * (coordenadas relativas, 0 a 1), pintada pela situação; o clique vale só
- * dentro da área. No zoom, a imagem cresce dentro da moldura e a rolagem
- * leva às partes dela. Em Editar planta, arrastar um canto move só ele e
+ * dentro da área. Em 100%, a planta inteira cabe na moldura, que ocupa o
+ * espaço livre da página; no zoom (botões ou pinça com dois dedos), a
+ * planta é arrastada pela rolagem, pelo mouse ou pelos dedos. Em Editar planta, arrastar um canto move só ele e
  * arrastar o meio move a área inteira, salvando ao soltar; pelo teclado,
  * Tab passa pelos cantos e as setas os movem.
  */
@@ -289,11 +307,14 @@ export function ImagemDaPlanta({
   onAbrir,
   onMarcar,
   onAjustar,
+  onZoom,
   onRecarregar,
 }: {
   planta: PlantaUnidade;
   salas: Sala[];
   zoom: number;
+  /** Zoom pela pinça, entre `ZOOM_MINIMO` e `ZOOM_MAXIMO`. */
+  onZoom: (zoom: number) => void;
   desenhando: Sala | null;
   editando: boolean;
   onAbrir: (sala: Sala) => void;
@@ -313,6 +334,24 @@ export function ImagemDaPlanta({
   // sem R2 a URL nunca muda, e numa falha passageira a assinatura ainda vale.
   const [urlComFalha, setUrlComFalha] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
+  // A moldura com rolagem e o espaço livre dela; sem medida (antes da
+  // primeira medição ou sem ResizeObserver), a planta ocupa a largura.
+  const [moldura, setMoldura] = useState<HTMLDivElement | null>(null);
+  const [espaco, setEspaco] = useState<{ largura: number; altura: number } | null>(null);
+  const ancora = useRef<Ancora | null>(null);
+  const pinca = useRef<{ distancia: number; zoom: number; fx: number; fy: number } | null>(null);
+  const emPinca = useRef(false);
+  const arrastePelaTela = useRef<{
+    x: number;
+    y: number;
+    rolagemX: number;
+    rolagemY: number;
+    pointerId: number;
+    moveu: boolean;
+  } | null>(null);
+  const engolirClique = useRef(false);
+  const zoomAtual = useRef(zoom);
+  zoomAtual.current = zoom;
 
   useEffect(
     () => () => {
@@ -320,6 +359,125 @@ export function ImagemDaPlanta({
     },
     [],
   );
+
+  useEffect(() => {
+    if (!moldura || typeof ResizeObserver === "undefined") return;
+    const medir = () => setEspaco({ largura: moldura.clientWidth, altura: moldura.clientHeight });
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(moldura);
+    return () => observador.disconnect();
+  }, [moldura]);
+
+  // A fração da planta sob o ponto (mx, my) da moldura, com a imagem no
+  // tamanho `medida` (o da última renderização, por padrão o atual).
+  function ancoraEm(mx: number, my: number, medida = medidaDaImagem()): Ancora | null {
+    if (!moldura || !medida || medida.largura === 0 || medida.altura === 0) return null;
+    return {
+      fx: (moldura.scrollLeft + mx - medida.esquerda) / medida.largura,
+      fy: (moldura.scrollTop + my - medida.topo) / medida.altura,
+      mx,
+      my,
+    };
+  }
+
+  function medidaDaImagem() {
+    const conteudo = refImagem.current;
+    if (!conteudo) return null;
+    return {
+      largura: conteudo.offsetWidth,
+      altura: conteudo.offsetHeight,
+      esquerda: conteudo.offsetLeft,
+      topo: conteudo.offsetTop,
+    };
+  }
+
+  function rolarPara(alvo: Ancora) {
+    const medida = medidaDaImagem();
+    if (!moldura || !medida) return;
+    moldura.scrollLeft = alvo.fx * medida.largura + medida.esquerda - alvo.mx;
+    moldura.scrollTop = alvo.fy * medida.altura + medida.topo - alvo.my;
+  }
+
+  // Depois de o zoom mudar, o ponto da âncora volta para o mesmo lugar da
+  // tela: entre os dedos na pinça, o meio da moldura nos botões.
+  const medidaAnterior = useRef<ReturnType<typeof medidaDaImagem>>(null);
+  const zoomAnterior = useRef(zoom);
+  useLayoutEffect(() => {
+    if (zoomAnterior.current !== zoom && moldura) {
+      const alvo =
+        ancora.current ??
+        ancoraEm(moldura.clientWidth / 2, moldura.clientHeight / 2, medidaAnterior.current);
+      if (alvo) rolarPara(alvo);
+    }
+    zoomAnterior.current = zoom;
+    ancora.current = null;
+    medidaAnterior.current = medidaDaImagem();
+  });
+
+  // Pinça com dois dedos: zoom contínuo, preso ao ponto entre os dedos (que
+  // também arrasta a planta). Escuta de toque não passiva, para o navegador
+  // não dar zoom na página inteira.
+  useEffect(() => {
+    if (!moldura) return;
+    function distanciaEMeio(evento: TouchEvent) {
+      const [a, b] = [evento.touches[0], evento.touches[1]];
+      const caixa = moldura!.getBoundingClientRect();
+      return {
+        distancia: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+        mx: (a.clientX + b.clientX) / 2 - caixa.left,
+        my: (a.clientY + b.clientY) / 2 - caixa.top,
+      };
+    }
+    function aoTocar(evento: TouchEvent) {
+      if (evento.touches.length !== 2) return;
+      evento.preventDefault();
+      emPinca.current = true;
+      arrasto.current = null;
+      setAjuste(null);
+      const { distancia, mx, my } = distanciaEMeio(evento);
+      const fixo = ancoraEm(mx, my);
+      pinca.current = fixo ? { distancia, zoom: zoomAtual.current, fx: fixo.fx, fy: fixo.fy } : null;
+    }
+    function aoMover(evento: TouchEvent) {
+      if (evento.touches.length !== 2 || !pinca.current) return;
+      evento.preventDefault();
+      const { distancia, mx, my } = distanciaEMeio(evento);
+      // O ponto da planta que estava entre os dedos segue entre eles.
+      const alvo = { fx: pinca.current.fx, fy: pinca.current.fy, mx, my };
+      const proximo =
+        Math.round(
+          Math.min(
+            ZOOM_MAXIMO,
+            Math.max(ZOOM_MINIMO, (pinca.current.zoom * distancia) / pinca.current.distancia),
+          ) * 100,
+        ) / 100;
+      if (proximo !== zoomAtual.current) {
+        ancora.current = alvo;
+        onZoom(proximo);
+      } else {
+        rolarPara(alvo);
+      }
+    }
+    function aoSoltar(evento: TouchEvent) {
+      if (evento.touches.length < 2) pinca.current = null;
+      // O último dedo a sair ainda dispara o soltar do ponteiro: a camada de
+      // marcação o ignora até a tela ficar sem dedos.
+      if (evento.touches.length === 0) window.setTimeout(() => (emPinca.current = false), 0);
+    }
+    moldura.addEventListener("touchstart", aoTocar, { passive: false });
+    moldura.addEventListener("touchmove", aoMover, { passive: false });
+    moldura.addEventListener("touchend", aoSoltar);
+    moldura.addEventListener("touchcancel", aoSoltar);
+    return () => {
+      moldura.removeEventListener("touchstart", aoTocar);
+      moldura.removeEventListener("touchmove", aoMover);
+      moldura.removeEventListener("touchend", aoSoltar);
+      moldura.removeEventListener("touchcancel", aoSoltar);
+    };
+    // ancoraEm e rolarPara leem a moldura e a imagem na hora.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moldura, onZoom]);
 
   if (urlComFalha === planta.imagem) {
     return (
@@ -433,114 +591,177 @@ export function ImagemDaPlanta({
   }
 
   const ajustando = editando && !desenhando;
+  const cabe = espaco ? tamanhoQueCabe(espaco, planta) : null;
+
+  // Com zoom, arrastar com o mouse leva às partes da planta. O ponteiro só é
+  // capturado depois que anda: um clique simples continua abrindo a sala.
+  function aoPressionarNaMoldura(evento: React.PointerEvent<HTMLDivElement>) {
+    if (zoom <= ZOOM_MINIMO || desenhando || evento.pointerType !== "mouse" || evento.button !== 0)
+      return;
+    arrastePelaTela.current = {
+      x: evento.clientX,
+      y: evento.clientY,
+      rolagemX: evento.currentTarget.scrollLeft,
+      rolagemY: evento.currentTarget.scrollTop,
+      pointerId: evento.pointerId,
+      moveu: false,
+    };
+  }
+
+  function aoMoverNaMoldura(evento: React.PointerEvent<HTMLDivElement>) {
+    const atual = arrastePelaTela.current;
+    if (!atual || arrasto.current) return;
+    const dx = evento.clientX - atual.x;
+    const dy = evento.clientY - atual.y;
+    if (!atual.moveu && Math.hypot(dx, dy) <= ARRASTE_MINIMO_PX) return;
+    if (!atual.moveu) {
+      atual.moveu = true;
+      evento.currentTarget.setPointerCapture?.(atual.pointerId);
+    }
+    evento.currentTarget.scrollLeft = atual.rolagemX - dx;
+    evento.currentTarget.scrollTop = atual.rolagemY - dy;
+  }
+
+  function aoSoltarNaMoldura() {
+    if (arrastePelaTela.current?.moveu) engolirClique.current = true;
+    arrastePelaTela.current = null;
+  }
 
   return (
-    <div className="scrollbar-discreta max-h-[70vh] overflow-auto rounded-lg border border-border bg-white">
+    // A moldura ocupa a altura que sobra na tela; a rolagem fica num filho
+    // absoluto, que não estica a página com a planta em zoom.
+    <div className="relative min-h-[280px] flex-1 overflow-hidden rounded-lg border border-border bg-white">
       <div
-        ref={refImagem}
-        className="relative"
-        style={{ width: `${zoom * 100}%` }}
-        onPointerMove={aoMoverArrasto}
-        onPointerUp={aoSoltarArrasto}
-        onPointerCancel={() => {
-          arrasto.current = null;
-          setAjuste(null);
+        ref={setMoldura}
+        data-testid="moldura-da-planta"
+        className={cn(
+          "scrollbar-discreta absolute inset-0 flex overflow-auto",
+          zoom > ZOOM_MINIMO && !desenhando && "cursor-grab active:cursor-grabbing",
+        )}
+        onPointerDown={aoPressionarNaMoldura}
+        onPointerMove={aoMoverNaMoldura}
+        onPointerUp={aoSoltarNaMoldura}
+        onPointerCancel={aoSoltarNaMoldura}
+        onClickCapture={(evento) => {
+          // O soltar de um arraste não abre a sala onde o mouse parou.
+          if (engolirClique.current) {
+            engolirClique.current = false;
+            evento.stopPropagation();
+            evento.preventDefault();
+          }
         }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada do R2, fora do otimizador do Next */}
-        <img
-          key={tentativa}
-          src={planta.imagem}
-          alt={`Planta: ${planta.nome}`}
-          draggable={false}
-          className="block w-full select-none"
-          onError={() => setUrlComFalha(planta.imagem)}
-        />
-        <svg
-          className="absolute inset-0 size-full overflow-visible"
-          viewBox={`0 0 ${planta.largura} ${planta.altura}`}
-          preserveAspectRatio="none"
+        <div
+          ref={refImagem}
+          className="relative m-auto shrink-0"
+          style={
+            cabe
+              ? { width: cabe.largura * zoom, height: cabe.altura * zoom }
+              : { width: `${zoom * 100}%` }
+          }
+          onPointerMove={aoMoverArrasto}
+          onPointerUp={aoSoltarArrasto}
+          onPointerCancel={() => {
+            arrasto.current = null;
+            setAjuste(null);
+          }}
         >
+          {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada do R2, fora do otimizador do Next */}
+          <img
+            key={tentativa}
+            src={planta.imagem}
+            alt={`Planta: ${planta.nome}`}
+            draggable={false}
+            className="block size-full select-none"
+            onError={() => setUrlComFalha(planta.imagem)}
+          />
+          <svg
+            className="absolute inset-0 size-full overflow-visible"
+            viewBox={`0 0 ${planta.largura} ${planta.altura}`}
+            preserveAspectRatio="none"
+          >
+            {salas.map((sala) => {
+              const pontos = pontosDa(sala);
+              if (pontos.length < CANTOS_MINIMOS) return null;
+              const situacao = sala.situacao ?? "sem_inspecao";
+              return (
+                <polygon
+                  key={sala.id}
+                  points={emCoordenadas(pontos, planta)}
+                  vectorEffect="non-scaling-stroke"
+                  role={editando ? undefined : "button"}
+                  tabIndex={editando ? undefined : 0}
+                  aria-label={
+                    editando ? undefined : `${sala.nome}: ${ROTULO_SITUACAO_DA_SALA[situacao]}`
+                  }
+                  onClick={editando ? undefined : () => onAbrir(sala)}
+                  onKeyDown={
+                    editando
+                      ? undefined
+                      : (evento) => {
+                          if (evento.key === "Enter" || evento.key === " ") {
+                            evento.preventDefault();
+                            onAbrir(sala);
+                          }
+                        }
+                  }
+                  onPointerDown={ajustando ? (evento) => comecarArrasto(evento, sala, null) : undefined}
+                  className={cn(
+                    "[stroke-width:2] outline-none transition-[stroke-width]",
+                    COR_DA_SITUACAO[situacao].poligono,
+                    editando
+                      ? "[stroke-dasharray:6_4]"
+                      : "cursor-pointer hover:[stroke-width:3] focus-visible:stroke-secondary focus-visible:[stroke-width:4]",
+                    ajustando && "cursor-move touch-none",
+                    desenhando?.id === sala.id && "opacity-30",
+                  )}
+                />
+              );
+            })}
+          </svg>
           {salas.map((sala) => {
             const pontos = pontosDa(sala);
             if (pontos.length < CANTOS_MINIMOS) return null;
-            const situacao = sala.situacao ?? "sem_inspecao";
             return (
-              <polygon
+              <span
                 key={sala.id}
-                points={emCoordenadas(pontos, planta)}
-                vectorEffect="non-scaling-stroke"
-                role={editando ? undefined : "button"}
-                tabIndex={editando ? undefined : 0}
-                aria-label={
-                  editando ? undefined : `${sala.nome}: ${ROTULO_SITUACAO_DA_SALA[situacao]}`
-                }
-                onClick={editando ? undefined : () => onAbrir(sala)}
-                onKeyDown={
-                  editando
-                    ? undefined
-                    : (evento) => {
-                        if (evento.key === "Enter" || evento.key === " ") {
-                          evento.preventDefault();
-                          onAbrir(sala);
-                        }
-                      }
-                }
-                onPointerDown={ajustando ? (evento) => comecarArrasto(evento, sala, null) : undefined}
+                aria-hidden
+                style={emPorcento(pontoDoRotulo(pontos))}
                 className={cn(
-                  "[stroke-width:2] outline-none transition-[stroke-width]",
-                  COR_DA_SITUACAO[situacao].poligono,
-                  editando
-                    ? "[stroke-dasharray:6_4]"
-                    : "cursor-pointer hover:[stroke-width:3] focus-visible:stroke-secondary focus-visible:[stroke-width:4]",
-                  ajustando && "cursor-move touch-none",
+                  "pointer-events-none absolute max-w-32 -translate-1/2 truncate rounded bg-white/85 px-1 text-[11px] leading-tight font-semibold text-slate-800",
                   desenhando?.id === sala.id && "opacity-30",
                 )}
-              />
+              >
+                {sala.nome}
+              </span>
             );
           })}
-        </svg>
-        {salas.map((sala) => {
-          const pontos = pontosDa(sala);
-          if (pontos.length < CANTOS_MINIMOS) return null;
-          return (
-            <span
-              key={sala.id}
-              aria-hidden
-              style={emPorcento(pontoDoRotulo(pontos))}
-              className={cn(
-                "pointer-events-none absolute max-w-32 -translate-1/2 truncate rounded bg-white/85 px-1 text-[11px] leading-tight font-semibold text-slate-800",
-                desenhando?.id === sala.id && "opacity-30",
-              )}
-            >
-              {sala.nome}
-            </span>
-          );
-        })}
-        {ajustando &&
-          salas.map((sala) =>
-            pontosDa(sala).map((canto, indice) => (
-              <button
-                key={`${sala.id}-${indice}`}
-                type="button"
-                aria-label={`Canto ${indice + 1} de ${sala.nome}: mova com as setas`}
-                style={emPorcento(canto)}
-                onPointerDown={(evento) => comecarArrasto(evento, sala, indice)}
-                onKeyDown={(evento) => aoTeclarNoCanto(evento, sala, indice)}
-                className="absolute size-3.5 -translate-1/2 cursor-grab touch-none rounded-full border-2 border-white bg-secondary shadow outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1 active:cursor-grabbing pointer-coarse:size-6"
-              />
-            )),
+          {ajustando &&
+            salas.map((sala) =>
+              pontosDa(sala).map((canto, indice) => (
+                <button
+                  key={`${sala.id}-${indice}`}
+                  type="button"
+                  aria-label={`Canto ${indice + 1} de ${sala.nome}: mova com as setas`}
+                  style={emPorcento(canto)}
+                  onPointerDown={(evento) => comecarArrasto(evento, sala, indice)}
+                  onKeyDown={(evento) => aoTeclarNoCanto(evento, sala, indice)}
+                  className="absolute size-3.5 -translate-1/2 cursor-grab touch-none rounded-full border-2 border-white bg-secondary shadow outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1 active:cursor-grabbing pointer-coarse:size-6"
+                />
+              )),
+            )}
+          {desenhando && (
+            <CamadaDeMarcacao
+              key={desenhando.id}
+              sala={desenhando}
+              planta={planta}
+              pontoDo={pontoDo}
+              tamanhoNaTela={tamanhoNaTela}
+              emPinca={() => emPinca.current}
+              onMarcar={onMarcar}
+            />
           )}
-        {desenhando && (
-          <CamadaDeMarcacao
-            key={desenhando.id}
-            sala={desenhando}
-            planta={planta}
-            pontoDo={pontoDo}
-            tamanhoNaTela={tamanhoNaTela}
-            onMarcar={onMarcar}
-          />
-        )}
+        </div>
       </div>
     </div>
   );
