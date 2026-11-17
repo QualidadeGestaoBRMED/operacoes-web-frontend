@@ -171,15 +171,22 @@ function Abas({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
 /**
  * Página da unidade (STC-1098): o resumo, a planta e as salas. Substitui o
  * modal Detalhe da Unidade; o perfil de manutenção abre no botão do
- * cabeçalho.
+ * cabeçalho. Também é o corpo da visão Planta de Unidades, abaixo do
+ * seletor de unidade (`noSeletor`), sem o "← Unidades".
  */
-export function PaginaUnidade({ unidadeId }: { unidadeId: number }) {
+export function PaginaUnidade({
+  unidadeId,
+  noSeletor = false,
+}: {
+  unidadeId: number;
+  noSeletor?: boolean;
+}) {
   const { unidade, isLoading, mensagemErro, recarregar } = useUnidadeManutencao(unidadeId);
   const { unidades } = useUnidadesManutencao();
   const [perfilAberto, setPerfilAberto] = useState(false);
   // Quem tem uma unidade só chega direto aqui: voltar para a lista o traria
   // de volta.
-  const comVolta = (unidades?.length ?? 0) > 1;
+  const comVolta = !noSeletor && (unidades?.length ?? 0) > 1;
 
   if (mensagemErro && !unidade) {
     return (

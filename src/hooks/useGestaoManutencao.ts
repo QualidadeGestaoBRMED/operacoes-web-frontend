@@ -336,11 +336,19 @@ export function useRondas(filtro: FiltroRondas) {
   };
 }
 
-/** Rondas da unidade no dia; só busca com os dois escolhidos. */
-export function useRondasDoDia(unidade: number | null, data: string | null) {
+/**
+ * Rondas da unidade no dia; só busca com os dois escolhidos. Com
+ * `atualizarACada` (ms), busca de novo nesse intervalo com a aba visível.
+ */
+export function useRondasDoDia(
+  unidade: number | null,
+  data: string | null,
+  opcoes: { atualizarACada?: number } = {},
+) {
   const { data: rondas, error } = useSWR(
     unidade === null || !data ? null : [CHAVE_RONDAS, "dia", unidade, data],
     () => listarRondasDoDia(unidade as number, data as string),
+    { refreshInterval: opcoes.atualizarACada ?? 0 },
   );
   return { rondas, falhou: Boolean(error) && !rondas };
 }
@@ -364,11 +372,15 @@ export function useHojeDasRondas(): string {
   return hoje;
 }
 
-/** Detalhe da ronda (salas e histórico); só busca com o id. */
-export function useRonda(id: number | null) {
+/**
+ * Detalhe da ronda (salas e histórico); só busca com o id. Com
+ * `atualizarACada` (ms), busca de novo nesse intervalo com a aba visível.
+ */
+export function useRonda(id: number | null, opcoes: { atualizarACada?: number } = {}) {
   const { data, error, isLoading, isValidating, mutate } = useSWR(
     id === null ? null : [CHAVE_RONDA, id],
     () => buscarRonda(id as number),
+    { refreshInterval: opcoes.atualizarACada ?? 0 },
   );
   return {
     ronda: data,

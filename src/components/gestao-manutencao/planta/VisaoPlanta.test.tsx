@@ -1,8 +1,14 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SWRConfig } from "swr";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PlantaUnidade, Sala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
+import type {
+  PlantaUnidade,
+  Ronda,
+  RondaDetalhe,
+  Sala,
+  UnidadeManutencaoDetalhe,
+} from "@/types/gestaoManutencao";
 import { VisaoPlanta } from "./VisaoPlanta";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -14,13 +20,17 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   buscarInspecao: vi.fn(),
   listarEquipamentos: vi.fn(),
   enviarPlanta: vi.fn(),
+  listarRondasDoDia: vi.fn(),
+  buscarRonda: vi.fn(),
 }));
 
 import {
   buscarInspecao,
+  buscarRonda,
   desenharSala,
   listarEquipamentos,
   listarPlantas,
+  listarRondasDoDia,
   listarSalas,
 } from "@/lib/gestaoManutencao";
 
@@ -75,7 +85,52 @@ function sala(id: number, nome: string, dados: Partial<Sala> = {}): Sala {
 
 const TERREO = planta(10, "Térreo", 0);
 const PRIMEIRO = planta(11, "1º andar", 1);
-const AREA = { x: 0.1, y: 0.1, largura: 0.2, altura: 0.2 };
+// Retângulo de 0,1 a 0,3: os 4 cantos.
+const AREA = {
+  pontos: [
+    { x: 0.1, y: 0.1 },
+    { x: 0.3, y: 0.1 },
+    { x: 0.3, y: 0.3 },
+    { x: 0.1, y: 0.3 },
+  ],
+};
+// Sala em L: 6 cantos.
+const EM_L = [
+  { x: 0.1, y: 0.1 },
+  { x: 0.3, y: 0.1 },
+  { x: 0.3, y: 0.3 },
+  { x: 0.5, y: 0.3 },
+  { x: 0.5, y: 0.5 },
+  { x: 0.1, y: 0.5 },
+];
+
+function salaDaRonda(
+  id: number,
+  nome: string,
+  situacao: RondaDetalhe["salas"][number]["situacao"],
+): RondaDetalhe["salas"][number] {
+  return { sala: id, nome, situacao, origem: null, inicio: null, fim: null, duracao_suspeita: null };
+}
+
+function deslocada(dx: number) {
+  return { pontos: AREA.pontos.map((p) => ({ x: p.x + dx, y: p.y })) };
+}
+
+/** A imagem ocupa 1000 x 500 px na tela; devolve como clicar num ponto relativo. */
+function naTela(elemento: HTMLElement) {
+  vi.spyOn(elemento, "getBoundingClientRect").mockReturnValue({
+    left: 0,
+    top: 0,
+    width: 1000,
+    height: 500,
+  } as DOMRect);
+  return (x: number, y: number) => ({ clientX: x * 1000, clientY: y * 500, pointerId: 1 });
+}
+
+function clicar(alvo: Element, ponto: { clientX: number; clientY: number; pointerId: number }) {
+  fireEvent.pointerDown(alvo, ponto);
+  fireEvent.pointerUp(alvo, ponto);
+}
 
 function renderizar(dados: Partial<UnidadeManutencaoDetalhe> = {}) {
   const onVerNaLista = vi.fn();
@@ -95,7 +150,10 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  vi.mocked(desenharSala).mockClear();
+  vi.mocked(buscarRonda).mockClear();
   vi.mocked(listarEquipamentos).mockResolvedValue([]);
+  vi.mocked(listarRondasDoDia).mockResolvedValue([]);
 });
 
 describe("VisaoPlanta", () => {
@@ -126,17 +184,18 @@ describe("VisaoPlanta", () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([
       sala(1, "Consultório 1", { planta: 10, area: AREA, situacao: "ocorrencia_aberta" }),
-      sala(2, "Recepção", { planta: 10, area: { ...AREA, x: 0.5 }, situacao: "conforme" }),
+      sala(2, "Recepção", { planta: 10, area: deslocada(0.4), situacao: "conforme" }),
     ]);
     renderizar({ pode_gerir: false });
     const consultorio = await screen.findByRole("button", {
       name: "Consultório 1: Ocorrência aberta",
     });
-    expect(consultorio.className).toContain("bg-red-500/30");
-    expect(screen.getByRole("button", { name: "Recepção: Conforme" }).className).toContain(
-      "bg-emerald-500/25",
-    );
-    expect(consultorio).toHaveStyle({ left: "10%", width: "20%" });
+    expect(consultorio.getAttribute("class")).toContain("fill-red-500/30");
+    expect(
+      screen.getByRole("button", { name: "Recepção: Conforme" }).getAttribute("class"),
+    ).toContain("fill-emerald-500/25");
+    // Os cantos em pixels da imagem (1000 x 500).
+    expect(consultorio).toHaveAttribute("points", "100,50 300,50 300,150 100,150");
 
     await userEvent.setup().click(consultorio);
     const painel = await screen.findByRole("dialog");
@@ -241,7 +300,7 @@ describe("VisaoPlanta", () => {
     expect(screen.queryByRole("group", { name: "Andar" })).not.toBeInTheDocument();
   });
 
-  it("quem gere marca a sala arrastando sobre a planta", async () => {
+  it("quem gere marca a sala arrastando sobre a planta: retângulo de 4 cantos", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     const copa = sala(3, "Copa");
     vi.mocked(listarSalas).mockResolvedValue([copa]);
@@ -250,45 +309,290 @@ describe("VisaoPlanta", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Editar planta" }));
     await user.click(screen.getByRole("button", { name: "Marcar Copa" }));
-    expect(screen.getByText(/Arraste sobre a planta para marcar/)).toBeInTheDocument();
+    expect(screen.getByText(/Clique em cada canto de/)).toBeInTheDocument();
 
     const camada = screen.getByTestId("camada-de-desenho");
-    // A imagem ocupa 1000 x 500 px na tela.
-    vi.spyOn(camada.parentElement!, "getBoundingClientRect").mockReturnValue({
-      left: 0,
-      top: 0,
-      width: 1000,
-      height: 500,
-    } as DOMRect);
-    fireEvent.pointerDown(camada, { clientX: 100, clientY: 50, pointerId: 1 });
-    fireEvent.pointerMove(camada, { clientX: 300, clientY: 150, pointerId: 1 });
-    fireEvent.pointerUp(camada, { clientX: 300, clientY: 150, pointerId: 1 });
+    const em = naTela(camada.parentElement!);
+    fireEvent.pointerDown(camada, em(0.1, 0.1));
+    fireEvent.pointerMove(camada, em(0.3, 0.3));
+    fireEvent.pointerUp(camada, em(0.3, 0.3));
 
+    await vi.waitFor(() => expect(desenharSala).toHaveBeenCalledWith(3, 10, AREA));
+  });
+
+  it("sala em L marcada clicando nos 6 cantos e fechando no primeiro", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const copa = sala(3, "Copa");
+    vi.mocked(listarSalas).mockResolvedValue([copa]);
+    vi.mocked(desenharSala).mockResolvedValue({ ...copa, planta: 10, area: { pontos: EM_L } });
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    await user.click(screen.getByRole("button", { name: "Marcar Copa" }));
+
+    const camada = screen.getByTestId("camada-de-desenho");
+    const em = naTela(camada.parentElement!);
+    for (const canto of EM_L) clicar(camada, em(canto.x, canto.y));
+    expect(desenharSala).not.toHaveBeenCalled();
+    // Perto do primeiro canto (a 5 px) fecha o contorno.
+    clicar(camada, { ...em(0.1, 0.1), clientX: 105 });
+
+    await vi.waitFor(() => expect(desenharSala).toHaveBeenCalledWith(3, 10, { pontos: EM_L }));
+  });
+
+  it("Enter fecha o contorno; contorno cruzado avisa e não envia", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const copa = sala(3, "Copa");
+    vi.mocked(listarSalas).mockResolvedValue([copa]);
+    vi.mocked(desenharSala).mockResolvedValue({ ...copa, planta: 10, area: AREA });
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    await user.click(screen.getByRole("button", { name: "Marcar Copa" }));
+
+    const camada = screen.getByTestId("camada-de-desenho");
+    expect(camada).toHaveFocus();
+    const em = naTela(camada.parentElement!);
+    // Laço: as bordas se cruzam.
+    clicar(camada, em(0.1, 0.1));
+    clicar(camada, em(0.4, 0.3));
+    clicar(camada, em(0.4, 0.1));
+    clicar(camada, em(0.1, 0.25));
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent("As bordas da área não podem se cruzar.");
+    expect(desenharSala).not.toHaveBeenCalled();
+
+    // Desfaz os dois últimos e fecha um triângulo.
+    await user.keyboard("{Backspace}{Backspace}");
+    clicar(camada, em(0.1, 0.3));
+    await user.keyboard("{Enter}");
     await vi.waitFor(() =>
       expect(desenharSala).toHaveBeenCalledWith(3, 10, {
-        x: 0.1,
-        y: 0.1,
-        largura: 0.2,
-        altura: 0.2,
+        pontos: [
+          { x: 0.1, y: 0.1 },
+          { x: 0.4, y: 0.3 },
+          { x: 0.1, y: 0.3 },
+        ],
       }),
     );
   });
 
-  it("editar mostra a instrução, a coluna vazia e o andar com renomear e remover no menu", async () => {
+  it("botão direito não marca canto; no toque, fechar no primeiro canto tem folga maior", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const copa = sala(3, "Copa");
+    vi.mocked(listarSalas).mockResolvedValue([copa]);
+    vi.mocked(desenharSala).mockResolvedValue({ ...copa, planta: 10, area: AREA });
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    await user.click(screen.getByRole("button", { name: "Marcar Copa" }));
+
+    const camada = screen.getByTestId("camada-de-desenho");
+    const em = naTela(camada.parentElement!);
+    const toque = (x: number, y: number) => ({ ...em(x, y), pointerType: "touch" });
+    // O menu do botão direito no meio da marcação não vira canto.
+    fireEvent.pointerDown(camada, { ...em(0.9, 0.9), button: 2 });
+    fireEvent.pointerUp(camada, { ...em(0.9, 0.9), button: 2 });
+    for (const canto of AREA.pontos) clicar(camada, toque(canto.x, canto.y));
+    // A 20 px do primeiro canto: no mouse seria um canto novo, no toque fecha.
+    clicar(camada, { ...toque(0.1, 0.1), clientX: 120 });
+
+    await vi.waitFor(() => expect(desenharSala).toHaveBeenCalledWith(3, 10, AREA));
+  });
+
+  it("ajuste pelo teclado em duas salas seguidas salva as duas", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const copa = sala(1, "Copa", { planta: 10, area: AREA });
+    const recepcao = sala(2, "Recepção", { planta: 10, area: deslocada(0.4) });
+    vi.mocked(listarSalas).mockResolvedValue([copa, recepcao]);
+    vi.mocked(desenharSala).mockImplementation(async (id, _planta, area) => ({
+      ...(id === 1 ? copa : recepcao),
+      area,
+    }));
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+
+    screen.getByRole("button", { name: /^Canto 1 de Copa/ }).focus();
+    await user.keyboard("{ArrowUp}");
+    // Antes da pausa, passa para a outra sala: a Copa salva na hora.
+    screen.getByRole("button", { name: /^Canto 1 de Recepção/ }).focus();
+    expect(desenharSala).not.toHaveBeenCalled();
+    await user.keyboard("{ArrowUp}");
+    expect(desenharSala).toHaveBeenCalledWith(1, 10, {
+      pontos: [{ x: 0.1, y: 0.09 }, ...AREA.pontos.slice(1)],
+    });
+    await vi.waitFor(() =>
+      expect(desenharSala).toHaveBeenCalledWith(2, 10, {
+        pontos: [{ x: 0.5, y: 0.09 }, ...deslocada(0.4).pontos.slice(1)],
+      }),
+    );
+  });
+
+  it("marcar e ajustar uma sala só pelo teclado", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const copa = sala(3, "Copa");
+    vi.mocked(listarSalas).mockResolvedValue([copa]);
+    const triangulo = [
+      { x: 0.5, y: 0.5 },
+      { x: 0.6, y: 0.5 },
+      { x: 0.6, y: 0.6 },
+    ];
+    vi.mocked(desenharSala).mockResolvedValue({ ...copa, planta: 10, area: { pontos: triangulo } });
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    await user.click(screen.getByRole("button", { name: "Marcar Copa" }));
+    expect(screen.getByTestId("camada-de-desenho")).toHaveFocus();
+
+    // O cursor começa no meio da planta; cada seta anda 1%, com Shift 5%.
+    await user.keyboard("{ArrowRight}{ArrowLeft}{Enter}");
+    await user.keyboard("{Shift>}{ArrowRight}{ArrowRight}{/Shift}{Enter}");
+    await user.keyboard("{Shift>}{ArrowDown}{ArrowDown}{/Shift}{Enter}");
+    // Enter de novo, sem mover, fecha.
+    await user.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(desenharSala).toHaveBeenCalledWith(3, 10, { pontos: triangulo }),
+    );
+
+    // Ajuste: Tab chega ao canto e as setas o movem; salva depois da pausa.
+    vi.mocked(desenharSala).mockClear();
+    const canto = await screen.findByRole("button", { name: /^Canto 2 de Copa/ });
+    canto.focus();
+    await user.keyboard("{ArrowRight}");
+    await vi.waitFor(() =>
+      expect(desenharSala).toHaveBeenCalledWith(3, 10, {
+        pontos: [triangulo[0], { x: 0.61, y: 0.5 }, triangulo[2]],
+      }),
+    );
+  });
+
+  it("ajustar um canto pelo teclado mantém o foco quando a sala passa a vizinha em área", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    // Copa um pouco maior que a Recepção: a Copa é desenhada primeiro.
+    const copa = sala(1, "Copa", {
+      planta: 10,
+      area: {
+        pontos: [
+          { x: 0.1, y: 0.1 },
+          { x: 0.31, y: 0.1 },
+          { x: 0.31, y: 0.3 },
+          { x: 0.1, y: 0.3 },
+        ],
+      },
+    });
+    const recepcao = sala(2, "Recepção", { planta: 10, area: deslocada(0.4) });
+    vi.mocked(listarSalas).mockResolvedValue([copa, recepcao]);
+    vi.mocked(desenharSala).mockImplementation(async (id, _planta, area) => ({
+      ...(id === 1 ? copa : recepcao),
+      area,
+    }));
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+
+    // A Recepção cresce e passa a Copa: a ordem do desenho troca.
+    const canto = screen.getByRole("button", { name: /^Canto 2 de Recepção/ });
+    canto.focus();
+    await user.keyboard("{Shift>}{ArrowRight}{/Shift}");
+    expect(screen.getByRole("button", { name: /^Canto 2 de Recepção/ })).toBe(canto);
+    expect(canto).toHaveFocus();
+  });
+
+  it("em Editar planta, arrastar um canto move só ele e arrastar o meio move a área", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const consultorio = sala(1, "Consultório 1", { planta: 10, area: AREA });
+    vi.mocked(listarSalas).mockResolvedValue([consultorio]);
+    vi.mocked(desenharSala).mockImplementation(async (_id, _planta, area) => ({
+      ...consultorio,
+      area,
+    }));
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+
+    const canto = screen.getByRole("button", { name: /^Canto 3 de Consultório 1/ });
+    const em = naTela(canto.parentElement!);
+    fireEvent.pointerDown(canto, { ...em(0.3, 0.3), button: 0 });
+    fireEvent.pointerMove(canto, em(0.35, 0.4));
+    fireEvent.pointerUp(canto, em(0.35, 0.4));
+    await vi.waitFor(() =>
+      expect(desenharSala).toHaveBeenCalledWith(1, 10, {
+        pontos: [AREA.pontos[0], AREA.pontos[1], { x: 0.35, y: 0.4 }, AREA.pontos[3]],
+      }),
+    );
+
+    vi.mocked(desenharSala).mockClear();
+    const area = document.querySelector("polygon")!;
+    fireEvent.pointerDown(area, { ...em(0.2, 0.2), button: 0 });
+    fireEvent.pointerMove(area, em(0.3, 0.25));
+    fireEvent.pointerUp(area, em(0.3, 0.25));
+    await vi.waitFor(() =>
+      expect(desenharSala).toHaveBeenCalledWith(1, 10, {
+        pontos: [
+          { x: 0.2, y: 0.15 },
+          { x: 0.4, y: 0.15 },
+          { x: 0.45, y: 0.45 },
+          { x: 0.2, y: 0.35 },
+        ],
+      }),
+    );
+  });
+
+  it("sala dentro de outra fica por cima, mesmo vindo antes no nome", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const suite = {
+      pontos: [
+        { x: 0.1, y: 0.1 },
+        { x: 0.6, y: 0.1 },
+        { x: 0.6, y: 0.6 },
+        { x: 0.1, y: 0.6 },
+      ],
+    };
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Banheiro", { planta: 10, area: AREA }),
+      sala(2, "Consultório 1", { planta: 10, area: suite }),
+    ]);
+    renderizar({ pode_gerir: false });
+    await screen.findByRole("button", { name: /^Banheiro/ });
+    // No SVG, o que vem depois fica por cima: a maior primeiro.
+    const ordem = [...document.querySelectorAll("polygon")].map((area) =>
+      area.getAttribute("aria-label"),
+    );
+    expect(ordem).toEqual([
+      "Consultório 1: Sem inspeção há 30 dias",
+      "Banheiro: Sem inspeção há 30 dias",
+    ]);
+  });
+
+  it("sala em L aparece com o formato exato", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Expurgo", { planta: 10, area: { pontos: EM_L } }),
+    ]);
+    renderizar({ pode_gerir: false });
+    // O clique vale só dentro do polígono (o navegador acerta pela forma).
+    expect(await screen.findByRole("button", { name: /^Expurgo/ })).toHaveAttribute(
+      "points",
+      "100,50 300,50 300,150 500,150 500,250 100,250",
+    );
+  });
+
+  it("editar mostra a instrução, a coluna vazia e o andar com renomear e remover à vista", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([sala(3, "Copa")]);
     renderizar();
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Editar planta" }));
     expect(
-      screen.getByText("Escolha uma sala e arraste sobre a planta para marcar onde ela fica."),
+      screen.getByText(/Escolha uma sala e marque os cantos dela na planta\./),
     ).toBeInTheDocument();
     expect(screen.getByText("Nenhuma sala marcada ainda.")).toBeInTheDocument();
-    // Remover não fica na fileira, só no menu do andar.
-    expect(screen.queryByRole("button", { name: /Remover/ })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Andar Térreo: renomear ou remover" }));
-    expect(await screen.findByRole("menuitem", { name: "Renomear andar" })).toBeInTheDocument();
-    await user.click(screen.getByRole("menuitem", { name: "Remover planta" }));
+    // Renomear e remover à vista, ao lado do nome do andar; remover confirma.
+    await user.click(screen.getByRole("button", { name: "Renomear o andar Térreo" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Renomear andar");
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(screen.getByRole("button", { name: "Remover a planta do Térreo" }));
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("Remover a planta Térreo?");
   });
 
@@ -310,8 +614,57 @@ describe("VisaoPlanta", () => {
     renderizar();
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Editar planta" }));
-    await user.click(screen.getByRole("button", { name: "Tirar da planta" }));
+    // Redesenhar e Tirar da planta ficam no menu da sala.
+    await user.click(screen.getByRole("button", { name: "Ações de Consultório 1" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Tirar da planta" }));
     expect(desenharSala).toHaveBeenCalledWith(1, null, null);
+  });
+
+  it("com muitas salas, a lista ao lado da planta tem busca, sem acento", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const nomes = ["Copa", "Recepção", "Expurgo", "Almoxarifado", "Raio X", "Ultrassom", "DML"];
+    vi.mocked(listarSalas).mockResolvedValue([
+      ...nomes.map((nome, indice) => sala(indice + 1, nome)),
+      sala(20, "Consultório 1", { planta: 10, area: AREA }),
+    ]);
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    const lista = screen.getByRole("complementary", { name: "Salas da planta" });
+
+    await user.type(within(lista).getByRole("searchbox", { name: "Buscar sala" }), "recepcao");
+    expect(within(lista).getByRole("button", { name: "Marcar Recepção" })).toBeInTheDocument();
+    expect(within(lista).queryByRole("button", { name: "Marcar Copa" })).not.toBeInTheDocument();
+    // Nenhuma marcada com esse nome: a seção diz, sem sumir.
+    expect(within(lista).getByText("Nenhuma sala com esse nome.")).toBeInTheDocument();
+  });
+
+  it("poucas salas: sem busca; apontar a sala marcada destaca a área dela na planta", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Consultório 1", { planta: 10, area: AREA }),
+    ]);
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    expect(screen.queryByRole("searchbox", { name: "Buscar sala" })).not.toBeInTheDocument();
+
+    const area = document.querySelector("polygon")!;
+    expect(area.classList.contains("stroke-secondary")).toBe(false);
+    await user.hover(screen.getByText("Consultório 1", { selector: "span[title]" }));
+    expect(area.classList.contains("stroke-secondary")).toBe(true);
+    const lista = screen.getByRole("complementary", { name: "Salas da planta" });
+    await user.unhover(lista.querySelector("ul")!);
+    expect(area.classList.contains("stroke-secondary")).toBe(false);
+
+    // Redesenhar pelo menu tira a linha da lista sem avisar que o foco saiu:
+    // a sala não volta destacada depois de marcada de novo.
+    act(() => screen.getByRole("button", { name: "Ações de Consultório 1" }).focus());
+    expect(area.classList.contains("stroke-secondary")).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Ações de Consultório 1" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Redesenhar" }));
+    await user.keyboard("{Escape}");
+    expect(document.querySelector("polygon")!.classList.contains("stroke-secondary")).toBe(false);
   });
 
   it("sem planta: quem gere é convidado a enviar; quem só vê, não", async () => {
@@ -328,6 +681,139 @@ describe("VisaoPlanta", () => {
     renderizar({ pode_gerir: false });
     expect(await screen.findByText("A unidade ainda não tem planta.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Enviar planta" })).not.toBeInTheDocument();
+  });
+
+  it("em 100% a planta cabe inteira na moldura, pela largura ou pela altura", async () => {
+    // A moldura livre mede 800 x 600 px; a planta deixa 8 px de folga de
+    // cada lado para as bolinhas dos cantos (784 x 584).
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private aviso: () => void) {}
+        observe(elemento: HTMLElement) {
+          Object.defineProperty(elemento, "clientWidth", { value: 800, configurable: true });
+          Object.defineProperty(elemento, "clientHeight", { value: 600, configurable: true });
+          this.aviso();
+        }
+        disconnect() {}
+      },
+    );
+    try {
+      const alta = { ...planta(12, "Anexo", 2), largura: 500, altura: 1000 };
+      vi.mocked(listarPlantas).mockResolvedValue([TERREO, alta]);
+      vi.mocked(listarSalas).mockResolvedValue([]);
+      renderizar({ pode_gerir: false });
+      const user = userEvent.setup();
+
+      // Mais larga que alta (1000 x 500): a largura manda.
+      const larga = await screen.findByAltText("Planta: Térreo");
+      await vi.waitFor(() =>
+        expect(larga.parentElement).toHaveStyle({ width: "784px", height: "392px" }),
+      );
+      // O zoom cresce de 10 em 10% a partir do tamanho que cabe.
+      await user.click(screen.getByRole("button", { name: "Aumentar o zoom" }));
+      expect(screen.getByText("110%")).toBeInTheDocument();
+      expect(larga.parentElement).toHaveStyle({ width: "862px", height: "431px" });
+      await user.click(screen.getByRole("button", { name: "Aumentar o zoom" }));
+      expect(screen.getByText("120%")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Diminuir o zoom" }));
+      await user.click(screen.getByRole("button", { name: "Diminuir o zoom" }));
+      expect(screen.getByText("100%")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Diminuir o zoom" })).toBeDisabled();
+
+      // Mais alta que larga (500 x 1000): a altura manda.
+      await user.click(screen.getByRole("button", { name: "Anexo" }));
+      expect(screen.getByAltText("Planta: Anexo").parentElement).toHaveStyle({
+        width: "292px",
+        height: "584px",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("sala âmbar (não conforme sem ocorrência aberta) leva o \"!\"", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Copa", { planta: 10, area: AREA, situacao: "nao_conforme" }),
+      sala(2, "Recepção", { planta: 10, area: deslocada(0.4), situacao: "conforme" }),
+    ]);
+    renderizar({ pode_gerir: false });
+    await screen.findByRole("button", { name: /^Copa/ });
+    // O "!" é um ícone (SVG) no nome da sala.
+    expect(screen.getByTestId("rotulo-1").querySelector("svg")).not.toBeNull();
+    expect(screen.getByTestId("rotulo-2").querySelector("svg")).toBeNull();
+  });
+
+  it("ronda em andamento: a faixa com o andamento e o selo de cada sala", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Copa", { planta: 10, area: AREA }),
+      sala(2, "Recepção", { planta: 10, area: deslocada(0.4) }),
+      sala(3, "Expurgo", { planta: 10, area: deslocada(0.6) }),
+    ]);
+    const emAndamento: Ronda = {
+      id: 5,
+      unidade: 1,
+      unidade_nome: "Niterói",
+      origem: "programada",
+      situacao: "em_andamento",
+      data_prevista: "2026-11-17",
+      data_prevista_original: null,
+      remarcada: false,
+      responsavel: { tipo: "usuario", id: 9, nome: "Técnico" },
+      inicio: "2026-11-17T11:12:00Z",
+      fim: null,
+      salas_total: 3,
+      salas_finalizadas: 1,
+      pode_gerir: true,
+    };
+    const detalhe: RondaDetalhe = {
+      ...emAndamento,
+      historico: [],
+      salas: [
+        salaDaRonda(1, "Copa", "finalizada"),
+        salaDaRonda(2, "Recepção", "em_inspecao"),
+        salaDaRonda(3, "Expurgo", "pendente"),
+      ],
+    };
+    vi.mocked(listarRondasDoDia).mockResolvedValue([emAndamento]);
+    vi.mocked(buscarRonda).mockResolvedValue(detalhe);
+    renderizar({ pode_gerir: false });
+
+    const faixa = await screen.findByRole("status");
+    expect(faixa).toHaveTextContent(/Ronda em andamento/);
+    expect(faixa).toHaveTextContent(/1 de 3 salas/);
+    expect(faixa).toHaveTextContent(/desde \d{2}:\d{2}/);
+    await vi.waitFor(() =>
+      expect(within(screen.getByTestId("rotulo-1")).getByText("Finalizada")).toBeInTheDocument(),
+    );
+    expect(within(screen.getByTestId("rotulo-2")).getByText("Em inspeção")).toBeInTheDocument();
+    expect(within(screen.getByTestId("rotulo-3")).getByText("Pendente")).toBeInTheDocument();
+    // A cor da situação geral continua: o selo vai junto no nome acessível.
+    expect(
+      screen.getByRole("button", {
+        name: "Recepção: Sem inspeção há 30 dias; ronda de hoje: Em inspeção",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("sem ronda em andamento, nem faixa nem selos", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([sala(1, "Copa", { planta: 10, area: AREA })]);
+    renderizar({ pode_gerir: false });
+    await screen.findByRole("button", { name: "Copa: Sem inspeção há 30 dias" });
+    expect(screen.queryByText(/Ronda em andamento/)).not.toBeInTheDocument();
+    expect(buscarRonda).not.toHaveBeenCalled();
+  });
+
+  it("a dica de clicar na sala aparece com salas na planta e some no Editar planta", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([sala(1, "Copa", { planta: 10, area: AREA })]);
+    renderizar();
+    expect(await screen.findByText("Clique numa sala para ver os detalhes.")).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Editar planta" }));
+    expect(screen.queryByText("Clique numa sala para ver os detalhes.")).not.toBeInTheDocument();
   });
 
   it("com planta, quem só vê não tem o botão Editar planta", async () => {

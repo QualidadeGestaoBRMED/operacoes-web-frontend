@@ -18,6 +18,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   buscarUnidadeManutencao: vi.fn(),
   listarPlantas: vi.fn(),
   listarSalas: vi.fn(),
+  listarRondasDoDia: vi.fn().mockResolvedValue([]),
 }));
 
 import {
@@ -90,27 +91,31 @@ describe("PainelPlantaDasUnidades", () => {
     renderizar([NITEROI, MACAE], "unidade=2");
     expect(await screen.findByAltText("Planta: Térreo")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Planta" })).toHaveAttribute("aria-current", "page");
+    // A Planta é a visão padrão de Unidades; a Lista tem rota própria.
     expect(screen.getByRole("link", { name: "Lista" })).toHaveAttribute(
       "href",
-      "/modulos/gestao-manutencao/unidades",
+      "/modulos/gestao-manutencao/unidades/lista",
     );
-    expect(screen.getByRole("link", { name: /Abrir a unidade/ })).toHaveAttribute(
-      "href",
-      "/modulos/gestao-manutencao/unidades/2",
-    );
+    // A página da unidade inteira abaixo do seletor, sem o "← Unidades" e
+    // sem o antigo "Abrir a unidade".
+    expect(screen.getByRole("heading", { name: "Macaé" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Perfil de manutenção" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Salas e equipamentos/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Abrir a unidade/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Unidades" })).not.toBeInTheDocument();
     expect(window.localStorage.getItem("atlas.manutencao.planta.unidade")).toBe("2");
   });
 
   it("sem unidade na URL, abre a última vista ou a primeira em ordem de nome", async () => {
     renderizar([NITEROI, MACAE]);
     await vi.waitFor(() =>
-      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades/planta?unidade=2"),
+      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades?unidade=2"),
     );
     replace.mockReset();
     window.localStorage.setItem("atlas.manutencao.planta.unidade", "1");
     renderizar([NITEROI, MACAE]);
     await vi.waitFor(() =>
-      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades/planta?unidade=1"),
+      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades?unidade=1"),
     );
   });
 
@@ -131,7 +136,7 @@ describe("PainelPlantaDasUnidades", () => {
     const { toast } = await import("sonner");
     renderizar([NITEROI, MACAE], "unidade=999");
     await vi.waitFor(() =>
-      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades/planta?unidade=2"),
+      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades?unidade=2"),
     );
     expect(toast.info).toHaveBeenCalledWith(
       "A unidade do endereço não está disponível. Mostrando Macaé.",

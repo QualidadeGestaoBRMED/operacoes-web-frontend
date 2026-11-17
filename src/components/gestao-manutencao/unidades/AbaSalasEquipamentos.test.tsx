@@ -19,6 +19,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   listarTiposEquipamento: vi.fn(),
   reemitirQrCode: vi.fn(),
   listarUnidadesManutencao: vi.fn(),
+  listarPlantas: vi.fn(),
 }));
 
 import {
@@ -31,6 +32,7 @@ import {
   listarTiposEquipamento,
   listarTiposSala,
   reemitirQrCode,
+  listarPlantas,
   listarUnidadesManutencao,
 } from "@/lib/gestaoManutencao";
 
@@ -86,6 +88,7 @@ function renderizar(dados: Partial<UnidadeManutencaoDetalhe> = {}) {
 }
 
 beforeEach(() => {
+  vi.mocked(listarPlantas).mockResolvedValue([]);
   vi.mocked(listarSalas).mockResolvedValue([SALA]);
   vi.mocked(listarTiposSala).mockResolvedValue([CONSULTORIO]);
   vi.mocked(listarTiposEquipamento).mockResolvedValue([
@@ -106,6 +109,39 @@ beforeEach(() => {
 });
 
 describe("AbaSalasEquipamentos", () => {
+  it("cada sala mostra a situação e em que andar da planta está, ou que falta marcar", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([
+      {
+        id: 10,
+        unidade: 1,
+        nome: "Térreo",
+        ordem: 0,
+        imagem: "/media/planta.png",
+        largura: 100,
+        altura: 50,
+        created_at: "2026-11-16T10:00:00Z",
+      },
+    ]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      { ...SALA, situacao: "conforme", planta: 10, area: { pontos: [] } },
+      { ...SALA, id: 6, nome: "Copa", situacao: "ocorrencia_aberta" },
+    ]);
+    renderizar();
+    const consultorio = await screen.findByRole("button", { name: /^Consultório 1/, expanded: false });
+    await vi.waitFor(() => expect(consultorio).toHaveTextContent("Consultório · Térreo"));
+    expect(consultorio).toHaveTextContent("Conforme");
+    const copa = screen.getByRole("button", { name: /^Copa/, expanded: false });
+    expect(copa).toHaveTextContent("Consultório · Fora da planta");
+    expect(copa).toHaveTextContent("Ocorrência aberta");
+  });
+
+  it("unidade sem planta não fala em \"Fora da planta\"", async () => {
+    renderizar();
+    const consultorio = await screen.findByRole("button", { name: /^Consultório 1/, expanded: false });
+    expect(consultorio).toHaveTextContent("Sem inspeção há 30 dias");
+    expect(consultorio).not.toHaveTextContent("Fora da planta");
+  });
+
   it("quem só vê a unidade consulta salas e equipamentos, sem botões de cadastro", async () => {
     const user = userEvent.setup();
     renderizar({ pode_gerir: false });

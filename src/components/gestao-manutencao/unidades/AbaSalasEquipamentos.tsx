@@ -12,16 +12,19 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useSalasManutencao } from "@/hooks/useGestaoManutencao";
+import { usePlantas, useSalasManutencao } from "@/hooks/useGestaoManutencao";
 import { baixarArquivo } from "@/lib/download";
 import { extrairMensagemErro } from "@/lib/erros";
 import { buscarEtiquetas } from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
 import type { Sala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
+import { SeloSituacaoDaSala } from "../planta/SeloSituacaoDaSala";
 import { EquipamentosDaSala } from "./EquipamentosDaSala";
 import { FormSala } from "./FormSala";
 
 type Tela = { modo: "lista" } | { modo: "nova" } | { modo: "editar"; sala: Sala };
+
+const FORA_DA_PLANTA = "Fora da planta";
 
 function useEtiquetas() {
   const [gerando, setGerando] = useState<string | null>(null);
@@ -47,8 +50,14 @@ function ItemSala({
   onAtualizar,
   onReemitir,
   etiquetas,
+  naPlanta,
 }: {
   sala: Sala;
+  /**
+   * Onde a sala está na planta: o nome do andar, "Fora da planta" ou nulo
+   * (a unidade ainda não tem planta, ou as plantas não carregaram).
+   */
+  naPlanta: string | null;
   podeGerir: boolean;
   aberta: boolean;
   onAlternar: () => void;
@@ -125,8 +134,22 @@ function ItemSala({
             <span className={cn("block truncate text-sm font-semibold", !sala.ativa && "text-muted-foreground")}>
               {sala.nome}
             </span>
-            <span className="block truncate text-[12px] text-muted-foreground">{sala.tipo_sala_nome}</span>
+            <span className="block truncate text-[12px] text-muted-foreground">
+              {sala.tipo_sala_nome}
+              {sala.ativa && naPlanta && (
+                <>
+                  {" · "}
+                  <span className={cn(naPlanta === FORA_DA_PLANTA && "font-medium text-amber-700")}>
+                    {naPlanta}
+                  </span>
+                </>
+              )}
+            </span>
           </span>
+          {/* A mesma situação que pinta a sala na planta. */}
+          {sala.ativa && sala.situacao && (
+            <SeloSituacaoDaSala situacao={sala.situacao} className="shrink-0 text-[11px]" />
+          )}
           {!sala.ativa && (
             <span className="shrink-0 rounded-full bg-muted px-2 py-px text-[10.5px] font-bold text-muted-foreground uppercase">
               Desativada
@@ -202,8 +225,12 @@ function ItemSala({
       </div>
       {aberta && (
         // Recuo até o nome da sala (depois da seta): a lista fica "dentro" dela.
+        // Largura limitada: o nome do equipamento e os itens de verificação
+        // ficam perto um do outro mesmo em tela larga.
         <div id={idConteudo} className="py-3 pr-4 pl-9">
-          <EquipamentosDaSala sala={sala} podeGerir={podeGerir} />
+          <div className="max-w-3xl">
+            <EquipamentosDaSala sala={sala} podeGerir={podeGerir} />
+          </div>
         </div>
       )}
 
@@ -242,6 +269,13 @@ export function AbaSalasEquipamentos({
   const { salas, mensagemErro, recarregar, criar, atualizar, reemitir } = useSalasManutencao(
     unidade.id,
   );
+  const { plantas } = usePlantas(unidade.id);
+  // Com planta, cada sala diz em que andar está (ou que falta marcar).
+  const naPlanta = (sala: Sala): string | null => {
+    if (!plantas || plantas.length === 0) return null;
+    if (sala.planta === null) return FORA_DA_PLANTA;
+    return plantas.find((planta) => planta.id === sala.planta)?.nome ?? null;
+  };
   const [tela, setTela] = useState<Tela>({ modo: "lista" });
   const [abertas, setAbertas] = useState<Set<number>>(() => new Set());
   const etiquetas = useEtiquetas();
@@ -357,6 +391,7 @@ export function AbaSalasEquipamentos({
               onAtualizar={(payload) => atualizar(sala.id, payload)}
               onReemitir={() => reemitir(sala.id)}
               etiquetas={etiquetas}
+              naPlanta={naPlanta(sala)}
             />
           ))}
         </ul>

@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  ChevronDown,
   MapPinned,
   Minus,
   Pencil,
@@ -30,195 +29,83 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { usePlantas, useSalasManutencao } from "@/hooks/useGestaoManutencao";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  useHojeDasRondas,
+  usePlantas,
+  useRonda,
+  useRondasDoDia,
+  useSalasManutencao,
+} from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import {
-  areaEntrePontos,
+  horarioDaRonda,
   ORDEM_SITUACAO_DA_SALA,
   ROTULO_SITUACAO_DA_SALA,
 } from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
 import type {
-  AreaNaPlanta,
   PlantaUnidade,
+  PontoNaPlanta,
   Sala,
+  SituacaoDaSala,
+  SituacaoSalaDaRonda,
   UnidadeManutencaoDetalhe,
 } from "@/types/gestaoManutencao";
+import { ImagemDaPlanta, ZOOM_MAXIMO, ZOOM_MINIMO } from "./ImagemDaPlanta";
 import { ModalEnviarPlanta } from "./ModalEnviarPlanta";
+import { PainelDeEdicao } from "./PainelDeEdicao";
 import { PainelDaSala } from "./PainelDaSala";
-import { COR_DA_SITUACAO } from "./SeloSituacaoDaSala";
+import { COR_DA_SITUACAO, IconeAtencao } from "./SeloSituacaoDaSala";
 
-const ZOOMS = [1, 1.5, 2, 3];
+// Ronda em andamento na planta: busca de novo a cada 20 s com a aba visível.
+const ATUALIZAR_RONDA_MS = 20_000;
 
-type Ponto = { x: number; y: number };
+// Passo dos botões de zoom: 10%. A pinça passa por qualquer valor; o botão
+// leva ao próximo múltiplo de 10% (de 137%, para 140% ou 130%).
+const PASSO_DO_ZOOM = 0.1;
 
-function emPorcento(area: AreaNaPlanta): React.CSSProperties {
-  return {
-    left: `${area.x * 100}%`,
-    top: `${area.y * 100}%`,
-    width: `${area.largura * 100}%`,
-    height: `${area.altura * 100}%`,
-  };
+function proximoZoom(zoom: number, sentido: 1 | -1): number {
+  const passos = zoom / PASSO_DO_ZOOM;
+  const alvo = sentido === 1 ? Math.floor(passos + 1e-6) + 1 : Math.ceil(passos - 1e-6) - 1;
+  return Math.min(ZOOM_MAXIMO, Math.max(ZOOM_MINIMO, Math.round(alvo) / 10));
 }
 
+// Rótulos curtos da legenda; o painel da sala e o leitor de tela usam os
+// completos (`ROTULO_SITUACAO_DA_SALA`).
+const LEGENDA_DA_SITUACAO: Record<SituacaoDaSala, string> = {
+  ocorrencia_aberta: "Ocorrência aberta",
+  nao_conforme: "Não conforme",
+  conforme: "Conforme",
+  sem_inspecao: "Sem inspeção há 30 dias",
+};
+
+/** Como a legenda do Mapa de Conformidade da Legalização. */
 function Legenda() {
   return (
-    <ul className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-muted-foreground">
-      {ORDEM_SITUACAO_DA_SALA.map((situacao) => (
-        <li key={situacao} className="inline-flex items-center gap-1.5">
-          <span
-            aria-hidden
-            className={cn("inline-block size-3 rounded-sm border", COR_DA_SITUACAO[situacao].area)}
-          />
-          {ROTULO_SITUACAO_DA_SALA[situacao]}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/**
- * A imagem da planta com as salas por cima, em coordenadas relativas (0 a
- * 1). No zoom, a imagem cresce dentro da moldura e a rolagem leva às
- * partes dela (o toque arrasta no celular). Desenhando, arrastar sobre a
- * planta marca o retângulo da sala.
- */
-function ImagemDaPlanta({
-  planta,
-  salas,
-  zoom,
-  desenhando,
-  editando,
-  onAbrir,
-  onDesenhar,
-  onRecarregar,
-}: {
-  planta: PlantaUnidade;
-  salas: Sala[];
-  zoom: number;
-  desenhando: Sala | null;
-  editando: boolean;
-  onAbrir: (sala: Sala) => void;
-  onDesenhar: (area: AreaNaPlanta) => void;
-  /** Busca as plantas de novo: a URL assinada da imagem vem com elas. */
-  onRecarregar: () => void;
-}) {
-  const refImagem = useRef<HTMLDivElement>(null);
-  const [arraste, setArraste] = useState<{ inicio: Ponto; atual: Ponto } | null>(null);
-  // A URL que não carregou (assinatura vencida, bucket fora da CSP, rede).
-  // Tentar de novo limpa a falha e monta a imagem outra vez (`tentativa`):
-  // sem R2 a URL nunca muda, e numa falha passageira a assinatura ainda vale.
-  const [urlComFalha, setUrlComFalha] = useState<string | null>(null);
-  const [tentativa, setTentativa] = useState(0);
-
-  if (urlComFalha === planta.imagem) {
-    return (
-      <div
-        role="alert"
-        className="flex min-h-[240px] flex-col items-center justify-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-6 py-10 text-center text-sm text-destructive"
-      >
-        Não foi possível mostrar a imagem da planta {planta.nome}.
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setUrlComFalha(null);
-            setTentativa((atual) => atual + 1);
-            onRecarregar();
-          }}
-        >
-          Tentar novamente
-        </Button>
-      </div>
-    );
-  }
-
-  function pontoDo(evento: React.PointerEvent): Ponto {
-    const caixa = refImagem.current?.getBoundingClientRect();
-    if (!caixa) return { x: 0, y: 0 };
-    return {
-      x: (evento.clientX - caixa.left) / caixa.width,
-      y: (evento.clientY - caixa.top) / caixa.height,
-    };
-  }
-
-  const emDesenho = arraste ? areaEntrePontos(arraste.inicio, arraste.atual, 0) : null;
-
-  return (
-    <div className="scrollbar-discreta max-h-[70vh] overflow-auto rounded-lg border border-border bg-white">
-      <div ref={refImagem} className="relative" style={{ width: `${zoom * 100}%` }}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada do R2, fora do otimizador do Next */}
-        <img
-          key={tentativa}
-          src={planta.imagem}
-          alt={`Planta: ${planta.nome}`}
-          draggable={false}
-          className="block w-full select-none"
-          onError={() => setUrlComFalha(planta.imagem)}
-        />
-        {salas.map((sala) =>
-          sala.area ? (
-            <button
-              key={sala.id}
-              type="button"
-              disabled={editando}
-              onClick={() => onAbrir(sala)}
-              aria-label={`${sala.nome}: ${ROTULO_SITUACAO_DA_SALA[sala.situacao ?? "sem_inspecao"]}`}
-              style={emPorcento(sala.area)}
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] text-muted-foreground">
+      <strong className="font-semibold text-foreground">Legenda:</strong>
+      <ul className="contents">
+        {ORDEM_SITUACAO_DA_SALA.map((situacao) => (
+          <li key={situacao} className="flex items-center gap-1.5 whitespace-nowrap">
+            {/* Preenchimento e borda como a sala na planta; a âmbar leva o
+                "!" que aparece no nome dela. */}
+            <span
+              aria-hidden
               className={cn(
-                "absolute flex items-center justify-center rounded-sm border-2 p-0.5 transition-[filter] focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none",
-                COR_DA_SITUACAO[sala.situacao ?? "sem_inspecao"].area,
-                editando ? "border-dashed" : "cursor-pointer hover:brightness-95",
-                desenhando?.id === sala.id && "opacity-30",
+                "inline-flex size-4 shrink-0 items-center justify-center rounded-[3px] border-[1.5px] text-amber-800",
+                COR_DA_SITUACAO[situacao].area,
               )}
             >
-              <span className="max-w-full truncate rounded bg-white/85 px-1 text-[11px] leading-tight font-semibold text-slate-800">
-                {sala.nome}
-              </span>
-            </button>
-          ) : null,
-        )}
-        {desenhando && (
-          <div
-            data-testid="camada-de-desenho"
-            className="absolute inset-0 cursor-crosshair touch-none"
-            onPointerDown={(evento) => {
-              evento.currentTarget.setPointerCapture?.(evento.pointerId);
-              const ponto = pontoDo(evento);
-              setArraste({ inicio: ponto, atual: ponto });
-            }}
-            onPointerMove={(evento) => {
-              if (arraste) setArraste({ ...arraste, atual: pontoDo(evento) });
-            }}
-            onPointerUp={(evento) => {
-              if (!arraste) return;
-              const area = areaEntrePontos(arraste.inicio, pontoDo(evento));
-              setArraste(null);
-              if (area) onDesenhar(area);
-            }}
-            // Toque interrompido pelo sistema (rolagem, outro gesto): o
-            // arraste não fica preso esperando um soltar que não vem.
-            onPointerCancel={() => setArraste(null)}
-          >
-            {emDesenho && (
-              <div
-                style={emPorcento(emDesenho)}
-                className="absolute rounded-sm border-2 border-dashed border-secondary bg-secondary/15"
-              />
-            )}
-          </div>
-        )}
-      </div>
+              {situacao === "nao_conforme" && <IconeAtencao />}
+            </span>
+            <span title={ROTULO_SITUACAO_DA_SALA[situacao]}>{LEGENDA_DA_SITUACAO[situacao]}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -315,6 +202,23 @@ export function VisaoPlanta({
   const [enviarAberto, setEnviarAberto] = useState(false);
   const [renomeando, setRenomeando] = useState<PlantaUnidade | null>(null);
   const [removendo, setRemovendo] = useState<PlantaUnidade | null>(null);
+  // Sala marcada em destaque na planta (mouse ou foco na lista).
+  const [destacada, setDestacada] = useState<number | null>(null);
+  // A lista do Editar planta termina junto com a planta na tela.
+  const [alturaDaPlanta, setAlturaDaPlanta] = useState<number | null>(null);
+
+  // A ronda de hoje em andamento na unidade: a faixa e o selo de cada sala.
+  const hoje = useHojeDasRondas();
+  const { rondas } = useRondasDoDia(unidade.id, hoje, { atualizarACada: ATUALIZAR_RONDA_MS });
+  const emAndamento = rondas?.find((item) => item.situacao === "em_andamento") ?? null;
+  const { ronda } = useRonda(emAndamento?.id ?? null, { atualizarACada: ATUALIZAR_RONDA_MS });
+  const rondaAoVivo = emAndamento && ronda?.id === emAndamento.id ? ronda : emAndamento;
+  const salasDaRonda: Record<number, SituacaoSalaDaRonda> = Object.fromEntries(
+    (ronda && ronda.id === emAndamento?.id ? ronda.salas : []).map((item) => [
+      item.sala,
+      item.situacao,
+    ]),
+  );
 
   const planta = plantas?.find((item) => item.id === andarId) ?? plantas?.[0] ?? null;
   const ativas = (salas ?? []).filter((sala) => sala.ativa);
@@ -322,7 +226,7 @@ export function VisaoPlanta({
   const semArea = ativas.filter((sala) => sala.planta === null);
   const aberta = ativas.find((sala) => sala.id === salaAberta) ?? null;
 
-  // Esc cancela o desenho em curso.
+  // Esc cancela a marcação em curso.
   useEffect(() => {
     if (!desenhando) return;
     function cancelar(evento: KeyboardEvent) {
@@ -332,12 +236,20 @@ export function VisaoPlanta({
     return () => window.removeEventListener("keydown", cancelar);
   }, [desenhando]);
 
-  async function marcar(sala: Sala, area: AreaNaPlanta) {
+  async function marcar(sala: Sala, pontos: PontoNaPlanta[]) {
     if (!planta) return;
     setDesenhando(null);
     try {
-      await desenhar(sala.id, planta.id, area);
+      await desenhar(sala.id, planta.id, { pontos });
       toast.success(`${sala.nome} marcada na planta.`);
+    } catch (falha) {
+      toast.error(extrairMensagemErro(falha));
+    }
+  }
+
+  async function ajustar(sala: Sala, pontos: PontoNaPlanta[]) {
+    try {
+      await desenhar(sala.id, sala.planta, { pontos });
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
     }
@@ -422,11 +334,13 @@ export function VisaoPlanta({
     );
   }
 
-  const indiceZoom = ZOOMS.indexOf(zoom);
+  const zoomMenor = proximoZoom(zoom, -1);
+  const zoomMaior = proximoZoom(zoom, 1);
 
   return (
     <>
-      <div className="flex flex-col gap-3">
+      {/* Ocupa a altura que sobra na página: a planta cabe nela em 100%. */}
+      <div className="flex flex-1 flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
           {plantas.length > 1 && (
             <div role="group" aria-label="Andar" className="flex flex-wrap gap-1.5">
@@ -449,6 +363,11 @@ export function VisaoPlanta({
             </div>
           )}
           <Legenda />
+          {!editando && nestaPlanta.length > 0 && (
+            <span className="text-[12px] text-muted-foreground sm:border-l sm:border-border sm:pl-3">
+              Clique numa sala para ver os detalhes.
+            </span>
+          )}
           <div className="ml-auto flex items-center gap-1.5">
             <Button
               type="button"
@@ -456,12 +375,12 @@ export function VisaoPlanta({
               size="icon"
               className="size-8"
               aria-label="Diminuir o zoom"
-              disabled={indiceZoom <= 0}
-              onClick={() => setZoom(ZOOMS[indiceZoom - 1])}
+              disabled={zoom <= ZOOM_MINIMO}
+              onClick={() => setZoom(zoomMenor)}
             >
               <Minus aria-hidden />
             </Button>
-            <span className="w-11 text-center text-[12px] text-muted-foreground tabular-nums">
+            <span className="w-12 text-center text-[13px] text-muted-foreground tabular-nums">
               {Math.round(zoom * 100)}%
             </span>
             <Button
@@ -470,8 +389,8 @@ export function VisaoPlanta({
               size="icon"
               className="size-8"
               aria-label="Aumentar o zoom"
-              disabled={indiceZoom >= ZOOMS.length - 1}
-              onClick={() => setZoom(ZOOMS[indiceZoom + 1])}
+              disabled={zoom >= ZOOM_MAXIMO}
+              onClick={() => setZoom(zoomMaior)}
             >
               <Plus aria-hidden />
             </Button>
@@ -494,132 +413,51 @@ export function VisaoPlanta({
         </div>
 
         {editando && (
-          <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3">
-            {/* O andar aberto, com renomear e remover no menu (ação destrutiva
-                fora da fileira, como "Desativar sala"); enviar outro andar é da
-                unidade e fica à parte. */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
-                <span className="text-muted-foreground">Andar:</span>
-                {/* O próprio nome abre o menu do andar: fica claro que é ali que
-                    se renomeia ou remove. */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 max-w-56 gap-1.5 font-semibold"
-                      aria-label={`Andar ${planta.nome}: renomear ou remover`}
-                    >
-                      <span className="truncate">{planta.nome}</span>
-                      <ChevronDown aria-hidden className="size-3.5 opacity-60" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuItem onSelect={() => setRenomeando(planta)}>
-                      <Pencil aria-hidden className="size-3.5" />
-                      Renomear andar
-                    </DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive" onSelect={() => setRemovendo(planta)}>
-                      <Trash2 aria-hidden className="size-3.5" />
-                      Remover planta
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+          // O andar aberto, com renomear e remover; enviar outro andar é da
+          // unidade e fica à parte. A lista das salas fica ao lado da planta.
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
+            {/* O andar e as ações dele num bloco só (nome, renomear,
+                remover), da altura do botão ao lado; remover pede confirmação. */}
+            <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
+              <span className="text-muted-foreground">Andar:</span>
+              <div className="inline-flex h-8 min-w-0 items-center rounded-md border border-border bg-background shadow-xs">
+                <span className="max-w-56 truncate px-2.5 font-semibold">{planta.nome}</span>
+                <span aria-hidden className="h-4 w-px shrink-0 bg-border" />
+                <TooltipProvider delayDuration={300}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className="inline-flex size-8 shrink-0 items-center justify-center text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-inset"
+                        aria-label={`Renomear o andar ${planta.nome}`}
+                        onClick={() => setRenomeando(planta)}
+                      >
+                        <Pencil aria-hidden className="size-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>Renomear andar</TooltipContent>
+                  </Tooltip>
+                  <span aria-hidden className="h-4 w-px shrink-0 bg-border" />
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-r-md text-muted-foreground transition-colors outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-inset"
+                        aria-label={`Remover a planta do ${planta.nome}`}
+                        onClick={() => setRemovendo(planta)}
+                      >
+                        <Trash2 aria-hidden className="size-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>Remover planta</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </div>
-              <Button type="button" size="sm" variant="outline" onClick={() => setEnviarAberto(true)}>
-                <Upload aria-hidden />
-                Enviar planta de outro andar
-              </Button>
             </div>
-            {desenhando ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-md border border-secondary/40 bg-secondary/5 px-3 py-2 text-[13px]">
-                Arraste sobre a planta para marcar <strong>{desenhando.nome}</strong>.
-                <Button type="button" size="sm" variant="ghost" onClick={() => setDesenhando(null)}>
-                  Cancelar
-                </Button>
-              </div>
-            ) : !salas ? (
-              // Com erro, o aviso acima da planta já oferece tentar de novo:
-              // aqui não fica um carregando que nunca acaba.
-              erroDasSalas ? (
-                <p className="text-[12.5px] text-destructive">
-                  As salas não carregaram: tente de novo no aviso abaixo.
-                </p>
-              ) : (
-                <Skeleton className="h-16 w-full rounded-md" />
-              )
-            ) : ativas.length === 0 ? (
-              <p className="text-[12.5px] text-muted-foreground">
-                Nenhuma sala cadastrada na unidade: cadastre as salas para marcá-las na planta.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-3">
-                <p className="text-[12.5px] text-muted-foreground">
-                  Escolha uma sala e arraste sobre a planta para marcar onde ela fica.
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
-                    <h3 className="text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
-                      Fora da planta ({semArea.length})
-                    </h3>
-                    {semArea.length === 0 ? (
-                      <p className="text-[12.5px] text-muted-foreground">Todas as salas estão marcadas.</p>
-                    ) : (
-                      <ul className="flex flex-wrap gap-1.5">
-                        {semArea.map((sala) => (
-                          <li key={sala.id}>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="h-7 text-[12.5px]"
-                              onClick={() => setDesenhando(sala)}
-                            >
-                              Marcar {sala.nome}
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <h3 className="text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
-                      Nesta planta ({nestaPlanta.length})
-                    </h3>
-                    {nestaPlanta.length === 0 && (
-                      <p className="text-[12.5px] text-muted-foreground">Nenhuma sala marcada ainda.</p>
-                    )}
-                    <ul className="flex flex-col gap-1">
-                      {nestaPlanta.map((sala) => (
-                        <li key={sala.id} className="flex flex-wrap items-center gap-1.5 text-[13px]">
-                          <span className="min-w-0 flex-1 truncate">{sala.nome}</span>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 text-[12.5px]"
-                            onClick={() => setDesenhando(sala)}
-                          >
-                            Redesenhar
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 text-[12.5px]"
-                            onClick={() => void tirar(sala)}
-                          >
-                            Tirar da planta
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            )}
+            <Button type="button" size="sm" variant="outline" onClick={() => setEnviarAberto(true)}>
+              <Upload aria-hidden />
+              Enviar planta de outro andar
+            </Button>
           </div>
         )}
 
@@ -635,16 +473,88 @@ export function VisaoPlanta({
           </div>
         )}
 
-        <ImagemDaPlanta
-          planta={planta}
-          salas={nestaPlanta}
-          zoom={zoom}
-          desenhando={desenhando}
-          editando={editando}
-          onAbrir={(sala) => setSalaAberta(sala.id)}
-          onDesenhar={(area) => desenhando && void marcar(desenhando, area)}
-          onRecarregar={recarregar}
-        />
+        {rondaAoVivo && (
+          <p
+            role="status"
+            className="flex flex-wrap items-center gap-x-1.5 rounded-md border border-secondary/30 bg-secondary/5 px-3 py-2 text-[12.5px]"
+          >
+            <span className="inline-flex items-center gap-1.5 font-semibold text-secondary">
+              <span aria-hidden className="size-2 animate-pulse rounded-full bg-secondary" />
+              Ronda em andamento
+            </span>
+            {rondaAoVivo.salas_total !== null && rondaAoVivo.salas_finalizadas !== null && (
+              <span>
+                · {rondaAoVivo.salas_finalizadas} de {rondaAoVivo.salas_total} salas
+              </span>
+            )}
+            {horarioDaRonda(rondaAoVivo) && <span>· {horarioDaRonda(rondaAoVivo)}</span>}
+          </p>
+        )}
+
+        {/* Editando, a lista das salas fica ao lado da planta (embaixo no
+            celular), com rolagem própria: a planta continua inteira. */}
+        <div className="flex flex-1 flex-col gap-3 lg:flex-row">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <ImagemDaPlanta
+              planta={planta}
+              salas={nestaPlanta}
+              zoom={zoom}
+              desenhando={desenhando}
+              editando={editando}
+              // Só editando: a lista que destaca some ao concluir a edição, sem
+              // avisar que o foco saiu dela.
+              destacada={editando ? destacada : null}
+              onAlturaNaTela={setAlturaDaPlanta}
+              onAbrir={(sala) => setSalaAberta(sala.id)}
+              onMarcar={(pontos) => desenhando && void marcar(desenhando, pontos)}
+              onAjustar={ajustar}
+              onZoom={setZoom}
+              salasDaRonda={salasDaRonda}
+              onRecarregar={recarregar}
+            />
+          </div>
+          {editando && (
+            // A coluna da lista estica com a linha; o cartão dentro dela é
+            // absoluto (no computador), da altura da planta na tela: não muda
+            // o tamanho da linha, então a planta não cresce por causa dele.
+            <div className="relative shrink-0 lg:w-72">
+              <aside
+                aria-label="Salas da planta"
+                style={
+                  alturaDaPlanta === null
+                    ? undefined
+                    : ({ "--altura-da-planta": `${alturaDaPlanta}px` } as React.CSSProperties)
+                }
+                className={cn(
+                  // A rolagem é da lista, dentro do painel: o topo (título e
+                  // busca) fica fixo.
+                  "flex max-h-80 flex-col overflow-hidden rounded-lg bg-white ring-1 ring-border lg:absolute lg:inset-x-0 lg:top-2 lg:max-h-none",
+                  alturaDaPlanta === null ? "lg:bottom-px" : "lg:h-(--altura-da-planta)",
+                )}
+              >
+                <PainelDeEdicao
+                  salas={salas ? ativas : null}
+                  erroDasSalas={erroDasSalas}
+                  semArea={semArea}
+                  nestaPlanta={nestaPlanta}
+                  desenhando={desenhando}
+                  // Marcar e tirar da planta removem a linha da lista sem
+                  // avisar que o foco saiu: o destaque não fica guardado.
+                  onMarcar={(sala) => {
+                    setDestacada(null);
+                    setDesenhando(sala);
+                  }}
+                  onCancelar={() => setDesenhando(null)}
+                  onTirar={(sala) => {
+                    setDestacada(null);
+                    void tirar(sala);
+                  }}
+                  onDestacar={setDestacada}
+                />
+              </aside>
+            </div>
+          )}
+        </div>
 
         {!editando && semArea.length > 0 && (
           <p className="text-[12.5px] text-muted-foreground">

@@ -123,7 +123,7 @@ describe("PaginaUnidade", () => {
     await user.click(screen.getByRole("tab", { name: /Salas e equipamentos/ }));
     await user.click(screen.getByRole("tab", { name: /Planta/ }));
     expect(screen.getByAltText("Planta: 1º andar")).toBeInTheDocument();
-    expect(screen.getByText("150%")).toBeInTheDocument();
+    expect(screen.getByText("110%")).toBeInTheDocument();
   });
 
   it("quem gere é avisado quando falta o perfil ou o responsável não vale mais", async () => {

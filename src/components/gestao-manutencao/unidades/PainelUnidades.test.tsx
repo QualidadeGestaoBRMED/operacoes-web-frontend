@@ -189,9 +189,14 @@ describe("PainelUnidades", () => {
     renderizar([NITEROI, unidade(2, "Macaé")]);
     await screen.findByRole("button", { name: "Niterói" });
     expect(screen.getByRole("link", { name: "Lista" })).toHaveAttribute("aria-current", "page");
+    // A Planta é a visão padrão de Unidades; a Lista tem rota própria.
     expect(screen.getByRole("link", { name: "Planta" })).toHaveAttribute(
       "href",
-      "/modulos/gestao-manutencao/unidades/planta",
+      "/modulos/gestao-manutencao/unidades",
+    );
+    expect(screen.getByRole("link", { name: "Lista" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/unidades/lista",
     );
   });
 
