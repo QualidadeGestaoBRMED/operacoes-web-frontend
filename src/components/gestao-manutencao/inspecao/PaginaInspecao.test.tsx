@@ -97,7 +97,7 @@ function renderizar() {
 }
 
 function grupoDoItem(descricao: string) {
-  return screen.getByRole("radiogroup", { name: descricao });
+  return screen.getByRole("group", { name: descricao });
 }
 
 beforeEach(() => {
@@ -120,15 +120,15 @@ describe("PaginaInspecao", () => {
     expect(screen.getByText(/Infraestrutura/)).toBeInTheDocument();
     expect(screen.getByText("Faltam 2 itens.")).toBeInTheDocument();
 
-    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("radio", { name: "Conforme" }));
+    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
     expect(responderItem).toHaveBeenCalledWith(7, {
       equipamento: 20,
       item_verificacao: 100,
       resultado: "conforme",
     });
     expect(await screen.findByText("Falta 1 item.")).toBeInTheDocument();
-    expect(within(grupoDoItem("Filtro limpo")).getByRole("radio", { name: "Conforme" })).toHaveAttribute(
-      "aria-checked",
+    expect(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" })).toHaveAttribute(
+      "aria-pressed",
       "true",
     );
   });
@@ -140,15 +140,15 @@ describe("PaginaInspecao", () => {
     const user = userEvent.setup();
 
     await user.click(
-      within(await screen.findByRole("radiogroup", { name: "Sem ruído" })).getByRole("radio", {
+      within(await screen.findByRole("group", { name: "Sem ruído" })).getByRole("button", {
         name: "Não conforme",
       }),
     );
     expect(await screen.findByText(/Sem conexão: guardada neste aparelho/)).toBeInTheDocument();
     expect(screen.getByText("1 resposta aguardando a conexão.")).toBeInTheDocument();
     // A resposta continua marcada na tela e guardada no aparelho.
-    expect(within(grupoDoItem("Sem ruído")).getByRole("radio", { name: "Não conforme" })).toHaveAttribute(
-      "aria-checked",
+    expect(within(grupoDoItem("Sem ruído")).getByRole("button", { name: "Não conforme" })).toHaveAttribute(
+      "aria-pressed",
       "true",
     );
     expect(JSON.parse(window.localStorage.getItem("atlas.manutencao.respostas.7")!)).toEqual({
@@ -193,7 +193,7 @@ describe("PaginaInspecao", () => {
     renderizar();
     const user = userEvent.setup();
     await user.click(
-      within(await screen.findByRole("radiogroup", { name: "Filtro limpo" })).getByRole("radio", {
+      within(await screen.findByRole("group", { name: "Filtro limpo" })).getByRole("button", {
         name: "Conforme",
       }),
     );
@@ -216,8 +216,8 @@ describe("PaginaInspecao", () => {
     expect(await screen.findByText(/Leia o QR Code da sala para finalizar/)).toBeInTheDocument();
     // Troca de resposta a caminho: nada falta, mas ainda não dá para finalizar.
     vi.mocked(responderItem).mockReturnValue(new Promise(() => {}));
-    const primeiro = screen.getAllByRole("radiogroup")[0];
-    await userEvent.setup().click(within(primeiro).getByRole("radio", { name: "Não conforme" }));
+    const primeiro = screen.getAllByRole("group")[0];
+    await userEvent.setup().click(within(primeiro).getByRole("button", { name: "Não conforme" }));
     expect(screen.getByText("Salvando as respostas…")).toBeInTheDocument();
     expect(screen.queryByText(/Faltam 0/)).not.toBeInTheDocument();
     unmount();
@@ -243,7 +243,7 @@ describe("PaginaInspecao", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Finalizar inspeção da sala" }));
     expect(finalizarInspecao).toHaveBeenCalledWith(7);
     expect(await screen.findByText(/finalizada às/)).toBeInTheDocument();
-    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
   });
 
   it("consulta: o resultado de cada item e a ocorrência aberta do equipamento, sem responder", async () => {
@@ -274,7 +274,7 @@ describe("PaginaInspecao", () => {
     renderizar();
     expect(await screen.findByText("Ocorrência aberta: Filtro entupido")).toBeInTheDocument();
     expect(screen.getByText("Não conforme")).toBeInTheDocument();
-    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
     expect(screen.queryByText(/Faltam/)).not.toBeInTheDocument();
   });
 
@@ -286,13 +286,13 @@ describe("PaginaInspecao", () => {
     renderizar();
     const user = userEvent.setup();
     expect(await screen.findByRole("heading", { name: "Foto de início" })).toBeInTheDocument();
-    expect(within(grupoDoItem("Filtro limpo")).getByRole("radio", { name: "Conforme" })).toBeDisabled();
+    expect(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" })).toBeDisabled();
 
     const foto = new File(["x"], "sala.jpg", { type: "image/jpeg" });
     await user.upload(screen.getByLabelText("Foto de início da sala"), foto);
     expect(enviarFotoInicio).toHaveBeenCalledWith(7, foto);
     await vi.waitFor(() =>
-      expect(within(grupoDoItem("Filtro limpo")).getByRole("radio", { name: "Conforme" })).toBeEnabled(),
+      expect(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" })).toBeEnabled(),
     );
     expect(screen.queryByRole("heading", { name: "Foto de início" })).not.toBeInTheDocument();
   });

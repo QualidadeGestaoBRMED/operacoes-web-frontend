@@ -1,10 +1,11 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RespostaGravada } from "@/types/gestaoManutencao";
-import { AxiosError } from "axios";
+import { AxiosError, AxiosHeaders } from "axios";
 import {
   enviarRespostasGuardadas,
   RespostasNaoEnviadas,
+  RespostasRecusadas,
   useRespostasDaInspecao,
 } from "./useRespostasDaInspecao";
 
@@ -70,5 +71,22 @@ describe("enviarRespostasGuardadas", () => {
     vi.mocked(responderItem).mockRejectedValue(new AxiosError("Network Error", "ERR_NETWORK"));
     await expect(enviarRespostasGuardadas(7)).rejects.toBeInstanceOf(RespostasNaoEnviadas);
     expect(window.localStorage.getItem("atlas.manutencao.respostas.7")).not.toBeNull();
+  });
+
+  it("recusa do servidor: tira da fila e interrompe com o motivo", async () => {
+    window.localStorage.setItem("atlas.manutencao.respostas.7", JSON.stringify(GUARDADA));
+    vi.mocked(responderItem).mockRejectedValue(
+      new AxiosError("falha", "ERR_BAD_REQUEST", undefined, undefined, {
+        status: 400,
+        statusText: "",
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+        data: { detail: "O item foi desativado." },
+      }),
+    );
+    const promessa = enviarRespostasGuardadas(7);
+    await expect(promessa).rejects.toBeInstanceOf(RespostasRecusadas);
+    await expect(promessa).rejects.toThrow(/O item foi desativado\./);
+    expect(window.localStorage.getItem("atlas.manutencao.respostas.7")).toBeNull();
   });
 });

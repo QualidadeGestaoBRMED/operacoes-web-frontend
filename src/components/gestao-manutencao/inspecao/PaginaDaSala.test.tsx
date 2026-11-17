@@ -120,6 +120,32 @@ describe("PaginaDaSala", () => {
     expect(botao).toBeEnabled();
   });
 
+  it("finalizar com resposta guardada recusada pelo servidor: não finaliza e diz o motivo", async () => {
+    window.localStorage.setItem(
+      "atlas.manutencao.respostas.70",
+      JSON.stringify({ "20-100": { equipamento: 20, item_verificacao: 100, resultado: "conforme" } }),
+    );
+    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "finalizar", inspecao: 70 }));
+    vi.mocked(responderItem).mockRejectedValue(
+      new AxiosError("falha", "ERR_BAD_REQUEST", undefined, undefined, {
+        status: 400,
+        statusText: "",
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+        data: { detail: "O item foi desativado." },
+      }),
+    );
+    renderizar();
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Finalizar inspeção da sala" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Uma resposta guardada neste aparelho não foi aceita: O item foi desativado. Reveja as respostas antes de finalizar.",
+    );
+    expect(finalizarInspecao).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Rever as respostas" })).toBeInTheDocument();
+  });
+
   it("sem ronda de hoje: começa a ronda não programada e já inicia a sala", async () => {
     vi.mocked(lerQrDaSala).mockResolvedValue(
       leitura({ acao: "iniciar_ronda_nao_programada", ronda: null }),

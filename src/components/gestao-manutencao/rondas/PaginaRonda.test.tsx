@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { AxiosError } from "axios";
 import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { InspecaoSala, RondaDetalhe, SalaDaRonda } from "@/types/gestaoManutencao";
@@ -131,6 +132,27 @@ describe("PaginaRonda", () => {
     await user.type(within(modal).getByLabelText("Justificativa"), "Etiqueta arrancada");
     await user.click(within(modal).getByRole("button", { name: "Liberar sala" }));
     expect(liberarSalaSemQr).toHaveBeenCalledWith(3, { sala: 3, justificativa: "Etiqueta arrancada" });
+  });
+
+  it("falha ao atualizar a ronda já na tela: avisa que a lista pode estar desatualizada", async () => {
+    usuario.usuarioId = 50;
+    vi.mocked(buscarRonda)
+      .mockResolvedValueOnce(ronda({ pode_gerir: true }))
+      .mockRejectedValue(new AxiosError("Network Error", "ERR_NETWORK"));
+    vi.mocked(liberarSalaSemQr).mockResolvedValue(ronda());
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Ações de Expurgo" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Liberar sem QR Code" }));
+    const modal = await screen.findByRole("dialog");
+    await user.type(within(modal).getByLabelText("Justificativa"), "Etiqueta arrancada");
+    await user.click(within(modal).getByRole("button", { name: "Liberar sala" }));
+    // A lista continua na tela, com o aviso.
+    expect(
+      await screen.findByText(/Não foi possível atualizar a ronda\. A lista pode estar desatualizada\./),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Niterói" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
   });
 
   it("o responsável inicia a sala liberada por aqui; quem só vê não tem ações", async () => {
