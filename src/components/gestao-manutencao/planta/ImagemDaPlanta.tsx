@@ -732,7 +732,9 @@ export function ImagemDaPlanta({
         ref={setMoldura}
         data-testid="moldura-da-planta"
         className={cn(
-          "scrollbar-discreta absolute inset-0 flex overflow-auto",
+          // Sem seleção de texto: arrastando a planta, a seleção rolava a
+          // moldura para o lado do mouse e brigava com o arraste.
+          "scrollbar-discreta absolute inset-0 flex overflow-auto select-none",
           zoom > ZOOM_MINIMO && !desenhando && "cursor-grab active:cursor-grabbing",
         )}
         onPointerDown={aoPressionarNaMoldura}
