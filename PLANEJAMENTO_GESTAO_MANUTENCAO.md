@@ -21,10 +21,11 @@
 | STC-1035 Tela Rondas e modais Nova ronda, Remarcar e Encerrar | P3 | ✅ Mergeada (PR #172) |
 | STC-1089 Etiquetas "Sem responsável" e "Sem sala ativa" na tela Unidades | P3 | ✅ Mergeada (PR #173) |
 | STC-1098 Página da unidade com Planta e Salas e o modo de editar a planta | Planta (STC-1096) | ✅ Mergeada (PR #174) |
-| STC-1109 Sala na planta em polígono, planta inteira na tela e ronda em andamento | Planta (STC-1096) | ✅ Concluída na branch (backend: STC-1108, merge junto) |
+| STC-1109 Sala na planta em polígono, planta inteira na tela e ronda em andamento | Planta (STC-1096) | ✅ Mergeada (PR #175) |
 | STC-1111 Ordenar as salas da ronda e os equipamentos da sala | Planta (STC-1096) | A fazer (27/11) |
 | STC-1113 Nova sala e Editar sala em modal | Melhoria | A fazer |
-| STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | A fazer (19/11) |
+| STC-1114 Chamadas repetidas da sessão e das notificações a cada página | Melhoria | A fazer (backlog) |
+| STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | ✅ Concluída na branch |
 | STC-1039 Fotografia no celular e aba Controles da ronda | P4 | A fazer (19/11) |
 | STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | A fazer (25/11) |
 | STC-1045 Aba Prestadores e login do prestador pelo QR Code | P6 | A fazer (26/11) |
@@ -251,6 +252,18 @@ Decidido em 16/11/2026 tratar a planta como entrega do módulo, antes do piloto 
 - **CampoFotografia**: câmera e galeria (só câmera com o controle ligado), até 5 fotos, redução no celular antes do envio; foto obrigatória no início libera os itens só depois do envio.
 - **Parâmetros › Controles da ronda** (só Admin): três chaves, tempo mínimo por sala, parâmetros da conclusão e horizonte das rondas.
 - Validação manual em Android e iPhone com QR impresso já neste pacote, não só no P8.
+
+### Como ficou na STC-1038
+
+- **Página da sala pelo QR Code:** mostra só a ação possível (iniciar, voltar à inspeção em andamento, finalizar, começar ronda não programada) ou, sem ação, o motivo (sem ronda de hoje, sala já feita, sala desativada) com os atalhos em botão. Estreita e centrada também no computador. Sem sessão, o login volta à sala (`callbackUrl`).
+- **Inspeção da Sala** (`/inspecoes/{id}`): cada toque salva na hora; sem conexão, a resposta fica guardada no aparelho (`atlas.manutencao.respostas.{id}`) e é reenviada a cada 5 s e quando a conexão volta; recusa do servidor sai da fila com o motivo. Finalizar pelo QR Code envia antes o que estiver guardado no aparelho. Rodapé fixo com o que falta. No computador, alinhada à esquerda e com os equipamentos em duas colunas.
+- **Foto de início:** uma foto pela câmera, que libera os itens; a STC-1039 troca pelo componente completo.
+- **Tela Ronda** (`/rondas/{id}`): roteiro com a situação de cada sala, atualizado a cada 20 s; "Encerrar ronda" vira o botão principal com todas as salas feitas; "Liberar sem QR Code" no menu "⋯" da sala pendente, para quem gere; a sala liberada é iniciada pelo responsável na própria tela e finalizada na inspeção. No computador, salas em colunas (Nº, Sala, Horário, Duração, Situação).
+- **Links:** a linha da tabela de Rondas e o cartão do profissional abrem a tela Ronda; a aba Salas e equipamentos mostra o resumo da última inspeção, com o selo por equipamento.
+- **Alerta da Legalização** não abre na página da sala nem na Inspeção da Sala.
+- **Anotado em outras issues:** marca de duração suspeita na lista de Rondas (STC-1048); chamadas repetidas da sessão e das notificações (STC-1114).
+- **Análise de falhas:** resposta trocada sem conexão se perdia ao finalizar pelo QR Code; "Faltam 0 itens." com troca a caminho; toque duplo nos botões de iniciar; esqueleto da tela Ronda fora do alinhamento. Conferidos: retorno ao login pelo `callbackUrl`, busca do SWR ao voltar da câmera não desfaz a resposta gravada, permissões da tela Ronda.
+- **Testes:** `hooks/useRespostasDaInspecao.test.tsx`, `inspecao/PaginaDaSala.test.tsx`, `inspecao/PaginaInspecao.test.tsx`, `rondas/PaginaRonda.test.tsx`, `rondas/PainelRondas.test.tsx` (links), `unidades/AbaSalasEquipamentos.test.tsx` (última inspeção), `legalizacao/AlertaPersistenteModal.test.tsx` (rotas sem alerta).
 
 ## Pacote P5 — Ocorrências (STC-1043) · 25/11
 
