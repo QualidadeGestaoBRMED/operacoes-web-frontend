@@ -338,11 +338,14 @@ export function ImagemDaPlanta({
   onZoom,
   onRecarregar,
   salasDaRonda = {},
+  posicoes = {},
   destacada = null,
   onAlturaNaTela,
 }: {
   planta: PlantaUnidade;
   salas: Sala[];
+  /** Número de cada sala no roteiro da ronda (STC-1111), pelo id da sala. */
+  posicoes?: Record<number, number>;
   /** Situação de cada sala na ronda em andamento, pelo id da sala. */
   salasDaRonda?: Record<number, SituacaoSalaDaRonda>;
   /** Sala em destaque (a apontada na lista do Editar planta). */
@@ -862,6 +865,14 @@ export function ImagemDaPlanta({
                   {/* Não conforme tratado na hora, sem ocorrência aberta:
                       atenção. */}
                   {sala.situacao === "nao_conforme" && <MarcaAtencao />}
+                  {posicoes[sala.id] !== undefined && (
+                    <span
+                      data-testid={`posicao-${sala.id}`}
+                      className="mr-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-slate-800 text-[10px] font-bold text-white tabular-nums"
+                    >
+                      {posicoes[sala.id]}
+                    </span>
+                  )}
                   <span className="truncate">{sala.nome}</span>
                 </span>
               </span>

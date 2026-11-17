@@ -90,6 +90,11 @@ export interface Sala {
   /** Nula logo depois de criada; a lista seguinte traz a cor. */
   situacao: SituacaoDaSala | null;
   ultima_inspecao: { id: number; fim: string } | null;
+  /** Resumo da sala fechada (STC-1116): equipamentos ativos e os itens deles. */
+  equipamentos_ativos: number;
+  itens_verificacao: number;
+  /** Posição no roteiro sugerido da ronda (STC-1110); as desativadas vêm depois. */
+  ordem: number;
 }
 
 /** Planta baixa de um andar (STC-1097), sempre imagem. */
@@ -242,6 +247,8 @@ export interface Equipamento {
   categoria: CategoriaEquipamento;
   identificacao: string;
   ativo: boolean;
+  /** Posição na inspeção da sala (STC-1110); os desativados vêm depois. */
+  ordem: number;
 }
 
 export interface EquipamentoPadrao {

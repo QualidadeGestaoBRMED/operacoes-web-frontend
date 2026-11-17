@@ -79,6 +79,9 @@ function sala(id: number, nome: string, dados: Partial<Sala> = {}): Sala {
     area: null,
     situacao: "sem_inspecao",
     ultima_inspecao: null,
+    equipamentos_ativos: 0,
+    itens_verificacao: 0,
+    ordem: id,
     ...dados,
   };
 }
@@ -210,6 +213,22 @@ describe("VisaoPlanta", () => {
     const painel = await screen.findByRole("dialog");
     expect(within(painel).getByText("Consultório 1")).toBeInTheDocument();
     expect(within(painel).getByText("Nenhuma inspeção finalizada.")).toBeInTheDocument();
+  });
+
+  it("cada sala leva o número dela no roteiro da ronda, contando as de outros andares (STC-1111)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Consultório 1", { planta: 10, area: AREA, ordem: 2 }),
+      sala(2, "Recepção", { planta: 10, area: deslocada(0.4), ordem: 0 }),
+      // Fora da planta, mas no roteiro: conta na numeração.
+      sala(3, "Copa", { ordem: 1 }),
+      sala(4, "Arquivo", { planta: 10, area: deslocada(0.2), ordem: 3, ativa: false }),
+    ]);
+    renderizar({ pode_gerir: false });
+    await screen.findByRole("button", { name: "Recepção: Sem inspeção há 30 dias" });
+    expect(screen.getByTestId("posicao-2")).toHaveTextContent("1");
+    expect(screen.getByTestId("posicao-1")).toHaveTextContent("3");
+    expect(screen.queryByTestId("posicao-4")).not.toBeInTheDocument();
   });
 
   it("falha ao carregar as salas avisa e oferece tentar de novo (code review do bot)", async () => {

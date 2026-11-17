@@ -1,4 +1,6 @@
+import { isAxiosError } from "axios";
 import api from "./api";
+import { extrairMensagemErro } from "./erros";
 import { hojeNoFusoDoServidor } from "./kanban";
 import { buscarArquivo, type ArquivoBaixado } from "./download";
 import { ordenarPor, type Ordenacao } from "./ordenacao";
@@ -106,6 +108,48 @@ export async function atualizarSala(
 ): Promise<Sala> {
   const { data } = await api.patch<Sala>(`${SALAS_URL}${id}/`, payload);
   return data;
+}
+
+/**
+ * Roteiro sugerido da ronda (STC-1110): os ids de todas as salas ativas da
+ * unidade, na ordem nova. Devolve as salas já na ordem.
+ */
+export async function reordenarSalas(unidade: number, salas: number[]): Promise<Sala[]> {
+  const { data } = await api.post<Sala[]>(`${SALAS_URL}reordenar/`, { unidade, salas });
+  return data;
+}
+
+/**
+ * Ativas primeiro, na ordem do roteiro; as desativadas depois, na ordem em
+ * que estavam (como o servidor guarda).
+ */
+export function naOrdemDoRoteiro<T extends { ordem: number; id: number }>(
+  itens: T[],
+  ativo: (item: T) => boolean,
+): T[] {
+  return itens.toSorted(
+    (a, b) => Number(ativo(b)) - Number(ativo(a)) || a.ordem - b.ordem || a.id - b.id,
+  );
+}
+
+/**
+ * Aviso de ordem não salva. A recusa (400) vem quando a lista mudou por
+ * outro lado (sala ou equipamento criado, reativado ou desativado em outra
+ * tela): diz isso, em vez dos ids que o servidor cita.
+ */
+export function mensagemDaOrdem(falha: unknown, lista: "salas" | "equipamentos"): string {
+  if (isAxiosError(falha) && falha.response?.status === 400) {
+    return `A lista de ${lista} mudou enquanto você reordenava. Confira a ordem e tente de novo.`;
+  }
+  return `A ordem não foi salva: ${extrairMensagemErro(falha)}`;
+}
+
+/** A lista com o item de `de` levado para a posição `para`. */
+export function mover<T>(lista: T[], de: number, para: number): T[] {
+  const nova = [...lista];
+  const [item] = nova.splice(de, 1);
+  nova.splice(para, 0, item);
+  return nova;
 }
 
 // ── Planta da unidade (STC-1098) ───────────────────────────────────────
@@ -315,6 +359,14 @@ export async function atualizarEquipamento(
     `${SALAS_URL}${sala}/equipamentos/${id}/`,
     payload,
   );
+  return data;
+}
+
+/** Ordem dos equipamentos na inspeção (STC-1110): os ids de todos os ativos da sala. */
+export async function reordenarEquipamentos(sala: number, equipamentos: number[]): Promise<Equipamento[]> {
+  const { data } = await api.post<Equipamento[]>(`${SALAS_URL}${sala}/equipamentos/reordenar/`, {
+    equipamentos,
+  });
   return data;
 }
 

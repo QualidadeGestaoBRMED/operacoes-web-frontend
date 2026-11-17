@@ -222,6 +222,10 @@ export function VisaoPlanta({
 
   const planta = plantas?.find((item) => item.id === andarId) ?? plantas?.[0] ?? null;
   const ativas = (salas ?? []).filter((sala) => sala.ativa);
+  // O número de cada sala no roteiro da ronda (STC-1111), o mesmo da aba Salas.
+  const posicoes: Record<number, number> = Object.fromEntries(
+    ativas.toSorted((a, b) => a.ordem - b.ordem || a.id - b.id).map((sala, indice) => [sala.id, indice + 1]),
+  );
   const nestaPlanta = planta ? ativas.filter((sala) => sala.planta === planta.id) : [];
   const semArea = ativas.filter((sala) => sala.planta === null);
   const aberta = ativas.find((sala) => sala.id === salaAberta) ?? null;
@@ -510,6 +514,7 @@ export function VisaoPlanta({
               onAjustar={ajustar}
               onZoom={setZoom}
               salasDaRonda={salasDaRonda}
+              posicoes={posicoes}
               onRecarregar={recarregar}
             />
           </div>

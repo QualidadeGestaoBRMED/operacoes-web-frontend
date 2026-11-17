@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import useSWR, { useSWRConfig } from "swr";
+import { useEffect, useRef, useState } from "react";
+import useSWR, { useSWRConfig, type KeyedMutator } from "swr";
 import {
   atualizarEquipamento,
   atualizarPlanta,
@@ -26,6 +26,8 @@ import {
   listarRondas,
   listarRondasDoDia,
   listarSalas,
+  reordenarEquipamentos,
+  reordenarSalas,
   listarTiposEquipamento,
   listarTiposSala,
   listarUnidadesManutencao,
@@ -113,6 +115,37 @@ export function useUnidadeManutencao(id: number | null) {
 }
 
 /** Salas da unidade (ativas e desativadas), em ordem de nome. */
+/**
+ * Reordenar uma lista em cache (STC-1111): ela muda na hora, na ordem nova,
+ * e a resposta do servidor só vale se for do último pedido. Com vários
+ * movimentos seguidos, uma resposta atrasada não devolve a tela a uma ordem
+ * antiga. A falha do último pedido busca a lista de novo e chega a quem
+ * chamou; a de um pedido já superado não importa (o último decide).
+ */
+function useReordenacao<T extends { id: number; ordem: number }>(
+  mutate: KeyedMutator<T[]>,
+  enviar: (ids: number[]) => Promise<T[]>,
+) {
+  const ultimo = useRef(0);
+  return async function reordenar(ids: number[]) {
+    const pedido = ++ultimo.current;
+    const posicao = new Map(ids.map((id, indice) => [id, indice]));
+    await mutate(
+      (lista) =>
+        lista?.map((item) => (posicao.has(item.id) ? { ...item, ordem: posicao.get(item.id)! } : item)),
+      { revalidate: false },
+    );
+    try {
+      const lista = await enviar(ids);
+      if (pedido === ultimo.current) await mutate(lista, { revalidate: false });
+    } catch (falha) {
+      if (pedido !== ultimo.current) return;
+      void mutate();
+      throw falha;
+    }
+  };
+}
+
 export function useSalasManutencao(unidade: number | null) {
   const { mutate: mutateGlobal } = useSWRConfig();
   const { data, error, isLoading, mutate } = useSWR(
@@ -150,6 +183,12 @@ export function useSalasManutencao(unidade: number | null) {
     return sala;
   }
 
+  /**
+   * Roteiro da ronda (STC-1111): a lista muda na hora, na ordem nova, e
+   * volta à do servidor se a gravação falhar.
+   */
+  const reordenar = useReordenacao(mutate, (ids) => reordenarSalas(unidade as number, ids));
+
   /** Desenha a sala na planta, ou tira dela (`planta` nula). */
   async function desenhar(
     id: number,
@@ -178,6 +217,7 @@ export function useSalasManutencao(unidade: number | null) {
     recarregar: () => void mutate(),
     criar,
     atualizar,
+    reordenar,
     desenhar,
     reemitir,
   };
@@ -269,14 +309,22 @@ export function useLeituraDoQr(codigo: string | null) {
 
 /** Equipamentos da sala; só busca com a sala aberta na tela. */
 export function useEquipamentosDaSala(sala: number | null) {
+  const { mutate: mutateGlobal } = useSWRConfig();
   const { data, error, isLoading, mutate } = useSWR(
     sala === null ? null : [CHAVE_EQUIPAMENTOS, sala],
     () => listarEquipamentos(sala as number),
   );
 
+  // Equipamento incluído, desativado ou reativado muda o resumo da sala na
+  // lista de salas ("4 equipamentos · 5 itens"): ela é buscada de novo.
+  function atualizarResumoDaSala() {
+    void mutateGlobal((chave) => Array.isArray(chave) && chave[0] === CHAVE_SALAS);
+  }
+
   async function criar(payload: EquipamentoNovo) {
     const equipamento = await criarEquipamento(sala as number, payload);
     await mutate((lista) => [...(lista ?? []), equipamento], { revalidate: false });
+    atualizarResumoDaSala();
     return equipamento;
   }
 
@@ -288,8 +336,12 @@ export function useEquipamentosDaSala(sala: number | null) {
     await mutate((lista) => lista?.map((item) => (item.id === id ? equipamento : item)), {
       revalidate: false,
     });
+    if (payload.ativo !== undefined) atualizarResumoDaSala();
     return equipamento;
   }
+
+  /** Ordem dos equipamentos na inspeção (STC-1111), na hora; volta se falhar. */
+  const reordenar = useReordenacao(mutate, (ids) => reordenarEquipamentos(sala as number, ids));
 
   return {
     equipamentos: data,
@@ -298,6 +350,7 @@ export function useEquipamentosDaSala(sala: number | null) {
     recarregar: () => void mutate(),
     criar,
     atualizar,
+    reordenar,
   };
 }
 

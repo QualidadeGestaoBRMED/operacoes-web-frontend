@@ -22,10 +22,10 @@
 | STC-1089 Etiquetas "Sem responsável" e "Sem sala ativa" na tela Unidades | P3 | ✅ Mergeada (PR #173) |
 | STC-1098 Página da unidade com Planta e Salas e o modo de editar a planta | Planta (STC-1096) | ✅ Mergeada (PR #174) |
 | STC-1109 Sala na planta em polígono, planta inteira na tela e ronda em andamento | Planta (STC-1096) | ✅ Mergeada (PR #175) |
-| STC-1111 Ordenar as salas da ronda e os equipamentos da sala | Planta (STC-1096) | A fazer (27/11) |
+| STC-1111 Ordenar as salas da ronda e os equipamentos da sala | Planta (STC-1096) | ✅ Concluída na branch (backend: STC-1116) |
 | STC-1113 Nova sala e Editar sala em modal | Melhoria | A fazer |
 | STC-1114 Chamadas repetidas da sessão e das notificações a cada página | Melhoria | A fazer (backlog) |
-| STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | ✅ Concluída na branch |
+| STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | ✅ Mergeada (PR #176) |
 | STC-1039 Fotografia no celular e aba Controles da ronda | P4 | A fazer (19/11) |
 | STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | A fazer (25/11) |
 | STC-1045 Aba Prestadores e login do prestador pelo QR Code | P6 | A fazer (26/11) |
@@ -252,6 +252,24 @@ Decidido em 16/11/2026 tratar a planta como entrega do módulo, antes do piloto 
 - **CampoFotografia**: câmera e galeria (só câmera com o controle ligado), até 5 fotos, redução no celular antes do envio; foto obrigatória no início libera os itens só depois do envio.
 - **Parâmetros › Controles da ronda** (só Admin): três chaves, tempo mínimo por sala, parâmetros da conclusão e horizonte das rondas.
 - Validação manual em Android e iPhone com QR impresso já neste pacote, não só no P8.
+
+### Como ficou na STC-1111
+
+Roteiro sugerido da ronda (backend na STC-1110; resumo da sala na STC-1116), mais a lista de salas compacta.
+
+- **Aba Salas e equipamentos:** salas fechadas, na ordem do roteiro, com o número da posição (o mesmo da planta) e o resumo na linha ("Consultório · Térreo · 4 equipamentos · 5 itens"); as desativadas vêm no fim, fora do roteiro. Contador no topo ("12 salas · 2 desativadas"); busca pelo nome, sem acento, a partir de 8 salas. No celular, as ações da sala descem para a linha de baixo e a situação vai para baixo do nome.
+- **Reordenar** (`ListaReordenavel`, `@dnd-kit/sortable`): quem gere arrasta a sala pela alça, ou move com as setas para cima e para baixo com a alça em foco; o leitor de tela ouve a posição nova (avisos do arraste em português). A lista muda na hora e volta à do servidor se a gravação falhar. Com a busca preenchida, a alça some ("Limpe a busca para mudar a ordem das salas"). Quem só vê a unidade não vê a alça.
+- **Equipamentos:** na ordem salva (antes, pelo nome), reordenados dentro da categoria, que a Inspeção da Sala mantém agrupada (decidido em 17/11); o servidor recebe todos os ativos na sequência das categorias.
+- **Planta:** o número da sala no roteiro ao lado do nome, contando as salas de outros andares e as fora da planta.
+- **Tela Ronda:** "Próxima sala" na primeira pendente do roteiro, só para quem faz a ronda de hoje.
+- **Análise de falhas:**
+  - Achado na da STC-1116: o resumo da sala ficava com o número antigo depois de incluir, desativar ou reativar um equipamento; a lista de salas agora é buscada de novo nesses casos.
+  - Movimentos seguidos: a resposta atrasada de um movimento anterior devolvia a lista a uma ordem antiga; só a resposta do último pedido vale (`useReordenacao`), e a falha de um pedido já superado não avisa.
+  - Sala e equipamento desativados estavam na lista arrastável e contavam nas posições ("posição 2 de 3" com duas ativas); agora ficam numa lista fixa embaixo.
+  - Ordem recusada porque a lista mudou em outra tela mostrava os ids do servidor; agora diz que a lista mudou e busca de novo.
+  - No celular, o cabeçalho da sala espremia o nome até sumir (visto na captura de tela).
+  - Conferido: as quatro categorias são as mesmas no backend, as listas aninhadas (salas e equipamentos) não disputam o arraste, e as setas na alça não rolam a página.
+- **Testes:** `ListaReordenavel.test.tsx` (teclado com aviso, arraste com o ponteiro, sem permissão), `unidades/AbaSalasEquipamentos.test.tsx` (lista compacta e resumo, reordenar salas, quem só vê, busca sem acento, equipamentos dentro da categoria, resumo atualizado ao desativar equipamento, resposta atrasada, desativada fora das posições, aviso da lista que mudou), `planta/VisaoPlanta.test.tsx` (número no roteiro), `rondas/PaginaRonda.test.tsx` (próxima sala).
 
 ### Como ficou na STC-1038
 
