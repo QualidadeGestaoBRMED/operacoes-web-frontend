@@ -292,14 +292,22 @@ export function useLeituraDoQr(codigo: string | null) {
 
 /** Equipamentos da sala; só busca com a sala aberta na tela. */
 export function useEquipamentosDaSala(sala: number | null) {
+  const { mutate: mutateGlobal } = useSWRConfig();
   const { data, error, isLoading, mutate } = useSWR(
     sala === null ? null : [CHAVE_EQUIPAMENTOS, sala],
     () => listarEquipamentos(sala as number),
   );
 
+  // Equipamento incluído, desativado ou reativado muda o resumo da sala na
+  // lista de salas ("4 equipamentos · 5 itens"): ela é buscada de novo.
+  function atualizarResumoDaSala() {
+    void mutateGlobal((chave) => Array.isArray(chave) && chave[0] === CHAVE_SALAS);
+  }
+
   async function criar(payload: EquipamentoNovo) {
     const equipamento = await criarEquipamento(sala as number, payload);
     await mutate((lista) => [...(lista ?? []), equipamento], { revalidate: false });
+    atualizarResumoDaSala();
     return equipamento;
   }
 
@@ -311,6 +319,7 @@ export function useEquipamentosDaSala(sala: number | null) {
     await mutate((lista) => lista?.map((item) => (item.id === id ? equipamento : item)), {
       revalidate: false,
     });
+    if (payload.ativo !== undefined) atualizarResumoDaSala();
     return equipamento;
   }
 
