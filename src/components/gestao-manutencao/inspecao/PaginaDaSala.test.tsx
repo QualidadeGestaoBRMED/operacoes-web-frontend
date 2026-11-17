@@ -1,0 +1,157 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { AxiosError, AxiosHeaders } from "axios";
+import { SWRConfig } from "swr";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { InspecaoSala, LeituraDoQr, RondaDetalhe } from "@/types/gestaoManutencao";
+import { PaginaDaSala } from "./PaginaDaSala";
+
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push: vi.fn() }) }));
+vi.mock("@/lib/gestaoManutencao", async (original) => ({
+  ...(await original<typeof import("@/lib/gestaoManutencao")>()),
+  lerQrDaSala: vi.fn(),
+  iniciarInspecao: vi.fn(),
+  finalizarInspecao: vi.fn(),
+  criarRondaNaoProgramada: vi.fn(),
+}));
+
+import {
+  criarRondaNaoProgramada,
+  finalizarInspecao,
+  iniciarInspecao,
+  lerQrDaSala,
+} from "@/lib/gestaoManutencao";
+
+const SALA = { id: 5, nome: "Consultório 1", unidade: 1, unidade_nome: "Niterói", tipo_sala_nome: "Consultório" };
+const RONDA = {
+  id: 3,
+  origem: "programada" as const,
+  situacao: "em_andamento" as const,
+  data_prevista: "2026-11-17",
+  responsavel: { tipo: "usuario" as const, id: 9, nome: "Paulo" },
+};
+
+function leitura(dados: Partial<LeituraDoQr>): LeituraDoQr {
+  return { acao: "iniciar", sala: SALA, ronda: RONDA, inspecao: null, ultima_inspecao: null, ...dados };
+}
+
+function renderizar() {
+  return render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+      <PaginaDaSala codigo="abc-123_X" />
+    </SWRConfig>,
+  );
+}
+
+beforeEach(() => {
+  replace.mockReset();
+});
+
+describe("PaginaDaSala", () => {
+  it("iniciar: o toque inicia a inspeção com o código lido e abre a Inspeção da Sala", async () => {
+    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "iniciar" }));
+    vi.mocked(iniciarInspecao).mockResolvedValue({ id: 70 } as InspecaoSala);
+    renderizar();
+    expect(await screen.findByRole("heading", { name: "Consultório 1" })).toBeInTheDocument();
+    expect(lerQrDaSala).toHaveBeenCalledWith("abc-123_X");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Iniciar inspeção da sala" }));
+    expect(iniciarInspecao).toHaveBeenCalledWith({ ronda: 3, codigo: "abc-123_X" });
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/inspecoes/70");
+  });
+
+  it("continuar: a leitura leva de volta à inspeção em andamento", async () => {
+    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "continuar", inspecao: 70 }));
+    renderizar();
+    await vi.waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/inspecoes/70"),
+    );
+  });
+
+  it("finalizar: a leitura com tudo respondido finaliza com o código", async () => {
+    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "finalizar", inspecao: 70 }));
+    vi.mocked(finalizarInspecao).mockResolvedValue({ id: 70 } as InspecaoSala);
+    renderizar();
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Finalizar inspeção da sala" }));
+    expect(finalizarInspecao).toHaveBeenCalledWith(70, "abc-123_X");
+    expect(await screen.findByText("Sala finalizada.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver a ronda" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/rondas/3",
+    );
+  });
+
+  it("sem ronda de hoje: começa a ronda não programada e já inicia a sala", async () => {
+    vi.mocked(lerQrDaSala).mockResolvedValue(
+      leitura({ acao: "iniciar_ronda_nao_programada", ronda: null }),
+    );
+    vi.mocked(criarRondaNaoProgramada).mockResolvedValue({ id: 8 } as RondaDetalhe);
+    vi.mocked(iniciarInspecao).mockResolvedValue({ id: 71 } as InspecaoSala);
+    renderizar();
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Iniciar ronda não programada" }));
+    expect(criarRondaNaoProgramada).toHaveBeenCalledWith(1);
+    expect(iniciarInspecao).toHaveBeenCalledWith({ ronda: 8, codigo: "abc-123_X" });
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/inspecoes/71");
+  });
+
+  it("falha ao iniciar mostra o motivo, sem sair da página", async () => {
+    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "iniciar" }));
+    vi.mocked(iniciarInspecao).mockRejectedValue(
+      new AxiosError("falha", "ERR_BAD_REQUEST", undefined, undefined, {
+        status: 400,
+        statusText: "",
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+        data: { detail: "A ronda já foi encerrada." },
+      }),
+    );
+    renderizar();
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Iniciar inspeção da sala" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("A ronda já foi encerrada.");
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("consultar: oferece a última inspeção", async () => {
+    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "consultar", ultima_inspecao: 40 }));
+    renderizar();
+    expect(await screen.findByRole("link", { name: "Ver a última inspeção" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/inspecoes/40",
+    );
+    expect(screen.queryByRole("button", { name: /Iniciar/ })).not.toBeInTheDocument();
+  });
+
+  it("sem permissão: nada da sala aparece", async () => {
+    vi.mocked(lerQrDaSala).mockResolvedValue({
+      acao: "sem_permissao",
+      sala: null,
+      ronda: null,
+      inspecao: null,
+      ultima_inspecao: null,
+    });
+    renderizar();
+    expect(
+      await screen.findByRole("heading", { name: "Sala de uma unidade que você não acessa" }),
+    ).toBeInTheDocument();
+  });
+
+  it("código que não existe: QR Code não reconhecido", async () => {
+    vi.mocked(lerQrDaSala).mockRejectedValue(
+      new AxiosError("falha", "ERR_BAD_REQUEST", undefined, undefined, {
+        status: 404,
+        statusText: "",
+        headers: {},
+        config: { headers: new AxiosHeaders() },
+        data: { detail: "Não encontrado." },
+      }),
+    );
+    renderizar();
+    expect(await screen.findByRole("heading", { name: "QR Code não reconhecido" })).toBeInTheDocument();
+  });
+});
