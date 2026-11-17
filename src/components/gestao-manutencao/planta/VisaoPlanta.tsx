@@ -500,23 +500,22 @@ export function VisaoPlanta({
             />
           </div>
           {editando && (
-            <aside
-              aria-label="Salas da planta"
-              // Cartão como a planta. No computador, da altura da planta na
-              // tela (sem medida, a da moldura).
-              style={
-                alturaDaPlanta === null
-                  ? undefined
-                  : ({ "--altura-da-planta": `${alturaDaPlanta}px` } as React.CSSProperties)
-              }
-              className={cn(
-                "relative mt-px max-h-80 shrink-0 overflow-y-auto rounded-lg bg-white p-2.5 ring-1 ring-border lg:max-h-none lg:w-72 lg:overflow-visible lg:p-0",
-                alturaDaPlanta !== null && "lg:h-(--altura-da-planta) lg:self-start",
-              )}
-            >
-              {/* No computador, a lista rola sozinha (filho absoluto, que não
-                  estica a página). */}
-              <div className="scrollbar-discreta lg:absolute lg:inset-0 lg:overflow-y-auto lg:p-2.5">
+            // A coluna da lista estica com a linha; o cartão dentro dela é
+            // absoluto (no computador), da altura da planta na tela: não muda
+            // o tamanho da linha, então a planta não cresce por causa dele.
+            <div className="relative shrink-0 lg:w-72">
+              <aside
+                aria-label="Salas da planta"
+                style={
+                  alturaDaPlanta === null
+                    ? undefined
+                    : ({ "--altura-da-planta": `${alturaDaPlanta}px` } as React.CSSProperties)
+                }
+                className={cn(
+                  "scrollbar-discreta max-h-80 overflow-y-auto rounded-lg bg-white p-2.5 ring-1 ring-border lg:absolute lg:inset-x-0 lg:top-px lg:max-h-none",
+                  alturaDaPlanta === null ? "lg:bottom-px" : "lg:h-(--altura-da-planta)",
+                )}
+              >
                 <PainelDeEdicao
                   salas={salas ? ativas : null}
                   erroDasSalas={erroDasSalas}
@@ -528,8 +527,8 @@ export function VisaoPlanta({
                   onTirar={(sala) => void tirar(sala)}
                   onDestacar={setDestacada}
                 />
-              </div>
-            </aside>
+              </aside>
+            </div>
           )}
         </div>
 

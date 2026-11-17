@@ -545,11 +545,11 @@ export function ImagemDaPlanta({
     ? { largura: Math.floor(cabe.largura * zoom), altura: Math.floor(cabe.altura * zoom) }
     : null;
 
-  // A planta na tela: inteira em 100% (mais 1 px do contorno em cima e
-  // embaixo), a moldura toda quando o zoom passa dela.
+  // A caixa da planta na tela (sem o contorno de 1 px em volta): inteira
+  // em 100%, a moldura toda quando o zoom passa dela.
   const alturaNaTela =
     tamanho && espaco && urlComFalha !== planta.imagem
-      ? Math.min(tamanho.altura + 2, espaco.altura)
+      ? Math.min(tamanho.altura, espaco.altura - 2)
       : null;
   // Antes da pintura, como a medida: a lista ao lado acompanha no mesmo frame.
   useLayoutEffect(() => {
