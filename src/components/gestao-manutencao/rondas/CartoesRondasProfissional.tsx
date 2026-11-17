@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { CalendarCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,6 +10,7 @@ import { useHojeDasRondas, useRondas } from "@/hooks/useGestaoManutencao";
 import {
   horarioDaRonda,
   podeEncerrar,
+  rotaDaRonda,
   ROTULO_ORIGEM_RONDA,
   rotuloCurtoDaData,
   somarDias,
@@ -32,12 +34,18 @@ function CartaoRonda({
   onEncerrar: (ronda: Ronda) => void;
 }) {
   return (
-    <li className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-4">
+    // O cartão inteiro abre a tela Ronda (STC-1038): o link do nome cobre o
+    // cartão, e o Encerrar fica por cima dele.
+    <li className="relative flex flex-col gap-2.5 rounded-lg border border-border bg-card p-4 transition-colors hover:bg-secondary/5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-[15px] font-semibold text-foreground" title={ronda.unidade_nome}>
+          <Link
+            href={rotaDaRonda(ronda.id)}
+            title={ronda.unidade_nome}
+            className="block truncate rounded text-[15px] font-semibold text-foreground after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-secondary"
+          >
             {ronda.unidade_nome}
-          </p>
+          </Link>
           <p className="text-[12.5px] text-muted-foreground">
             {ronda.data_prevista === hoje ? "Hoje" : rotuloCurtoDaData(ronda.data_prevista)}
             {ronda.origem !== "programada" && ` · ${ROTULO_ORIGEM_RONDA[ronda.origem]}`}
@@ -63,7 +71,7 @@ function CartaoRonda({
         <Button
           type="button"
           variant="outline"
-          className="h-10 w-full sm:w-fit"
+          className="relative z-10 h-10 w-full sm:w-fit"
           onClick={() => onEncerrar(ronda)}
         >
           Encerrar ronda

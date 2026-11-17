@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CalendarClock, CalendarX, EllipsisVertical, Square } from "lucide-react";
 import { CabecalhoOrdenavel } from "@/components/CabecalhoOrdenavel";
 import {
@@ -23,6 +25,7 @@ import {
   podeRemarcar,
   ROTULO_ORIGEM_RONDA,
   type CampoOrdenavelRondas,
+  rotaDaRonda,
 } from "@/lib/gestaoManutencao";
 import type { Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
@@ -168,6 +171,7 @@ export function TabelaRondas({
   refTabela,
   maxHeight,
 }: TabelaRondasProps) {
+  const router = useRouter();
   // Ao abrir, a tabela rola até a primeira ronda de hoje, o que quem gere
   // mais olha: com a semana anterior antes dela, hoje ficaria no meio da
   // lista. Só uma vez, e só na ordem padrão (por data) e com a rolagem por
@@ -261,15 +265,23 @@ export function TabelaRondas({
                   <tr
                     key={ronda.id}
                     data-hoje={ronda.data_prevista === hoje || undefined}
+                    // A linha abre a tela Ronda (STC-1038); o teclado chega
+                    // pelo link da data.
+                    onClick={() => router.push(rotaDaRonda(ronda.id))}
                     className={cn(
-                      "h-[58px] [&>td]:border-b [&>td]:border-border last:[&>td]:border-b-0",
+                      "h-[58px] cursor-pointer transition-colors hover:bg-secondary/5 [&>td]:border-b [&>td]:border-border last:[&>td]:border-b-0",
                       ronda.data_prevista === hoje && CLASSE_LINHA_DE_HOJE,
                     )}
                   >
                     <td className={cn("px-3 py-2.5", CLASSE_CELULA_FIXA)}>
-                      <span className="block text-sm font-semibold tabular-nums">
+                      <Link
+                        href={rotaDaRonda(ronda.id)}
+                        onClick={(evento) => evento.stopPropagation()}
+                        aria-label={`Abrir a ronda de ${formatarDataISO(ronda.data_prevista)} em ${ronda.unidade_nome}`}
+                        className="block rounded text-sm font-semibold tabular-nums focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+                      >
                         {formatarDataISO(ronda.data_prevista)}
-                      </span>
+                      </Link>
                       <DetalheDaData ronda={ronda} hoje={hoje} />
                     </td>
                     <td className="px-3 py-2.5 text-[13px]" title={ronda.unidade_nome}>
@@ -302,7 +314,8 @@ export function TabelaRondas({
                         ? `${ronda.salas_finalizadas ?? 0} de ${ronda.salas_total}`
                         : SEM_VALOR}
                     </td>
-                    <td className="px-2 py-2.5 text-right">
+                    {/* As ações abrem modais: não abrem a ronda junto. */}
+                    <td className="px-2 py-2.5 text-right" onClick={(evento) => evento.stopPropagation()}>
                       <AcoesDaRonda
                         ronda={ronda}
                         usuarioId={usuarioId}

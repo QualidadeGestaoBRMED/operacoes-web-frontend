@@ -338,6 +338,8 @@ export interface Ronda {
 }
 
 export interface SalaDaRonda {
+  /** A inspeção da sala na ronda; nula antes de a sala entrar nela. */
+  inspecao: number | null;
   sala: number;
   nome: string;
   situacao: SituacaoSalaDaRonda;
