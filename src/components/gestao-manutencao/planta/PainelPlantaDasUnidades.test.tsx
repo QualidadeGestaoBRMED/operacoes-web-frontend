@@ -18,6 +18,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   buscarUnidadeManutencao: vi.fn(),
   listarPlantas: vi.fn(),
   listarSalas: vi.fn(),
+  listarRondasDoDia: vi.fn().mockResolvedValue([]),
 }));
 
 import {
@@ -95,10 +96,13 @@ describe("PainelPlantaDasUnidades", () => {
       "href",
       "/modulos/gestao-manutencao/unidades/lista",
     );
-    expect(screen.getByRole("link", { name: /Abrir a unidade/ })).toHaveAttribute(
-      "href",
-      "/modulos/gestao-manutencao/unidades/2",
-    );
+    // A página da unidade inteira abaixo do seletor, sem o "← Unidades" e
+    // sem o antigo "Abrir a unidade".
+    expect(screen.getByRole("heading", { name: "Macaé" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Perfil de manutenção" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Salas e equipamentos/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Abrir a unidade/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Unidades" })).not.toBeInTheDocument();
     expect(window.localStorage.getItem("atlas.manutencao.planta.unidade")).toBe("2");
   });
 
