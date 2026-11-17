@@ -409,43 +409,43 @@ export function VisaoPlanta({
           // O andar aberto, com renomear e remover; enviar outro andar é da
           // unidade e fica à parte. A lista das salas fica ao lado da planta.
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
-            {/* Renomear e remover à vista, ao lado do nome, como botões só de
-                ícone (pouco peso na tela); remover pede confirmação. */}
-            <div className="flex min-w-0 items-center gap-1 text-[13px]">
+            {/* O andar e as ações dele num bloco só (nome, renomear,
+                remover), da altura do botão ao lado; remover pede confirmação. */}
+            <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
               <span className="text-muted-foreground">Andar:</span>
-              <span className="mr-1 max-w-56 truncate font-semibold">{planta.nome}</span>
-              <TooltipProvider delayDuration={300}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-7 text-muted-foreground hover:text-foreground"
-                      aria-label={`Renomear o andar ${planta.nome}`}
-                      onClick={() => setRenomeando(planta)}
-                    >
-                      <Pencil aria-hidden className="size-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Renomear andar</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="size-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                      aria-label={`Remover a planta do ${planta.nome}`}
-                      onClick={() => setRemovendo(planta)}
-                    >
-                      <Trash2 aria-hidden className="size-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Remover planta</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              <div className="inline-flex h-8 min-w-0 items-center rounded-md border border-border bg-background shadow-xs">
+                <span className="max-w-56 truncate px-2.5 font-semibold">{planta.nome}</span>
+                <span aria-hidden className="h-4 w-px shrink-0 bg-border" />
+                <TooltipProvider delayDuration={300}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className="inline-flex size-8 shrink-0 items-center justify-center text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-inset"
+                        aria-label={`Renomear o andar ${planta.nome}`}
+                        onClick={() => setRenomeando(planta)}
+                      >
+                        <Pencil aria-hidden className="size-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>Renomear andar</TooltipContent>
+                  </Tooltip>
+                  <span aria-hidden className="h-4 w-px shrink-0 bg-border" />
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <button
+                        type="button"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-r-md text-muted-foreground transition-colors outline-none hover:bg-destructive/10 hover:text-destructive focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-inset"
+                        aria-label={`Remover a planta do ${planta.nome}`}
+                        onClick={() => setRemovendo(planta)}
+                      >
+                        <Trash2 aria-hidden className="size-3.5" />
+                      </button>
+                    </TooltipTrigger>
+                    <TooltipContent>Remover planta</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
             </div>
             <Button type="button" size="sm" variant="outline" onClick={() => setEnviarAberto(true)}>
               <Upload aria-hidden />
