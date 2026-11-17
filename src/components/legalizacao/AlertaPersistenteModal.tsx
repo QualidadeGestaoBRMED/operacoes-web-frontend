@@ -35,6 +35,13 @@ const ROTA_MATRIZ = "/modulos/legalizacao";
 // Marca o próprio DialogContent (abaixo) pra distinguir "outro diálogo
 // aberto" do diálogo do próprio alerta persistente na varredura do DOM.
 const ATRIBUTO_PROPRIO = "data-alerta-persistente-modal";
+
+// Execução da ronda no celular (Gestão de Manutenção, STC-1038): a página
+// aberta pela leitura do QR Code da sala e a Inspeção da Sala. Cada leitura
+// abre a página do zero, e o alerta voltaria a cada sala, por cima do botão
+// de iniciar; ali ele espera a pessoa sair da execução.
+const ROTAS_SEM_ALERTA = ["/modulos/gestao-manutencao/sala/", "/modulos/gestao-manutencao/inspecoes/"];
+
 // Achado em code review: a supressão existente (temDocumentoAtivoNaUrl,
 // abaixo) só cobre a colisão com DetalheDocumentoModal (via ?documento= na
 // URL) -- mas o alerta persistente é montado fora de qualquer rota
@@ -47,6 +54,7 @@ const ATRIBUTO_PROPRIO = "data-alerta-persistente-modal";
 // uma vez) pra reagir tanto a um diálogo abrindo quanto a ele fechando --
 // sem isso, o alerta só voltaria a aparecer no próximo poll (até 60s
 // depois do outro diálogo já ter fechado).
+
 function useExisteOutroDialogoAberto(): boolean {
   return useOutroDialogoAberto(ATRIBUTO_PROPRIO);
 }
@@ -108,11 +116,13 @@ export function AlertaPersistenteModal() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- idsPendentes já resume `alertas`.
   }, [idsPendentes, error]);
 
+  const naExecucaoDaRonda = ROTAS_SEM_ALERTA.some((rota) => pathname.startsWith(rota));
   const aberto =
     (totalPendentes > 0 || Boolean(error)) &&
     !dispensado &&
     !temDocumentoAtivoNaUrl &&
-    !existeOutroDialogoAberto;
+    !existeOutroDialogoAberto &&
+    !naExecucaoDaRonda;
 
   function abrirDocumento(documentoId: number) {
     setDispensado(true);

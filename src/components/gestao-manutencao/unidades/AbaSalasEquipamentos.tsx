@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ChevronDown, DoorOpen, EllipsisVertical, Pencil, Plus, Power, Printer, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -12,10 +13,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { usePlantas, useSalasManutencao } from "@/hooks/useGestaoManutencao";
+import { useInspecao, usePlantas, useSalasManutencao } from "@/hooks/useGestaoManutencao";
 import { baixarArquivo } from "@/lib/download";
 import { extrairMensagemErro } from "@/lib/erros";
-import { buscarEtiquetas } from "@/lib/gestaoManutencao";
+import {
+  buscarEtiquetas,
+  dataCurta,
+  duracaoLegivel,
+  horaCurta,
+  rotaDaInspecao,
+} from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
 import type { Sala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
 import { SeloSituacaoDaSala } from "../planta/SeloSituacaoDaSala";
@@ -39,6 +46,46 @@ function useEtiquetas() {
     }
   }
   return { gerando, gerar };
+}
+
+/**
+ * O que a sala aberta mostra (STC-1038): o resumo da última inspeção
+ * finalizada (data, duração e não conformidades) e, em cada equipamento, o
+ * resultado nela. Só busca a inspeção com a sala aberta.
+ */
+function ConteudoDaSala({ sala, podeGerir }: { sala: Sala; podeGerir: boolean }) {
+  const { inspecao, mensagemErro } = useInspecao(sala.ultima_inspecao?.id ?? null);
+  const naoConformidades =
+    inspecao?.equipamentos
+      .flatMap((equipamento) => equipamento.itens)
+      .filter((item) => item.resultado === "nao_conforme").length ?? 0;
+
+  return (
+    <div className="flex max-w-3xl flex-col gap-3">
+      {sala.ultima_inspecao ? (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground">
+          <span>
+            Última inspeção: {dataCurta(sala.ultima_inspecao.fim)} às {horaCurta(sala.ultima_inspecao.fim)}
+            {inspecao?.duracao_segundos != null && ` · ${duracaoLegivel(inspecao.duracao_segundos)}`}
+            {inspecao &&
+              ` · ${naoConformidades === 0 ? "sem não conformidade" : naoConformidades === 1 ? "1 não conformidade" : `${naoConformidades} não conformidades`}`}
+          </span>
+          {mensagemErro && <span className="text-destructive">(o resultado não carregou)</span>}
+          <Link
+            href={rotaDaInspecao(sala.ultima_inspecao.id)}
+            className="font-medium text-secondary hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+          >
+            Ver a inspeção
+          </Link>
+        </p>
+      ) : (
+        sala.ativa && (
+          <p className="text-[12.5px] text-muted-foreground">Ainda sem inspeção finalizada.</p>
+        )
+      )}
+      <EquipamentosDaSala sala={sala} podeGerir={podeGerir} ultimaInspecao={inspecao ?? null} />
+    </div>
+  );
 }
 
 function ItemSala({
@@ -228,9 +275,7 @@ function ItemSala({
         // Largura limitada: o nome do equipamento e os itens de verificação
         // ficam perto um do outro mesmo em tela larga.
         <div id={idConteudo} className="py-3 pr-4 pl-9">
-          <div className="max-w-3xl">
-            <EquipamentosDaSala sala={sala} podeGerir={podeGerir} />
-          </div>
+          <ConteudoDaSala sala={sala} podeGerir={podeGerir} />
         </div>
       )}
 

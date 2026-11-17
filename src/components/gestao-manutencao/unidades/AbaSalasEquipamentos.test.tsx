@@ -20,6 +20,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   reemitirQrCode: vi.fn(),
   listarUnidadesManutencao: vi.fn(),
   listarPlantas: vi.fn(),
+  buscarInspecao: vi.fn(),
 }));
 
 import {
@@ -34,6 +35,7 @@ import {
   reemitirQrCode,
   listarPlantas,
   listarUnidadesManutencao,
+  buscarInspecao,
 } from "@/lib/gestaoManutencao";
 
 const CONSULTORIO: TipoSala = {
@@ -133,6 +135,58 @@ describe("AbaSalasEquipamentos", () => {
     const copa = screen.getByRole("button", { name: /^Copa/, expanded: false });
     expect(copa).toHaveTextContent("Consultório · Fora da planta");
     expect(copa).toHaveTextContent("Ocorrência aberta");
+  });
+
+  it("sala aberta mostra o resumo da última inspeção e o resultado de cada equipamento (STC-1038)", async () => {
+    vi.mocked(listarSalas).mockResolvedValue([
+      { ...SALA, ultima_inspecao: { id: 40, fim: "2026-11-17T14:10:00Z" } },
+    ]);
+    vi.mocked(listarEquipamentos).mockResolvedValue([
+      {
+        id: 20,
+        sala: 5,
+        tipo_equipamento: 11,
+        tipo_equipamento_nome: "Maca",
+        categoria: "mobiliario",
+        identificacao: "",
+        ativo: true,
+      },
+      {
+        id: 21,
+        sala: 5,
+        tipo_equipamento: 10,
+        tipo_equipamento_nome: "Ar-condicionado",
+        categoria: "infraestrutura",
+        identificacao: "",
+        ativo: true,
+      },
+    ]);
+    vi.mocked(buscarInspecao).mockResolvedValue({
+      id: 40,
+      duracao_segundos: 720,
+      // O ar-condicionado entrou depois desta inspeção.
+      equipamentos: [
+        {
+          id: 20,
+          tipo_equipamento_nome: "Maca",
+          categoria: "mobiliario",
+          identificacao: "",
+          itens: [{ id: 1, descricao: "Estofado", criterio_conformidade: "", resultado: "nao_conforme" }],
+        },
+      ],
+    } as never);
+    const user = userEvent.setup();
+    renderizar({ pode_gerir: false });
+    await user.click(await screen.findByRole("button", { name: /^Consultório 1/, expanded: false }));
+    expect(
+      await screen.findByText("Última inspeção: 17/11 às 11:10 · 12 min · 1 não conformidade"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver a inspeção" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/inspecoes/40",
+    );
+    expect(screen.getByText("Não conforme")).toBeInTheDocument();
+    expect(screen.getByText("Não inspecionado")).toBeInTheDocument();
   });
 
   it("unidade sem planta não fala em \"Fora da planta\"", async () => {

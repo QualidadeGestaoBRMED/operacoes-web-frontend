@@ -151,6 +151,25 @@ describe("AlertaPersistenteModal (STC-443)", () => {
     }
   });
 
+  it("na execução da ronda (página da sala pelo QR e Inspeção da Sala), não abre por cima (STC-1038)", async () => {
+    vi.mocked(listarAlertasPendentes).mockResolvedValue([alerta()]);
+    for (const rota of [
+      "/modulos/gestao-manutencao/sala/ON3qpUOOYoeFOFxPI2QG4Q",
+      "/modulos/gestao-manutencao/inspecoes/7",
+    ]) {
+      vi.mocked(usePathname).mockReturnValue(rota);
+      const { unmount } = renderModal();
+      await vi.waitFor(() => expect(listarAlertasPendentes).toHaveBeenCalled());
+      await new Promise((r) => setTimeout(r, 0));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      unmount();
+    }
+    // Na tela Ronda e no resto da plataforma, segue abrindo.
+    vi.mocked(usePathname).mockReturnValue("/modulos/gestao-manutencao/rondas/3");
+    renderModal();
+    expect(await screen.findByText("1 documento regulatório pendente")).toBeInTheDocument();
+  });
+
   it("sem alerta pendente, não mostra nada", async () => {
     vi.mocked(listarAlertasPendentes).mockResolvedValue([]);
 

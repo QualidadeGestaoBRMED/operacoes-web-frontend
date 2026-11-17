@@ -1,0 +1,109 @@
+"use client";
+
+import { Check, CloudOff, Loader2, Minus, X, type LucideIcon } from "lucide-react";
+import type { RespostaLocal } from "@/hooks/useRespostasDaInspecao";
+import { ROTULO_RESULTADO } from "@/lib/gestaoManutencao";
+import { cn } from "@/lib/utils";
+import type { ItemDaInspecao, ResultadoDoItem } from "@/types/gestaoManutencao";
+
+const OPCOES: { resultado: ResultadoDoItem; Icone: LucideIcon; marcado: string }[] = [
+  { resultado: "conforme", Icone: Check, marcado: "border-emerald-600 bg-emerald-600 text-white" },
+  { resultado: "nao_conforme", Icone: X, marcado: "border-red-600 bg-red-600 text-white" },
+  { resultado: "nao_se_aplica", Icone: Minus, marcado: "border-slate-600 bg-slate-600 text-white" },
+];
+
+const COR_DO_RESULTADO: Record<ResultadoDoItem, string> = {
+  conforme: "bg-emerald-600/12 text-emerald-800",
+  nao_conforme: "bg-red-600/10 text-red-700",
+  nao_se_aplica: "bg-slate-500/12 text-slate-700",
+};
+
+/**
+ * Um item de verificação na Inspeção da Sala. Em execução, as três
+ * respostas em botões grandes (o dedo, no celular), com o estado do envio;
+ * em consulta, só o resultado.
+ */
+export function RespostaDoItem({
+  item,
+  local,
+  editavel,
+  bloqueado = false,
+  onResponder,
+}: {
+  item: ItemDaInspecao;
+  /** A resposta deste aparelho ainda não confirmada pelo servidor. */
+  local: RespostaLocal | undefined;
+  editavel: boolean;
+  /** Em execução, mas sem poder responder ainda (falta a foto de início). */
+  bloqueado?: boolean;
+  onResponder: (resultado: ResultadoDoItem) => void;
+}) {
+  const resultado = local?.estado === "erro" ? item.resultado : (local?.resultado ?? item.resultado);
+
+  return (
+    <li className="flex flex-col gap-2 py-3">
+      <div className="flex flex-col gap-0.5">
+        <p className="text-[14px] font-medium text-foreground">{item.descricao}</p>
+        {item.criterio_conformidade && (
+          <p className="text-[12.5px] text-muted-foreground">{item.criterio_conformidade}</p>
+        )}
+      </div>
+
+      {editavel ? (
+        // Botões de alternar num grupo (e não radio): cada um entra no Tab e
+        // responde ao toque, sem a navegação por setas que o radio promete.
+        <div role="group" aria-label={item.descricao} className="grid grid-cols-3 gap-2">
+          {OPCOES.map(({ resultado: opcao, Icone, marcado }) => (
+            <button
+              key={opcao}
+              type="button"
+              aria-pressed={resultado === opcao}
+              disabled={bloqueado}
+              onClick={() => onResponder(opcao)}
+              className={cn(
+                // Ícone em cima e texto embaixo: "Não conforme" cabe inteiro
+                // no celular, sem cortar.
+                "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-md border px-1 py-1.5 text-[12.5px] leading-tight font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1 disabled:opacity-50",
+                resultado === opcao
+                  ? marcado
+                  : "border-border bg-background text-foreground hover:bg-muted",
+              )}
+            >
+              <Icone aria-hidden className="size-4 shrink-0" />
+              <span className="text-center">{ROTULO_RESULTADO[opcao]}</span>
+            </button>
+          ))}
+        </div>
+      ) : resultado ? (
+        <span
+          className={cn(
+            "inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[12px] font-semibold",
+            COR_DO_RESULTADO[resultado],
+          )}
+        >
+          {ROTULO_RESULTADO[resultado]}
+        </span>
+      ) : (
+        <span className="text-[12.5px] text-muted-foreground">Sem resposta</span>
+      )}
+
+      {local?.estado === "salvando" && (
+        <span className="inline-flex items-center gap-1 text-[12px] text-muted-foreground">
+          <Loader2 aria-hidden className="size-3 animate-spin" />
+          Salvando
+        </span>
+      )}
+      {local?.estado === "pendente" && (
+        <span className="inline-flex items-center gap-1 text-[12px] text-amber-800">
+          <CloudOff aria-hidden className="size-3.5" />
+          Sem conexão: guardada neste aparelho, será enviada quando a conexão voltar.
+        </span>
+      )}
+      {local?.estado === "erro" && (
+        <span role="alert" className="text-[12px] text-destructive">
+          Não foi salva: {local.mensagem}
+        </span>
+      )}
+    </li>
+  );
+}

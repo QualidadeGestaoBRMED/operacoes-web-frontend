@@ -1,18 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Armchair,
-  Check,
-  EllipsisVertical,
-  Package,
-  Pencil,
-  Power,
-  Stethoscope,
-  Wrench,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Check, EllipsisVertical, Pencil, Power, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,49 +17,40 @@ import {
   useTiposEquipamentoManutencao,
 } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
-import { ORDEM_CATEGORIA, ROTULO_CATEGORIA } from "@/lib/gestaoManutencao";
+import {
+  ORDEM_CATEGORIA,
+  ROTULO_SITUACAO_NA_ULTIMA,
+  situacaoNaInspecao,
+  type SituacaoNaUltimaInspecao,
+} from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
 import type {
-  CategoriaEquipamento,
   Equipamento,
+  InspecaoSala,
   ItemVerificacao,
   Sala,
   TipoEquipamento,
 } from "@/types/gestaoManutencao";
 import { ItensDeVerificacao } from "../ItensDeVerificacao";
+import { TituloDaCategoria } from "../TituloDaCategoria";
 import { MenuIncluirEquipamento } from "./MenuIncluirEquipamento";
 
-const ICONE_CATEGORIA: Record<CategoriaEquipamento, LucideIcon> = {
-  infraestrutura: Wrench,
-  equipamento_clinico: Stethoscope,
-  mobiliario: Armchair,
-  outros: Package,
+const COR_NA_ULTIMA: Record<SituacaoNaUltimaInspecao, string> = {
+  conforme: "bg-emerald-600/12 text-emerald-800",
+  nao_conforme: "bg-red-600/10 text-red-700",
+  nao_inspecionado: "bg-slate-500/12 text-slate-700",
 };
-
-function TituloDaCategoria({
-  categoria,
-  quantidade,
-}: {
-  categoria: CategoriaEquipamento;
-  quantidade: number;
-}) {
-  const Icone = ICONE_CATEGORIA[categoria];
-  return (
-    <h4 className="flex items-center gap-1.5 text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
-      <Icone aria-hidden className="size-3.5" />
-      {ROTULO_CATEGORIA[categoria]}
-      <span className="font-semibold text-muted-foreground/70">· {quantidade}</span>
-    </h4>
-  );
-}
 
 function LinhaEquipamento({
   equipamento,
   itens,
   podeGerir,
   onAtualizar,
+  naUltima,
 }: {
   equipamento: Equipamento;
+  /** Como ficou na última inspeção finalizada da sala; nulo sem ela. */
+  naUltima: SituacaoNaUltimaInspecao | null;
   /** Itens de verificação do tipo; sem o catálogo carregado, nada aparece. */
   itens: ItemVerificacao[] | undefined;
   podeGerir: boolean;
@@ -130,6 +110,14 @@ function LinhaEquipamento({
         {!equipamento.ativo && (
           <span className="rounded-full bg-muted px-2 py-px text-[10.5px] font-bold uppercase">
             Desativado
+          </span>
+        )}
+        {equipamento.ativo && naUltima && (
+          <span
+            className={cn("rounded-full px-2 py-px text-[11px] font-semibold", COR_NA_ULTIMA[naUltima])}
+            title="Na última inspeção finalizada da sala"
+          >
+            {ROTULO_SITUACAO_NA_ULTIMA[naUltima]}
           </span>
         )}
       </div>
@@ -237,7 +225,16 @@ function LinhaEquipamento({
  * desativa e reativa; o tipo do equipamento não muda (desativa e cadastra
  * outro, para não mudar o checklist de um equipamento já inspecionado).
  */
-export function EquipamentosDaSala({ sala, podeGerir }: { sala: Sala; podeGerir: boolean }) {
+export function EquipamentosDaSala({
+  sala,
+  podeGerir,
+  ultimaInspecao = null,
+}: {
+  sala: Sala;
+  podeGerir: boolean;
+  /** A última inspeção finalizada da sala, para o resultado de cada equipamento. */
+  ultimaInspecao?: Pick<InspecaoSala, "equipamentos"> | null;
+}) {
   const { equipamentos, mensagemErro, recarregar, criar, atualizar } = useEquipamentosDaSala(sala.id);
   const podeIncluir = podeGerir && sala.ativa;
   // O catálogo serve ao "Incluir" e aos itens de verificação de cada linha.
@@ -304,6 +301,7 @@ export function EquipamentosDaSala({ sala, podeGerir }: { sala: Sala; podeGerir:
                   itens={tiposEquipamento ? (itensPorTipo.get(equipamento.tipo_equipamento) ?? []) : undefined}
                   podeGerir={podeGerir}
                   onAtualizar={atualizar}
+                  naUltima={ultimaInspecao ? situacaoNaInspecao(ultimaInspecao, equipamento.id) : null}
                 />
               ))}
             </ul>

@@ -109,7 +109,16 @@ function salaDaRonda(
   nome: string,
   situacao: RondaDetalhe["salas"][number]["situacao"],
 ): RondaDetalhe["salas"][number] {
-  return { sala: id, nome, situacao, origem: null, inicio: null, fim: null, duracao_suspeita: null };
+  return {
+    inspecao: null,
+    sala: id,
+    nome,
+    situacao,
+    origem: null,
+    inicio: null,
+    fim: null,
+    duracao_suspeita: null,
+  };
 }
 
 function deslocada(dx: number) {

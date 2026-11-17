@@ -39,6 +39,7 @@ vi.mock("./ModalEncerrarRonda", () => ({
 import { listarRondas, listarUnidadesManutencao } from "@/lib/gestaoManutencao";
 
 const replace = vi.fn();
+const push = vi.fn();
 
 function ronda(id: number, dados: Partial<Ronda> = {}): Ronda {
   return {
@@ -99,7 +100,8 @@ beforeEach(() => {
   alcance.atual = "completo";
   replace.mockReset();
   vi.mocked(listarRondas).mockReset();
-  vi.mocked(useRouter).mockReturnValue({ replace } as unknown as ReturnType<typeof useRouter>);
+  push.mockReset();
+  vi.mocked(useRouter).mockReturnValue({ replace, push } as unknown as ReturnType<typeof useRouter>);
 });
 
 afterEach(() => {
@@ -132,6 +134,18 @@ describe("Rondas de quem gere", () => {
       "Data original: 16/11/2026",
     );
     expect(screen.getByText("2 rondas")).toBeInTheDocument();
+  });
+
+  it("a linha abre a tela Ronda; o menu de ações não (STC-1038)", async () => {
+    renderizar([ronda(4, { data_prevista: "2026-11-13", situacao: "prevista" })]);
+    const link = await screen.findByRole("link", { name: /^Abrir a ronda de 13\/11\/2026 em/ });
+    expect(link).toHaveAttribute("href", "/modulos/gestao-manutencao/rondas/4");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("cell", { name: "Niterói" }));
+    expect(push).toHaveBeenCalledWith("/modulos/gestao-manutencao/rondas/4");
+    push.mockReset();
+    await user.click(screen.getByRole("button", { name: /Ações/ }));
+    expect(push).not.toHaveBeenCalled();
   });
 
   it("ações no menu ⋯: Remarcar na Prevista e na Não realizada, Encerrar na Em andamento", async () => {
@@ -313,6 +327,12 @@ describe("Rondas do profissional", () => {
     expect(screen.getByRole("heading", { name: "Próximos dias" })).toBeInTheDocument();
     expect(screen.getByText("seg 16/11")).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+    // O nome da unidade leva à tela Ronda (STC-1038).
+    expect(screen.getByRole("link", { name: "Niterói" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/rondas/1",
+    );
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Encerrar ronda" }));

@@ -101,7 +101,16 @@ function detalhe(base: Ronda, salas: SalaDaRonda[] = []): RondaDetalhe {
 }
 
 function sala(id: number, nome: string, situacao: SalaDaRonda["situacao"]): SalaDaRonda {
-  return { sala: id, nome, situacao, origem: null, inicio: null, fim: null, duracao_suspeita: null };
+  return {
+    inspecao: null,
+    sala: id,
+    nome,
+    situacao,
+    origem: null,
+    inicio: null,
+    fim: null,
+    duracao_suspeita: null,
+  };
 }
 
 function comSWR(elemento: React.ReactNode) {
