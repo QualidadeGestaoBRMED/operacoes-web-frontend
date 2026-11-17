@@ -651,6 +651,7 @@ describe("AbaSalasEquipamentos", () => {
       vi.mocked(criarEquipamento).mockClear();
       vi.mocked(criarEquipamentos).mockReset();
       vi.mocked(toast.success).mockClear();
+      vi.mocked(toast.error).mockClear();
     });
 
     async function escolherAr(user: ReturnType<typeof userEvent.setup>) {
@@ -687,13 +688,50 @@ describe("AbaSalasEquipamentos", () => {
       for (const valor of ["0", "21", "-2"]) {
         await user.clear(quantos);
         await user.type(quantos, valor);
-        expect(screen.getByText("De 1 a 20 por vez.")).toBeInTheDocument();
+        expect(quantos).toHaveAccessibleDescription("De 1 a 20 por vez.");
         expect(screen.getByRole("button", { name: "Incluir" })).toBeDisabled();
       }
       await user.keyboard("{Enter}");
       expect(criarEquipamentos).not.toHaveBeenCalled();
       await user.keyboard("{Escape}");
       expect(screen.queryByRole("spinbutton", { name: "Quantos?" })).not.toBeInTheDocument();
+    });
+
+    it("inclusão recusada: o Quantos? continua aberto com o tipo e o número", async () => {
+      vi.mocked(criarEquipamentos).mockRejectedValue(
+        new AxiosError("falha", "ERR_BAD_REQUEST", undefined, undefined, {
+          status: 400,
+          statusText: "",
+          headers: {},
+          config: { headers: new AxiosHeaders() },
+          data: { tipo_equipamento: ["Este tipo de equipamento está desativado."] },
+        }),
+      );
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+      await screen.findByText("Maca");
+      const quantos = await escolherAr(user);
+      await user.clear(quantos);
+      await user.type(quantos, "5{Enter}");
+      await vi.waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith("Este tipo de equipamento está desativado."),
+      );
+      expect(screen.getByRole("group", { name: "Incluir Ar-condicionado" })).toBeInTheDocument();
+      expect(screen.getByRole("spinbutton", { name: "Quantos?" })).toHaveValue(5);
+    });
+
+    it("escolher de novo o mesmo tipo volta o foco ao Quantos?, com 1", async () => {
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+      await screen.findByText("Maca");
+      const quantos = await escolherAr(user);
+      await user.clear(quantos);
+      await user.type(quantos, "4");
+      await escolherAr(user);
+      await vi.waitFor(() => expect(screen.getByRole("spinbutton", { name: "Quantos?" })).toHaveFocus());
+      expect(screen.getByRole("spinbutton", { name: "Quantos?" })).toHaveValue(1);
     });
 
     it("Nova sala: a quantidade vira uma linha por unidade, e o Enter não envia a sala", async () => {
