@@ -141,7 +141,8 @@ describe("PaginaRonda", () => {
     );
     vi.mocked(iniciarInspecao).mockResolvedValue({ id: 32 } as InspecaoSala);
     const { unmount } = renderizar();
-    expect(await screen.findByText("Liberada sem QR Code")).toBeInTheDocument();
+    // No HTML para o celular e para o computador (o CSS mostra um deles).
+    expect((await screen.findAllByText("Liberada sem QR Code")).length).toBeGreaterThan(0);
     await userEvent.setup().click(screen.getByRole("button", { name: "Iniciar inspeção" }));
     expect(iniciarInspecao).toHaveBeenCalledWith({ ronda: 3, sala: 3 });
     expect(push).toHaveBeenCalledWith("/modulos/gestao-manutencao/inspecoes/32");
@@ -150,7 +151,7 @@ describe("PaginaRonda", () => {
     // Outra pessoa, que não gere a unidade: só consulta.
     usuario.usuarioId = 77;
     renderizar();
-    await screen.findByText("Liberada sem QR Code");
+    await screen.findAllByText("Liberada sem QR Code");
     expect(screen.queryByRole("button", { name: "Iniciar inspeção" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Ações de/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Encerrar ronda" })).not.toBeInTheDocument();
