@@ -512,7 +512,9 @@ export function VisaoPlanta({
                     : ({ "--altura-da-planta": `${alturaDaPlanta}px` } as React.CSSProperties)
                 }
                 className={cn(
-                  "scrollbar-discreta max-h-80 overflow-y-auto rounded-lg bg-white p-2.5 ring-1 ring-border lg:absolute lg:inset-x-0 lg:top-px lg:max-h-none",
+                  // A rolagem é da lista, dentro do painel: o topo (título e
+                  // busca) fica fixo.
+                  "flex max-h-80 flex-col overflow-hidden rounded-lg bg-white ring-1 ring-border lg:absolute lg:inset-x-0 lg:top-px lg:max-h-none",
                   alturaDaPlanta === null ? "lg:bottom-px" : "lg:h-(--altura-da-planta)",
                 )}
               >
