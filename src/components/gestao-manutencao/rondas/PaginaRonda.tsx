@@ -267,6 +267,20 @@ export function PaginaRonda({ id }: { id: number }) {
               </Button>
             )}
           </div>
+          {/* A ronda já na tela e a atualização falhou: a lista pode estar
+              desatualizada, e quem está na sala precisa saber. */}
+          {mensagemErro && (
+            <p role="status" className="inline-flex flex-wrap items-center gap-x-2 text-[12.5px] text-amber-800">
+              Não foi possível atualizar a ronda. A lista pode estar desatualizada.
+              <button
+                type="button"
+                onClick={recarregar}
+                className="font-medium underline underline-offset-2 hover:text-amber-900 focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+              >
+                Tentar de novo
+              </button>
+            </p>
+          )}
           {ronda.situacao === "prevista" && ehResponsavel && ronda.data_prevista === hoje && (
             <p className="rounded-md border border-secondary/30 bg-secondary/5 px-3 py-2 text-[13px]">
               Para começar, leia o QR Code de qualquer sala. A ordem abaixo é o roteiro sugerido.

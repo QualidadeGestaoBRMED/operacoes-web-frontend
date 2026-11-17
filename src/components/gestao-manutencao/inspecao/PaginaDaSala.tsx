@@ -8,7 +8,11 @@ import { CheckCircle2, DoorOpen, Lock, Play, QrCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLeituraDoQr } from "@/hooks/useGestaoManutencao";
-import { enviarRespostasGuardadas, RespostasNaoEnviadas } from "@/hooks/useRespostasDaInspecao";
+import {
+  enviarRespostasGuardadas,
+  RespostasNaoEnviadas,
+  RespostasRecusadas,
+} from "@/hooks/useRespostasDaInspecao";
 import { extrairMensagemErro } from "@/lib/erros";
 import {
   criarRondaNaoProgramada,
@@ -94,7 +98,11 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
     try {
       await acao();
     } catch (problema) {
-      setFalha(problema instanceof RespostasNaoEnviadas ? problema.message : extrairMensagemErro(problema));
+      setFalha(
+        problema instanceof RespostasNaoEnviadas || problema instanceof RespostasRecusadas
+          ? problema.message
+          : extrairMensagemErro(problema),
+      );
       recarregar();
       setAgindo(false);
     }

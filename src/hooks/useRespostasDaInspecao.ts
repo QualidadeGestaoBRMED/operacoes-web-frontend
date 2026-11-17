@@ -73,26 +73,43 @@ export class RespostasNaoEnviadas extends Error {
   }
 }
 
+/** O servidor recusou resposta guardada no aparelho: a sala não finaliza sem a pessoa ver. */
+export class RespostasRecusadas extends Error {
+  constructor(motivos: string[]) {
+    super(
+      `${
+        motivos.length === 1
+          ? "Uma resposta guardada neste aparelho não foi aceita"
+          : `${motivos.length} respostas guardadas neste aparelho não foram aceitas`
+      }: ${motivos.map((motivo) => motivo.replace(/[.\s]+$/, "")).join("; ")}. Reveja as respostas antes de finalizar.`,
+    );
+  }
+}
+
 /**
  * Envia as respostas guardadas neste aparelho para a inspeção, antes de
  * finalizá-la por outra página (a leitura do QR Code): sem isso, a sala
- * fecharia com a resposta antiga e a troca guardada se perderia. A recusa
- * do servidor tira a resposta da fila; a falha de conexão interrompe com
- * `RespostasNaoEnviadas`.
+ * fecharia com a resposta antiga e a troca guardada se perderia. A falha de
+ * conexão interrompe com `RespostasNaoEnviadas` e mantém a fila; a recusa do
+ * servidor tira a resposta da fila (reenviar não adianta) e interrompe com
+ * `RespostasRecusadas`, com o motivo de cada uma.
  */
 export async function enviarRespostasGuardadas(inspecao: number): Promise<void> {
   const guardadas = lerGuardadas(inspecao);
+  const recusas: string[] = [];
   for (const [chave, resposta] of Object.entries(guardadas)) {
     try {
       await responderItem(inspecao, resposta);
     } catch (erro) {
       if (vaiPassar(erro)) throw new RespostasNaoEnviadas();
+      recusas.push(extrairMensagemErro(erro));
     }
     const restantes = lerGuardadas(inspecao);
     // Só sai da fila se ninguém trocou a resposta neste meio-tempo.
     if (restantes[chave]?.resultado === resposta.resultado) delete restantes[chave];
     gravarGuardadas(inspecao, restantes);
   }
+  if (recusas.length > 0) throw new RespostasRecusadas(recusas);
 }
 
 export function useRespostasDaInspecao(

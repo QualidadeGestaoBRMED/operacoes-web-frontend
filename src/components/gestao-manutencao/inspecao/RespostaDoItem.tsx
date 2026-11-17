@@ -50,13 +50,14 @@ export function RespostaDoItem({
       </div>
 
       {editavel ? (
-        <div role="radiogroup" aria-label={item.descricao} className="grid grid-cols-3 gap-2">
+        // Botões de alternar num grupo (e não radio): cada um entra no Tab e
+        // responde ao toque, sem a navegação por setas que o radio promete.
+        <div role="group" aria-label={item.descricao} className="grid grid-cols-3 gap-2">
           {OPCOES.map(({ resultado: opcao, Icone, marcado }) => (
             <button
               key={opcao}
               type="button"
-              role="radio"
-              aria-checked={resultado === opcao}
+              aria-pressed={resultado === opcao}
               disabled={bloqueado}
               onClick={() => onResponder(opcao)}
               className={cn(
