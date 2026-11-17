@@ -689,14 +689,17 @@ export const ROTULO_SITUACAO_NA_ULTIMA: Record<SituacaoNaUltimaInspecao, string>
 
 /**
  * Como o equipamento ficou na inspeção: Não conforme com algum item Não
- * conforme; fora dela (incluído depois), Não inspecionado.
+ * conforme; fora dela (incluído depois) ou sem nenhuma resposta nela, Não
+ * inspecionado.
  */
 export function situacaoNaInspecao(
   inspecao: Pick<InspecaoSala, "equipamentos">,
   equipamento: number,
 ): SituacaoNaUltimaInspecao {
   const naInspecao = inspecao.equipamentos.find((item) => item.id === equipamento);
-  if (!naInspecao) return "nao_inspecionado";
+  if (!naInspecao || naInspecao.itens.every((item) => item.resultado === null)) {
+    return "nao_inspecionado";
+  }
   return naInspecao.itens.some((item) => item.resultado === "nao_conforme")
     ? "nao_conforme"
     : "conforme";
