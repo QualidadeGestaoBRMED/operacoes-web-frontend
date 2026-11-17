@@ -306,9 +306,11 @@ function CamadaDeMarcacao({
  * (coordenadas relativas, 0 a 1), pintada pela situação; o clique vale só
  * dentro da área. Em 100%, a planta inteira cabe na moldura, que ocupa o
  * espaço livre da página; no zoom (botões ou pinça com dois dedos), a
- * planta é arrastada pela rolagem, pelo mouse ou pelos dedos. Em Editar planta, arrastar um canto move só ele e
- * arrastar o meio move a área inteira, salvando ao soltar; pelo teclado,
- * Tab passa pelos cantos e as setas os movem.
+ * planta é arrastada pela rolagem, pelo mouse ou pelos dedos. Em Editar
+ * planta, arrastar um canto move só ele e arrastar o meio move a área
+ * inteira, salvando ao soltar; pelo teclado, Tab passa pelos cantos e as
+ * setas os movem. No celular, editando, um dedo ajusta e dois dedos dão
+ * zoom e arrastam a planta.
  */
 export function ImagemDaPlanta({
   planta,
@@ -690,8 +692,10 @@ export function ImagemDaPlanta({
             className="block size-full select-none"
             onError={() => setUrlComFalha(planta.imagem)}
           />
+          {/* Editando, o toque de um dedo é do ajuste: o celular não aplica
+              `touch-action` num polígono, só no SVG inteiro. */}
           <svg
-            className="absolute inset-0 size-full overflow-visible"
+            className={cn("absolute inset-0 size-full overflow-visible", ajustando && "touch-none")}
             viewBox={`0 0 ${planta.largura} ${planta.altura}`}
             preserveAspectRatio="none"
           >
