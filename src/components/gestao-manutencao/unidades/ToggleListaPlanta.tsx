@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ROTA_PLANTA_DAS_UNIDADES, ROTA_UNIDADES } from "@/lib/gestaoManutencao";
+import { ROTA_LISTA_DAS_UNIDADES, ROTA_PLANTA_DAS_UNIDADES } from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
 
 const CLASSE_OPCAO =
@@ -8,8 +8,9 @@ const CLASSE_OPCAO =
 /**
  * Lista e Planta da tela Unidades, como Mapa e Lista da Legalização
  * (`ToggleMapaLista`): duas rotas, ligadas por links com cara de seletor.
- * A Planta mostra uma unidade por vez; quem vê uma unidade só nem chega
- * aqui (vai direto para a página dela).
+ * A Planta é a padrão (`/unidades`) e mostra uma unidade por vez; a Lista
+ * fica em `/unidades/lista`. Quem vê uma unidade só nem chega aqui (vai
+ * direto para a página dela).
  */
 export function ToggleListaPlanta({
   ativo,
@@ -23,7 +24,7 @@ export function ToggleListaPlanta({
     <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-7">
       <nav aria-label="Visão das unidades" className="flex rounded-md bg-muted p-0.5">
         <Link
-          href={ROTA_UNIDADES}
+          href={ROTA_LISTA_DAS_UNIDADES}
           aria-current={ativo === "lista" ? "page" : undefined}
           className={cn(CLASSE_OPCAO, ativo === "lista" && "bg-card font-semibold text-foreground shadow-xs")}
         >

@@ -93,8 +93,12 @@ export function rotaDaUnidade(unidade: number): string {
   return `${ROTA_UNIDADES}/${unidade}`;
 }
 
-/** Planta das unidades, para quem vê várias (Lista | Planta, STC-1098). */
-export const ROTA_PLANTA_DAS_UNIDADES = `${ROTA_UNIDADES}/planta`;
+/**
+ * Planta das unidades, para quem vê várias (Lista | Planta, STC-1098): a
+ * visão padrão de Unidades. A Lista (a tabela) fica em `/unidades/lista`.
+ */
+export const ROTA_PLANTA_DAS_UNIDADES = ROTA_UNIDADES;
+export const ROTA_LISTA_DAS_UNIDADES = `${ROTA_UNIDADES}/lista`;
 
 export function rotaDaPlantaDaUnidade(unidade: number): string {
   return `${ROTA_PLANTA_DAS_UNIDADES}?unidade=${unidade}`;

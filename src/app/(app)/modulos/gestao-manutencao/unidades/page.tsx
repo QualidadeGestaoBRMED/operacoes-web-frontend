@@ -1,13 +1,13 @@
 import { Suspense } from "react";
 import { SoParaQuemGere } from "@/components/gestao-manutencao/SoParaQuemGere";
-import { PainelUnidades } from "@/components/gestao-manutencao/unidades/PainelUnidades";
+import { PainelPlantaDasUnidades } from "@/components/gestao-manutencao/planta/PainelPlantaDasUnidades";
 
 export default function UnidadesManutencaoPage() {
   // Suspense exigido pelo App Router: o painel lê ?unidade= com useSearchParams().
   return (
     <SoParaQuemGere>
       <Suspense fallback={null}>
-        <PainelUnidades />
+        <PainelPlantaDasUnidades />
       </Suspense>
     </SoParaQuemGere>
   );
