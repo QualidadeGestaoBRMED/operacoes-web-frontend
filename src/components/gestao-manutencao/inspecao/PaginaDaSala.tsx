@@ -217,29 +217,36 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
           </Button>
         </div>
       ) : (
-        // Consulta: sem ação de execução para quem leu (outra pessoa faz a
-        // ronda, a sala já foi feita, sala desativada).
-        <div className="flex flex-col gap-2">
-          <p className="text-[13px] text-muted-foreground">
-            {leitura.ultima_inspecao !== null
-              ? "Nada a fazer nesta sala agora. Você pode consultar a última inspeção."
-              : "Nada a fazer nesta sala agora, e ela ainda não tem inspeção finalizada."}
-          </p>
+        // Consulta: sem ação de execução para quem leu. Diz o motivo, para
+        // não parecer erro: sem ronda de hoje dela, sala já feita na ronda,
+        // ou sala desativada.
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3">
+            <p className="text-[14px] font-medium">
+              {!ronda
+                ? "Você não tem ronda de hoje nesta unidade."
+                : leitura.inspecao !== null
+                  ? "Esta sala já foi feita na ronda de hoje."
+                  : "Esta sala está desativada e não entra na ronda."}
+            </p>
+            {leitura.ultima_inspecao === null && (
+              <p className="text-[13px] text-muted-foreground">
+                Ela ainda não tem inspeção finalizada.
+              </p>
+            )}
+          </div>
           {leitura.ultima_inspecao !== null && (
-            <Button asChild variant="outline" className="h-11 w-full">
+            <Button asChild className="h-11 w-full">
               <Link href={rotaDaInspecao(leitura.ultima_inspecao)}>Ver a última inspeção</Link>
             </Button>
           )}
-          {ronda && (
-            <Button asChild variant="ghost" className="w-full">
+          <Button asChild variant="outline" className="h-11 w-full">
+            {ronda ? (
               <Link href={rotaDaRonda(ronda.id)}>Ver a ronda de hoje</Link>
-            </Button>
-          )}
-          {!ronda && (
-            <Button asChild variant="ghost" className="w-full">
+            ) : (
               <Link href={ROTA_RONDAS}>Ir para Rondas</Link>
-            </Button>
-          )}
+            )}
+          </Button>
         </div>
       )}
 
