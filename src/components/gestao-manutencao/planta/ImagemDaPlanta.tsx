@@ -335,11 +335,14 @@ export function ImagemDaPlanta({
   onZoom,
   onRecarregar,
   salasDaRonda = {},
+  destacada = null,
 }: {
   planta: PlantaUnidade;
   salas: Sala[];
   /** Situação de cada sala na ronda em andamento, pelo id da sala. */
   salasDaRonda?: Record<number, SituacaoSalaDaRonda>;
+  /** Sala em destaque (a apontada na lista do Editar planta). */
+  destacada?: number | null;
   zoom: number;
   /** Zoom pela pinça, entre `ZOOM_MINIMO` e `ZOOM_MAXIMO`. */
   onZoom: (zoom: number) => void;
@@ -779,6 +782,7 @@ export function ImagemDaPlanta({
                       : "cursor-pointer hover:[stroke-width:3] focus-visible:stroke-secondary focus-visible:[stroke-width:4]",
                     ajustando && "cursor-move touch-none",
                     desenhando?.id === sala.id && "opacity-30",
+                    destacada === sala.id && "stroke-secondary [stroke-dasharray:none] [stroke-width:4]",
                   )}
                 />
               );

@@ -63,6 +63,7 @@ import type {
 } from "@/types/gestaoManutencao";
 import { ImagemDaPlanta, ZOOM_MAXIMO, ZOOM_MINIMO } from "./ImagemDaPlanta";
 import { ModalEnviarPlanta } from "./ModalEnviarPlanta";
+import { PainelDeEdicao } from "./PainelDeEdicao";
 import { PainelDaSala } from "./PainelDaSala";
 import { COR_DA_SITUACAO, IconeAtencao } from "./SeloSituacaoDaSala";
 
@@ -200,6 +201,8 @@ export function VisaoPlanta({
   const [enviarAberto, setEnviarAberto] = useState(false);
   const [renomeando, setRenomeando] = useState<PlantaUnidade | null>(null);
   const [removendo, setRemovendo] = useState<PlantaUnidade | null>(null);
+  // Sala marcada em destaque na planta (mouse ou foco na lista).
+  const [destacada, setDestacada] = useState<number | null>(null);
 
   // A ronda de hoje em andamento na unidade: a faixa e o selo de cada sala.
   const hoje = useHojeDasRondas();
@@ -402,136 +405,43 @@ export function VisaoPlanta({
         </div>
 
         {editando && (
-          <div className="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3">
-            {/* O andar aberto, com renomear e remover no menu (ação destrutiva
-                fora da fileira, como "Desativar sala"); enviar outro andar é da
-                unidade e fica à parte. */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
-                <span className="text-muted-foreground">Andar:</span>
-                {/* O próprio nome abre o menu do andar: fica claro que é ali que
-                    se renomeia ou remove. */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="h-8 max-w-56 gap-1.5 font-semibold"
-                      aria-label={`Andar ${planta.nome}: renomear ou remover`}
-                    >
-                      <span className="truncate">{planta.nome}</span>
-                      <ChevronDown aria-hidden className="size-3.5 opacity-60" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start">
-                    <DropdownMenuItem onSelect={() => setRenomeando(planta)}>
-                      <Pencil aria-hidden className="size-3.5" />
-                      Renomear andar
-                    </DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive" onSelect={() => setRemovendo(planta)}>
-                      <Trash2 aria-hidden className="size-3.5" />
-                      Remover planta
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-              <Button type="button" size="sm" variant="outline" onClick={() => setEnviarAberto(true)}>
-                <Upload aria-hidden />
-                Enviar planta de outro andar
-              </Button>
+          // O andar aberto, com renomear e remover no menu (ação destrutiva
+          // fora da fileira, como "Desativar sala"); enviar outro andar é da
+          // unidade e fica à parte. A lista das salas fica ao lado da planta.
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2">
+            <div className="flex min-w-0 items-center gap-1.5 text-[13px]">
+              <span className="text-muted-foreground">Andar:</span>
+              {/* O próprio nome abre o menu do andar: fica claro que é ali que
+                  se renomeia ou remove. */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 max-w-56 gap-1.5 font-semibold"
+                    aria-label={`Andar ${planta.nome}: renomear ou remover`}
+                  >
+                    <span className="truncate">{planta.nome}</span>
+                    <ChevronDown aria-hidden className="size-3.5 opacity-60" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem onSelect={() => setRenomeando(planta)}>
+                    <Pencil aria-hidden className="size-3.5" />
+                    Renomear andar
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onSelect={() => setRemovendo(planta)}>
+                    <Trash2 aria-hidden className="size-3.5" />
+                    Remover planta
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
-            {desenhando ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-md border border-secondary/40 bg-secondary/5 px-3 py-2 text-[13px]">
-                <span>
-                  Clique em cada canto de <strong>{desenhando.nome}</strong> e, para fechar, no
-                  primeiro canto ou Enter. Arrastar marca um retângulo.
-                </span>
-                <Button type="button" size="sm" variant="ghost" onClick={() => setDesenhando(null)}>
-                  Cancelar
-                </Button>
-              </div>
-            ) : !salas ? (
-              // Com erro, o aviso acima da planta já oferece tentar de novo:
-              // aqui não fica um carregando que nunca acaba.
-              erroDasSalas ? (
-                <p className="text-[12.5px] text-destructive">
-                  As salas não carregaram: tente de novo no aviso abaixo.
-                </p>
-              ) : (
-                <Skeleton className="h-16 w-full rounded-md" />
-              )
-            ) : ativas.length === 0 ? (
-              <p className="text-[12.5px] text-muted-foreground">
-                Nenhuma sala cadastrada na unidade: cadastre as salas para marcá-las na planta.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-3">
-                <p className="text-[12.5px] text-muted-foreground">
-                  Escolha uma sala e marque os cantos dela na planta. Para ajustar uma sala
-                  marcada, arraste um canto ou o meio da área.
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
-                    <h3 className="text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
-                      Fora da planta ({semArea.length})
-                    </h3>
-                    {semArea.length === 0 ? (
-                      <p className="text-[12.5px] text-muted-foreground">Todas as salas estão marcadas.</p>
-                    ) : (
-                      <ul className="flex flex-wrap gap-1.5">
-                        {semArea.map((sala) => (
-                          <li key={sala.id}>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              className="h-7 text-[12.5px]"
-                              onClick={() => setDesenhando(sala)}
-                            >
-                              Marcar {sala.nome}
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <h3 className="text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
-                      Nesta planta ({nestaPlanta.length})
-                    </h3>
-                    {nestaPlanta.length === 0 && (
-                      <p className="text-[12.5px] text-muted-foreground">Nenhuma sala marcada ainda.</p>
-                    )}
-                    <ul className="flex flex-col gap-1">
-                      {nestaPlanta.map((sala) => (
-                        <li key={sala.id} className="flex flex-wrap items-center gap-1.5 text-[13px]">
-                          <span className="min-w-0 flex-1 truncate">{sala.nome}</span>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 text-[12.5px]"
-                            onClick={() => setDesenhando(sala)}
-                          >
-                            Redesenhar
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 text-[12.5px]"
-                            onClick={() => void tirar(sala)}
-                          >
-                            Tirar da planta
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            )}
+            <Button type="button" size="sm" variant="outline" onClick={() => setEnviarAberto(true)}>
+              <Upload aria-hidden />
+              Enviar planta de outro andar
+            </Button>
           </div>
         )}
 
@@ -565,19 +475,48 @@ export function VisaoPlanta({
           </p>
         )}
 
-        <ImagemDaPlanta
-          planta={planta}
-          salas={nestaPlanta}
-          zoom={zoom}
-          desenhando={desenhando}
-          editando={editando}
-          onAbrir={(sala) => setSalaAberta(sala.id)}
-          onMarcar={(pontos) => desenhando && void marcar(desenhando, pontos)}
-          onAjustar={ajustar}
-          onZoom={setZoom}
-          salasDaRonda={salasDaRonda}
-          onRecarregar={recarregar}
-        />
+        {/* Editando, a lista das salas fica ao lado da planta (embaixo no
+            celular), com rolagem própria: a planta continua inteira. */}
+        <div className="flex flex-1 flex-col gap-3 lg:flex-row">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <ImagemDaPlanta
+              planta={planta}
+              salas={nestaPlanta}
+              zoom={zoom}
+              desenhando={desenhando}
+              editando={editando}
+              destacada={destacada}
+              onAbrir={(sala) => setSalaAberta(sala.id)}
+              onMarcar={(pontos) => desenhando && void marcar(desenhando, pontos)}
+              onAjustar={ajustar}
+              onZoom={setZoom}
+              salasDaRonda={salasDaRonda}
+              onRecarregar={recarregar}
+            />
+          </div>
+          {editando && (
+            <aside
+              aria-label="Salas da planta"
+              className="relative max-h-80 shrink-0 overflow-y-auto rounded-lg border border-border bg-muted/30 p-2.5 lg:max-h-none lg:w-72 lg:overflow-visible lg:p-0"
+            >
+              {/* No computador, a lista acompanha a altura da planta e rola
+                  sozinha (filho absoluto, que não estica a página). */}
+              <div className="scrollbar-discreta lg:absolute lg:inset-0 lg:overflow-y-auto lg:p-2.5">
+                <PainelDeEdicao
+                  salas={salas ? ativas : null}
+                  erroDasSalas={erroDasSalas}
+                  semArea={semArea}
+                  nestaPlanta={nestaPlanta}
+                  desenhando={desenhando}
+                  onMarcar={setDesenhando}
+                  onCancelar={() => setDesenhando(null)}
+                  onTirar={(sala) => void tirar(sala)}
+                  onDestacar={setDestacada}
+                />
+              </div>
+            </aside>
+          )}
+        </div>
 
         {!editando && semArea.length > 0 && (
           <p className="text-[12.5px] text-muted-foreground">
