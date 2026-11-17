@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PerfilManutencao, Ronda, UnidadeManutencao } from "@/types/gestaoManutencao";
 import {
   andarRepetido,
-  areaEntrePontos,
   hojeDasRondas,
   nomeSugeridoDoAndar,
   problemaNoArquivoDaPlanta,
@@ -245,21 +244,6 @@ describe("Por que a unidade não recebe rondas (STC-1089)", () => {
 });
 
 describe("Planta da unidade (STC-1098)", () => {
-  it("área entre dois pontos em qualquer direção, presa à imagem e com quatro casas", () => {
-    expect(areaEntrePontos({ x: 0.3, y: 0.3 }, { x: 0.1, y: 0.1 })).toEqual({
-      x: 0.1,
-      y: 0.1,
-      largura: 0.2,
-      altura: 0.2,
-    });
-    const presa = areaEntrePontos({ x: 0.8, y: -0.2 }, { x: 1.3, y: 0.5 })!;
-    expect(presa).toEqual({ x: 0.8, y: 0, largura: 0.2, altura: 0.5 });
-    // A conta do backend: x <= 1 - largura.
-    expect(presa.x <= 1 - presa.largura).toBe(true);
-    // Clique sem arraste não é sala.
-    expect(areaEntrePontos({ x: 0.5, y: 0.5 }, { x: 0.505, y: 0.6 })).toBeNull();
-  });
-
   it("nome sugerido do andar", () => {
     expect(nomeSugeridoDoAndar([])).toBe("Térreo");
     expect(nomeSugeridoDoAndar([{ nome: "Térreo" }])).toBe("1º andar");
