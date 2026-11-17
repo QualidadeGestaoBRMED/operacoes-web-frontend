@@ -2,7 +2,13 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SWRConfig } from "swr";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PlantaUnidade, Sala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
+import type {
+  PlantaUnidade,
+  Ronda,
+  RondaDetalhe,
+  Sala,
+  UnidadeManutencaoDetalhe,
+} from "@/types/gestaoManutencao";
 import { VisaoPlanta } from "./VisaoPlanta";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -14,13 +20,17 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   buscarInspecao: vi.fn(),
   listarEquipamentos: vi.fn(),
   enviarPlanta: vi.fn(),
+  listarRondasDoDia: vi.fn(),
+  buscarRonda: vi.fn(),
 }));
 
 import {
   buscarInspecao,
+  buscarRonda,
   desenharSala,
   listarEquipamentos,
   listarPlantas,
+  listarRondasDoDia,
   listarSalas,
 } from "@/lib/gestaoManutencao";
 
@@ -94,6 +104,14 @@ const EM_L = [
   { x: 0.1, y: 0.5 },
 ];
 
+function salaDaRonda(
+  id: number,
+  nome: string,
+  situacao: RondaDetalhe["salas"][number]["situacao"],
+): RondaDetalhe["salas"][number] {
+  return { sala: id, nome, situacao, origem: null, inicio: null, fim: null, duracao_suspeita: null };
+}
+
 function deslocada(dx: number) {
   return { pontos: AREA.pontos.map((p) => ({ x: p.x + dx, y: p.y })) };
 }
@@ -133,7 +151,9 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.mocked(desenharSala).mockClear();
+  vi.mocked(buscarRonda).mockClear();
   vi.mocked(listarEquipamentos).mockResolvedValue([]);
+  vi.mocked(listarRondasDoDia).mockResolvedValue([]);
 });
 
 describe("VisaoPlanta", () => {
@@ -544,6 +564,80 @@ describe("VisaoPlanta", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("sala âmbar (não conforme sem ocorrência aberta) leva o \"?\"", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Copa", { planta: 10, area: AREA, situacao: "nao_conforme" }),
+      sala(2, "Recepção", { planta: 10, area: deslocada(0.4), situacao: "conforme" }),
+    ]);
+    renderizar({ pode_gerir: false });
+    await screen.findByRole("button", { name: /^Copa/ });
+    expect(within(screen.getByTestId("rotulo-1")).getByText("?")).toBeInTheDocument();
+    expect(within(screen.getByTestId("rotulo-2")).queryByText("?")).not.toBeInTheDocument();
+  });
+
+  it("ronda em andamento: a faixa com o andamento e o selo de cada sala", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Copa", { planta: 10, area: AREA }),
+      sala(2, "Recepção", { planta: 10, area: deslocada(0.4) }),
+      sala(3, "Expurgo", { planta: 10, area: deslocada(0.6) }),
+    ]);
+    const emAndamento: Ronda = {
+      id: 5,
+      unidade: 1,
+      unidade_nome: "Niterói",
+      origem: "programada",
+      situacao: "em_andamento",
+      data_prevista: "2026-11-17",
+      data_prevista_original: null,
+      remarcada: false,
+      responsavel: { tipo: "usuario", id: 9, nome: "Técnico" },
+      inicio: "2026-11-17T11:12:00Z",
+      fim: null,
+      salas_total: 3,
+      salas_finalizadas: 1,
+      pode_gerir: true,
+    };
+    const detalhe: RondaDetalhe = {
+      ...emAndamento,
+      historico: [],
+      salas: [
+        salaDaRonda(1, "Copa", "finalizada"),
+        salaDaRonda(2, "Recepção", "em_inspecao"),
+        salaDaRonda(3, "Expurgo", "pendente"),
+      ],
+    };
+    vi.mocked(listarRondasDoDia).mockResolvedValue([emAndamento]);
+    vi.mocked(buscarRonda).mockResolvedValue(detalhe);
+    renderizar({ pode_gerir: false });
+
+    const faixa = await screen.findByRole("status");
+    expect(faixa).toHaveTextContent(/Ronda em andamento/);
+    expect(faixa).toHaveTextContent(/1 de 3 salas/);
+    expect(faixa).toHaveTextContent(/desde \d{2}:\d{2}/);
+    await vi.waitFor(() =>
+      expect(within(screen.getByTestId("rotulo-1")).getByText("Finalizada")).toBeInTheDocument(),
+    );
+    expect(within(screen.getByTestId("rotulo-2")).getByText("Em inspeção")).toBeInTheDocument();
+    expect(within(screen.getByTestId("rotulo-3")).getByText("Pendente")).toBeInTheDocument();
+    // A cor da situação geral continua: o selo vai junto no nome acessível.
+    expect(
+      screen.getByRole("button", {
+        name: "Recepção: Sem inspeção há 30 dias; ronda de hoje: Em inspeção",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("sem ronda em andamento, nem faixa nem selos", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([sala(1, "Copa", { planta: 10, area: AREA })]);
+    renderizar({ pode_gerir: false });
+    await screen.findByRole("button", { name: "Copa: Sem inspeção há 30 dias" });
+    expect(screen.queryByText(/Ronda em andamento/)).not.toBeInTheDocument();
+    expect(buscarRonda).not.toHaveBeenCalled();
   });
 
   it("com planta, quem só vê não tem o botão Editar planta", async () => {
