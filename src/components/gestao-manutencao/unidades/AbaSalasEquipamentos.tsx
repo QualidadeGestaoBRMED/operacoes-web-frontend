@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronDown, DoorOpen, EllipsisVertical, Pencil, Plus, Power, Printer, QrCode } from "lucide-react";
+import { ChevronDown, DoorOpen, EllipsisVertical, Pencil, Plus, Power, Printer, QrCode, Search } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,10 +22,13 @@ import {
   dataCurta,
   duracaoLegivel,
   horaCurta,
+  naOrdemDoRoteiro,
+  normalizarBusca,
   rotaDaInspecao,
 } from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
 import type { Sala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
+import { ListaReordenavel } from "../ListaReordenavel";
 import { SeloSituacaoDaSala } from "../planta/SeloSituacaoDaSala";
 import { EquipamentosDaSala } from "./EquipamentosDaSala";
 import { FormSala } from "./FormSala";
@@ -32,6 +36,13 @@ import { FormSala } from "./FormSala";
 type Tela = { modo: "lista" } | { modo: "nova" } | { modo: "editar"; sala: Sala };
 
 const FORA_DA_PLANTA = "Fora da planta";
+
+// A partir de quantas salas a aba mostra a busca.
+const SALAS_PARA_BUSCA = 8;
+
+function plural(quantidade: number, singular: string, varias: string) {
+  return `${quantidade} ${quantidade === 1 ? singular : varias}`;
+}
 
 function useEtiquetas() {
   const [gerando, setGerando] = useState<string | null>(null);
@@ -98,8 +109,14 @@ function ItemSala({
   onReemitir,
   etiquetas,
   naPlanta,
+  posicao,
+  alca,
 }: {
   sala: Sala;
+  /** Posição no roteiro da ronda (só as ativas): o mesmo número da planta. */
+  posicao: number | null;
+  /** Alça de arrastar, para quem gere a unidade. */
+  alca?: ReactNode;
   /**
    * Onde a sala está na planta: o nome do andar, "Fora da planta" ou nulo
    * (a unidade ainda não tem planta, ou as plantas não carregaram).
@@ -151,7 +168,7 @@ function ItemSala({
   const idConteudo = `sala-${sala.id}-equipamentos`;
 
   return (
-    <li className="rounded-lg border border-border bg-card">
+    <>
       {/* Sala aberta: o cabeçalho fica preso no topo da área de rolagem
           enquanto os equipamentos dela passam por baixo, e sai junto com o
           fim da sala. Fundo opaco para a lista não aparecer por trás.
@@ -166,45 +183,66 @@ function ItemSala({
           aberta ? "sticky -top-5 z-10 rounded-t-lg border-b border-border" : "rounded-lg",
         )}
       >
-        <button
-          type="button"
-          aria-expanded={aberta}
-          aria-controls={idConteudo}
-          onClick={onAlternar}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded py-1 text-left focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
-        >
-          <ChevronDown
-            aria-hidden
-            className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !aberta && "-rotate-90")}
-          />
-          <span className="min-w-0">
-            <span className={cn("block truncate text-sm font-semibold", !sala.ativa && "text-muted-foreground")}>
-              {sala.nome}
-            </span>
-            <span className="block truncate text-[12px] text-muted-foreground">
-              {sala.tipo_sala_nome}
-              {sala.ativa && naPlanta && (
-                <>
-                  {" · "}
-                  <span className={cn(naPlanta === FORA_DA_PLANTA && "font-medium text-amber-700")}>
-                    {naPlanta}
-                  </span>
-                </>
+        {/* No celular, a sala ocupa a linha toda e as ações descem para a
+            de baixo: o nome não some espremido entre a alça e os botões. */}
+        <div className="flex min-w-0 basis-full items-center gap-1 sm:basis-0 sm:flex-1">
+          {alca}
+          <button
+            type="button"
+            aria-expanded={aberta}
+            aria-controls={idConteudo}
+            onClick={onAlternar}
+            className="flex min-w-0 flex-1 items-center gap-2 rounded py-1 text-left focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+          >
+            <ChevronDown
+              aria-hidden
+              className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !aberta && "-rotate-90")}
+            />
+            {/* A posição no roteiro da ronda: o mesmo número sobre a sala na planta. */}
+            {posicao !== null && (
+              <span
+                aria-hidden
+                className="flex size-5 shrink-0 items-center justify-center rounded-full bg-secondary/12 text-[11px] font-bold text-secondary tabular-nums"
+              >
+                {posicao}
+              </span>
+            )}
+            <span className="min-w-0">
+              <span className={cn("block truncate text-sm font-semibold", !sala.ativa && "text-muted-foreground")}>
+                {sala.nome}
+              </span>
+              <span className="block text-[12px] text-muted-foreground sm:truncate">
+                {sala.tipo_sala_nome}
+                {sala.ativa && naPlanta && (
+                  <>
+                    {" · "}
+                    <span className={cn(naPlanta === FORA_DA_PLANTA && "font-medium text-amber-700")}>
+                      {naPlanta}
+                    </span>
+                  </>
+                )}
+                {sala.ativa &&
+                  ` · ${plural(sala.equipamentos_ativos, "equipamento", "equipamentos")} · ${plural(sala.itens_verificacao, "item", "itens")}`}
+              </span>
+              {posicao !== null && <span className="sr-only">, {posicao}ª no roteiro da ronda</span>}
+              {/* No celular, a situação vai para baixo do nome. */}
+              {sala.ativa && sala.situacao && (
+                <SeloSituacaoDaSala situacao={sala.situacao} className="mt-1 w-fit text-[11px] sm:hidden" />
               )}
             </span>
-          </span>
-          {/* A mesma situação que pinta a sala na planta. */}
-          {sala.ativa && sala.situacao && (
-            <SeloSituacaoDaSala situacao={sala.situacao} className="shrink-0 text-[11px]" />
-          )}
-          {!sala.ativa && (
-            <span className="shrink-0 rounded-full bg-muted px-2 py-px text-[10.5px] font-bold text-muted-foreground uppercase">
-              Desativada
-            </span>
-          )}
-        </button>
+            {/* A mesma situação que pinta a sala na planta. */}
+            {sala.ativa && sala.situacao && (
+              <SeloSituacaoDaSala situacao={sala.situacao} className="hidden shrink-0 text-[11px] sm:inline-flex" />
+            )}
+            {!sala.ativa && (
+              <span className="shrink-0 rounded-full bg-muted px-2 py-px text-[10.5px] font-bold text-muted-foreground uppercase">
+                Desativada
+              </span>
+            )}
+          </button>
+        </div>
         {podeGerir && (
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             {sala.ativa ? (
               <>
                 <Button
@@ -294,7 +332,7 @@ function ItemSala({
         isLoading={ocupada}
         onConfirmar={() => void reemitir()}
       />
-    </li>
+    </>
   );
 }
 
@@ -311,9 +349,8 @@ export function AbaSalasEquipamentos({
   /** Leva à aba Perfil de manutenção, quando a unidade ainda não tem perfil. */
   onIrParaPerfil?: () => void;
 }) {
-  const { salas, mensagemErro, recarregar, criar, atualizar, reemitir } = useSalasManutencao(
-    unidade.id,
-  );
+  const { salas, mensagemErro, recarregar, criar, atualizar, reemitir, reordenar } =
+    useSalasManutencao(unidade.id);
   const { plantas } = usePlantas(unidade.id);
   // Com planta, cada sala diz em que andar está (ou que falta marcar).
   const naPlanta = (sala: Sala): string | null => {
@@ -323,9 +360,27 @@ export function AbaSalasEquipamentos({
   };
   const [tela, setTela] = useState<Tela>({ modo: "lista" });
   const [abertas, setAbertas] = useState<Set<number>>(() => new Set());
+  const [busca, setBusca] = useState("");
   const etiquetas = useEtiquetas();
   const podeGerir = unidade.pode_gerir && unidade.ativa;
   const ativas = salas?.filter((sala) => sala.ativa).length ?? 0;
+  const termo = normalizarBusca(busca.trim());
+  const naOrdem = naOrdemDoRoteiro(salas ?? [], (sala) => sala.ativa);
+  const posicaoNoRoteiro = new Map(
+    naOrdem.filter((sala) => sala.ativa).map((sala, indice) => [sala.id, indice + 1]),
+  );
+  const visiveis = termo ? naOrdem.filter((sala) => normalizarBusca(sala.nome).includes(termo)) : naOrdem;
+  // A ordem só muda com a lista inteira na tela: filtrada, arrastar uma sala
+  // para "logo abaixo" de outra não diria onde ela fica entre as escondidas.
+  const podeOrdenar = podeGerir && !termo && ativas > 1;
+
+  async function salvarOrdem(ids: number[]) {
+    try {
+      await reordenar(ids);
+    } catch (falha) {
+      toast.error(`A ordem não foi salva: ${extrairMensagemErro(falha)}`);
+    }
+  }
 
   if (tela.modo !== "lista") {
     return (
@@ -424,22 +479,67 @@ export function AbaSalasEquipamentos({
           )}
         </div>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {salas.map((sala) => (
-            <ItemSala
-              key={sala.id}
-              sala={sala}
-              podeGerir={podeGerir}
-              aberta={abertas.has(sala.id)}
-              onAlternar={() => alternar(sala.id)}
-              onEditar={() => setTela({ modo: "editar", sala })}
-              onAtualizar={(payload) => atualizar(sala.id, payload)}
-              onReemitir={() => reemitir(sala.id)}
-              etiquetas={etiquetas}
-              naPlanta={naPlanta(sala)}
-            />
-          ))}
-        </ul>
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[12.5px] text-muted-foreground">
+              {plural(salas.length, "sala", "salas")}
+              {salas.length > ativas && ` · ${plural(salas.length - ativas, "desativada", "desativadas")}`}
+              {podeOrdenar && " · arraste pela alça para definir a ordem da ronda"}
+            </p>
+            {salas.length >= SALAS_PARA_BUSCA && (
+              <div className="relative w-full sm:w-64">
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  type="search"
+                  value={busca}
+                  onChange={(evento) => setBusca(evento.target.value)}
+                  placeholder="Buscar sala"
+                  aria-label="Buscar sala pelo nome"
+                  className="h-8 pl-8 text-[13px]"
+                />
+              </div>
+            )}
+          </div>
+          {termo && podeGerir && ativas > 1 && (
+            <p className="text-[12px] text-muted-foreground">Limpe a busca para mudar a ordem das salas.</p>
+          )}
+          {visiveis.length === 0 ? (
+            <p className="py-6 text-center text-[13px] text-muted-foreground">
+              Nenhuma sala com &quot;{busca.trim()}&quot;.
+            </p>
+          ) : (
+            <ListaReordenavel
+              itens={visiveis}
+              rotulo={(sala) => sala.nome}
+              // Só as ativas entram no roteiro; as desativadas ficam no fim, fixas.
+              habilitado={podeOrdenar}
+              onReordenar={(ids) =>
+                void salvarOrdem(ids.filter((id) => posicaoNoRoteiro.has(id)))
+              }
+              className="flex flex-col gap-2"
+              classNameDoItem="rounded-lg border border-border bg-card"
+            >
+              {(sala, alca) => (
+                <ItemSala
+                  sala={sala}
+                  podeGerir={podeGerir}
+                  aberta={abertas.has(sala.id)}
+                  onAlternar={() => alternar(sala.id)}
+                  onEditar={() => setTela({ modo: "editar", sala })}
+                  onAtualizar={(payload) => atualizar(sala.id, payload)}
+                  onReemitir={() => reemitir(sala.id)}
+                  etiquetas={etiquetas}
+                  naPlanta={naPlanta(sala)}
+                  posicao={posicaoNoRoteiro.get(sala.id) ?? null}
+                  alca={sala.ativa ? alca : podeOrdenar ? <span aria-hidden className="size-7 shrink-0" /> : null}
+                />
+              )}
+            </ListaReordenavel>
+          )}
+        </div>
       )}
     </div>
   );

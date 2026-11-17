@@ -63,6 +63,7 @@ function LinhaDaSala({
   posicao,
   podeIniciarLiberada,
   podeLiberar,
+  proxima,
   iniciando,
   onIniciar,
   onLiberar,
@@ -71,6 +72,8 @@ function LinhaDaSala({
   posicao: number;
   podeIniciarLiberada: boolean;
   podeLiberar: boolean;
+  /** A primeira sala pendente no roteiro, para quem faz a ronda (STC-1111). */
+  proxima: boolean;
   iniciando: boolean;
   onIniciar: () => void;
   onLiberar: () => void;
@@ -81,7 +84,14 @@ function LinhaDaSala({
     <>
       <span className={COLUNA.posicao}>{posicao}</span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-[14px] font-medium text-foreground">{sala.nome}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-[14px] font-medium text-foreground">{sala.nome}</span>
+          {proxima && (
+            <span className="shrink-0 rounded-full bg-secondary px-2 py-px text-[11px] font-semibold text-secondary-foreground">
+              Próxima sala
+            </span>
+          )}
+        </span>
         {/* No celular, horário e marcas embaixo do nome; no computador, em colunas. */}
         <span className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-muted-foreground lg:hidden">
           {horarioDaSala(sala)}
@@ -206,6 +216,12 @@ export function PaginaRonda({ id }: { id: number }) {
   const ehResponsavel = ronda.responsavel.tipo === "usuario" && ronda.responsavel.id === user?.usuarioId;
   const deHojeEmCurso = ronda.data_prevista === hoje && RONDA_EM_CURSO.has(ronda.situacao);
   const finalizadas = ronda.salas.filter((sala) => sala.situacao === "finalizada").length;
+  // O roteiro é sugestão: a próxima é a primeira pendente na ordem, para quem
+  // faz a ronda de hoje.
+  const proxima =
+    ehResponsavel && deHojeEmCurso
+      ? (ronda.salas.find((sala) => sala.situacao === "pendente")?.sala ?? null)
+      : null;
 
   // Deu certo: o botão segue desativado até a inspeção abrir, para um
   // segundo toque não iniciar de novo.
@@ -331,6 +347,7 @@ export function PaginaRonda({ id }: { id: number }) {
                       sala.situacao === "pendente" &&
                       sala.origem !== "liberada_sem_qr"
                     }
+                    proxima={proxima === sala.sala}
                     iniciando={iniciando === sala.sala}
                     onIniciar={() => void iniciarLiberada(sala)}
                     onLiberar={() => setLiberando(sala)}

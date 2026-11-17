@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, EllipsisVertical, Pencil, Power, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import {
 } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import {
+  naOrdemDoRoteiro,
   ORDEM_CATEGORIA,
   ROTULO_SITUACAO_NA_ULTIMA,
   situacaoNaInspecao,
@@ -32,6 +33,7 @@ import type {
   TipoEquipamento,
 } from "@/types/gestaoManutencao";
 import { ItensDeVerificacao } from "../ItensDeVerificacao";
+import { ListaReordenavel } from "../ListaReordenavel";
 import { TituloDaCategoria } from "../TituloDaCategoria";
 import { MenuIncluirEquipamento } from "./MenuIncluirEquipamento";
 
@@ -47,8 +49,11 @@ function LinhaEquipamento({
   podeGerir,
   onAtualizar,
   naUltima,
+  alca,
 }: {
   equipamento: Equipamento;
+  /** Alça de arrastar, para quem gere a unidade. */
+  alca?: ReactNode;
   /** Como ficou na última inspeção finalizada da sala; nulo sem ela. */
   naUltima: SituacaoNaUltimaInspecao | null;
   /** Itens de verificação do tipo; sem o catálogo carregado, nada aparece. */
@@ -92,8 +97,8 @@ function LinhaEquipamento({
   }
 
   return (
-    // O fundo no hover liga o nome às ações, que ficam na outra ponta da linha.
-    <li className="group/equipamento -mx-2 flex min-h-9 items-center gap-2 rounded-md px-2 py-0.5 transition-colors hover:bg-muted/70">
+    <>
+      {alca}
       <div
         className={cn(
           "flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5",
@@ -216,7 +221,7 @@ function LinhaEquipamento({
             )}
           </div>
         ))}
-    </li>
+    </>
   );
 }
 
@@ -235,7 +240,9 @@ export function EquipamentosDaSala({
   /** A última inspeção finalizada da sala, para o resultado de cada equipamento. */
   ultimaInspecao?: Pick<InspecaoSala, "equipamentos"> | null;
 }) {
-  const { equipamentos, mensagemErro, recarregar, criar, atualizar } = useEquipamentosDaSala(sala.id);
+  const { equipamentos, mensagemErro, recarregar, criar, atualizar, reordenar } = useEquipamentosDaSala(
+    sala.id,
+  );
   const podeIncluir = podeGerir && sala.ativa;
   // O catálogo serve ao "Incluir" e aos itens de verificação de cada linha.
   const { tiposEquipamento } = useTiposEquipamentoManutencao(true);
@@ -273,17 +280,32 @@ export function EquipamentosDaSala({
     );
   }
 
+  // Na ordem da inspeção (STC-1110), por categoria: os ativos primeiro e os
+  // desativados no fim, como a Inspeção da Sala mostra.
+  const naOrdem = naOrdemDoRoteiro(equipamentos, (equipamento) => equipamento.ativo);
   const porCategoria = ORDEM_CATEGORIA.map((categoria) => ({
     categoria,
-    itens: equipamentos
-      .filter((equipamento) => equipamento.categoria === categoria)
-      .toSorted(
-        (a, b) =>
-          Number(b.ativo) - Number(a.ativo) ||
-          a.tipo_equipamento_nome.localeCompare(b.tipo_equipamento_nome) ||
-          a.identificacao.localeCompare(b.identificacao),
-      ),
+    itens: naOrdem.filter((equipamento) => equipamento.categoria === categoria),
   })).filter((grupo) => grupo.itens.length > 0);
+  const podeOrdenar = podeGerir && sala.ativa;
+
+  // A ordem muda dentro da categoria; o servidor recebe todos os ativos da
+  // sala, na sequência das categorias da inspeção.
+  async function salvarOrdem(categoria: string, idsDaCategoria: number[]) {
+    const ativosDaCategoria = new Set(
+      naOrdem.filter((item) => item.ativo && item.categoria === categoria).map((item) => item.id),
+    );
+    const ids = porCategoria.flatMap((grupo) =>
+      grupo.categoria === categoria
+        ? idsDaCategoria.filter((id) => ativosDaCategoria.has(id))
+        : grupo.itens.filter((item) => item.ativo).map((item) => item.id),
+    );
+    try {
+      await reordenar(ids);
+    } catch (falha) {
+      toast.error(`A ordem não foi salva: ${extrairMensagemErro(falha)}`);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -293,18 +315,29 @@ export function EquipamentosDaSala({
         porCategoria.map((grupo) => (
           <div key={grupo.categoria}>
             <TituloDaCategoria categoria={grupo.categoria} quantidade={grupo.itens.length} />
-            <ul>
-              {grupo.itens.map((equipamento) => (
+            <ListaReordenavel
+              itens={grupo.itens}
+              rotulo={(equipamento) =>
+                [equipamento.tipo_equipamento_nome, equipamento.identificacao].filter(Boolean).join(" ")
+              }
+              habilitado={podeOrdenar && grupo.itens.filter((item) => item.ativo).length > 1}
+              onReordenar={(ids) => void salvarOrdem(grupo.categoria, ids)}
+              // O fundo no hover liga o nome às ações, que ficam na outra ponta da linha.
+              classNameDoItem="group/equipamento -mx-2 flex min-h-9 items-center gap-2 rounded-md bg-card px-2 py-0.5 transition-colors hover:bg-muted/70"
+            >
+              {(equipamento, alca) => (
                 <LinhaEquipamento
-                  key={equipamento.id}
                   equipamento={equipamento}
                   itens={tiposEquipamento ? (itensPorTipo.get(equipamento.tipo_equipamento) ?? []) : undefined}
                   podeGerir={podeGerir}
                   onAtualizar={atualizar}
                   naUltima={ultimaInspecao ? situacaoNaInspecao(ultimaInspecao, equipamento.id) : null}
+                  // O desativado fica fora da ordem: no lugar da alça, um
+                  // espaço para o nome alinhar com os outros.
+                  alca={equipamento.ativo ? alca : alca && <span aria-hidden className="size-7 shrink-0" />}
                 />
-              ))}
-            </ul>
+              )}
+            </ListaReordenavel>
           </div>
         ))
       )}
