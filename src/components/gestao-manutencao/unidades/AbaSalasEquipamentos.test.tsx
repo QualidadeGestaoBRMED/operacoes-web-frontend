@@ -682,7 +682,7 @@ describe("AbaSalasEquipamentos", () => {
         expect(await screen.findByText(nome)).toBeInTheDocument();
       }
       expect(screen.getByText(/3 Ar-condicionado sem\s+identificação/)).toBeInTheDocument();
-      expect(toast.success).toHaveBeenCalledWith("Ar-condicionado: 3 incluídos.");
+      expect(toast.success).toHaveBeenCalledWith("3 Ar-condicionado incluídos.");
       await vi.waitFor(() => expect(vi.mocked(listarSalas).mock.calls.length).toBeGreaterThan(chamadasDaLista));
       expect(screen.queryByRole("spinbutton", { name: "Quantos?" })).not.toBeInTheDocument();
     });
@@ -697,12 +697,19 @@ describe("AbaSalasEquipamentos", () => {
         await user.clear(quantos);
         await user.type(quantos, valor);
         expect(quantos).toHaveAccessibleDescription("De 1 a 20 por vez.");
+        // Anunciado ao leitor de tela já ao digitar, não só ao focar o campo.
+        expect(screen.getByRole("alert")).toHaveTextContent("De 1 a 20 por vez.");
         expect(screen.getByRole("button", { name: "Incluir" })).toBeDisabled();
       }
       await user.keyboard("{Enter}");
       expect(criarEquipamentos).not.toHaveBeenCalled();
+      const escapeFora = vi.fn();
+      document.addEventListener("keydown", escapeFora);
       await user.keyboard("{Escape}");
+      document.removeEventListener("keydown", escapeFora);
       expect(screen.queryByRole("spinbutton", { name: "Quantos?" })).not.toBeInTheDocument();
+      // O Esc fecha só o "Quantos?", sem chegar a quem estiver em volta.
+      expect(escapeFora).not.toHaveBeenCalled();
     });
 
     it("inclusão recusada: o Quantos? continua aberto com o tipo e o número", async () => {
