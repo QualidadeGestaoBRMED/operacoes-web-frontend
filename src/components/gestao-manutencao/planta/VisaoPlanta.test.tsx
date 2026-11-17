@@ -618,7 +618,7 @@ describe("VisaoPlanta", () => {
     }
   });
 
-  it("sala âmbar (não conforme sem ocorrência aberta) leva o \"?\"", async () => {
+  it("sala âmbar (não conforme sem ocorrência aberta) leva o \"!\"", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([
       sala(1, "Copa", { planta: 10, area: AREA, situacao: "nao_conforme" }),
@@ -626,8 +626,9 @@ describe("VisaoPlanta", () => {
     ]);
     renderizar({ pode_gerir: false });
     await screen.findByRole("button", { name: /^Copa/ });
-    expect(within(screen.getByTestId("rotulo-1")).getByText("?")).toBeInTheDocument();
-    expect(within(screen.getByTestId("rotulo-2")).queryByText("?")).not.toBeInTheDocument();
+    // O "!" é um ícone (SVG) no nome da sala.
+    expect(screen.getByTestId("rotulo-1").querySelector("svg")).not.toBeNull();
+    expect(screen.getByTestId("rotulo-2").querySelector("svg")).toBeNull();
   });
 
   it("ronda em andamento: a faixa com o andamento e o selo de cada sala", async () => {
