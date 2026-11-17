@@ -142,13 +142,17 @@ export function useRespostasDaInspecao(
       }
     },
     // reenviarPendentes é declarada abaixo e só lê refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
     [inspecao, atualizar],
   );
 
+  // O reenvio pelo evento da conexão e pelo temporizador usa sempre o
+  // `enviar` atual: o da primeira renderização não conhece a inspeção.
+  const enviarRef = useRef(enviar);
+  enviarRef.current = enviar;
   function reenviarPendentes() {
     for (const [chave, local] of Object.entries(locaisRef.current)) {
-      if (local.estado === "pendente") void enviar(chave);
+      if (local.estado === "pendente") void enviarRef.current(chave);
     }
   }
 
@@ -184,7 +188,7 @@ export function useRespostasDaInspecao(
       if (temporizador.current !== null) window.clearTimeout(temporizador.current);
     };
     // reenviarPendentes só lê refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, []);
 
   const pendentes = Object.values(locais).filter((local) => local.estado !== "erro").length;
