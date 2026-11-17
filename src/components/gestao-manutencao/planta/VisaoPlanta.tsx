@@ -356,6 +356,11 @@ export function VisaoPlanta({
             </div>
           )}
           <Legenda />
+          {!editando && nestaPlanta.length > 0 && (
+            <span className="text-[12px] text-muted-foreground sm:border-l sm:border-border sm:pl-3">
+              Clique numa sala para ver os detalhes.
+            </span>
+          )}
           <div className="ml-auto flex items-center gap-1.5">
             <Button
               type="button"
