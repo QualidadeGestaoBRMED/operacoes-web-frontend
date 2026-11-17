@@ -530,6 +530,22 @@ describe("AbaSalasEquipamentos", () => {
       expect(screen.getByText("Limpe a busca para mudar a ordem das salas.")).toBeInTheDocument();
     });
 
+    it("desativar um equipamento atualiza o resumo da sala, sem recarregar a página", async () => {
+      vi.mocked(listarSalas)
+        .mockResolvedValueOnce([sala(5, "Consultório 1", 0, { equipamentos_ativos: 1, itens_verificacao: 2 })])
+        .mockResolvedValue([sala(5, "Consultório 1", 0, { equipamentos_ativos: 0, itens_verificacao: 0 })]);
+      vi.mocked(atualizarEquipamento).mockResolvedValue({ ...equipamento(20, "Maca", "mobiliario", 0), ativo: false });
+      vi.mocked(listarEquipamentos).mockResolvedValue([equipamento(20, "Maca", "mobiliario", 0)]);
+      renderizar();
+      const user = userEvent.setup();
+      const cabecalho = await screen.findByRole("button", { name: /^Consultório 1/ });
+      expect(cabecalho).toHaveTextContent("1 equipamento · 2 itens");
+      await user.click(cabecalho);
+      await user.click(await screen.findByRole("button", { name: "Ações de Maca" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Desativar equipamento" }));
+      expect(await screen.findByText(/0 equipamentos · 0 itens/)).toBeInTheDocument();
+    });
+
     it("com poucas salas, sem busca", async () => {
       renderizar();
       await screen.findByRole("button", { name: /^Consultório 1/ });
