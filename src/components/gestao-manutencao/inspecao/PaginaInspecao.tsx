@@ -13,6 +13,7 @@ import {
   duracaoLegivel,
   finalizarInspecao,
   horaCurta,
+  nomesDosEquipamentos,
   ORDEM_CATEGORIA,
   rotaDaRonda,
   rotuloCurtoDaData,
@@ -124,6 +125,8 @@ export function PaginaInspecao({ id }: { id: number }) {
     categoria,
     equipamentos: inspecao.equipamentos.filter((equipamento) => equipamento.categoria === categoria),
   })).filter((grupo) => grupo.equipamentos.length > 0);
+  // O mesmo nome da aba Salas: iguais sem identificação, numerados na ordem da sala.
+  const nomes = nomesDosEquipamentos(inspecao.equipamentos);
   const tudoRespondido = inspecao.itens_sem_resposta === 0 && respostas.pendentes === 0;
 
   async function finalizarSemQr() {
@@ -184,10 +187,12 @@ export function PaginaInspecao({ id }: { id: number }) {
                     <article
                       key={equipamento.id}
                       className="rounded-lg border border-border bg-card px-4 py-1"
-                      aria-label={equipamento.tipo_equipamento_nome}
+                      aria-label={nomes.get(equipamento.id) ?? equipamento.tipo_equipamento_nome}
                     >
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-3">
-                        <h3 className="text-[15px] font-semibold">{equipamento.tipo_equipamento_nome}</h3>
+                        <h3 className="text-[15px] font-semibold">
+                          {nomes.get(equipamento.id) ?? equipamento.tipo_equipamento_nome}
+                        </h3>
                         {equipamento.identificacao && (
                           <span className="rounded border border-border px-1.5 py-px font-mono text-[11px] text-muted-foreground">
                             {equipamento.identificacao}

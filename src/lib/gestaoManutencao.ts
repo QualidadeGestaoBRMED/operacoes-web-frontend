@@ -688,6 +688,54 @@ export const ROTULO_SITUACAO_NA_ULTIMA: Record<SituacaoNaUltimaInspecao, string>
 };
 
 /**
+ * Nome de cada equipamento na tela. Mais de um do mesmo tipo sem
+ * identificação ganha um número, na ordem da lista ("Ar-condicionado 1",
+ * "Ar-condicionado 2"), para a aba Salas e a Inspeção da Sala falarem do
+ * mesmo aparelho. Com identificação, o nome é o do tipo (a identificação
+ * aparece ao lado). Só na tela: o cadastro não muda.
+ */
+export function nomesDosEquipamentos(
+  equipamentos: { id: number; tipo_equipamento_nome: string; identificacao: string }[],
+): Map<number, string> {
+  const semIdentificacao = equipamentos.filter((item) => !item.identificacao.trim());
+  const quantosDoTipo = new Map<string, number>();
+  for (const item of semIdentificacao) {
+    quantosDoTipo.set(item.tipo_equipamento_nome, (quantosDoTipo.get(item.tipo_equipamento_nome) ?? 0) + 1);
+  }
+  const contados = new Map<string, number>();
+  const nomes = new Map<number, string>();
+  for (const item of equipamentos) {
+    const nome = item.tipo_equipamento_nome;
+    if (item.identificacao.trim() || (quantosDoTipo.get(nome) ?? 0) < 2) {
+      nomes.set(item.id, nome);
+      continue;
+    }
+    const numero = (contados.get(nome) ?? 0) + 1;
+    contados.set(nome, numero);
+    nomes.set(item.id, `${nome} ${numero}`);
+  }
+  return nomes;
+}
+
+/**
+ * Tipos com mais de um equipamento sem identificação, e quantos: o aviso
+ * para preencher o patrimônio.
+ */
+export function iguaisSemIdentificacao(
+  equipamentos: { tipo_equipamento_nome: string; identificacao: string }[],
+): { nome: string; quantidade: number }[] {
+  const quantos = new Map<string, number>();
+  for (const item of equipamentos) {
+    if (!item.identificacao.trim()) {
+      quantos.set(item.tipo_equipamento_nome, (quantos.get(item.tipo_equipamento_nome) ?? 0) + 1);
+    }
+  }
+  return [...quantos]
+    .filter(([, quantidade]) => quantidade > 1)
+    .map(([nome, quantidade]) => ({ nome, quantidade }));
+}
+
+/**
  * Como o equipamento ficou na inspeção: Não conforme com algum item Não
  * conforme; fora dela (incluído depois) ou sem nenhuma resposta nela, Não
  * inspecionado.
