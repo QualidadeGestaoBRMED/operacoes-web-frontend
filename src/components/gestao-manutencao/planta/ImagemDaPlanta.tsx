@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ROTULO_SITUACAO_DA_SALA, ROTULO_SITUACAO_SALA } from "@/lib/gestaoManutencao";
 import {
   CANTOS_MAXIMOS,
+  areaDoPoligono,
   CANTOS_MINIMOS,
   moverCanto,
   moverPoligono,
@@ -675,6 +676,11 @@ export function ImagemDaPlanta({
   }
 
   const ajustando = editando && !desenhando;
+  // Da maior para a menor: uma sala dentro de outra (o banheiro da suíte)
+  // fica por cima, clicável e com a cor e o nome à vista.
+  const emOrdemDeDesenho = salas.toSorted(
+    (a, b) => areaDoPoligono(pontosDa(b)) - areaDoPoligono(pontosDa(a)),
+  );
   // Com zoom, arrastar com o mouse leva às partes da planta. O ponteiro só é
   // capturado depois que anda: um clique simples continua abrindo a sala.
   function aoPressionarNaMoldura(evento: React.PointerEvent<HTMLDivElement>) {
@@ -770,7 +776,7 @@ export function ImagemDaPlanta({
             viewBox={`0 0 ${planta.largura} ${planta.altura}`}
             preserveAspectRatio="none"
           >
-            {salas.map((sala) => {
+            {emOrdemDeDesenho.map((sala) => {
               const pontos = pontosDa(sala);
               if (pontos.length < CANTOS_MINIMOS) return null;
               const situacao = sala.situacao ?? "sem_inspecao";
@@ -818,7 +824,7 @@ export function ImagemDaPlanta({
               );
             })}
           </svg>
-          {salas.map((sala) => {
+          {emOrdemDeDesenho.map((sala) => {
             const pontos = pontosDa(sala);
             if (pontos.length < CANTOS_MINIMOS) return null;
             const naRonda = editando ? undefined : salasDaRonda[sala.id];
@@ -853,7 +859,7 @@ export function ImagemDaPlanta({
             );
           })}
           {ajustando &&
-            salas.map((sala) =>
+            emOrdemDeDesenho.map((sala) =>
               pontosDa(sala).map((canto, indice) => (
                 <button
                   key={`${sala.id}-${indice}`}
