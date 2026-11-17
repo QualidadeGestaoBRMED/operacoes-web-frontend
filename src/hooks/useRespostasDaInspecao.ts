@@ -80,13 +80,13 @@ export function useRespostasDaInspecao(
 
   const atualizar = useCallback(
     (chave: string, valor: RespostaLocal | null) => {
-      setLocais((atuais) => {
-        const proximos = { ...atuais };
-        if (valor) proximos[chave] = valor;
-        else delete proximos[chave];
-        locaisRef.current = proximos;
-        return proximos;
-      });
+      // A referência muda já, antes da renderização: `enviar`, chamado logo
+      // em seguida, lê a resposta por ela (o React aplica o estado depois).
+      const proximos = { ...locaisRef.current };
+      if (valor) proximos[chave] = valor;
+      else delete proximos[chave];
+      locaisRef.current = proximos;
+      setLocais(proximos);
       if (inspecao === null) return;
       const guardadas = lerGuardadas(inspecao);
       if (valor && valor.estado !== "erro") {
