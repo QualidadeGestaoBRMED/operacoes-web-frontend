@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,12 +32,19 @@ export function MenuIncluirEquipamento({
   comQuantidade = false,
 }: {
   tipos: TipoEquipamento[] | undefined;
-  onEscolher: (tipo: TipoEquipamento, quantidade: number) => void;
+  /**
+   * Inclui. Devolvendo `false` (a inclusão falhou), a linha do "Quantos?"
+   * continua aberta, com o tipo e o número, para tentar de novo.
+   */
+  onEscolher: (tipo: TipoEquipamento, quantidade: number) => void | boolean | Promise<boolean>;
   incluindo?: boolean;
   comQuantidade?: boolean;
 }) {
   const [escolhido, setEscolhido] = useState<TipoEquipamento | null>(null);
   const [quantidade, setQuantidade] = useState("1");
+  // Muda a cada tipo escolhido, mesmo o mesmo de novo: o foco volta ao campo.
+  const [escolha, setEscolha] = useState(0);
+  const idDoAviso = useId();
   const campo = useRef<HTMLInputElement>(null);
   // Tipo escolhido neste menu: ao fechar, o foco fica no "Quantos?".
   const escolhidoAgora = useRef(false);
@@ -45,14 +52,14 @@ export function MenuIncluirEquipamento({
   // Escolhido o tipo, o foco vai para o "Quantos?", com o número selecionado
   // (digitar já troca). O menu, ao fechar, não devolve o foco ao botão.
   useEffect(() => {
-    if (!escolhido) return;
+    if (escolha === 0) return;
     // Depois de o menu terminar de fechar (ele tira o foco de onde estava).
     const espera = setTimeout(() => {
       campo.current?.focus();
       campo.current?.select();
     }, 0);
     return () => clearTimeout(espera);
-  }, [escolhido]);
+  }, [escolha]);
   const ativos = (tipos ?? []).filter((tipo) => tipo.ativo);
   const grupos = ORDEM_CATEGORIA.map((categoria) => ({
     categoria,
@@ -64,10 +71,10 @@ export function MenuIncluirEquipamento({
   const numero = Number(quantidade);
   const valida = Number.isInteger(numero) && numero >= 1 && numero <= MAXIMO_POR_INCLUSAO;
 
-  function confirmar() {
-    if (!escolhido || !valida) return;
-    onEscolher(escolhido, numero);
-    setEscolhido(null);
+  async function confirmar() {
+    if (!escolhido || !valida || incluindo) return;
+    const incluiu = await onEscolher(escolhido, numero);
+    if (incluiu !== false) setEscolhido(null);
   }
 
   return (
@@ -112,6 +119,7 @@ export function MenuIncluirEquipamento({
                     escolhidoAgora.current = true;
                     setEscolhido(tipo);
                     setQuantidade("1");
+                    setEscolha((atual) => atual + 1);
                   }}
                 >
                   {tipo.nome}
@@ -139,13 +147,13 @@ export function MenuIncluirEquipamento({
               value={quantidade}
               ref={campo}
               aria-invalid={!valida}
-              aria-describedby={valida ? undefined : "quantidade-invalida"}
+              aria-describedby={valida ? undefined : idDoAviso}
               onChange={(evento) => setQuantidade(evento.target.value)}
               onKeyDown={(evento) => {
                 if (evento.key === "Enter") {
                   // Dentro da Nova sala, o Enter não envia o formulário da sala.
                   evento.preventDefault();
-                  confirmar();
+                  void confirmar();
                 } else if (evento.key === "Escape") {
                   setEscolhido(null);
                 }
@@ -153,14 +161,14 @@ export function MenuIncluirEquipamento({
               className="h-8 w-16 text-[13px]"
             />
           </label>
-          <Button type="button" size="sm" className="h-8" disabled={!valida || incluindo} onClick={confirmar}>
+          <Button type="button" size="sm" className="h-8" disabled={!valida || incluindo} onClick={() => void confirmar()}>
             Incluir
           </Button>
           <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => setEscolhido(null)}>
             Cancelar
           </Button>
           {!valida && (
-            <p id="quantidade-invalida" className="basis-full text-[12px] text-destructive">
+            <p id={idDoAviso} className="basis-full text-[12px] text-destructive">
               De 1 a {MAXIMO_POR_INCLUSAO} por vez.
             </p>
           )}

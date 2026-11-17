@@ -253,7 +253,8 @@ export function EquipamentosDaSala({
   const itensPorTipo = new Map(tiposEquipamento?.map((tipo) => [tipo.id, tipo.itens]));
   const [incluindo, setIncluindo] = useState(false);
 
-  async function incluir(tipo: TipoEquipamento, quantidade: number) {
+  /** `false` se não incluiu: o "Quantos?" fica aberto para tentar de novo. */
+  async function incluir(tipo: TipoEquipamento, quantidade: number): Promise<boolean> {
     setIncluindo(true);
     try {
       if (quantidade === 1) {
@@ -263,8 +264,10 @@ export function EquipamentosDaSala({
         await criarVarios(tipo.id, quantidade);
         toast.success(`${tipo.nome}: ${quantidade} incluídos.`);
       }
+      return true;
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
+      return false;
     } finally {
       setIncluindo(false);
     }
@@ -375,7 +378,7 @@ export function EquipamentosDaSala({
         <MenuIncluirEquipamento
           tipos={tiposEquipamento}
           incluindo={incluindo}
-          onEscolher={(tipo, quantidade) => void incluir(tipo, quantidade)}
+          onEscolher={incluir}
           comQuantidade
         />
       )}
