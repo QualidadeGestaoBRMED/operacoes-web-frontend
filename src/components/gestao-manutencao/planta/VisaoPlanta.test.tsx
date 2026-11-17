@@ -504,6 +504,48 @@ describe("VisaoPlanta", () => {
     expect(screen.queryByRole("button", { name: "Enviar planta" })).not.toBeInTheDocument();
   });
 
+  it("em 100% a planta cabe inteira na moldura, pela largura ou pela altura", async () => {
+    // A moldura livre mede 800 x 600 px.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private aviso: () => void) {}
+        observe(elemento: HTMLElement) {
+          Object.defineProperty(elemento, "clientWidth", { value: 800, configurable: true });
+          Object.defineProperty(elemento, "clientHeight", { value: 600, configurable: true });
+          this.aviso();
+        }
+        disconnect() {}
+      },
+    );
+    try {
+      const alta = { ...planta(12, "Anexo", 2), largura: 500, altura: 1000 };
+      vi.mocked(listarPlantas).mockResolvedValue([TERREO, alta]);
+      vi.mocked(listarSalas).mockResolvedValue([]);
+      renderizar({ pode_gerir: false });
+      const user = userEvent.setup();
+
+      // Mais larga que alta (1000 x 500): a largura manda.
+      const larga = await screen.findByAltText("Planta: Térreo");
+      await vi.waitFor(() =>
+        expect(larga.parentElement).toHaveStyle({ width: "800px", height: "400px" }),
+      );
+      // O zoom cresce a partir do tamanho que cabe.
+      await user.click(screen.getByRole("button", { name: "Aumentar o zoom" }));
+      expect(larga.parentElement).toHaveStyle({ width: "1200px", height: "600px" });
+      await user.click(screen.getByRole("button", { name: "Diminuir o zoom" }));
+
+      // Mais alta que larga (500 x 1000): a altura manda.
+      await user.click(screen.getByRole("button", { name: "Anexo" }));
+      expect(screen.getByAltText("Planta: Anexo").parentElement).toHaveStyle({
+        width: "300px",
+        height: "600px",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("com planta, quem só vê não tem o botão Editar planta", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([sala(1, "Copa")]);
