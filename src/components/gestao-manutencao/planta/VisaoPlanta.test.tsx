@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SWRConfig } from "swr";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -618,12 +618,21 @@ describe("VisaoPlanta", () => {
     expect(screen.queryByRole("searchbox", { name: "Buscar sala" })).not.toBeInTheDocument();
 
     const area = document.querySelector("polygon")!;
-    expect(area.getAttribute("class")).not.toContain("stroke-secondary");
+    expect(area.classList.contains("stroke-secondary")).toBe(false);
     await user.hover(screen.getByText("Consultório 1", { selector: "span[title]" }));
-    expect(area.getAttribute("class")).toContain("stroke-secondary");
+    expect(area.classList.contains("stroke-secondary")).toBe(true);
     const lista = screen.getByRole("complementary", { name: "Salas da planta" });
     await user.unhover(lista.querySelector("ul")!);
-    expect(area.getAttribute("class")).not.toContain("stroke-secondary");
+    expect(area.classList.contains("stroke-secondary")).toBe(false);
+
+    // Redesenhar pelo menu tira a linha da lista sem avisar que o foco saiu:
+    // a sala não volta destacada depois de marcada de novo.
+    act(() => screen.getByRole("button", { name: "Ações de Consultório 1" }).focus());
+    expect(area.classList.contains("stroke-secondary")).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Ações de Consultório 1" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Redesenhar" }));
+    await user.keyboard("{Escape}");
+    expect(document.querySelector("polygon")!.classList.contains("stroke-secondary")).toBe(false);
   });
 
   it("sem planta: quem gere é convidado a enviar; quem só vê, não", async () => {
