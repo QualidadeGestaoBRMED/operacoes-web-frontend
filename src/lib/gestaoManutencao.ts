@@ -206,29 +206,6 @@ export function nomeSugeridoDoAndar(plantas: Pick<PlantaUnidade, "nome">[]): str
   return "";
 }
 
-/** Retângulo normalizado entre dois pontos (0 a 1), em qualquer direção do
- * arraste, preso à imagem. Nulo se for pequeno demais para ser uma sala. */
-export function areaEntrePontos(
-  inicio: { x: number; y: number },
-  fim: { x: number; y: number },
-  minimo = 0.01,
-): AreaNaPlanta | null {
-  const prender = (valor: number) => Math.min(1, Math.max(0, valor));
-  const x1 = prender(Math.min(inicio.x, fim.x));
-  const y1 = prender(Math.min(inicio.y, fim.y));
-  const x2 = prender(Math.max(inicio.x, fim.x));
-  const y2 = prender(Math.max(inicio.y, fim.y));
-  if (x2 - x1 < minimo || y2 - y1 < minimo) return null;
-  // Quatro casas: a origem arredondada e o tamanho para baixo, para a borda
-  // nunca passar de 1 na conta do backend (x <= 1 - largura).
-  const origem = (valor: number) => Math.round(valor * 10000) / 10000;
-  // A folga mínima corrige o ponto flutuante: (0,3 - 0,1) * 10000 dá 1999,99...
-  const tamanho = (de: number, ate: number) => Math.floor((ate - de) * 10000 + 1e-6) / 10000;
-  const x = origem(x1);
-  const y = origem(y1);
-  return { x, y, largura: tamanho(x, x2), altura: tamanho(y, y2) };
-}
-
 export async function listarEquipamentos(sala: number): Promise<Equipamento[]> {
   const { data } = await api.get<Equipamento[]>(`${SALAS_URL}${sala}/equipamentos/`);
   return data;

@@ -60,12 +60,18 @@ export interface UnidadeManutencaoDetalhe extends UnidadeManutencao {
 
 export type PerfilManutencaoPayload = Partial<PerfilManutencao>;
 
-/** Retângulo da sala na planta, relativo à imagem (0 a 1). */
-export interface AreaNaPlanta {
+/** Canto da área da sala, relativo à imagem (0 a 1). */
+export interface PontoNaPlanta {
   x: number;
   y: number;
-  largura: number;
-  altura: number;
+}
+
+/**
+ * Área da sala na planta (STC-1108): os cantos em ordem ao longo das
+ * paredes, de 3 a 50. Uma sala retangular são 4 cantos.
+ */
+export interface AreaNaPlanta {
+  pontos: PontoNaPlanta[];
 }
 
 /** O que pinta a sala na planta (STC-1097). */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ChevronDown,
   MapPinned,
@@ -41,34 +41,20 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePlantas, useSalasManutencao } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
-import {
-  areaEntrePontos,
-  ORDEM_SITUACAO_DA_SALA,
-  ROTULO_SITUACAO_DA_SALA,
-} from "@/lib/gestaoManutencao";
+import { ORDEM_SITUACAO_DA_SALA, ROTULO_SITUACAO_DA_SALA } from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
 import type {
-  AreaNaPlanta,
   PlantaUnidade,
+  PontoNaPlanta,
   Sala,
   UnidadeManutencaoDetalhe,
 } from "@/types/gestaoManutencao";
+import { ImagemDaPlanta } from "./ImagemDaPlanta";
 import { ModalEnviarPlanta } from "./ModalEnviarPlanta";
 import { PainelDaSala } from "./PainelDaSala";
 import { COR_DA_SITUACAO } from "./SeloSituacaoDaSala";
 
 const ZOOMS = [1, 1.5, 2, 3];
-
-type Ponto = { x: number; y: number };
-
-function emPorcento(area: AreaNaPlanta): React.CSSProperties {
-  return {
-    left: `${area.x * 100}%`,
-    top: `${area.y * 100}%`,
-    width: `${area.largura * 100}%`,
-    height: `${area.altura * 100}%`,
-  };
-}
 
 function Legenda() {
   return (
@@ -83,143 +69,6 @@ function Legenda() {
         </li>
       ))}
     </ul>
-  );
-}
-
-/**
- * A imagem da planta com as salas por cima, em coordenadas relativas (0 a
- * 1). No zoom, a imagem cresce dentro da moldura e a rolagem leva às
- * partes dela (o toque arrasta no celular). Desenhando, arrastar sobre a
- * planta marca o retângulo da sala.
- */
-function ImagemDaPlanta({
-  planta,
-  salas,
-  zoom,
-  desenhando,
-  editando,
-  onAbrir,
-  onDesenhar,
-  onRecarregar,
-}: {
-  planta: PlantaUnidade;
-  salas: Sala[];
-  zoom: number;
-  desenhando: Sala | null;
-  editando: boolean;
-  onAbrir: (sala: Sala) => void;
-  onDesenhar: (area: AreaNaPlanta) => void;
-  /** Busca as plantas de novo: a URL assinada da imagem vem com elas. */
-  onRecarregar: () => void;
-}) {
-  const refImagem = useRef<HTMLDivElement>(null);
-  const [arraste, setArraste] = useState<{ inicio: Ponto; atual: Ponto } | null>(null);
-  // A URL que não carregou (assinatura vencida, bucket fora da CSP, rede).
-  // Tentar de novo limpa a falha e monta a imagem outra vez (`tentativa`):
-  // sem R2 a URL nunca muda, e numa falha passageira a assinatura ainda vale.
-  const [urlComFalha, setUrlComFalha] = useState<string | null>(null);
-  const [tentativa, setTentativa] = useState(0);
-
-  if (urlComFalha === planta.imagem) {
-    return (
-      <div
-        role="alert"
-        className="flex min-h-[240px] flex-col items-center justify-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-6 py-10 text-center text-sm text-destructive"
-      >
-        Não foi possível mostrar a imagem da planta {planta.nome}.
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            setUrlComFalha(null);
-            setTentativa((atual) => atual + 1);
-            onRecarregar();
-          }}
-        >
-          Tentar novamente
-        </Button>
-      </div>
-    );
-  }
-
-  function pontoDo(evento: React.PointerEvent): Ponto {
-    const caixa = refImagem.current?.getBoundingClientRect();
-    if (!caixa) return { x: 0, y: 0 };
-    return {
-      x: (evento.clientX - caixa.left) / caixa.width,
-      y: (evento.clientY - caixa.top) / caixa.height,
-    };
-  }
-
-  const emDesenho = arraste ? areaEntrePontos(arraste.inicio, arraste.atual, 0) : null;
-
-  return (
-    <div className="scrollbar-discreta max-h-[70vh] overflow-auto rounded-lg border border-border bg-white">
-      <div ref={refImagem} className="relative" style={{ width: `${zoom * 100}%` }}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada do R2, fora do otimizador do Next */}
-        <img
-          key={tentativa}
-          src={planta.imagem}
-          alt={`Planta: ${planta.nome}`}
-          draggable={false}
-          className="block w-full select-none"
-          onError={() => setUrlComFalha(planta.imagem)}
-        />
-        {salas.map((sala) =>
-          sala.area ? (
-            <button
-              key={sala.id}
-              type="button"
-              disabled={editando}
-              onClick={() => onAbrir(sala)}
-              aria-label={`${sala.nome}: ${ROTULO_SITUACAO_DA_SALA[sala.situacao ?? "sem_inspecao"]}`}
-              style={emPorcento(sala.area)}
-              className={cn(
-                "absolute flex items-center justify-center rounded-sm border-2 p-0.5 transition-[filter] focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none",
-                COR_DA_SITUACAO[sala.situacao ?? "sem_inspecao"].area,
-                editando ? "border-dashed" : "cursor-pointer hover:brightness-95",
-                desenhando?.id === sala.id && "opacity-30",
-              )}
-            >
-              <span className="max-w-full truncate rounded bg-white/85 px-1 text-[11px] leading-tight font-semibold text-slate-800">
-                {sala.nome}
-              </span>
-            </button>
-          ) : null,
-        )}
-        {desenhando && (
-          <div
-            data-testid="camada-de-desenho"
-            className="absolute inset-0 cursor-crosshair touch-none"
-            onPointerDown={(evento) => {
-              evento.currentTarget.setPointerCapture?.(evento.pointerId);
-              const ponto = pontoDo(evento);
-              setArraste({ inicio: ponto, atual: ponto });
-            }}
-            onPointerMove={(evento) => {
-              if (arraste) setArraste({ ...arraste, atual: pontoDo(evento) });
-            }}
-            onPointerUp={(evento) => {
-              if (!arraste) return;
-              const area = areaEntrePontos(arraste.inicio, pontoDo(evento));
-              setArraste(null);
-              if (area) onDesenhar(area);
-            }}
-            // Toque interrompido pelo sistema (rolagem, outro gesto): o
-            // arraste não fica preso esperando um soltar que não vem.
-            onPointerCancel={() => setArraste(null)}
-          >
-            {emDesenho && (
-              <div
-                style={emPorcento(emDesenho)}
-                className="absolute rounded-sm border-2 border-dashed border-secondary bg-secondary/15"
-              />
-            )}
-          </div>
-        )}
-      </div>
-    </div>
   );
 }
 
@@ -322,7 +171,7 @@ export function VisaoPlanta({
   const semArea = ativas.filter((sala) => sala.planta === null);
   const aberta = ativas.find((sala) => sala.id === salaAberta) ?? null;
 
-  // Esc cancela o desenho em curso.
+  // Esc cancela a marcação em curso.
   useEffect(() => {
     if (!desenhando) return;
     function cancelar(evento: KeyboardEvent) {
@@ -332,12 +181,20 @@ export function VisaoPlanta({
     return () => window.removeEventListener("keydown", cancelar);
   }, [desenhando]);
 
-  async function marcar(sala: Sala, area: AreaNaPlanta) {
+  async function marcar(sala: Sala, pontos: PontoNaPlanta[]) {
     if (!planta) return;
     setDesenhando(null);
     try {
-      await desenhar(sala.id, planta.id, area);
+      await desenhar(sala.id, planta.id, { pontos });
       toast.success(`${sala.nome} marcada na planta.`);
+    } catch (falha) {
+      toast.error(extrairMensagemErro(falha));
+    }
+  }
+
+  async function ajustar(sala: Sala, pontos: PontoNaPlanta[]) {
+    try {
+      await desenhar(sala.id, sala.planta, { pontos });
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
     }
@@ -535,7 +392,10 @@ export function VisaoPlanta({
             </div>
             {desenhando ? (
               <div className="flex flex-wrap items-center gap-2 rounded-md border border-secondary/40 bg-secondary/5 px-3 py-2 text-[13px]">
-                Arraste sobre a planta para marcar <strong>{desenhando.nome}</strong>.
+                <span>
+                  Clique em cada canto de <strong>{desenhando.nome}</strong> e, para fechar, no
+                  primeiro canto ou Enter. Arrastar marca um retângulo.
+                </span>
                 <Button type="button" size="sm" variant="ghost" onClick={() => setDesenhando(null)}>
                   Cancelar
                 </Button>
@@ -557,7 +417,8 @@ export function VisaoPlanta({
             ) : (
               <div className="flex flex-col gap-3">
                 <p className="text-[12.5px] text-muted-foreground">
-                  Escolha uma sala e arraste sobre a planta para marcar onde ela fica.
+                  Escolha uma sala e marque os cantos dela na planta. Para ajustar uma sala
+                  marcada, arraste um canto ou o meio da área.
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="flex flex-col gap-1.5">
@@ -642,7 +503,8 @@ export function VisaoPlanta({
           desenhando={desenhando}
           editando={editando}
           onAbrir={(sala) => setSalaAberta(sala.id)}
-          onDesenhar={(area) => desenhando && void marcar(desenhando, area)}
+          onMarcar={(pontos) => desenhando && void marcar(desenhando, pontos)}
+          onAjustar={ajustar}
           onRecarregar={recarregar}
         />
 
