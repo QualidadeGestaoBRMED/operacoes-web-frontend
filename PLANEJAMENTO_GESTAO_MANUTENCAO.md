@@ -262,8 +262,14 @@ Roteiro sugerido da ronda (backend na STC-1110; resumo da sala na STC-1116), mai
 - **Equipamentos:** na ordem salva (antes, pelo nome), reordenados dentro da categoria, que a Inspeção da Sala mantém agrupada (decidido em 17/11); o servidor recebe todos os ativos na sequência das categorias.
 - **Planta:** o número da sala no roteiro ao lado do nome, contando as salas de outros andares e as fora da planta.
 - **Tela Ronda:** "Próxima sala" na primeira pendente do roteiro, só para quem faz a ronda de hoje.
-- **Análise de falhas (achado na da STC-1116):** o resumo da sala ficava com o número antigo depois de incluir, desativar ou reativar um equipamento; a lista de salas agora é buscada de novo nesses casos. No celular, o cabeçalho da sala espremia o nome até sumir (visto na captura de tela).
-- **Testes:** `ListaReordenavel.test.tsx` (teclado com aviso, arraste com o ponteiro, sem permissão), `unidades/AbaSalasEquipamentos.test.tsx` (lista compacta e resumo, reordenar salas, quem só vê, busca sem acento, equipamentos dentro da categoria, resumo atualizado ao desativar equipamento), `planta/VisaoPlanta.test.tsx` (número no roteiro), `rondas/PaginaRonda.test.tsx` (próxima sala).
+- **Análise de falhas:**
+  - Achado na da STC-1116: o resumo da sala ficava com o número antigo depois de incluir, desativar ou reativar um equipamento; a lista de salas agora é buscada de novo nesses casos.
+  - Movimentos seguidos: a resposta atrasada de um movimento anterior devolvia a lista a uma ordem antiga; só a resposta do último pedido vale (`useReordenacao`), e a falha de um pedido já superado não avisa.
+  - Sala e equipamento desativados estavam na lista arrastável e contavam nas posições ("posição 2 de 3" com duas ativas); agora ficam numa lista fixa embaixo.
+  - Ordem recusada porque a lista mudou em outra tela mostrava os ids do servidor; agora diz que a lista mudou e busca de novo.
+  - No celular, o cabeçalho da sala espremia o nome até sumir (visto na captura de tela).
+  - Conferido: as quatro categorias são as mesmas no backend, as listas aninhadas (salas e equipamentos) não disputam o arraste, e as setas na alça não rolam a página.
+- **Testes:** `ListaReordenavel.test.tsx` (teclado com aviso, arraste com o ponteiro, sem permissão), `unidades/AbaSalasEquipamentos.test.tsx` (lista compacta e resumo, reordenar salas, quem só vê, busca sem acento, equipamentos dentro da categoria, resumo atualizado ao desativar equipamento, resposta atrasada, desativada fora das posições, aviso da lista que mudou), `planta/VisaoPlanta.test.tsx` (número no roteiro), `rondas/PaginaRonda.test.tsx` (próxima sala).
 
 ### Como ficou na STC-1038
 
