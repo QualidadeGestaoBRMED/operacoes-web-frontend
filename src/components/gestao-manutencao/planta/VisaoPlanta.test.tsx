@@ -577,7 +577,8 @@ describe("VisaoPlanta", () => {
   });
 
   it("em 100% a planta cabe inteira na moldura, pela largura ou pela altura", async () => {
-    // A moldura livre mede 800 x 600 px.
+    // A moldura livre mede 800 x 600 px; a planta deixa 1 px de cada lado
+    // para o contorno (798 x 598).
     vi.stubGlobal(
       "ResizeObserver",
       class {
@@ -600,18 +601,18 @@ describe("VisaoPlanta", () => {
       // Mais larga que alta (1000 x 500): a largura manda.
       const larga = await screen.findByAltText("Planta: Térreo");
       await vi.waitFor(() =>
-        expect(larga.parentElement).toHaveStyle({ width: "800px", height: "400px" }),
+        expect(larga.parentElement).toHaveStyle({ width: "798px", height: "399px" }),
       );
       // O zoom cresce a partir do tamanho que cabe.
       await user.click(screen.getByRole("button", { name: "Aumentar o zoom" }));
-      expect(larga.parentElement).toHaveStyle({ width: "1200px", height: "600px" });
+      expect(larga.parentElement).toHaveStyle({ width: "1197px", height: "598px" });
       await user.click(screen.getByRole("button", { name: "Diminuir o zoom" }));
 
       // Mais alta que larga (500 x 1000): a altura manda.
       await user.click(screen.getByRole("button", { name: "Anexo" }));
       expect(screen.getByAltText("Planta: Anexo").parentElement).toHaveStyle({
-        width: "300px",
-        height: "600px",
+        width: "299px",
+        height: "598px",
       });
     } finally {
       vi.unstubAllGlobals();

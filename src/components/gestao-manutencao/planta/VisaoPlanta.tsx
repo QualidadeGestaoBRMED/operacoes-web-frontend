@@ -84,7 +84,7 @@ const LEGENDA_DA_SITUACAO: Record<SituacaoDaSala, string> = {
 /** Como a legenda do Mapa de Conformidade da Legalização. */
 function Legenda() {
   return (
-    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-[11.5px] text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12.5px] text-muted-foreground">
       <strong className="font-semibold text-foreground">Legenda:</strong>
       <ul className="contents">
         {ORDEM_SITUACAO_DA_SALA.map((situacao) => (
@@ -94,7 +94,7 @@ function Legenda() {
             <span
               aria-hidden
               className={cn(
-                "inline-flex size-3.5 shrink-0 items-center justify-center rounded-[3px] border-[1.5px] text-amber-800",
+                "inline-flex size-4 shrink-0 items-center justify-center rounded-[3px] border-[1.5px] text-amber-800",
                 COR_DA_SITUACAO[situacao].area,
               )}
             >
@@ -369,7 +369,7 @@ export function VisaoPlanta({
             >
               <Minus aria-hidden />
             </Button>
-            <span className="w-11 text-center text-[12px] text-muted-foreground tabular-nums">
+            <span className="w-12 text-center text-[13px] text-muted-foreground tabular-nums">
               {Math.round(zoom * 100)}%
             </span>
             <Button

@@ -634,7 +634,10 @@ export function ImagemDaPlanta({
   const ajustando = editando && !desenhando;
   // Em pixels inteiros: uma fração a mais faria a barra de rolagem aparecer
   // em 100% e mudar o espaço medido.
-  const cabe = espaco ? tamanhoQueCabe(espaco, planta) : null;
+  // Um pixel de folga de cada lado para o contorno da planta aparecer.
+  const cabe = espaco
+    ? tamanhoQueCabe({ largura: espaco.largura - 2, altura: espaco.altura - 2 }, planta)
+    : null;
   const tamanho = cabe
     ? { largura: Math.floor(cabe.largura * zoom), altura: Math.floor(cabe.altura * zoom) }
     : null;
@@ -678,8 +681,9 @@ export function ImagemDaPlanta({
 
   return (
     // A moldura ocupa a altura que sobra na tela; a rolagem fica num filho
-    // absoluto, que não estica a página com a planta em zoom.
-    <div className="relative min-h-[280px] flex-1 overflow-hidden rounded-lg border border-border bg-white">
+    // absoluto, que não estica a página com a planta em zoom. A borda e o
+    // fundo são da própria planta, no topo: sem faixa vazia em volta dela.
+    <div className="relative min-h-[280px] flex-1 overflow-hidden">
       <div
         ref={setMoldura}
         data-testid="moldura-da-planta"
@@ -702,7 +706,9 @@ export function ImagemDaPlanta({
       >
         <div
           ref={refImagem}
-          className="relative m-auto shrink-0"
+          // Contorno por `ring` (fora da caixa): borda mudaria o tamanho e
+          // tiraria os cantos do lugar.
+          className="relative mx-auto mt-px mb-auto shrink-0 rounded-lg bg-white ring-1 ring-border"
           style={
             tamanho
               ? { width: tamanho.largura, height: tamanho.altura }
@@ -721,7 +727,7 @@ export function ImagemDaPlanta({
             src={planta.imagem}
             alt={`Planta: ${planta.nome}`}
             draggable={false}
-            className="block size-full select-none"
+            className="block size-full rounded-lg select-none"
             onError={() => setUrlComFalha(planta.imagem)}
           />
           {/* Editando, o toque de um dedo é do ajuste: o celular não aplica
@@ -789,21 +795,21 @@ export function ImagemDaPlanta({
                 data-testid={`rotulo-${sala.id}`}
                 style={emPorcento(pontoDoRotulo(pontos))}
                 className={cn(
-                  "pointer-events-none absolute flex max-w-32 -translate-1/2 flex-col items-center gap-0.5",
+                  "pointer-events-none absolute flex max-w-44 -translate-1/2 flex-col items-center gap-0.5",
                   desenhando?.id === sala.id && "opacity-30",
                 )}
               >
                 {naRonda && (
                   <span
                     className={cn(
-                      "rounded-full px-1.5 text-[10px] leading-4 font-semibold whitespace-nowrap shadow-sm",
+                      "rounded-full px-1.5 text-[11px] leading-4 font-semibold whitespace-nowrap shadow-sm",
                       SELO_DA_RONDA[naRonda] ?? SELO_DA_RONDA_PADRAO,
                     )}
                   >
                     {ROTULO_SITUACAO_SALA[naRonda]}
                   </span>
                 )}
-                <span className="flex max-w-full items-center gap-0.5 rounded bg-white/85 px-1 text-[11px] leading-tight font-semibold text-slate-800">
+                <span className="flex max-w-full items-center gap-0.5 rounded bg-white/85 px-1.5 py-px text-[13px] leading-tight font-semibold text-slate-800">
                   {/* Não conforme tratado na hora, sem ocorrência aberta:
                       atenção. */}
                   {sala.situacao === "nao_conforme" && <MarcaAtencao />}
