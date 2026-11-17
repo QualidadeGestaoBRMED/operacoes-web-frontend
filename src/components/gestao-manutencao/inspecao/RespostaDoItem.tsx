@@ -60,14 +60,16 @@ export function RespostaDoItem({
               disabled={bloqueado}
               onClick={() => onResponder(opcao)}
               className={cn(
-                "flex h-11 items-center justify-center gap-1.5 rounded-md border px-1 text-[13px] font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1 disabled:opacity-50",
+                // Ícone em cima e texto embaixo: "Não conforme" cabe inteiro
+                // no celular, sem cortar.
+                "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-md border px-1 py-1.5 text-[12.5px] leading-tight font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1 disabled:opacity-50",
                 resultado === opcao
                   ? marcado
                   : "border-border bg-background text-foreground hover:bg-muted",
               )}
             >
               <Icone aria-hidden className="size-4 shrink-0" />
-              <span className="truncate">{ROTULO_RESULTADO[opcao]}</span>
+              <span className="text-center">{ROTULO_RESULTADO[opcao]}</span>
             </button>
           ))}
         </div>
