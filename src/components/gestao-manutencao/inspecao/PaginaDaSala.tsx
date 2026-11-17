@@ -8,6 +8,7 @@ import { CheckCircle2, DoorOpen, Lock, Play, QrCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLeituraDoQr } from "@/hooks/useGestaoManutencao";
+import { enviarRespostasGuardadas, RespostasNaoEnviadas } from "@/hooks/useRespostasDaInspecao";
 import { extrairMensagemErro } from "@/lib/erros";
 import {
   criarRondaNaoProgramada,
@@ -85,15 +86,16 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
     }
   }, [leitura, router]);
 
+  // Deu certo: o botão segue desativado até a próxima página abrir, para um
+  // segundo toque não repetir a ação.
   async function agir(acao: () => Promise<void>) {
     setAgindo(true);
     setFalha(null);
     try {
       await acao();
     } catch (problema) {
-      setFalha(extrairMensagemErro(problema));
+      setFalha(problema instanceof RespostasNaoEnviadas ? problema.message : extrairMensagemErro(problema));
       recarregar();
-    } finally {
       setAgindo(false);
     }
   }
@@ -204,7 +206,10 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
             disabled={agindo}
             onClick={() =>
               void agir(async () => {
-                await finalizarInspecao(leitura.inspecao as number, codigo);
+                const inspecao = leitura.inspecao as number;
+                // A troca de resposta feita sem conexão vai antes do fim.
+                await enviarRespostasGuardadas(inspecao);
+                await finalizarInspecao(inspecao, codigo);
                 setFinalizada(true);
               })
             }

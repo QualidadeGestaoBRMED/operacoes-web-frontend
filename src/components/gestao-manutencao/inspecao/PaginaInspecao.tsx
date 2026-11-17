@@ -244,9 +244,12 @@ export function PaginaInspecao({ id }: { id: number }) {
             )}
             {!tudoRespondido ? (
               <p className="text-[13px] text-muted-foreground" aria-live="polite">
-                {inspecao.itens_sem_resposta === 1
-                  ? "Falta 1 item."
-                  : `Faltam ${inspecao.itens_sem_resposta} itens.`}
+                {inspecao.itens_sem_resposta === 0
+                  ? // Todos respondidos no servidor, com uma troca a caminho.
+                    "Salvando as respostas…"
+                  : inspecao.itens_sem_resposta === 1
+                    ? "Falta 1 item."
+                    : `Faltam ${inspecao.itens_sem_resposta} itens.`}
               </p>
             ) : inspecao.origem === "liberada_sem_qr" ? (
               <Button

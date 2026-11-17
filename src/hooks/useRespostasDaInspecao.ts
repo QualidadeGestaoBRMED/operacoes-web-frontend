@@ -65,6 +65,36 @@ function vaiPassar(erro: unknown): boolean {
   return status === undefined || status === 429 || status >= 500;
 }
 
+export class RespostasNaoEnviadas extends Error {
+  constructor() {
+    super(
+      "Há respostas desta sala guardadas neste aparelho que ainda não chegaram ao servidor. Confira a conexão e tente de novo.",
+    );
+  }
+}
+
+/**
+ * Envia as respostas guardadas neste aparelho para a inspeção, antes de
+ * finalizá-la por outra página (a leitura do QR Code): sem isso, a sala
+ * fecharia com a resposta antiga e a troca guardada se perderia. A recusa
+ * do servidor tira a resposta da fila; a falha de conexão interrompe com
+ * `RespostasNaoEnviadas`.
+ */
+export async function enviarRespostasGuardadas(inspecao: number): Promise<void> {
+  const guardadas = lerGuardadas(inspecao);
+  for (const [chave, resposta] of Object.entries(guardadas)) {
+    try {
+      await responderItem(inspecao, resposta);
+    } catch (erro) {
+      if (vaiPassar(erro)) throw new RespostasNaoEnviadas();
+    }
+    const restantes = lerGuardadas(inspecao);
+    // Só sai da fila se ninguém trocou a resposta neste meio-tempo.
+    if (restantes[chave]?.resultado === resposta.resultado) delete restantes[chave];
+    gravarGuardadas(inspecao, restantes);
+  }
+}
+
 export function useRespostasDaInspecao(
   inspecao: number | null,
   ativo: boolean,
@@ -167,6 +197,12 @@ export function useRespostasDaInspecao(
 
   // Abrindo a inspeção: as respostas que ficaram neste aparelho sem chegar
   // ao servidor (a página fechou sem conexão) voltam para a fila.
+  // Inspeção já em consulta (finalizada, ou a ronda encerrou): o que tiver
+  // ficado guardado não tem mais para onde ir.
+  useEffect(() => {
+    if (inspecao !== null && !ativo) gravarGuardadas(inspecao, {});
+  }, [inspecao, ativo]);
+
   useEffect(() => {
     if (inspecao === null || !ativo) return;
     const guardadas = lerGuardadas(inspecao);

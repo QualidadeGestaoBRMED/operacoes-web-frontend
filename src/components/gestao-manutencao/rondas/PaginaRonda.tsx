@@ -195,7 +195,7 @@ export function PaginaRonda({ id }: { id: number }) {
 
   if (isLoading || !ronda) {
     return (
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-5">
+      <div className="flex w-full flex-col gap-4 px-4 py-5 sm:px-7">
         <Skeleton className="h-7 w-56" />
         <Skeleton className="h-4 w-40" />
         <Skeleton className="h-64 w-full rounded-lg" />
@@ -207,6 +207,8 @@ export function PaginaRonda({ id }: { id: number }) {
   const deHojeEmCurso = ronda.data_prevista === hoje && RONDA_EM_CURSO.has(ronda.situacao);
   const finalizadas = ronda.salas.filter((sala) => sala.situacao === "finalizada").length;
 
+  // Deu certo: o botão segue desativado até a inspeção abrir, para um
+  // segundo toque não iniciar de novo.
   async function iniciarLiberada(sala: SalaDaRonda) {
     setIniciando(sala.sala);
     try {
@@ -215,7 +217,6 @@ export function PaginaRonda({ id }: { id: number }) {
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
       recarregar();
-    } finally {
       setIniciando(null);
     }
   }
