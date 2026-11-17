@@ -17,6 +17,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useHojeDasRondas, useRonda } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import {
+  duracaoLegivel,
   horaCurta,
   horarioDaRonda,
   iniciarInspecao,
@@ -26,6 +27,7 @@ import {
   ROTULO_ORIGEM_RONDA,
   rotuloCurtoDaData,
 } from "@/lib/gestaoManutencao";
+import { cn } from "@/lib/utils";
 import type { RondaDetalhe, SalaDaRonda } from "@/types/gestaoManutencao";
 import { SeloSituacaoSalaDaRonda } from "../inspecao/SeloSituacaoSalaDaRonda";
 import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
@@ -37,6 +39,19 @@ import { SeloSituacaoRonda } from "./SeloSituacaoRonda";
 const ATUALIZAR_RONDA_MS = 20_000;
 
 const RONDA_EM_CURSO = new Set(["prevista", "em_andamento"]);
+
+// Colunas da lista de salas no computador (no celular, só nome e situação).
+const COLUNA = {
+  posicao: "w-6 shrink-0 text-center text-[12px] font-semibold text-muted-foreground tabular-nums",
+  horario: "hidden w-36 shrink-0 lg:block",
+  duracao: "hidden w-40 shrink-0 lg:flex",
+  situacao: "flex shrink-0 justify-end lg:w-32 lg:justify-start",
+};
+
+function duracaoDaSala(sala: SalaDaRonda): string | null {
+  if (!sala.inicio || !sala.fim) return null;
+  return duracaoLegivel((new Date(sala.fim).getTime() - new Date(sala.inicio).getTime()) / 1000);
+}
 
 function horarioDaSala(sala: SalaDaRonda): string | null {
   if (!sala.inicio) return null;
@@ -61,22 +76,36 @@ function LinhaDaSala({
   onLiberar: () => void;
 }) {
   const liberada = sala.origem === "liberada_sem_qr";
+  const duracao = duracaoDaSala(sala);
   const conteudo = (
     <>
-      <span className="w-6 shrink-0 text-center text-[12px] font-semibold text-muted-foreground tabular-nums">
-        {posicao}
-      </span>
+      <span className={COLUNA.posicao}>{posicao}</span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-[14px] font-medium text-foreground">{sala.nome}</span>
-        <span className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-muted-foreground">
+        {/* No celular, horário e marcas embaixo do nome; no computador, em colunas. */}
+        <span className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-muted-foreground lg:hidden">
           {horarioDaSala(sala)}
           {liberada && <span className="font-medium text-foreground">Liberada sem QR Code</span>}
           {sala.duracao_suspeita && (
             <span className="font-medium text-amber-800">Duração suspeita</span>
           )}
         </span>
+        {liberada && (
+          <span className="hidden text-[12px] text-muted-foreground lg:block">Liberada sem QR Code</span>
+        )}
       </span>
-      <SeloSituacaoSalaDaRonda situacao={sala.situacao} />
+      <span className={cn(COLUNA.horario, "text-[13px] tabular-nums")}>
+        {horarioDaSala(sala) ?? "—"}
+      </span>
+      <span className={cn(COLUNA.duracao, "flex-col text-[13px]")}>
+        {duracao ?? "—"}
+        {sala.duracao_suspeita && (
+          <span className="text-[12px] font-medium text-amber-800">Duração suspeita</span>
+        )}
+      </span>
+      <span className={COLUNA.situacao}>
+        <SeloSituacaoSalaDaRonda situacao={sala.situacao} />
+      </span>
     </>
   );
 
@@ -92,31 +121,37 @@ function LinhaDaSala({
             <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
           </Link>
         ) : (
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 py-1">{conteudo}</div>
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 py-1">
+            {conteudo}
+            {/* O lugar da seta, para as colunas não andarem. */}
+            <span aria-hidden className="size-4 shrink-0" />
+          </div>
         )}
         {/* Liberar sem QR Code é exceção: no menu da sala, e não um botão em
             cada linha (com muitas salas, a lista virava uma fila de botões). */}
-        {podeLiberar && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="size-9 shrink-0"
-                aria-label={`Ações de ${sala.nome}`}
-              >
-                <Ellipsis aria-hidden />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={onLiberar}>
-                <KeyRound aria-hidden className="size-3.5" />
-                Liberar sem QR Code
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        <span className="flex w-9 shrink-0 justify-end">
+          {podeLiberar && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="size-9 shrink-0"
+                  aria-label={`Ações de ${sala.nome}`}
+                >
+                  <Ellipsis aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={onLiberar}>
+                  <KeyRound aria-hidden className="size-3.5" />
+                  Liberar sem QR Code
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </span>
       </div>
       {podeIniciarLiberada && (
         <div className="pl-8.5">
@@ -187,7 +222,9 @@ export function PaginaRonda({ id }: { id: number }) {
 
   return (
     <div className="scrollbar-discreta flex h-full min-h-0 flex-col overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-5">
+      {/* No padrão das outras telas no computador: alinhada à esquerda, na
+          largura toda, com as ações à direita do título. */}
+      <div className="flex w-full flex-col gap-5 px-4 py-5 sm:px-7">
         <header className="flex flex-col gap-3">
           <Link
             href={ROTA_RONDAS}
@@ -196,41 +233,43 @@ export function PaginaRonda({ id }: { id: number }) {
             <ArrowLeft aria-hidden className="size-3.5" />
             Rondas
           </Link>
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              <h1 className="text-xl font-semibold break-words">{ronda.unidade_nome}</h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl font-semibold break-words">{ronda.unidade_nome}</h1>
+                <SeloSituacaoRonda situacao={ronda.situacao} />
+              </div>
               <p className="text-[13px] text-muted-foreground">
                 {ronda.data_prevista === hoje ? "Hoje" : rotuloCurtoDaData(ronda.data_prevista)}
                 {ronda.origem !== "programada" && ` · ${ROTULO_ORIGEM_RONDA[ronda.origem]}`}
                 {` · ${ronda.responsavel.nome}`}
                 {horarioDaRonda(ronda) && ` · ${horarioDaRonda(ronda)}`}
               </p>
+              {ronda.salas_total !== null && (
+                <p className="mt-1 text-[13px] text-foreground">
+                  {finalizadas} de {ronda.salas.length}{" "}
+                  {ronda.salas.length === 1 ? "sala finalizada" : "salas finalizadas"}
+                </p>
+              )}
             </div>
-            <SeloSituacaoRonda situacao={ronda.situacao} />
+            {podeEncerrar(ronda, user?.usuarioId) && (
+              <Button
+                type="button"
+                // Com todas as salas feitas, encerrar é o próximo passo.
+                variant={
+                  ronda.salas.length > 0 && finalizadas === ronda.salas.length ? "default" : "outline"
+                }
+                className="h-10 w-full shrink-0 sm:w-fit"
+                onClick={() => setEncerrando(true)}
+              >
+                Encerrar ronda
+              </Button>
+            )}
           </div>
-          {ronda.salas_total !== null && (
-            <p className="text-[13px] text-foreground">
-              {finalizadas} de {ronda.salas.length}{" "}
-              {ronda.salas.length === 1 ? "sala finalizada" : "salas finalizadas"}
-            </p>
-          )}
           {ronda.situacao === "prevista" && ehResponsavel && ronda.data_prevista === hoje && (
             <p className="rounded-md border border-secondary/30 bg-secondary/5 px-3 py-2 text-[13px]">
               Para começar, leia o QR Code de qualquer sala. A ordem abaixo é o roteiro sugerido.
             </p>
-          )}
-          {podeEncerrar(ronda, user?.usuarioId) && (
-            <Button
-              type="button"
-              // Com todas as salas feitas, encerrar é o próximo passo.
-              variant={
-                ronda.salas.length > 0 && finalizadas === ronda.salas.length ? "default" : "outline"
-              }
-              className="h-10 w-full sm:w-fit"
-              onClick={() => setEncerrando(true)}
-            >
-              Encerrar ronda
-            </Button>
           )}
         </header>
 
@@ -243,30 +282,47 @@ export function PaginaRonda({ id }: { id: number }) {
               A unidade não tem sala ativa.
             </p>
           ) : (
-            <ol className="divide-y divide-border">
-              {ronda.salas.map((sala, indice) => (
-                <LinhaDaSala
-                  key={sala.sala}
-                  sala={sala}
-                  posicao={indice + 1}
-                  podeIniciarLiberada={
-                    ehResponsavel &&
-                    deHojeEmCurso &&
-                    sala.origem === "liberada_sem_qr" &&
-                    sala.situacao === "pendente"
-                  }
-                  podeLiberar={
-                    ronda.pode_gerir &&
-                    deHojeEmCurso &&
-                    sala.situacao === "pendente" &&
-                    sala.origem !== "liberada_sem_qr"
-                  }
-                  iniciando={iniciando === sala.sala}
-                  onIniciar={() => void iniciarLiberada(sala)}
-                  onLiberar={() => setLiberando(sala)}
-                />
-              ))}
-            </ol>
+            <>
+              {/* Cabeçalho das colunas, só no computador. */}
+              <div
+                aria-hidden
+                className="mt-2 hidden items-center gap-1 border-b border-border pb-2 text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase lg:flex"
+              >
+                <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <span className={COLUNA.posicao}>Nº</span>
+                  <span className="flex-1">Sala</span>
+                  <span className={COLUNA.horario}>Horário</span>
+                  <span className={COLUNA.duracao}>Duração</span>
+                  <span className={COLUNA.situacao}>Situação</span>
+                  <span className="size-4 shrink-0" />
+                </span>
+                <span className="w-9 shrink-0" />
+              </div>
+              <ol className="divide-y divide-border">
+                {ronda.salas.map((sala, indice) => (
+                  <LinhaDaSala
+                    key={sala.sala}
+                    sala={sala}
+                    posicao={indice + 1}
+                    podeIniciarLiberada={
+                      ehResponsavel &&
+                      deHojeEmCurso &&
+                      sala.origem === "liberada_sem_qr" &&
+                      sala.situacao === "pendente"
+                    }
+                    podeLiberar={
+                      ronda.pode_gerir &&
+                      deHojeEmCurso &&
+                      sala.situacao === "pendente" &&
+                      sala.origem !== "liberada_sem_qr"
+                    }
+                    iniciando={iniciando === sala.sala}
+                    onIniciar={() => void iniciarLiberada(sala)}
+                    onLiberar={() => setLiberando(sala)}
+                  />
+                ))}
+              </ol>
+            </>
           )}
         </section>
       </div>

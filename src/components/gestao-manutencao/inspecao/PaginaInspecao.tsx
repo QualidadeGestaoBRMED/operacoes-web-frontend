@@ -52,14 +52,14 @@ function Cabecalho({ inspecao }: { inspecao: InspecaoSala }) {
         <ArrowLeft aria-hidden className="size-3.5" />
         Ronda de {rotuloCurtoDaData(ronda.data_prevista)}
       </Link>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-semibold break-words">{sala.nome}</h1>
-          <p className="text-[13px] text-muted-foreground">
-            {sala.tipo_sala_nome} · {sala.unidade_nome}
-          </p>
+          <SeloSituacaoSalaDaRonda situacao={inspecao.situacao} />
         </div>
-        <SeloSituacaoSalaDaRonda situacao={inspecao.situacao} />
+        <p className="text-[13px] text-muted-foreground">
+          {sala.tipo_sala_nome} · {sala.unidade_nome}
+        </p>
       </div>
       <p className="text-[13px] text-muted-foreground">
         {inspecao.inicio && `Iniciada às ${horaCurta(inspecao.inicio)}`}
@@ -108,7 +108,7 @@ export function PaginaInspecao({ id }: { id: number }) {
 
   if (isLoading || !inspecao) {
     return (
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-5">
+      <div className="flex w-full flex-col gap-4 px-4 py-5 sm:px-7">
         <Skeleton className="h-7 w-56" />
         <Skeleton className="h-4 w-40" />
         <Skeleton className="h-64 w-full rounded-lg" />
@@ -141,7 +141,9 @@ export function PaginaInspecao({ id }: { id: number }) {
 
   return (
     <div className="scrollbar-discreta flex h-full min-h-0 flex-col overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-5">
+      {/* No celular, uma coluna; no computador, alinhada à esquerda como as
+          outras telas, com os equipamentos em duas colunas. */}
+      <div className="flex w-full flex-1 flex-col gap-5 px-4 py-5 sm:px-7">
         <Cabecalho inspecao={inspecao} />
 
         {faltaFoto && (
@@ -173,54 +175,56 @@ export function PaginaInspecao({ id }: { id: number }) {
           grupos.map((grupo) => (
             <section key={grupo.categoria} className="flex flex-col gap-2">
               <TituloDaCategoria categoria={grupo.categoria} quantidade={grupo.equipamentos.length} />
-              {grupo.equipamentos.map((equipamento) => {
-                const ocorrencias = inspecao.ocorrencias_abertas.filter(
-                  (ocorrencia) => ocorrencia.equipamento === equipamento.id,
-                );
-                return (
-                  <article
-                    key={equipamento.id}
-                    className="rounded-lg border border-border bg-card px-4 py-1"
-                    aria-label={equipamento.tipo_equipamento_nome}
-                  >
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-3">
-                      <h3 className="text-[15px] font-semibold">{equipamento.tipo_equipamento_nome}</h3>
-                      {equipamento.identificacao && (
-                        <span className="rounded border border-border px-1.5 py-px font-mono text-[11px] text-muted-foreground">
-                          {equipamento.identificacao}
-                        </span>
-                      )}
-                    </div>
-                    {ocorrencias.length > 0 && (
-                      <div
-                        role="note"
-                        className="mt-2 flex gap-1.5 rounded-md bg-red-600/8 px-2.5 py-2 text-[12.5px] text-red-800"
-                      >
-                        <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />
-                        <span>
-                          {ocorrencias.length === 1
-                            ? `Ocorrência aberta: ${ocorrencias[0].descricao}`
-                            : `${ocorrencias.length} ocorrências abertas neste equipamento.`}
-                        </span>
+              <div className="grid gap-2 lg:grid-cols-2 lg:items-start">
+                {grupo.equipamentos.map((equipamento) => {
+                  const ocorrencias = inspecao.ocorrencias_abertas.filter(
+                    (ocorrencia) => ocorrencia.equipamento === equipamento.id,
+                  );
+                  return (
+                    <article
+                      key={equipamento.id}
+                      className="rounded-lg border border-border bg-card px-4 py-1"
+                      aria-label={equipamento.tipo_equipamento_nome}
+                    >
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-3">
+                        <h3 className="text-[15px] font-semibold">{equipamento.tipo_equipamento_nome}</h3>
+                        {equipamento.identificacao && (
+                          <span className="rounded border border-border px-1.5 py-px font-mono text-[11px] text-muted-foreground">
+                            {equipamento.identificacao}
+                          </span>
+                        )}
                       </div>
-                    )}
-                    <ul className="divide-y divide-border">
-                      {equipamento.itens.map((item) => (
-                        <RespostaDoItem
-                          key={item.id}
-                          item={item}
-                          local={respostas.local(equipamento.id, item.id)}
-                          editavel={execucao}
-                          bloqueado={faltaFoto}
-                          onResponder={(resultado) =>
-                            respostas.responder(equipamento.id, item.id, resultado)
-                          }
-                        />
-                      ))}
-                    </ul>
-                  </article>
-                );
-              })}
+                      {ocorrencias.length > 0 && (
+                        <div
+                          role="note"
+                          className="mt-2 flex gap-1.5 rounded-md bg-red-600/8 px-2.5 py-2 text-[12.5px] text-red-800"
+                        >
+                          <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />
+                          <span>
+                            {ocorrencias.length === 1
+                              ? `Ocorrência aberta: ${ocorrencias[0].descricao}`
+                              : `${ocorrencias.length} ocorrências abertas neste equipamento.`}
+                          </span>
+                        </div>
+                      )}
+                      <ul className="divide-y divide-border">
+                        {equipamento.itens.map((item) => (
+                          <RespostaDoItem
+                            key={item.id}
+                            item={item}
+                            local={respostas.local(equipamento.id, item.id)}
+                            editavel={execucao}
+                            bloqueado={faltaFoto}
+                            onResponder={(resultado) =>
+                              respostas.responder(equipamento.id, item.id, resultado)
+                            }
+                          />
+                        ))}
+                      </ul>
+                    </article>
+                  );
+                })}
+              </div>
             </section>
           ))
         )}
@@ -229,7 +233,7 @@ export function PaginaInspecao({ id }: { id: number }) {
       {execucao && (
         // Fixo embaixo, com o que falta para fechar a sala.
         <footer className="sticky bottom-0 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
-          <div className="mx-auto flex w-full max-w-2xl flex-col gap-2">
+          <div className="flex w-full flex-col gap-2 sm:px-3">
             {respostas.semConexao && (
               <p className="inline-flex items-center gap-1.5 text-[12.5px] text-amber-800">
                 <CloudOff aria-hidden className="size-3.5" />
