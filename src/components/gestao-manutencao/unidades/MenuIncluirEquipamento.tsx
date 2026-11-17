@@ -155,6 +155,9 @@ export function MenuIncluirEquipamento({
                   evento.preventDefault();
                   void confirmar();
                 } else if (evento.key === "Escape") {
+                  // Fecha só o "Quantos?": se um dia ficar dentro de um modal,
+                  // o Esc não fecha o modal junto.
+                  evento.stopPropagation();
                   setEscolhido(null);
                 }
               }}
@@ -168,7 +171,7 @@ export function MenuIncluirEquipamento({
             Cancelar
           </Button>
           {!valida && (
-            <p id={idDoAviso} className="basis-full text-[12px] text-destructive">
+            <p id={idDoAviso} role="alert" className="basis-full text-[12px] text-destructive">
               De 1 a {MAXIMO_POR_INCLUSAO} por vez.
             </p>
           )}

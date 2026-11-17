@@ -269,7 +269,7 @@ export function EquipamentosDaSala({
         toast.success(`${tipo.nome} incluído.`);
       } else {
         await criarVarios(tipo.id, quantidade);
-        toast.success(`${tipo.nome}: ${quantidade} incluídos.`);
+        toast.success(`${quantidade} ${tipo.nome} incluídos.`);
       }
       return true;
     } catch (falha) {
