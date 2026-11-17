@@ -28,6 +28,8 @@ import { COR_DA_SITUACAO } from "./SeloSituacaoDaSala";
 // como "no primeiro canto" para fechar o contorno.
 const ARRASTE_MINIMO_PX = 6;
 const PERTO_DO_PRIMEIRO_PX = 14;
+// No toque o dedo cobre mais que o ponteiro do mouse.
+const PERTO_DO_PRIMEIRO_NO_TOQUE_PX = 24;
 // Passo das setas: 1% da imagem; com Shift, 5%.
 const PASSO_DO_TECLADO = 0.01;
 const PASSO_LARGO_DO_TECLADO = 0.05;
@@ -114,7 +116,12 @@ function CamadaDeMarcacao({
   const [retangulo, setRetangulo] = useState<PontoNaPlanta[] | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [anuncio, setAnuncio] = useState("");
-  const pressionado = useRef<{ ponto: PontoNaPlanta; x: number; y: number } | null>(null);
+  const pressionado = useRef<{
+    ponto: PontoNaPlanta;
+    x: number;
+    y: number;
+    pelo: string;
+  } | null>(null);
 
   // A camada recebe o foco: Enter, setas e Backspace valem de imediato.
   useEffect(() => {
@@ -167,7 +174,8 @@ function CamadaDeMarcacao({
     if (
       primeiro &&
       cantos.length >= CANTOS_MINIMOS &&
-      distanciaPx(ponto, primeiro) <= PERTO_DO_PRIMEIRO_PX
+      distanciaPx(ponto, primeiro) <=
+        (inicio.pelo === "mouse" ? PERTO_DO_PRIMEIRO_PX : PERTO_DO_PRIMEIRO_NO_TOQUE_PX)
     ) {
       fechar(cantos);
       return;
@@ -216,11 +224,14 @@ function CamadaDeMarcacao({
       className="absolute inset-0 cursor-crosshair touch-none outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-inset"
       onKeyDown={aoTeclar}
       onPointerDown={(evento) => {
+        // Botão direito (menu do navegador) não marca canto.
+        if (evento.button !== 0) return;
         evento.currentTarget.setPointerCapture?.(evento.pointerId);
         pressionado.current = {
           ponto: pontoDo(evento),
           x: evento.clientX,
           y: evento.clientY,
+          pelo: evento.pointerType,
         };
       }}
       onPointerMove={(evento) => {
@@ -344,6 +355,9 @@ export function ImagemDaPlanta({
   const refImagem = useRef<HTMLDivElement>(null);
   const arrasto = useRef<Arrasto | null>(null);
   const temporizador = useRef<number | null>(null);
+  // Ajuste pelo teclado esperando a pausa para salvar.
+  const pendente = useRef<{ sala: Sala; pontos: PontoNaPlanta[] } | null>(null);
+  const salvarAgora = useRef<(sala: Sala, pontos: PontoNaPlanta[]) => void>(() => {});
   // A área em ajuste, mostrada no lugar da salva até o backend responder.
   const [ajuste, setAjuste] = useState<{ salaId: number; pontos: PontoNaPlanta[] } | null>(null);
   // A URL que não carregou (assinatura vencida, bucket fora da CSP, rede).
@@ -370,9 +384,11 @@ export function ImagemDaPlanta({
   const zoomAtual = useRef(zoom);
   zoomAtual.current = zoom;
 
+  // Saindo da tela com um ajuste pelo teclado na espera: salva já.
   useEffect(
     () => () => {
       if (temporizador.current !== null) window.clearTimeout(temporizador.current);
+      if (pendente.current) salvarAgora.current(pendente.current.sala, pendente.current.pontos);
     },
     [],
   );
@@ -553,6 +569,8 @@ export function ImagemDaPlanta({
     }
   }
 
+  salvarAgora.current = (sala, pontos) => void salvar(sala, pontos);
+
   function comecarArrasto(evento: React.PointerEvent, sala: Sala, canto: number | null) {
     if (evento.button !== 0) return;
     evento.stopPropagation();
@@ -599,20 +617,34 @@ export function ImagemDaPlanta({
       x: pontos[indice].x + passo.x,
       y: pontos[indice].y + passo.y,
     });
-    setAjuste({ salaId: sala.id, pontos: novos });
     if (temporizador.current !== null) window.clearTimeout(temporizador.current);
+    // Passou para o canto de outra sala: a anterior salva já, sem se perder.
+    if (pendente.current && pendente.current.sala.id !== sala.id) {
+      void salvar(pendente.current.sala, pendente.current.pontos);
+    }
+    setAjuste({ salaId: sala.id, pontos: novos });
+    pendente.current = { sala, pontos: novos };
     temporizador.current = window.setTimeout(() => {
       temporizador.current = null;
+      pendente.current = null;
       void salvar(sala, novos);
     }, PAUSA_PARA_SALVAR_MS);
   }
 
   const ajustando = editando && !desenhando;
+  // Em pixels inteiros: uma fração a mais faria a barra de rolagem aparecer
+  // em 100% e mudar o espaço medido.
   const cabe = espaco ? tamanhoQueCabe(espaco, planta) : null;
+  const tamanho = cabe
+    ? { largura: Math.floor(cabe.largura * zoom), altura: Math.floor(cabe.altura * zoom) }
+    : null;
 
   // Com zoom, arrastar com o mouse leva às partes da planta. O ponteiro só é
   // capturado depois que anda: um clique simples continua abrindo a sala.
   function aoPressionarNaMoldura(evento: React.PointerEvent<HTMLDivElement>) {
+    // Arraste anterior que não gerou clique (soltou fora da janela): o
+    // próximo clique vale.
+    engolirClique.current = false;
     if (zoom <= ZOOM_MINIMO || desenhando || evento.pointerType !== "mouse" || evento.button !== 0)
       return;
     arrastePelaTela.current = {
@@ -672,8 +704,8 @@ export function ImagemDaPlanta({
           ref={refImagem}
           className="relative m-auto shrink-0"
           style={
-            cabe
-              ? { width: cabe.largura * zoom, height: cabe.altura * zoom }
+            tamanho
+              ? { width: tamanho.largura, height: tamanho.altura }
               : { width: `${zoom * 100}%` }
           }
           onPointerMove={aoMoverArrasto}
