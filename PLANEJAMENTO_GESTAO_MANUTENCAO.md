@@ -20,7 +20,10 @@
 | STC-1032 Parâmetros de Manutenção: aba Catálogo | P2 | ✅ Mergeada (PR #171) |
 | STC-1035 Tela Rondas e modais Nova ronda, Remarcar e Encerrar | P3 | ✅ Mergeada (PR #172) |
 | STC-1089 Etiquetas "Sem responsável" e "Sem sala ativa" na tela Unidades | P3 | ✅ Mergeada (PR #173) |
-| STC-1098 Página da unidade com Planta e Salas e o modo de editar a planta | Planta (STC-1096) | ✅ Concluída na branch (backend: STC-1097, mergeada) |
+| STC-1098 Página da unidade com Planta e Salas e o modo de editar a planta | Planta (STC-1096) | ✅ Mergeada (PR #174) |
+| STC-1109 Sala na planta em polígono, planta inteira na tela e ronda em andamento | Planta (STC-1096) | ✅ Concluída na branch (backend: STC-1108, merge junto) |
+| STC-1111 Ordenar as salas da ronda e os equipamentos da sala | Planta (STC-1096) | A fazer (27/11) |
+| STC-1113 Nova sala e Editar sala em modal | Melhoria | A fazer |
 | STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | A fazer (19/11) |
 | STC-1039 Fotografia no celular e aba Controles da ronda | P4 | A fazer (19/11) |
 | STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | A fazer (25/11) |
@@ -184,7 +187,7 @@ Como ficou na STC-1035:
 - Cadastrar, desativar ou reativar sala atualiza a lista de Unidades e o detalhe em segundo plano.
 - **Testes:** etiquetas e prioridade (sem perfil, perfil desativado) e cartão e seletor em `PainelUnidades.test.tsx`; aba inicial em `DetalheUnidadeModal.test.tsx` (3, novo); aviso da aba Salas em `AbaSalasEquipamentos.test.tsx`; aviso da Nova ronda em `ModaisRonda.test.tsx`; regra em `gestaoManutencao.test.ts`.
 
-## Planta interativa da unidade (STC-1096, STC-1098) · antes do piloto
+## Planta interativa da unidade (STC-1096, STC-1098, STC-1109) · antes do piloto
 
 Decidido em 16/11/2026 tratar a planta como entrega do módulo, antes do piloto de 07/12 (fora da SRS aprovada; regras padrão a confirmar com a Nathalya, na STC-1096). Backend na STC-1097: `plantas/?unidade=` e, em `salas/`, `planta`, `area`, `situacao` e `ultima_inspecao`.
 
@@ -221,6 +224,21 @@ Decidido em 16/11/2026 tratar a planta como entrega do módulo, antes do piloto 
   - Marcar a sala com zoom acima de 100% no celular: durante o desenho, o arraste do dedo desenha e não rola a moldura (só dá para marcar a parte visível); a STC-1109 reescreve o desenho, com a pinça.
   - Fica como está: "Ver em Salas e equipamentos" troca de aba sem abrir a sala na lista.
 - **Testes:** `planta/VisaoPlanta.test.tsx` (8: cor e painel, troca de andar, um andar sem seletor, marcar arrastando, tirar da planta, sem planta para quem gere e para quem só vê, sem Editar para quem só vê), `planta/PainelPlantaDasUnidades.test.tsx` (3: unidade da URL com Lista e Planta, última vista ou primeira, unidade única), `unidade/PaginaUnidade.test.tsx` (6: `?aba=salas`, troca de aba mantendo andar e zoom, resumo e aba inicial sem e com planta, aviso do perfil e do responsável só para quem gere), `PainelUnidades.test.tsx` (linha abre a página; `?unidade=` e unidade única redirecionam), `gestaoManutencao.test.ts` (área entre pontos, nome sugerido) e `uploadDireto.test.ts` (campos do preparar e da confirmação).
+
+### Como ficou na STC-1109
+
+- **Sala em polígono** (backend STC-1108: `area` = `{ pontos: [{x, y}, ...] }`, de 3 a 50 cantos): a geometria fica em `lib/poligono.ts` (retângulo do arraste em 4 cantos, área pela fórmula do laço, bordas cruzadas e o problema do contorno com as mesmas regras do backend, ponto dentro, lugar do nome dentro da sala mesmo em L ou em U, mover a área sem sair da imagem, tamanho que cabe). `areaEntrePontos` saiu.
+- **Imagem da planta** em componente próprio (`planta/ImagemDaPlanta.tsx`): as salas são polígonos SVG (`viewBox` no tamanho da imagem, traço sem escala), pintados pela situação, desenhados da maior para a menor (a sala dentro de outra fica por cima e clicável). O clique vale só dentro da área.
+- **Marcar:** clicar em cada canto e fechar no primeiro (14 px de folga no mouse, 24 px no toque) ou com Enter; arrastar antes do primeiro canto marca um retângulo; Backspace desfaz; Esc cancela; contorno inválido avisa na planta e não é enviado. Pelo teclado, a camada recebe o foco: setas levam o cursor (1%, Shift 5%), Enter marca e Enter de novo, sem mover, fecha.
+- **Ajustar** (Editar planta): arrastar um canto move só ele, arrastar o meio move a área, salvando ao soltar; pelo teclado, Tab passa pelos cantos e as setas os movem, salvando depois de uma pausa (passar para outra sala salva a anterior na hora). Erro do backend volta à forma salva.
+- **Planta inteira na tela:** em 100% a planta cabe no espaço livre (pela largura ou pela altura), centralizada, com 8 px de folga para as bolinhas dos cantos; o que passa da folga é cortado (`overflow-clip`), sem rolagem na moldura. Medida antes da pintura (sem o frame no tamanho antigo); nada na linha depende do tamanho da planta (sem ciclo de atualização). Zoom de 10 em 10% (100% a 300%), pinça com dois dedos no celular (contínua, presa ao ponto entre os dedos, que também arrastam) e arraste com o mouse; a moldura não seleciona texto, que brigava com o arraste.
+- **Ronda em andamento:** faixa "Ronda em andamento · N de M salas · desde HH:MM" e, em cada sala, o selo da ronda (Em inspeção, Finalizada, Pendente) por cima da cor, atualizando a cada 20 s com a aba visível (`useRondasDoDia` e `useRonda` com `atualizarACada`).
+- **"!" na sala âmbar** (decidido em 17/11, no lugar do "?"), em SVG centrado no nome da sala e no quadradinho da legenda. Legenda no padrão do Mapa de Conformidade ("Legenda:", rótulos curtos, quadradinhos com a cara da sala). Dica "Clique numa sala para ver os detalhes." fora do Editar planta.
+- **Editar planta:** a lista das salas virou um cartão ao lado da planta (embaixo no celular), da altura da planta, com topo fixo (título, instrução e busca a partir de 8 salas, sem acento), seções com título preso ao rolar, "Marcar" em Fora da planta e menu "⋯" (Redesenhar, Tirar da planta) em Nesta planta; apontar uma sala destaca a área dela. O andar, renomear e remover num bloco só, à vista ("Andar: [Térreo │ ✎ │ 🗑]").
+- **Unidades** (decidido em 17/11): a **Planta** é a visão padrão (`/unidades`); a **Lista** passou para `/unidades/lista`; `/unidades/planta` redireciona. A visão Planta mostra a página da unidade inteira abaixo do seletor (resumo, perfil, rondas e abas), sem o "Abrir a unidade".
+- **Aba Salas e equipamentos:** a sala mostra a situação e o andar da planta ("Consultório · Térreo" ou "Fora da planta", só se a unidade tem planta); a lista de equipamentos ficou mais estreita. Salas fechadas, contador e busca ficaram para a STC-1111; o modal de Nova sala, para a STC-1113.
+- **Análise de falhas:** botão direito marcava canto; folga do primeiro canto pequena no toque; ajuste pelo teclado em duas salas seguidas perdia a primeira; fração de pixel abria rolagem em 100%; clique engolido depois de arrastar soltando fora da janela; destaque da sala preso ao redesenhar ou tirar da planta (o React não avisa a perda de foco de elemento removido). Conferido no dev server: o redirecionamento de `/unidades/planta`.
+- **Testes:** `lib/poligono.test.ts` (6), `planta/VisaoPlanta.test.tsx` (marcar por cantos e em L, fechar, contorno cruzado, teclado, ajuste por arraste e teclado, duas salas, botão direito e toque, sala dentro de outra, planta cabendo, zoom de 10%, ronda em andamento, "!", busca, menu e destaque, dica), `planta/PainelPlantaDasUnidades.test.tsx` (página da unidade abaixo do seletor, rotas novas), `unidades/AbaSalasEquipamentos.test.tsx` (situação e andar da sala), `unidades/PainelUnidades.test.tsx` e `unidade/PaginaUnidade.test.tsx` (rotas e zoom).
 
 ## Pacote P4 — Ronda no celular (STC-1038, STC-1039) · 19/11 (ponto de controle)
 
