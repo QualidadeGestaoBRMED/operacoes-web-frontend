@@ -1,0 +1,271 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { AlertTriangle, ArrowLeft, CheckCircle2, CloudOff, QrCode } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useInspecao } from "@/hooks/useGestaoManutencao";
+import { useRespostasDaInspecao } from "@/hooks/useRespostasDaInspecao";
+import { extrairMensagemErro } from "@/lib/erros";
+import {
+  duracaoLegivel,
+  finalizarInspecao,
+  horaCurta,
+  ORDEM_CATEGORIA,
+  rotaDaRonda,
+  rotuloCurtoDaData,
+} from "@/lib/gestaoManutencao";
+import type { InspecaoSala, RespostaGravada } from "@/types/gestaoManutencao";
+import { TituloDaCategoria } from "../TituloDaCategoria";
+import { FotoDeInicio } from "./FotoDeInicio";
+import { RespostaDoItem } from "./RespostaDoItem";
+import { SeloSituacaoSalaDaRonda } from "./SeloSituacaoSalaDaRonda";
+
+/** A resposta gravada no cache da inspeção: o item e a contagem. */
+function comResposta(inspecao: InspecaoSala, gravada: RespostaGravada): InspecaoSala {
+  return {
+    ...inspecao,
+    itens_sem_resposta: gravada.itens_sem_resposta,
+    equipamentos: inspecao.equipamentos.map((equipamento) =>
+      equipamento.id !== gravada.equipamento
+        ? equipamento
+        : {
+            ...equipamento,
+            itens: equipamento.itens.map((item) =>
+              item.id === gravada.item_verificacao ? { ...item, resultado: gravada.resultado } : item,
+            ),
+          },
+    ),
+  };
+}
+
+function Cabecalho({ inspecao }: { inspecao: InspecaoSala }) {
+  const { sala, ronda } = inspecao;
+  return (
+    <header className="flex flex-col gap-3">
+      <Link
+        href={rotaDaRonda(ronda.id)}
+        className="inline-flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+      >
+        <ArrowLeft aria-hidden className="size-3.5" />
+        Ronda de {rotuloCurtoDaData(ronda.data_prevista)}
+      </Link>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold break-words">{sala.nome}</h1>
+          <p className="text-[13px] text-muted-foreground">
+            {sala.tipo_sala_nome} · {sala.unidade_nome}
+          </p>
+        </div>
+        <SeloSituacaoSalaDaRonda situacao={inspecao.situacao} />
+      </div>
+      <p className="text-[13px] text-muted-foreground">
+        {inspecao.inicio && `Iniciada às ${horaCurta(inspecao.inicio)}`}
+        {inspecao.fim && ` · finalizada às ${horaCurta(inspecao.fim)}`}
+        {inspecao.duracao_segundos !== null && ` · ${duracaoLegivel(inspecao.duracao_segundos)}`}
+        {inspecao.duracao_suspeita && (
+          <span className="font-medium text-amber-800"> · duração suspeita</span>
+        )}
+      </p>
+      {inspecao.origem === "liberada_sem_qr" && (
+        <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-[12.5px]">
+          Liberada sem QR Code
+          {inspecao.liberada_por && ` por ${inspecao.liberada_por}`}
+          {inspecao.justificativa_liberacao && `: ${inspecao.justificativa_liberacao}`}
+        </p>
+      )}
+    </header>
+  );
+}
+
+/**
+ * Inspeção da Sala (STC-1038). Em execução (o responsável, com a sala Em
+ * inspeção): equipamentos por categoria, cada item com as três respostas,
+ * salvas a cada toque; com tudo respondido, a leitura do QR Code da sala
+ * finaliza (a sala liberada sem QR Code finaliza aqui). Em consulta: o
+ * resultado de cada item e as ocorrências abertas.
+ */
+export function PaginaInspecao({ id }: { id: number }) {
+  const { inspecao, isLoading, mensagemErro, recarregar, mutate } = useInspecao(id);
+  const execucao = inspecao?.modo === "execucao";
+  const respostas = useRespostasDaInspecao(inspecao?.id ?? null, execucao, (gravada) => {
+    void mutate((atual) => (atual ? comResposta(atual, gravada) : atual), { revalidate: false });
+  });
+  const [finalizando, setFinalizando] = useState(false);
+
+  if (mensagemErro && !inspecao) {
+    return (
+      <div className="flex flex-col items-center gap-3 p-10 text-center text-sm text-destructive">
+        Não foi possível carregar a inspeção: {mensagemErro}
+        <Button type="button" variant="outline" size="sm" onClick={recarregar}>
+          Tentar novamente
+        </Button>
+      </div>
+    );
+  }
+
+  if (isLoading || !inspecao) {
+    return (
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-5">
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-64 w-full rounded-lg" />
+      </div>
+    );
+  }
+
+  const faltaFoto = execucao && inspecao.falta_foto_inicio;
+  const ocorrenciasDaSala = inspecao.ocorrencias_abertas.filter(
+    (ocorrencia) => ocorrencia.equipamento === null,
+  );
+  const grupos = ORDEM_CATEGORIA.map((categoria) => ({
+    categoria,
+    equipamentos: inspecao.equipamentos.filter((equipamento) => equipamento.categoria === categoria),
+  })).filter((grupo) => grupo.equipamentos.length > 0);
+  const tudoRespondido = inspecao.itens_sem_resposta === 0 && respostas.pendentes === 0;
+
+  async function finalizarSemQr() {
+    setFinalizando(true);
+    try {
+      const finalizada = await finalizarInspecao(inspecao!.id);
+      await mutate(finalizada, { revalidate: false });
+      toast.success("Sala finalizada.");
+    } catch (falha) {
+      toast.error(extrairMensagemErro(falha));
+    } finally {
+      setFinalizando(false);
+    }
+  }
+
+  return (
+    <div className="scrollbar-discreta flex h-full min-h-0 flex-col overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 px-4 py-5">
+        <Cabecalho inspecao={inspecao} />
+
+        {faltaFoto && (
+          <FotoDeInicio
+            inspecao={inspecao}
+            onEnviada={(atualizada) => void mutate(atualizada, { revalidate: false })}
+          />
+        )}
+
+        {ocorrenciasDaSala.length > 0 && (
+          <section className="flex flex-col gap-1.5 rounded-lg border border-red-600/25 bg-red-600/5 p-3">
+            <h2 className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-red-700">
+              <AlertTriangle aria-hidden className="size-4" />
+              Ocorrência aberta na sala
+            </h2>
+            <ul className="flex flex-col gap-1 text-[13px]">
+              {ocorrenciasDaSala.map((ocorrencia) => (
+                <li key={ocorrencia.id}>{ocorrencia.descricao}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {grupos.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-[13px] text-muted-foreground">
+            A sala não tem equipamento com itens de verificação.
+          </p>
+        ) : (
+          grupos.map((grupo) => (
+            <section key={grupo.categoria} className="flex flex-col gap-2">
+              <TituloDaCategoria categoria={grupo.categoria} quantidade={grupo.equipamentos.length} />
+              {grupo.equipamentos.map((equipamento) => {
+                const ocorrencias = inspecao.ocorrencias_abertas.filter(
+                  (ocorrencia) => ocorrencia.equipamento === equipamento.id,
+                );
+                return (
+                  <article
+                    key={equipamento.id}
+                    className="rounded-lg border border-border bg-card px-4 py-1"
+                    aria-label={equipamento.tipo_equipamento_nome}
+                  >
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-3">
+                      <h3 className="text-[15px] font-semibold">{equipamento.tipo_equipamento_nome}</h3>
+                      {equipamento.identificacao && (
+                        <span className="rounded border border-border px-1.5 py-px font-mono text-[11px] text-muted-foreground">
+                          {equipamento.identificacao}
+                        </span>
+                      )}
+                    </div>
+                    {ocorrencias.length > 0 && (
+                      <div
+                        role="note"
+                        className="mt-2 flex gap-1.5 rounded-md bg-red-600/8 px-2.5 py-2 text-[12.5px] text-red-800"
+                      >
+                        <AlertTriangle aria-hidden className="mt-px size-3.5 shrink-0" />
+                        <span>
+                          {ocorrencias.length === 1
+                            ? `Ocorrência aberta: ${ocorrencias[0].descricao}`
+                            : `${ocorrencias.length} ocorrências abertas neste equipamento.`}
+                        </span>
+                      </div>
+                    )}
+                    <ul className="divide-y divide-border">
+                      {equipamento.itens.map((item) => (
+                        <RespostaDoItem
+                          key={item.id}
+                          item={item}
+                          local={respostas.local(equipamento.id, item.id)}
+                          editavel={execucao}
+                          bloqueado={faltaFoto}
+                          onResponder={(resultado) =>
+                            respostas.responder(equipamento.id, item.id, resultado)
+                          }
+                        />
+                      ))}
+                    </ul>
+                  </article>
+                );
+              })}
+            </section>
+          ))
+        )}
+      </div>
+
+      {execucao && (
+        // Fixo embaixo, com o que falta para fechar a sala.
+        <footer className="sticky bottom-0 border-t border-border bg-background/95 px-4 py-3 backdrop-blur">
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-2">
+            {respostas.semConexao && (
+              <p className="inline-flex items-center gap-1.5 text-[12.5px] text-amber-800">
+                <CloudOff aria-hidden className="size-3.5" />
+                {respostas.pendentes === 1
+                  ? "1 resposta aguardando a conexão."
+                  : `${respostas.pendentes} respostas aguardando a conexão.`}
+              </p>
+            )}
+            {!tudoRespondido ? (
+              <p className="text-[13px] text-muted-foreground" aria-live="polite">
+                {inspecao.itens_sem_resposta === 1
+                  ? "Falta 1 item."
+                  : `Faltam ${inspecao.itens_sem_resposta} itens.`}
+              </p>
+            ) : inspecao.origem === "liberada_sem_qr" ? (
+              <Button
+                type="button"
+                className="h-11 w-full"
+                disabled={finalizando}
+                onClick={() => void finalizarSemQr()}
+              >
+                <CheckCircle2 aria-hidden />
+                Finalizar inspeção da sala
+              </Button>
+            ) : (
+              <p
+                className="inline-flex items-center gap-2 text-[13.5px] font-medium text-foreground"
+                aria-live="polite"
+              >
+                <QrCode aria-hidden className="size-5 shrink-0 text-secondary" />
+                Tudo respondido. Leia o QR Code da sala para finalizar.
+              </p>
+            )}
+          </div>
+        </footer>
+      )}
+    </div>
+  );
+}

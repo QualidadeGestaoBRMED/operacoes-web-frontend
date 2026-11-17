@@ -583,6 +583,26 @@ const FORMATO_DA_HORA = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
 });
 
+/** "08:12", no fuso do servidor. */
+export function horaCurta(iso: string): string {
+  return FORMATO_DA_HORA.format(new Date(iso));
+}
+
+/** Duração da sala: "menos de 1 min", "12 min" ou "1 h 05 min". */
+export function duracaoLegivel(segundos: number): string {
+  const minutos = Math.floor(segundos / 60);
+  if (minutos < 1) return "menos de 1 min";
+  if (minutos < 60) return `${minutos} min`;
+  const horas = Math.floor(minutos / 60);
+  return `${horas} h ${String(minutos % 60).padStart(2, "0")} min`;
+}
+
+export const ROTULO_RESULTADO: Record<ResultadoDoItem, string> = {
+  conforme: "Conforme",
+  nao_conforme: "Não conforme",
+  nao_se_aplica: "Não se aplica",
+};
+
 /**
  * Quando a ronda aconteceu (RF-008): "desde 08:12" em andamento e "08:12 às
  * 09:05" depois de encerrada com alguma sala feita. Sem início, nada.

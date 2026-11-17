@@ -1,18 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Armchair,
-  Check,
-  EllipsisVertical,
-  Package,
-  Pencil,
-  Power,
-  Stethoscope,
-  Wrench,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Check, EllipsisVertical, Pencil, Power, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,41 +17,17 @@ import {
   useTiposEquipamentoManutencao,
 } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
-import { ORDEM_CATEGORIA, ROTULO_CATEGORIA } from "@/lib/gestaoManutencao";
+import { ORDEM_CATEGORIA } from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
 import type {
-  CategoriaEquipamento,
   Equipamento,
   ItemVerificacao,
   Sala,
   TipoEquipamento,
 } from "@/types/gestaoManutencao";
 import { ItensDeVerificacao } from "../ItensDeVerificacao";
+import { TituloDaCategoria } from "../TituloDaCategoria";
 import { MenuIncluirEquipamento } from "./MenuIncluirEquipamento";
-
-const ICONE_CATEGORIA: Record<CategoriaEquipamento, LucideIcon> = {
-  infraestrutura: Wrench,
-  equipamento_clinico: Stethoscope,
-  mobiliario: Armchair,
-  outros: Package,
-};
-
-function TituloDaCategoria({
-  categoria,
-  quantidade,
-}: {
-  categoria: CategoriaEquipamento;
-  quantidade: number;
-}) {
-  const Icone = ICONE_CATEGORIA[categoria];
-  return (
-    <h4 className="flex items-center gap-1.5 text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
-      <Icone aria-hidden className="size-3.5" />
-      {ROTULO_CATEGORIA[categoria]}
-      <span className="font-semibold text-muted-foreground/70">· {quantidade}</span>
-    </h4>
-  );
-}
 
 function LinhaEquipamento({
   equipamento,

@@ -1,0 +1,253 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { isAxiosError } from "axios";
+import { CheckCircle2, DoorOpen, Lock, Play, QrCode } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useLeituraDoQr } from "@/hooks/useGestaoManutencao";
+import { extrairMensagemErro } from "@/lib/erros";
+import {
+  criarRondaNaoProgramada,
+  finalizarInspecao,
+  iniciarInspecao,
+  rotaDaInspecao,
+  rotaDaRonda,
+  rotuloCurtoDaData,
+  ROTA_RONDAS,
+} from "@/lib/gestaoManutencao";
+import type { LeituraDoQr } from "@/types/gestaoManutencao";
+
+function Moldura({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="scrollbar-discreta flex h-full min-h-0 flex-col overflow-y-auto">
+      <div className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-4 py-6">{children}</div>
+    </div>
+  );
+}
+
+function Aviso({
+  Icone,
+  titulo,
+  children,
+}: {
+  Icone: typeof Lock;
+  titulo: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card px-6 py-10 text-center">
+      <Icone aria-hidden className="size-8 text-muted-foreground" />
+      <h1 className="text-[16px] font-semibold">{titulo}</h1>
+      {children}
+    </div>
+  );
+}
+
+function CabecalhoDaSala({ leitura }: { leitura: LeituraDoQr }) {
+  const { sala, ronda } = leitura;
+  if (!sala) return null;
+  return (
+    <header className="flex flex-col gap-1">
+      <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold tracking-wide text-muted-foreground uppercase">
+        <DoorOpen aria-hidden className="size-3.5" />
+        {sala.unidade_nome}
+      </span>
+      <h1 className="text-2xl font-semibold break-words">{sala.nome}</h1>
+      <p className="text-[13px] text-muted-foreground">
+        {sala.tipo_sala_nome}
+        {ronda && ` · ronda de ${rotuloCurtoDaData(ronda.data_prevista)} · ${ronda.responsavel.nome}`}
+      </p>
+    </header>
+  );
+}
+
+/**
+ * Página aberta pela câmera do celular ao ler a etiqueta da sala
+ * (STC-1038). Consulta o que a pessoa pode fazer na sala hoje e oferece só
+ * isso: iniciar a inspeção (a hora é a do toque), voltar a ela, finalizá-la
+ * (a leitura com tudo respondido), começar uma ronda não programada ou
+ * consultar a última inspeção. Sem sessão, o login volta para cá.
+ */
+export function PaginaDaSala({ codigo }: { codigo: string }) {
+  const router = useRouter();
+  const { leitura, isLoading, erro, mensagemErro, recarregar } = useLeituraDoQr(codigo);
+  const [agindo, setAgindo] = useState(false);
+  const [falha, setFalha] = useState<string | null>(null);
+  const [finalizada, setFinalizada] = useState(false);
+
+  // Sala Em inspeção com itens por responder: a leitura leva de volta a ela.
+  useEffect(() => {
+    if (leitura?.acao === "continuar" && leitura.inspecao !== null) {
+      router.replace(rotaDaInspecao(leitura.inspecao));
+    }
+  }, [leitura, router]);
+
+  async function agir(acao: () => Promise<void>) {
+    setAgindo(true);
+    setFalha(null);
+    try {
+      await acao();
+    } catch (problema) {
+      setFalha(extrairMensagemErro(problema));
+      recarregar();
+    } finally {
+      setAgindo(false);
+    }
+  }
+
+  if (erro && !leitura) {
+    const naoExiste = isAxiosError(erro) && erro.response?.status === 404;
+    return (
+      <Moldura>
+        <Aviso Icone={QrCode} titulo={naoExiste ? "QR Code não reconhecido" : "Não foi possível abrir a sala"}>
+          <p className="text-[13px] text-muted-foreground">
+            {naoExiste
+              ? "Esta etiqueta não é de uma sala do sistema, ou foi substituída por uma nova. Peça a etiqueta atual a quem gere a unidade."
+              : mensagemErro}
+          </p>
+          {!naoExiste && (
+            <Button type="button" variant="outline" size="sm" onClick={recarregar}>
+              Tentar novamente
+            </Button>
+          )}
+        </Aviso>
+      </Moldura>
+    );
+  }
+
+  if (isLoading || !leitura || leitura.acao === "continuar") {
+    return (
+      <Moldura>
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-8 w-56" />
+        <Skeleton className="h-12 w-full rounded-md" />
+      </Moldura>
+    );
+  }
+
+  if (leitura.acao === "sem_permissao") {
+    return (
+      <Moldura>
+        <Aviso Icone={Lock} titulo="Sala de uma unidade que você não acessa">
+          <p className="text-[13px] text-muted-foreground">
+            Se esta sala deveria estar na sua ronda, fale com quem gere a manutenção da unidade.
+          </p>
+        </Aviso>
+      </Moldura>
+    );
+  }
+
+  const { sala, ronda } = leitura;
+
+  return (
+    <Moldura>
+      <CabecalhoDaSala leitura={leitura} />
+
+      {finalizada ? (
+        <div className="flex flex-col items-center gap-3 rounded-lg border border-emerald-600/30 bg-emerald-600/5 px-6 py-8 text-center">
+          <CheckCircle2 aria-hidden className="size-8 text-emerald-700" />
+          <p className="text-[15px] font-semibold">Sala finalizada.</p>
+          {ronda && (
+            <Button asChild variant="outline">
+              <Link href={rotaDaRonda(ronda.id)}>Ver a ronda</Link>
+            </Button>
+          )}
+        </div>
+      ) : leitura.acao === "iniciar" && ronda && sala ? (
+        <Button
+          type="button"
+          className="h-12 w-full text-[15px]"
+          disabled={agindo}
+          onClick={() =>
+            void agir(async () => {
+              const inspecao = await iniciarInspecao({ ronda: ronda.id, codigo });
+              router.replace(rotaDaInspecao(inspecao.id));
+            })
+          }
+        >
+          <Play aria-hidden />
+          Iniciar inspeção da sala
+        </Button>
+      ) : leitura.acao === "iniciar_ronda_nao_programada" && sala ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-[13px] text-muted-foreground">
+            Você não tem ronda de hoje nesta unidade. Pode começar uma ronda não programada por esta
+            sala.
+          </p>
+          <Button
+            type="button"
+            className="h-12 w-full text-[15px]"
+            disabled={agindo}
+            onClick={() =>
+              void agir(async () => {
+                const nova = await criarRondaNaoProgramada(sala.unidade);
+                const inspecao = await iniciarInspecao({ ronda: nova.id, codigo });
+                router.replace(rotaDaInspecao(inspecao.id));
+              })
+            }
+          >
+            <Play aria-hidden />
+            Iniciar ronda não programada
+          </Button>
+        </div>
+      ) : leitura.acao === "finalizar" && leitura.inspecao !== null ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-[13px] text-muted-foreground">
+            Todos os itens foram respondidos. Finalize para registrar a hora de saída da sala.
+          </p>
+          <Button
+            type="button"
+            className="h-12 w-full text-[15px]"
+            disabled={agindo}
+            onClick={() =>
+              void agir(async () => {
+                await finalizarInspecao(leitura.inspecao as number, codigo);
+                setFinalizada(true);
+              })
+            }
+          >
+            <CheckCircle2 aria-hidden />
+            Finalizar inspeção da sala
+          </Button>
+          <Button asChild variant="ghost" className="w-full">
+            <Link href={rotaDaInspecao(leitura.inspecao)}>Rever as respostas</Link>
+          </Button>
+        </div>
+      ) : (
+        // Consulta: sem ação de execução para quem leu (outra pessoa faz a
+        // ronda, a sala já foi feita, sala desativada).
+        <div className="flex flex-col gap-2">
+          <p className="text-[13px] text-muted-foreground">
+            {leitura.ultima_inspecao !== null
+              ? "Nada a fazer nesta sala agora. Você pode consultar a última inspeção."
+              : "Nada a fazer nesta sala agora, e ela ainda não tem inspeção finalizada."}
+          </p>
+          {leitura.ultima_inspecao !== null && (
+            <Button asChild variant="outline" className="h-11 w-full">
+              <Link href={rotaDaInspecao(leitura.ultima_inspecao)}>Ver a última inspeção</Link>
+            </Button>
+          )}
+          {ronda && (
+            <Button asChild variant="ghost" className="w-full">
+              <Link href={rotaDaRonda(ronda.id)}>Ver a ronda de hoje</Link>
+            </Button>
+          )}
+          {!ronda && (
+            <Button asChild variant="ghost" className="w-full">
+              <Link href={ROTA_RONDAS}>Ir para Rondas</Link>
+            </Button>
+          )}
+        </div>
+      )}
+
+      {falha && (
+        <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-[13px] text-destructive">
+          {falha}
+        </p>
+      )}
+    </Moldura>
+  );
+}
