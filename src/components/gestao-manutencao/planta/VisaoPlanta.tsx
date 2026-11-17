@@ -501,7 +501,9 @@ export function VisaoPlanta({
               zoom={zoom}
               desenhando={desenhando}
               editando={editando}
-              destacada={destacada}
+              // Só editando: a lista que destaca some ao concluir a edição, sem
+              // avisar que o foco saiu dela.
+              destacada={editando ? destacada : null}
               onAlturaNaTela={setAlturaDaPlanta}
               onAbrir={(sala) => setSalaAberta(sala.id)}
               onMarcar={(pontos) => desenhando && void marcar(desenhando, pontos)}
@@ -536,9 +538,17 @@ export function VisaoPlanta({
                   semArea={semArea}
                   nestaPlanta={nestaPlanta}
                   desenhando={desenhando}
-                  onMarcar={setDesenhando}
+                  // Marcar e tirar da planta removem a linha da lista sem
+                  // avisar que o foco saiu: o destaque não fica guardado.
+                  onMarcar={(sala) => {
+                    setDestacada(null);
+                    setDesenhando(sala);
+                  }}
                   onCancelar={() => setDesenhando(null)}
-                  onTirar={(sala) => void tirar(sala)}
+                  onTirar={(sala) => {
+                    setDestacada(null);
+                    void tirar(sala);
+                  }}
                   onDestacar={setDestacada}
                 />
               </aside>
