@@ -39,20 +39,34 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { usePlantas, useSalasManutencao } from "@/hooks/useGestaoManutencao";
+import {
+  useHojeDasRondas,
+  usePlantas,
+  useRonda,
+  useRondasDoDia,
+  useSalasManutencao,
+} from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
-import { ORDEM_SITUACAO_DA_SALA, ROTULO_SITUACAO_DA_SALA } from "@/lib/gestaoManutencao";
+import {
+  horarioDaRonda,
+  ORDEM_SITUACAO_DA_SALA,
+  ROTULO_SITUACAO_DA_SALA,
+} from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
 import type {
   PlantaUnidade,
   PontoNaPlanta,
   Sala,
+  SituacaoSalaDaRonda,
   UnidadeManutencaoDetalhe,
 } from "@/types/gestaoManutencao";
 import { ImagemDaPlanta, ZOOM_MAXIMO, ZOOM_MINIMO } from "./ImagemDaPlanta";
 import { ModalEnviarPlanta } from "./ModalEnviarPlanta";
 import { PainelDaSala } from "./PainelDaSala";
 import { COR_DA_SITUACAO } from "./SeloSituacaoDaSala";
+
+// Ronda em andamento na planta: busca de novo a cada 20 s com a aba visível.
+const ATUALIZAR_RONDA_MS = 20_000;
 
 // Passos dos botões de zoom; a pinça passa por qualquer valor entre eles.
 const ZOOMS = [1, 1.5, 2, 3];
@@ -64,8 +78,13 @@ function Legenda() {
         <li key={situacao} className="inline-flex items-center gap-1.5">
           <span
             aria-hidden
-            className={cn("inline-block size-3 rounded-sm border", COR_DA_SITUACAO[situacao].area)}
-          />
+            className={cn(
+              "inline-flex size-3 items-center justify-center rounded-sm border text-[9px] leading-none font-bold text-amber-800",
+              COR_DA_SITUACAO[situacao].area,
+            )}
+          >
+            {situacao === "nao_conforme" && "?"}
+          </span>
           {ROTULO_SITUACAO_DA_SALA[situacao]}
         </li>
       ))}
@@ -165,6 +184,19 @@ export function VisaoPlanta({
   const [enviarAberto, setEnviarAberto] = useState(false);
   const [renomeando, setRenomeando] = useState<PlantaUnidade | null>(null);
   const [removendo, setRemovendo] = useState<PlantaUnidade | null>(null);
+
+  // A ronda de hoje em andamento na unidade: a faixa e o selo de cada sala.
+  const hoje = useHojeDasRondas();
+  const { rondas } = useRondasDoDia(unidade.id, hoje, { atualizarACada: ATUALIZAR_RONDA_MS });
+  const emAndamento = rondas?.find((item) => item.situacao === "em_andamento") ?? null;
+  const { ronda } = useRonda(emAndamento?.id ?? null, { atualizarACada: ATUALIZAR_RONDA_MS });
+  const rondaAoVivo = emAndamento && ronda?.id === emAndamento.id ? ronda : emAndamento;
+  const salasDaRonda: Record<number, SituacaoSalaDaRonda> = Object.fromEntries(
+    (ronda && ronda.id === emAndamento?.id ? ronda.salas : []).map((item) => [
+      item.sala,
+      item.situacao,
+    ]),
+  );
 
   const planta = plantas?.find((item) => item.id === andarId) ?? plantas?.[0] ?? null;
   const ativas = (salas ?? []).filter((sala) => sala.ativa);
@@ -499,6 +531,24 @@ export function VisaoPlanta({
           </div>
         )}
 
+        {rondaAoVivo && (
+          <p
+            role="status"
+            className="flex flex-wrap items-center gap-x-1.5 rounded-md border border-secondary/30 bg-secondary/5 px-3 py-2 text-[12.5px]"
+          >
+            <span className="inline-flex items-center gap-1.5 font-semibold text-secondary">
+              <span aria-hidden className="size-2 animate-pulse rounded-full bg-secondary" />
+              Ronda em andamento
+            </span>
+            {rondaAoVivo.salas_total !== null && (
+              <span>
+                · {rondaAoVivo.salas_finalizadas} de {rondaAoVivo.salas_total} salas
+              </span>
+            )}
+            {horarioDaRonda(rondaAoVivo) && <span>· {horarioDaRonda(rondaAoVivo)}</span>}
+          </p>
+        )}
+
         <ImagemDaPlanta
           planta={planta}
           salas={nestaPlanta}
@@ -509,6 +559,7 @@ export function VisaoPlanta({
           onMarcar={(pontos) => desenhando && void marcar(desenhando, pontos)}
           onAjustar={ajustar}
           onZoom={setZoom}
+          salasDaRonda={salasDaRonda}
           onRecarregar={recarregar}
         />
 

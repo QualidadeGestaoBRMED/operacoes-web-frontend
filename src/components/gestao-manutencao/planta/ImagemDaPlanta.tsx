@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { ROTULO_SITUACAO_DA_SALA } from "@/lib/gestaoManutencao";
+import { ROTULO_SITUACAO_DA_SALA, ROTULO_SITUACAO_SALA } from "@/lib/gestaoManutencao";
 import {
   CANTOS_MAXIMOS,
   CANTOS_MINIMOS,
@@ -16,7 +16,12 @@ import {
   tamanhoQueCabe,
 } from "@/lib/poligono";
 import { cn } from "@/lib/utils";
-import type { PlantaUnidade, PontoNaPlanta, Sala } from "@/types/gestaoManutencao";
+import type {
+  PlantaUnidade,
+  PontoNaPlanta,
+  Sala,
+  SituacaoSalaDaRonda,
+} from "@/types/gestaoManutencao";
 import { COR_DA_SITUACAO } from "./SeloSituacaoDaSala";
 
 // Distância, em px na tela, que separa um clique de um arraste e que conta
@@ -36,6 +41,13 @@ export const ZOOM_MAXIMO = 3;
  * da imagem (`fx`, `fy`) sob a posição (`mx`, `my`) na moldura.
  */
 type Ancora = { fx: number; fy: number; mx: number; my: number };
+
+// Selo da ronda em andamento, por cima da cor da situação geral.
+const SELO_DA_RONDA: Partial<Record<SituacaoSalaDaRonda, string>> = {
+  em_inspecao: "bg-secondary text-white",
+  finalizada: "bg-emerald-700 text-white",
+};
+const SELO_DA_RONDA_PADRAO = "bg-white text-slate-700 ring-1 ring-slate-300";
 
 function emPorcento(ponto: PontoNaPlanta): React.CSSProperties {
   return { left: `${ponto.x * 100}%`, top: `${ponto.y * 100}%` };
@@ -309,9 +321,12 @@ export function ImagemDaPlanta({
   onAjustar,
   onZoom,
   onRecarregar,
+  salasDaRonda = {},
 }: {
   planta: PlantaUnidade;
   salas: Sala[];
+  /** Situação de cada sala na ronda em andamento, pelo id da sala. */
+  salasDaRonda?: Record<number, SituacaoSalaDaRonda>;
   zoom: number;
   /** Zoom pela pinça, entre `ZOOM_MINIMO` e `ZOOM_MAXIMO`. */
   onZoom: (zoom: number) => void;
@@ -692,7 +707,15 @@ export function ImagemDaPlanta({
                   role={editando ? undefined : "button"}
                   tabIndex={editando ? undefined : 0}
                   aria-label={
-                    editando ? undefined : `${sala.nome}: ${ROTULO_SITUACAO_DA_SALA[situacao]}`
+                    editando
+                      ? undefined
+                      : [
+                          `${sala.nome}: ${ROTULO_SITUACAO_DA_SALA[situacao]}`,
+                          salasDaRonda[sala.id] &&
+                            `ronda de hoje: ${ROTULO_SITUACAO_SALA[salasDaRonda[sala.id]]}`,
+                        ]
+                          .filter(Boolean)
+                          .join("; ")
                   }
                   onClick={editando ? undefined : () => onAbrir(sala)}
                   onKeyDown={
@@ -722,17 +745,38 @@ export function ImagemDaPlanta({
           {salas.map((sala) => {
             const pontos = pontosDa(sala);
             if (pontos.length < CANTOS_MINIMOS) return null;
+            const naRonda = editando ? undefined : salasDaRonda[sala.id];
             return (
               <span
                 key={sala.id}
                 aria-hidden
+                data-testid={`rotulo-${sala.id}`}
                 style={emPorcento(pontoDoRotulo(pontos))}
                 className={cn(
-                  "pointer-events-none absolute max-w-32 -translate-1/2 truncate rounded bg-white/85 px-1 text-[11px] leading-tight font-semibold text-slate-800",
+                  "pointer-events-none absolute flex max-w-32 -translate-1/2 flex-col items-center gap-0.5",
                   desenhando?.id === sala.id && "opacity-30",
                 )}
               >
-                {sala.nome}
+                {naRonda && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 text-[10px] leading-4 font-semibold whitespace-nowrap shadow-sm",
+                      SELO_DA_RONDA[naRonda] ?? SELO_DA_RONDA_PADRAO,
+                    )}
+                  >
+                    {ROTULO_SITUACAO_SALA[naRonda]}
+                  </span>
+                )}
+                <span className="flex max-w-full items-center gap-0.5 rounded bg-white/85 px-1 text-[11px] leading-tight font-semibold text-slate-800">
+                  {/* Não conforme tratado na hora, sem ocorrência aberta: vale
+                      conferir. */}
+                  {sala.situacao === "nao_conforme" && (
+                    <span className="inline-flex size-3.5 shrink-0 items-center justify-center rounded-full bg-amber-600 text-[10px] text-white">
+                      ?
+                    </span>
+                  )}
+                  <span className="truncate">{sala.nome}</span>
+                </span>
               </span>
             );
           })}
