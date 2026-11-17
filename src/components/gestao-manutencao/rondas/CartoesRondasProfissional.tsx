@@ -70,7 +70,10 @@ function CartaoRonda({
       {podeEncerrar(ronda, usuarioId) && (
         <Button
           type="button"
-          variant="outline"
+          // Com todas as salas feitas, encerrar é o próximo passo.
+          variant={
+            ronda.salas_total && ronda.salas_finalizadas === ronda.salas_total ? "default" : "outline"
+          }
           className="relative z-10 h-10 w-full sm:w-fit"
           onClick={() => onEncerrar(ronda)}
         >

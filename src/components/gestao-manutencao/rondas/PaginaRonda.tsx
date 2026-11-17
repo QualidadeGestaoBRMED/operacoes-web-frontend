@@ -3,9 +3,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronRight, KeyRound, Play } from "lucide-react";
+import { ArrowLeft, ChevronRight, Ellipsis, KeyRound, Play } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
 import { useHojeDasRondas, useRonda } from "@/hooks/useGestaoManutencao";
@@ -76,31 +82,48 @@ function LinhaDaSala({
 
   return (
     <li className="flex flex-col gap-2 py-2.5">
-      {sala.inspecao !== null && sala.situacao !== "pendente" ? (
-        <Link
-          href={rotaDaInspecao(sala.inspecao)}
-          className="-mx-2 flex items-center gap-2.5 rounded-md px-2 py-1 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
-        >
-          {conteudo}
-          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        </Link>
-      ) : (
-        <div className="flex items-center gap-2.5 py-1">{conteudo}</div>
-      )}
-      {(podeIniciarLiberada || podeLiberar) && (
-        <div className="flex flex-wrap gap-2 pl-8.5">
-          {podeIniciarLiberada && (
-            <Button type="button" size="sm" className="h-9" disabled={iniciando} onClick={onIniciar}>
-              <Play aria-hidden />
-              Iniciar inspeção
-            </Button>
-          )}
-          {podeLiberar && (
-            <Button type="button" size="sm" variant="outline" className="h-9" onClick={onLiberar}>
-              <KeyRound aria-hidden />
-              Liberar sem QR Code
-            </Button>
-          )}
+      <div className="flex items-center gap-1">
+        {sala.inspecao !== null && sala.situacao !== "pendente" ? (
+          <Link
+            href={rotaDaInspecao(sala.inspecao)}
+            className="-mx-2 flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-1 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+          >
+            {conteudo}
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 py-1">{conteudo}</div>
+        )}
+        {/* Liberar sem QR Code é exceção: no menu da sala, e não um botão em
+            cada linha (com muitas salas, a lista virava uma fila de botões). */}
+        {podeLiberar && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-9 shrink-0"
+                aria-label={`Ações de ${sala.nome}`}
+              >
+                <Ellipsis aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={onLiberar}>
+                <KeyRound aria-hidden className="size-3.5" />
+                Liberar sem QR Code
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+      {podeIniciarLiberada && (
+        <div className="pl-8.5">
+          <Button type="button" size="sm" className="h-9" disabled={iniciando} onClick={onIniciar}>
+            <Play aria-hidden />
+            Iniciar inspeção
+          </Button>
         </div>
       )}
     </li>
@@ -199,7 +222,10 @@ export function PaginaRonda({ id }: { id: number }) {
           {podeEncerrar(ronda, user?.usuarioId) && (
             <Button
               type="button"
-              variant="outline"
+              // Com todas as salas feitas, encerrar é o próximo passo.
+              variant={
+                ronda.salas.length > 0 && finalizadas === ronda.salas.length ? "default" : "outline"
+              }
               className="h-10 w-full sm:w-fit"
               onClick={() => setEncerrando(true)}
             >
