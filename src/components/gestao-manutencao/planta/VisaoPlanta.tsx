@@ -64,7 +64,7 @@ import type {
 import { ImagemDaPlanta, ZOOM_MAXIMO, ZOOM_MINIMO } from "./ImagemDaPlanta";
 import { ModalEnviarPlanta } from "./ModalEnviarPlanta";
 import { PainelDaSala } from "./PainelDaSala";
-import { COR_DA_SITUACAO, MarcaConferir } from "./SeloSituacaoDaSala";
+import { COR_DA_SITUACAO } from "./SeloSituacaoDaSala";
 
 // Ronda em andamento na planta: busca de novo a cada 20 s com a aba visível.
 const ATUALIZAR_RONDA_MS = 20_000;
@@ -89,12 +89,17 @@ function Legenda() {
       <ul className="contents">
         {ORDEM_SITUACAO_DA_SALA.map((situacao) => (
           <li key={situacao} className="flex items-center gap-1.5 whitespace-nowrap">
-            {/* Preenchimento e borda como a sala na planta. */}
+            {/* Preenchimento e borda como a sala na planta; a âmbar leva o
+                "?" que aparece no nome dela. */}
             <span
               aria-hidden
-              className={cn("size-3 shrink-0 rounded-[3px] border-[1.5px]", COR_DA_SITUACAO[situacao].area)}
-            />
-            {situacao === "nao_conforme" && <MarcaConferir />}
+              className={cn(
+                "inline-flex size-3.5 shrink-0 items-center justify-center rounded-[3px] border-[1.5px] text-[9px] leading-none font-bold text-amber-800",
+                COR_DA_SITUACAO[situacao].area,
+              )}
+            >
+              {situacao === "nao_conforme" && "?"}
+            </span>
             <span title={ROTULO_SITUACAO_DA_SALA[situacao]}>{LEGENDA_DA_SITUACAO[situacao]}</span>
           </li>
         ))}
