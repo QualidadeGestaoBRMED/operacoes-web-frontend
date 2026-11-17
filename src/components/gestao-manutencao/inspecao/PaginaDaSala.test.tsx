@@ -117,14 +117,40 @@ describe("PaginaDaSala", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it("consultar: oferece a última inspeção", async () => {
-    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "consultar", ultima_inspecao: 40 }));
+  it("consultar: diz o motivo e oferece a última inspeção e a ronda", async () => {
+    vi.mocked(lerQrDaSala).mockResolvedValue(
+      leitura({ acao: "consultar", inspecao: 70, ultima_inspecao: 40 }),
+    );
     renderizar();
-    expect(await screen.findByRole("link", { name: "Ver a última inspeção" })).toHaveAttribute(
+    expect(await screen.findByText("Esta sala já foi feita na ronda de hoje.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver a última inspeção" })).toHaveAttribute(
       "href",
       "/modulos/gestao-manutencao/inspecoes/40",
     );
+    expect(screen.getByRole("link", { name: "Ver a ronda de hoje" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/rondas/3",
+    );
     expect(screen.queryByRole("button", { name: /Iniciar/ })).not.toBeInTheDocument();
+  });
+
+  it("consultar sem ronda de hoje e sem inspeção: diz por quê, com o caminho para Rondas", async () => {
+    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "consultar", ronda: null }));
+    renderizar();
+    expect(await screen.findByText("Você não tem ronda de hoje nesta unidade.")).toBeInTheDocument();
+    expect(screen.getByText("Ela ainda não tem inspeção finalizada.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ir para Rondas" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao",
+    );
+  });
+
+  it("consultar com ronda mas sem inspeção da sala: sala desativada", async () => {
+    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "consultar", inspecao: null }));
+    renderizar();
+    expect(
+      await screen.findByText("Esta sala está desativada e não entra na ronda."),
+    ).toBeInTheDocument();
   });
 
   it("sem permissão: nada da sala aparece", async () => {
