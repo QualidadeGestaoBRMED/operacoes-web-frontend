@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,10 +12,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useUnidadeManutencao, useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
+import { useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import { rotaDaPlantaDaUnidade, rotaDaUnidade } from "@/lib/gestaoManutencao";
+import { PaginaUnidade } from "../unidade/PaginaUnidade";
 import { ToggleListaPlanta } from "../unidades/ToggleListaPlanta";
-import { VisaoPlanta } from "./VisaoPlanta";
 
 // A última unidade vista na Planta, para voltar nela (conveniência deste
 // navegador; a URL manda).
@@ -40,9 +39,10 @@ function guardarUltima(id: number) {
 }
 
 /**
- * Visão Planta da tela Unidades (STC-1098), para quem vê várias unidades:
- * a planta de uma unidade por vez, escolhida no seletor. Quem vê uma
- * unidade só vai direto para a página dela.
+ * Visão Planta da tela Unidades (STC-1098), a padrão, para quem vê várias
+ * unidades: a página da unidade escolhida no seletor (resumo, perfil,
+ * rondas, planta e salas), uma por vez. Quem vê uma unidade só vai direto
+ * para a página dela.
  */
 export function PainelPlantaDasUnidades() {
   const router = useRouter();
@@ -81,14 +81,9 @@ export function PainelPlantaDasUnidades() {
     if (escolhida) guardarUltima(escolhida.id);
   }, [escolhida]);
 
-  const {
-    unidade,
-    mensagemErro: erroDaUnidade,
-    recarregar: recarregarUnidade,
-  } = useUnidadeManutencao(escolhida?.id ?? null);
-
   return (
-    <div className="scrollbar-discreta flex h-full min-h-0 flex-col overflow-y-auto">
+    // A rolagem fica na página da unidade, abaixo do seletor.
+    <div className="flex h-full min-h-0 flex-col">
       <ToggleListaPlanta ativo="planta">
         {ativas.length > 0 && (
           <Select
@@ -108,47 +103,30 @@ export function PainelPlantaDasUnidades() {
             </SelectContent>
           </Select>
         )}
-        {escolhida && (
-          <Link
-            href={rotaDaUnidade(escolhida.id)}
-            className="text-[12.5px] font-medium text-secondary hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
-          >
-            Abrir a unidade →
-          </Link>
-        )}
       </ToggleListaPlanta>
 
-      <div className="flex min-h-0 flex-1 flex-col px-4 py-4 sm:px-7">
-        {mensagemErro && !unidades ? (
-          <div className="flex flex-col items-center gap-3 py-10 text-sm text-destructive">
-            Não foi possível carregar as unidades: {mensagemErro}
-            <Button type="button" variant="outline" size="sm" onClick={recarregar}>
-              Tentar novamente
-            </Button>
-          </div>
-        ) : unidades && ativas.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">
-            Nenhuma unidade ativa no módulo.
-          </p>
-        ) : erroDaUnidade && unidade?.id !== escolhida?.id ? (
-          // Sem isso, a falha ao carregar a unidade deixava o esqueleto para
-          // sempre na tela.
-          <div className="flex flex-col items-center gap-3 py-10 text-sm text-destructive">
-            Não foi possível carregar a unidade: {erroDaUnidade}
-            <Button type="button" variant="outline" size="sm" onClick={recarregarUnidade}>
-              Tentar novamente
-            </Button>
-          </div>
-        ) : !unidade || unidade.id !== escolhida?.id ? (
+      {mensagemErro && !unidades ? (
+        <div className="flex flex-col items-center gap-3 py-10 text-sm text-destructive">
+          Não foi possível carregar as unidades: {mensagemErro}
+          <Button type="button" variant="outline" size="sm" onClick={recarregar}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : unidades && ativas.length === 0 ? (
+        <p className="py-10 text-center text-sm text-muted-foreground">
+          Nenhuma unidade ativa no módulo.
+        </p>
+      ) : escolhida ? (
+        <div className="min-h-0 flex-1">
+          {/* Trocar de unidade troca a página inteira (aba, andar, zoom). */}
+          <PaginaUnidade key={escolhida.id} unidadeId={escolhida.id} noSeletor />
+        </div>
+      ) : (
+        // As unidades carregando, ou a escolha indo para o endereço.
+        <div className="px-4 py-5 sm:px-7">
           <Skeleton className="h-80 w-full rounded-lg" />
-        ) : (
-          <VisaoPlanta
-            key={unidade.id}
-            unidade={unidade}
-            onVerNaLista={() => router.push(`${rotaDaUnidade(unidade.id)}?aba=salas`)}
-          />
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
