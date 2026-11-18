@@ -130,7 +130,9 @@ export function AbaControlesRonda() {
   const idTempo = useId();
   const idHorizonte = useId();
 
-  const mudou = !!base && !!edicao && JSON.stringify(edicao) !== JSON.stringify(edicaoDe(base));
+  // Mudou é o que de fato iria no envio: ligar e desligar a duração
+  // suspeita mexendo no tempo no meio não conta (o tempo desligado não vai).
+  const mudou = !!base && !!edicao && Object.keys(mudancas(edicao, base)).length > 0;
 
   useEffect(() => {
     if (parametros && !mudou) {
