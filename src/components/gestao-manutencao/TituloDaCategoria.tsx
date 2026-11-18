@@ -1,10 +1,9 @@
-import { Armchair, Package, Stethoscope, Wrench, type LucideIcon } from "lucide-react";
+import { Armchair, Package, Wrench, type LucideIcon } from "lucide-react";
 import { ROTULO_CATEGORIA } from "@/lib/gestaoManutencao";
 import type { CategoriaEquipamento } from "@/types/gestaoManutencao";
 
 const ICONE_CATEGORIA: Record<CategoriaEquipamento, LucideIcon> = {
   infraestrutura: Wrench,
-  equipamento_clinico: Stethoscope,
   mobiliario: Armchair,
   outros: Package,
 };

@@ -3,11 +3,9 @@
 
 export type ModeloAtendimento = "fixo" | "itinerante" | "terceirizado";
 export type TipoFrequencia = "dias_semana" | "intervalo";
-export type CategoriaEquipamento =
-  | "infraestrutura"
-  | "equipamento_clinico"
-  | "mobiliario"
-  | "outros";
+// Sem equipamento clínico: fica fora das rondas e é acompanhado pela
+// Legalização (semanal de 18/11).
+export type CategoriaEquipamento = "infraestrutura" | "mobiliario" | "outros";
 
 export interface OpcaoResponsavel {
   id: number;

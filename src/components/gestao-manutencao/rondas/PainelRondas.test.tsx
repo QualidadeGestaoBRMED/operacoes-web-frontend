@@ -180,16 +180,16 @@ describe("Rondas de quem gere", () => {
     expect(screen.getByTestId("remarcar")).toHaveTextContent("1");
   });
 
-  it("a unidade vem da URL (atalho da tela Unidades) e a Nova ronda já abre nela", async () => {
+  it("a unidade vem da URL (atalho da tela Unidades)", async () => {
     renderizar([ronda(1), ronda(2, { unidade: 2, unidade_nome: "Macaé", data_prevista: "2026-11-17" })], "unidade=2");
     expect(await screen.findByText("17/11/2026")).toBeInTheDocument();
     expect(screen.queryByText("16/11/2026")).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Unidade" })).toHaveTextContent("Macaé");
+    // Nova ronda escondida (semanal de 18/11): as rondas seguem os dias fixos
+    // de cada unidade; a corretiva pontual é a ocorrência avulsa.
+    expect(screen.queryByRole("button", { name: "Nova ronda" })).not.toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Nova ronda" }));
-    expect(screen.getByTestId("nova")).toHaveTextContent("2");
-
     await user.click(screen.getByRole("combobox", { name: "Unidade" }));
     await user.click(await screen.findByRole("option", { name: "Todas as unidades" }));
     expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao", { scroll: false });

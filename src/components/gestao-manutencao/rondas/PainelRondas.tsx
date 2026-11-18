@@ -107,6 +107,11 @@ function chaveDoResponsavel(ronda: Ronda): string {
  * rondas das unidades que gere, com filtros; o profissional, as próprias
  * rondas do dia e da semana em cartões.
  */
+// Nova ronda escondida (semanal de 18/11): as rondas seguem os dias fixos
+// do perfil de cada unidade, e a ação corretiva pontual é a ocorrência
+// avulsa. O modal continua pronto: ligar aqui mostra o botão de novo.
+const MOSTRAR_NOVA_RONDA = false;
+
 export function PainelRondas() {
   const alcance = useAlcanceNoModulo("gestao-manutencao");
   return alcance === "completo" ? <RondasDeQuemGere /> : <CartoesRondasProfissional />;
@@ -378,7 +383,7 @@ function RondasDeQuemGere() {
                 Limpar filtros
               </button>
             )}
-            {unidadesParaNovaRonda.length > 0 && (
+            {MOSTRAR_NOVA_RONDA && unidadesParaNovaRonda.length > 0 && (
               <Button type="button" size="sm" className="h-8 w-full sm:ml-auto sm:w-auto" onClick={() => setNovaAberta(true)}>
                 <Plus aria-hidden className="size-4" />
                 Nova ronda

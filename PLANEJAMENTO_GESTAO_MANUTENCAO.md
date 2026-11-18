@@ -23,7 +23,9 @@
 | STC-1098 Página da unidade com Planta e Salas e o modo de editar a planta | Planta (STC-1096) | ✅ Mergeada (PR #174) |
 | STC-1109 Sala na planta em polígono, planta inteira na tela e ronda em andamento | Planta (STC-1096) | ✅ Mergeada (PR #175) |
 | STC-1111 Ordenar as salas da ronda e os equipamentos da sala | Planta (STC-1096) | ✅ Mergeada (PR #177) |
-| STC-1124 Expandir a planta, sala em destaque e planta nítida no zoom | Planta (STC-1122) | ✅ Concluída na branch (vetor espera a STC-1123) |
+| STC-1124 Expandir a planta, sala em destaque e planta nítida no zoom | Planta (STC-1122) | ✅ Mergeada (PR #180; vetor espera a STC-1123) |
+| STC-1129 Esconder Nova ronda, tirar Geração das rondas e a categoria Equipamento clínico | Ajustes da semanal (STC-1127) | ✅ Mergeada (PR #181) |
+| STC-1133 Gestão de Manutenção dentro de Arquitetura no menu | Semanal de 18/11 | ✅ Concluída na branch |
 | STC-1118 Quantidade ao incluir equipamento na sala | P4 | ✅ Mergeada (PR #178) |
 | STC-1113 Nova sala e Editar sala em modal | Melhoria | A fazer |
 | STC-1114 Chamadas repetidas da sessão e das notificações a cada página | Melhoria | A fazer (backlog) |
@@ -273,6 +275,15 @@ Roteiro sugerido da ronda (backend na STC-1110; resumo da sala na STC-1116), mai
   - No celular, o cabeçalho da sala espremia o nome até sumir (visto na captura de tela).
   - Conferido: as quatro categorias são as mesmas no backend, as listas aninhadas (salas e equipamentos) não disputam o arraste, e as setas na alça não rolam a página.
 - **Testes:** `ListaReordenavel.test.tsx` (teclado com aviso, arraste com o ponteiro, sem permissão), `unidades/AbaSalasEquipamentos.test.tsx` (lista compacta e resumo, reordenar salas, quem só vê, busca sem acento, equipamentos dentro da categoria, resumo atualizado ao desativar equipamento, resposta atrasada, desativada fora das posições, aviso da lista que mudou), `planta/VisaoPlanta.test.tsx` (número no roteiro), `rondas/PaginaRonda.test.tsx` (próxima sala).
+
+### Ajustes da semanal de 18/11 (STC-1129)
+
+Decididos com a Nathalya na semanal (issue mãe STC-1127; backend na STC-1128).
+
+- **Nova ronda escondida:** as rondas seguem os dias fixos do perfil de cada unidade, e a ação corretiva pontual é a ocorrência avulsa. O botão depende de `MOSTRAR_NOVA_RONDA` (`PainelRondas.tsx`); o modal e a chamada continuam prontos.
+- **Geração das rondas fora da tela:** a aba Controles da ronda não mostra mais o horizonte, e ele nunca vai no envio (`mudancas` sem `horizonte_rondas_dias`). Continua no backend, em 30 dias.
+- **Sem a categoria Equipamento clínico:** saiu do tipo `CategoriaEquipamento`, dos rótulos, da ordem dos grupos e dos ícones.
+- **Testes:** os da aba Controles da ronda (horizonte fora da tela e fora do envio; a recusa do servidor agora no tempo mínimo) e o da tela Rondas (botão escondido).
 
 ### Menu dentro de Arquitetura (STC-1133)
 
