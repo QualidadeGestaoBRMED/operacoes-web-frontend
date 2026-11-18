@@ -35,6 +35,7 @@ import type {
   TipoSalaPayload,
   UnidadeManutencao,
   UnidadeManutencaoDetalhe,
+  ParametrosManutencao,
 } from "@/types/gestaoManutencao";
 
 const MODULO_URL = "/modulos/gestao-manutencao/";
@@ -150,6 +151,23 @@ export function mover<T>(lista: T[], de: number, para: number): T[] {
   const [item] = nova.splice(de, 1);
   nova.splice(para, 0, item);
   return nova;
+}
+
+// ── Parâmetros de Manutenção (STC-1039) ───────────────────────────────
+
+const PARAMETROS_URL = `${MODULO_URL}parametros/`;
+
+export async function buscarParametrosManutencao(): Promise<ParametrosManutencao> {
+  const { data } = await api.get<ParametrosManutencao>(PARAMETROS_URL);
+  return data;
+}
+
+/** Só o Admin da rede. Envio parcial; vale para as salas iniciadas depois. */
+export async function salvarParametrosManutencao(
+  payload: Partial<ParametrosManutencao>,
+): Promise<ParametrosManutencao> {
+  const { data } = await api.patch<ParametrosManutencao>(PARAMETROS_URL, payload);
+  return data;
 }
 
 // ── Planta da unidade (STC-1098) ───────────────────────────────────────

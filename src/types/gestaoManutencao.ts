@@ -391,3 +391,18 @@ export interface NovaRondaPayload extends ResponsavelPayload {
 export interface RemarcarRondaPayload extends ResponsavelPayload {
   data_prevista?: string;
 }
+
+/**
+ * Parâmetros de Manutenção (STC-1039, aba Controles da ronda): uma linha só,
+ * para todo o módulo. Quem não gere nenhuma unidade não recebe os dois
+ * campos da duração suspeita.
+ */
+export interface ParametrosManutencao {
+  duracao_suspeita_ativa?: boolean;
+  tempo_minimo_sala_segundos?: number;
+  foto_inicio_obrigatoria: boolean;
+  fotos_so_camera: boolean;
+  validacao_conclusao: boolean;
+  foto_conclusao_obrigatoria: boolean;
+  horizonte_rondas_dias: number;
+}

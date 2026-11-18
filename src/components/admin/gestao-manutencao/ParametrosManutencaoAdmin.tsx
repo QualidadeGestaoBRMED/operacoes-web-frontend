@@ -2,18 +2,19 @@
 
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AbaControlesRonda } from "./AbaControlesRonda";
 import { TabelaTiposEquipamento } from "./TabelaTiposEquipamento";
 import { TabelaTiposSala } from "./TabelaTiposSala";
 
 const CLASSE_ABA = "flex-none rounded-none px-1 text-sm data-[state=active]:shadow-none";
 
-type AbaParametros = "tipos-equipamento" | "tipos-sala";
+type AbaParametros = "tipos-equipamento" | "tipos-sala" | "controles-ronda";
 
 /**
  * Seção "Parâmetros de Manutenção" da Administração (só o Admin da rede
  * própria, onde o módulo vale). O catálogo: tipos de equipamento, com os
  * itens que a ronda verifica, e tipos de sala, com os equipamentos que uma
- * sala nova sugere. Abas sublinhadas, como os Parâmetros de Gestão RH; a
+ * sala nova sugere; e os Controles da ronda (STC-1039). Abas sublinhadas, como os Parâmetros de Gestão RH; a
  * aba inativa só fica escondida, para não perder um filtro em andamento.
  */
 export function ParametrosManutencaoAdmin({ hidden }: { hidden?: boolean }) {
@@ -36,6 +37,9 @@ export function ParametrosManutencaoAdmin({ hidden }: { hidden?: boolean }) {
           <TabsTrigger value="tipos-sala" className={CLASSE_ABA}>
             Tipos de sala
           </TabsTrigger>
+          <TabsTrigger value="controles-ronda" className={CLASSE_ABA}>
+            Controles da ronda
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent
@@ -53,6 +57,14 @@ export function ParametrosManutencaoAdmin({ hidden }: { hidden?: boolean }) {
           className="min-h-[26rem] min-w-0 flex-1"
         >
           <TabelaTiposSala />
+        </TabsContent>
+        <TabsContent
+          value="controles-ronda"
+          forceMount
+          hidden={aba !== "controles-ronda"}
+          className="min-h-[26rem] min-w-0 flex-1"
+        >
+          <AbaControlesRonda />
         </TabsContent>
       </Tabs>
     </div>
