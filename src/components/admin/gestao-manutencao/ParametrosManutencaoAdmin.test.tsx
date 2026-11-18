@@ -483,6 +483,18 @@ describe("Parâmetros de Manutenção · falhas (STC-1032)", () => {
       expect(salvarParametrosManutencao).toHaveBeenCalledWith({ fotos_so_camera: true });
     });
 
+    it("ligar e desligar a duração suspeita mexendo no tempo no meio não conta como mudança", async () => {
+      vi.mocked(buscarParametrosManutencao).mockResolvedValue({ ...PARAMETROS, duracao_suspeita_ativa: false });
+      const user = await abrirAba();
+      const chave = screen.getByRole("switch", { name: "Sinalizar duração suspeita" });
+      await user.click(chave);
+      await user.clear(screen.getByLabelText("Tempo mínimo por sala"));
+      await user.type(screen.getByLabelText("Tempo mínimo por sala"), "2");
+      expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled();
+      await user.click(chave);
+      expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    });
+
     it("recusa do servidor aparece no campo", async () => {
       vi.mocked(salvarParametrosManutencao).mockRejectedValue(
         new AxiosError("falha", "ERR_BAD_REQUEST", undefined, undefined, {
