@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Camera, ImageIcon, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { reduzirFoto } from "@/lib/reduzirFoto";
@@ -45,9 +45,15 @@ export function CampoFotografia({
   const cabe = maximo - fotos.length;
   const bloqueado = desabilitado || preparando || cabe <= 0;
 
-  // Miniaturas: um endereço por foto, liberado quando ela sai da lista.
-  const miniaturas = useMemo(() => fotos.map((foto) => URL.createObjectURL(foto)), [fotos]);
-  useEffect(() => () => miniaturas.forEach((url) => URL.revokeObjectURL(url)), [miniaturas]);
+  // Miniaturas: um endereço por foto, criado e liberado no mesmo efeito.
+  // Assim o campo aguenta montar duas vezes (StrictMode) ou reabrir já com
+  // fotos sem perder as prévias.
+  const [miniaturas, setMiniaturas] = useState<string[]>([]);
+  useEffect(() => {
+    const enderecos = fotos.map((foto) => URL.createObjectURL(foto));
+    setMiniaturas(enderecos);
+    return () => enderecos.forEach((url) => URL.revokeObjectURL(url));
+  }, [fotos]);
 
   async function escolher(lista: FileList | null, campo: HTMLInputElement | null) {
     const escolhidas = Array.from(lista ?? []);
@@ -101,10 +107,10 @@ export function CampoFotografia({
       {fotos.length > 0 && (
         <ul aria-label={rotulo} className="flex flex-wrap gap-2">
           {fotos.map((foto, indice) => (
-            <li key={miniaturas[indice]} className="relative">
+            <li key={`${indice}-${foto.name}-${foto.lastModified}`} className="relative">
               {/* eslint-disable-next-line @next/next/no-img-element -- prévia local (blob:), sem otimização */}
               <img
-                src={miniaturas[indice]}
+                src={miniaturas[indice] || undefined}
                 alt={`Foto ${indice + 1}`}
                 className="size-20 rounded-md border border-border object-cover"
               />

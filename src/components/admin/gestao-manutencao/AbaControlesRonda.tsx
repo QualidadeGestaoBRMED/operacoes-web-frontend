@@ -31,7 +31,8 @@ const HORIZONTE_MAXIMO = 180;
 function edicaoDe(parametros: ParametrosManutencao): Edicao {
   return {
     duracao_suspeita_ativa: parametros.duracao_suspeita_ativa ?? false,
-    tempoMinimo: String((parametros.tempo_minimo_sala_segundos ?? 60) / 60),
+    // Duas casas: 100 s vira 1.67 (e volta 100 s ao salvar), não uma dízima.
+    tempoMinimo: String(Number(((parametros.tempo_minimo_sala_segundos ?? 60) / 60).toFixed(2))),
     foto_inicio_obrigatoria: parametros.foto_inicio_obrigatoria,
     fotos_so_camera: parametros.fotos_so_camera,
     foto_conclusao_obrigatoria: parametros.foto_conclusao_obrigatoria,
@@ -45,10 +46,13 @@ type Erros = Partial<Record<"tempoMinimo" | "horizonte", string>>;
 function errosDe(edicao: Edicao): Erros {
   const erros: Erros = {};
   const minutos = Number(edicao.tempoMinimo.replace(",", "."));
-  if (edicao.tempoMinimo.trim() === "" || !(minutos > 0) || minutos > MINUTOS_MAXIMOS) {
-    erros.tempoMinimo = `De 1 segundo a ${MINUTOS_MAXIMOS} minutos.`;
-  } else if (Math.round(minutos * 60) < 1) {
-    erros.tempoMinimo = "Pelo menos 1 segundo.";
+  // Desligada a duração suspeita, o tempo fica desativado: não é conferido.
+  if (edicao.duracao_suspeita_ativa) {
+    if (edicao.tempoMinimo.trim() === "" || !(minutos > 0) || minutos > MINUTOS_MAXIMOS) {
+      erros.tempoMinimo = `De 1 segundo a ${MINUTOS_MAXIMOS} minutos.`;
+    } else if (Math.round(minutos * 60) < 1) {
+      erros.tempoMinimo = "Pelo menos 1 segundo.";
+    }
   }
   const dias = Number(edicao.horizonte);
   if (edicao.horizonte.trim() === "" || !Number.isInteger(dias) || dias < 1 || dias > HORIZONTE_MAXIMO) {
@@ -57,11 +61,16 @@ function errosDe(edicao: Edicao): Erros {
   return erros;
 }
 
-/** Só o que mudou, no formato da API. */
+/**
+ * Só o que mudou, no formato da API. Com a duração suspeita desligada, o
+ * tempo mínimo (desativado na tela) fica como estava.
+ */
 function mudancas(edicao: Edicao, base: ParametrosManutencao): Partial<ParametrosManutencao> {
   const novo: ParametrosManutencao = {
     duracao_suspeita_ativa: edicao.duracao_suspeita_ativa,
-    tempo_minimo_sala_segundos: Math.round(Number(edicao.tempoMinimo.replace(",", ".")) * 60),
+    tempo_minimo_sala_segundos: edicao.duracao_suspeita_ativa
+      ? Math.round(Number(edicao.tempoMinimo.replace(",", ".")) * 60)
+      : base.tempo_minimo_sala_segundos,
     foto_inicio_obrigatoria: edicao.foto_inicio_obrigatoria,
     fotos_so_camera: edicao.fotos_so_camera,
     foto_conclusao_obrigatoria: edicao.foto_conclusao_obrigatoria,

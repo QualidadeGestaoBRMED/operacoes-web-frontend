@@ -7,6 +7,10 @@ import { enviarFotoInicio } from "@/lib/gestaoManutencao";
 import type { InspecaoSala } from "@/types/gestaoManutencao";
 import { CampoFotografia } from "../CampoFotografia";
 
+// A foto vai na hora: o campo nunca guarda uma foto escolhida. Uma lista só,
+// para o campo não refazer as prévias a cada atualização da tela.
+const SEM_FOTOS: File[] = [];
+
 /**
  * Foto de início da sala, quando o controle está ligado: sem ela, o
  * servidor não aceita as respostas. Uma foto (SRS §3.1: "uma fotografia da
@@ -53,7 +57,7 @@ export function FotoDeInicio({
         </p>
       ) : (
         <CampoFotografia
-          fotos={[]}
+          fotos={SEM_FOTOS}
           onChange={(fotos) => void enviar(fotos)}
           maximo={1}
           soCamera={Boolean(inspecao.controles.fotos_so_camera)}
