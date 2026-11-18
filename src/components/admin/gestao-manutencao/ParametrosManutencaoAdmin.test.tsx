@@ -14,6 +14,8 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   atualizarTipoEquipamento: vi.fn(),
   criarTipoSala: vi.fn(),
   atualizarTipoSala: vi.fn(),
+  buscarParametrosManutencao: vi.fn(),
+  salvarParametrosManutencao: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn() }));
@@ -26,7 +28,11 @@ import {
   criarTipoSala,
   listarTiposEquipamento,
   listarTiposSala,
+  buscarParametrosManutencao,
+  salvarParametrosManutencao,
 } from "@/lib/gestaoManutencao";
+import { AxiosError, AxiosHeaders } from "axios";
+import type { ParametrosManutencao } from "@/types/gestaoManutencao";
 
 const AR: TipoEquipamento = {
   id: 10,
@@ -324,5 +330,112 @@ describe("Parâmetros de Manutenção · falhas (STC-1032)", () => {
     expect(await screen.findByRole("dialog")).toHaveTextContent(
       "Não foi possível carregar os tipos de equipamento",
     );
+  });
+
+  describe("Controles da ronda (STC-1039)", () => {
+    const PARAMETROS: ParametrosManutencao = {
+      duracao_suspeita_ativa: true,
+      tempo_minimo_sala_segundos: 60,
+      foto_inicio_obrigatoria: false,
+      fotos_so_camera: false,
+      validacao_conclusao: false,
+      foto_conclusao_obrigatoria: true,
+      horizonte_rondas_dias: 30,
+    };
+
+    async function abrirAba() {
+      const user = userEvent.setup();
+      render(
+        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+          <ParametrosManutencaoAdmin />
+        </SWRConfig>,
+      );
+      await user.click(screen.getByRole("tab", { name: "Controles da ronda" }));
+      await screen.findByRole("heading", { name: "Controles da ronda" });
+      return user;
+    }
+
+    beforeEach(() => {
+      vi.mocked(buscarParametrosManutencao).mockReset();
+      vi.mocked(buscarParametrosManutencao).mockResolvedValue(PARAMETROS);
+      vi.mocked(salvarParametrosManutencao).mockReset();
+    });
+
+    it("mostra os valores, e Salvar envia só o que mudou (tempo em segundos)", async () => {
+      vi.mocked(salvarParametrosManutencao).mockResolvedValue({
+        ...PARAMETROS,
+        foto_inicio_obrigatoria: true,
+        tempo_minimo_sala_segundos: 90,
+      });
+      const user = await abrirAba();
+      expect(screen.getByRole("switch", { name: "Sinalizar duração suspeita" })).toBeChecked();
+      expect(screen.getByRole("switch", { name: "Foto obrigatória na conclusão" })).toBeChecked();
+      expect(screen.getByRole("switch", { name: "Fotos só pela câmera" })).not.toBeChecked();
+      expect(screen.getByLabelText("Tempo mínimo por sala")).toHaveValue(1);
+      expect(screen.getByLabelText("Horizonte das rondas")).toHaveValue(30);
+      expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+
+      await user.click(screen.getByRole("switch", { name: "Foto obrigatória no início da sala" }));
+      await user.clear(screen.getByLabelText("Tempo mínimo por sala"));
+      await user.type(screen.getByLabelText("Tempo mínimo por sala"), "1.5");
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+      expect(salvarParametrosManutencao).toHaveBeenCalledWith({
+        foto_inicio_obrigatoria: true,
+        tempo_minimo_sala_segundos: 90,
+      });
+      expect(toast.success).toHaveBeenCalledWith(
+        "Controles da ronda salvos. Valem para as salas iniciadas a partir de agora.",
+      );
+      await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled());
+    });
+
+    it("Cancelar volta aos valores salvos", async () => {
+      const user = await abrirAba();
+      await user.click(screen.getByRole("switch", { name: "Validação da conclusão" }));
+      expect(screen.getByRole("switch", { name: "Validação da conclusão" })).toBeChecked();
+      await user.click(screen.getByRole("button", { name: "Cancelar" }));
+      expect(screen.getByRole("switch", { name: "Validação da conclusão" })).not.toBeChecked();
+      expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    });
+
+    it("valores fora do limite não vão para o servidor, com o motivo no campo", async () => {
+      const user = await abrirAba();
+      await user.clear(screen.getByLabelText("Horizonte das rondas"));
+      await user.type(screen.getByLabelText("Horizonte das rondas"), "181");
+      await user.clear(screen.getByLabelText("Tempo mínimo por sala"));
+      await user.type(screen.getByLabelText("Tempo mínimo por sala"), "0");
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+      expect(salvarParametrosManutencao).not.toHaveBeenCalled();
+      expect(screen.getByLabelText("Horizonte das rondas")).toHaveAccessibleDescription("De 1 a 180 dias.");
+      expect(screen.getByLabelText("Tempo mínimo por sala")).toHaveAccessibleDescription(
+        "De 1 segundo a 60 minutos.",
+      );
+    });
+
+    it("sem a duração suspeita, o tempo mínimo fica desativado", async () => {
+      const user = await abrirAba();
+      await user.click(screen.getByRole("switch", { name: "Sinalizar duração suspeita" }));
+      expect(screen.getByLabelText("Tempo mínimo por sala")).toBeDisabled();
+    });
+
+    it("recusa do servidor aparece no campo", async () => {
+      vi.mocked(salvarParametrosManutencao).mockRejectedValue(
+        new AxiosError("falha", "ERR_BAD_REQUEST", undefined, undefined, {
+          status: 400,
+          statusText: "",
+          headers: {},
+          config: { headers: new AxiosHeaders() },
+          data: { horizonte_rondas_dias: ["Certifique-se de que este valor seja inferior ou igual a 180."] },
+        }),
+      );
+      const user = await abrirAba();
+      await user.clear(screen.getByLabelText("Horizonte das rondas"));
+      await user.type(screen.getByLabelText("Horizonte das rondas"), "45");
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+      expect(await screen.findByLabelText("Horizonte das rondas")).toHaveAccessibleDescription(
+        "Certifique-se de que este valor seja inferior ou igual a 180.",
+      );
+    });
   });
 });
