@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import {
   MapPinned,
+  Maximize2,
+  Minimize2,
   Minus,
   Pencil,
   PencilRuler,
@@ -60,6 +62,10 @@ import { ModalEnviarPlanta } from "./ModalEnviarPlanta";
 import { PainelDeEdicao } from "./PainelDeEdicao";
 import { PainelDaSala } from "./PainelDaSala";
 import { COR_DA_SITUACAO, IconeAtencao } from "./SeloSituacaoDaSala";
+
+// O que recebe foco pelo Tab dentro da planta expandida.
+const FOCAVEIS =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // Ronda em andamento na planta: busca de novo a cada 20 s com a aba visível.
 const ATUALIZAR_RONDA_MS = 20_000;
@@ -206,6 +212,8 @@ export function VisaoPlanta({
   const [destacada, setDestacada] = useState<number | null>(null);
   // A lista do Editar planta termina junto com a planta na tela.
   const [alturaDaPlanta, setAlturaDaPlanta] = useState<number | null>(null);
+  // A planta em tela cheia: a mesma tela, por cima da página.
+  const [expandida, setExpandida] = useState(false);
 
   // A ronda de hoje em andamento na unidade: a faixa e o selo de cada sala.
   const hoje = useHojeDasRondas();
@@ -229,6 +237,44 @@ export function VisaoPlanta({
   const nestaPlanta = planta ? ativas.filter((sala) => sala.planta === planta.id) : [];
   const semArea = ativas.filter((sala) => sala.planta === null);
   const aberta = ativas.find((sala) => sala.id === salaAberta) ?? null;
+
+  // Esc recolhe a planta expandida, se não for de outra coisa aberta por
+  // cima (o painel da sala, um modal, a marcação em curso).
+  const escDeOutraCoisa =
+    desenhando !== null ||
+    salaAberta !== null ||
+    enviarAberto ||
+    renomeando !== null ||
+    removendo !== null;
+  useEffect(() => {
+    if (!expandida || escDeOutraCoisa) return;
+    function recolher(evento: KeyboardEvent) {
+      if (evento.key === "Escape") setExpandida(false);
+    }
+    window.addEventListener("keydown", recolher);
+    return () => window.removeEventListener("keydown", recolher);
+  }, [expandida, escDeOutraCoisa]);
+
+  // Expandida, o Tab circula dentro da planta: o que fica atrás dela não
+  // recebe o foco. Com o painel da sala ou um modal por cima, o foco é dele
+  // (o evento chega aqui pela árvore do React, mesmo vindo do portal).
+  function prenderOTab(evento: React.KeyboardEvent<HTMLDivElement>) {
+    if (!expandida || escDeOutraCoisa || evento.key !== "Tab") return;
+    const focaveis = Array.from(
+      evento.currentTarget.querySelectorAll<HTMLElement | SVGElement>(FOCAVEIS),
+    ).filter((elemento) => !elemento.closest("[hidden], [inert]"));
+    if (focaveis.length === 0) return;
+    const primeiro = focaveis[0];
+    const ultimo = focaveis[focaveis.length - 1];
+    const atual = document.activeElement;
+    if (evento.shiftKey && (atual === primeiro || !evento.currentTarget.contains(atual))) {
+      evento.preventDefault();
+      ultimo.focus();
+    } else if (!evento.shiftKey && atual === ultimo) {
+      evento.preventDefault();
+      primeiro.focus();
+    }
+  }
 
   // Esc cancela a marcação em curso.
   useEffect(() => {
@@ -275,6 +321,8 @@ export function VisaoPlanta({
     try {
       await remover(alvo.id);
       setAndarId(null);
+      // Sem planta não há o que expandir: a próxima não abre expandida.
+      if (plantas?.length === 1) setExpandida(false);
       toast.success(`Planta "${alvo.nome}" removida.`);
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
@@ -305,6 +353,8 @@ export function VisaoPlanta({
         const nova = await enviar(andar, arquivo, aoProgredir);
         setAndarId(nova.id);
         setEditando(true);
+        // Planta pequena: vai ficar borrada no zoom (STC-1123).
+        if (nova.aviso) toast.warning(nova.aviso, { duration: 10_000 });
         return nova;
       }}
     />
@@ -343,8 +393,19 @@ export function VisaoPlanta({
 
   return (
     <>
-      {/* Ocupa a altura que sobra na página: a planta cabe nela em 100%. */}
-      <div className="flex flex-1 flex-col gap-3">
+      {/* Ocupa a altura que sobra na página: a planta cabe nela em 100%.
+          Expandida, a mesma tela cobre a janela inteira (com o mesmo zoom,
+          andar e edição); a planta mede o espaço novo e se ajusta. */}
+      <div
+        role={expandida ? "dialog" : undefined}
+        aria-modal={expandida ? true : undefined}
+        aria-label={expandida ? `Planta expandida: ${planta.nome}` : undefined}
+        onKeyDown={prenderOTab}
+        className={cn(
+          "flex flex-1 flex-col gap-3",
+          expandida && "fixed inset-0 z-40 overflow-y-auto bg-background p-3 sm:p-5",
+        )}
+      >
         <div className="flex flex-wrap items-center gap-3">
           {plantas.length > 1 && (
             <div role="group" aria-label="Andar" className="flex flex-wrap gap-1.5">
@@ -373,6 +434,20 @@ export function VisaoPlanta({
             </span>
           )}
           <div className="ml-auto flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mr-1.5 h-8"
+              aria-pressed={expandida}
+              // O menu lateral também tem "Expandir": o nome diz o que expande.
+              aria-label={expandida ? "Recolher a planta" : "Expandir a planta"}
+              title={expandida ? "Voltar ao tamanho da página (Esc)" : "Ver a planta em tela cheia"}
+              onClick={() => setExpandida((atual) => !atual)}
+            >
+              {expandida ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}
+              {expandida ? "Recolher" : "Expandir"}
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -509,6 +584,7 @@ export function VisaoPlanta({
               // avisar que o foco saiu dela.
               destacada={editando ? destacada : null}
               onAlturaNaTela={setAlturaDaPlanta}
+              centralizada={expandida}
               onAbrir={(sala) => setSalaAberta(sala.id)}
               onMarcar={(pontos) => desenhando && void marcar(desenhando, pontos)}
               onAjustar={ajustar}

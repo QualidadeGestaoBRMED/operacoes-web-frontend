@@ -315,6 +315,76 @@ function CamadaDeMarcacao({
   );
 }
 
+// Tamanho máximo do balão com o nome (`max-w-56` mais o afastamento do
+// ponteiro) e a altura dele, em px: abaixo disso até a borda, abre para o
+// outro lado.
+const LARGURA_DO_BALAO_PX = 236;
+const ALTURA_DO_BALAO_PX = 80;
+
+/**
+ * Para que lado o balão abre a partir do ponto: para a esquerda ou para
+ * cima quando não cabe até a borda da planta. Sem o tamanho na tela (antes
+ * da primeira medida), pela posição relativa.
+ */
+export function ladoDoBalao(
+  ponto: PontoNaPlanta,
+  tamanho: { largura: number; altura: number } | null,
+): { esquerda: boolean; acima: boolean } {
+  if (!tamanho) return { esquerda: ponto.x > 0.7, acima: ponto.y > 0.8 };
+  return {
+    esquerda: (1 - ponto.x) * tamanho.largura < LARGURA_DO_BALAO_PX,
+    acima: (1 - ponto.y) * tamanho.altura < ALTURA_DO_BALAO_PX,
+  };
+}
+
+/**
+ * Nome e situação da sala apontada, junto do ponteiro (ou sob o rótulo dela,
+ * no foco do teclado): mostra que a área é clicável. Perto da borda direita
+ * ou de baixo, abre para o outro lado, para não ser cortado. Só visual: o
+ * polígono já diz o mesmo ao leitor de tela.
+ */
+function NomeDaSalaApontada({
+  apontada,
+  salas,
+  pontosDa,
+  tamanho,
+}: {
+  apontada: { salaId: number; ponto: PontoNaPlanta | null } | null;
+  salas: Sala[];
+  pontosDa: (sala: Sala) => PontoNaPlanta[];
+  /** A planta na tela, em px. */
+  tamanho: { largura: number; altura: number } | null;
+}) {
+  const sala = apontada ? salas.find((item) => item.id === apontada.salaId) : undefined;
+  if (!apontada || !sala) return null;
+  const pontos = pontosDa(sala);
+  if (pontos.length < CANTOS_MINIMOS) return null;
+  const doTeclado = apontada.ponto === null;
+  const ponto = apontada.ponto ?? pontoDoRotulo(pontos);
+  const situacao = sala.situacao ?? "sem_inspecao";
+  const lado = ladoDoBalao(ponto, tamanho);
+  return (
+    <span
+      aria-hidden
+      data-testid="nome-da-sala-apontada"
+      style={emPorcento(ponto)}
+      className={cn(
+        "pointer-events-none absolute z-10 flex w-max max-w-56 flex-col gap-0.5 rounded-md bg-slate-900/95 px-2.5 py-1.5 text-[12px] leading-tight text-white shadow-lg",
+        lado.esquerda ? "-translate-x-[calc(100%+12px)]" : "translate-x-3",
+        doTeclado
+          ? "-translate-x-1/2 translate-y-4"
+          : lado.acima
+            ? "-translate-y-[calc(100%+12px)]"
+            : "translate-y-3",
+      )}
+    >
+      <span className="truncate text-[13px] font-semibold">{sala.nome}</span>
+      <span className="text-white/80">{ROTULO_SITUACAO_DA_SALA[situacao]}</span>
+      <span className="text-white/60">{doTeclado ? "Enter para ver os detalhes" : "Clique para ver os detalhes"}</span>
+    </span>
+  );
+}
+
 /**
  * A imagem da planta com as salas por cima, cada uma no polígono dela
  * (coordenadas relativas, 0 a 1), pintada pela situação; o clique vale só
@@ -341,6 +411,7 @@ export function ImagemDaPlanta({
   posicoes = {},
   destacada = null,
   onAlturaNaTela,
+  centralizada = false,
 }: {
   planta: PlantaUnidade;
   salas: Sala[];
@@ -352,6 +423,12 @@ export function ImagemDaPlanta({
   destacada?: number | null;
   /** Altura que a planta ocupa na tela (a lista ao lado acompanha). */
   onAlturaNaTela?: (altura: number | null) => void;
+  /**
+   * No meio da moldura também na altura (planta expandida: a planta deitada
+   * no celular não fica colada no topo). As margens automáticas viram zero
+   * quando a planta passa da moldura: com zoom, nada fica fora do alcance.
+   */
+  centralizada?: boolean;
   zoom: number;
   /** Zoom pela pinça, entre `ZOOM_MINIMO` e `ZOOM_MAXIMO`. */
   onZoom: (zoom: number) => void;
@@ -377,6 +454,19 @@ export function ImagemDaPlanta({
   // sem R2 a URL nunca muda, e numa falha passageira a assinatura ainda vale.
   const [urlComFalha, setUrlComFalha] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
+  // O SVG que não carregou: a planta fica só com a imagem, sem aviso.
+  const [svgComFalha, setSvgComFalha] = useState<string | null>(null);
+  // O SVG já carregado: até lá ele fica invisível e a imagem aparece.
+  const [svgCarregado, setSvgCarregado] = useState<string | null>(null);
+  // Sala sob o mouse (com o ponto do ponteiro) ou com foco do teclado (sem
+  // ponto: o nome aparece sob o rótulo dela). Só fora da edição.
+  const [apontada, setApontada] = useState<{ salaId: number; ponto: PontoNaPlanta | null } | null>(
+    null,
+  );
+  // Ponteiro que acabou de pressionar uma sala: o toque também dá foco (o
+  // `mousedown` de compatibilidade vem depois do `pointerup`), e esse foco
+  // não liga o balão. Limpo no clique, que vem depois do foco.
+  const ponteiroNaSala = useRef<string | null>(null);
   // A moldura com rolagem e o espaço livre dela; sem medida (antes da
   // primeira medição ou sem ResizeObserver), a planta ocupa a largura.
   const [moldura, setMoldura] = useState<HTMLDivElement | null>(null);
@@ -759,7 +849,10 @@ export function ImagemDaPlanta({
           // tiraria os cantos do lugar.
           // O que passar da folga (o nome de uma sala na borda) é cortado:
           // nada dela gera rolagem na moldura.
-          className="relative m-2 mx-auto mb-auto shrink-0 overflow-clip rounded-lg bg-white ring-1 ring-border [overflow-clip-margin:8px]"
+          className={cn(
+            "relative m-2 mx-auto shrink-0 overflow-clip rounded-lg bg-white ring-1 ring-border [overflow-clip-margin:8px]",
+            centralizada ? "my-auto" : "mb-auto",
+          )}
           style={
             tamanho
               ? { width: tamanho.largura, height: tamanho.altura }
@@ -781,6 +874,26 @@ export function ImagemDaPlanta({
             className="block size-full rounded-lg select-none"
             onError={() => setUrlComFalha(planta.imagem)}
           />
+          {/* A planta em vetor (do PDF), por cima da imagem e no mesmo tamanho:
+              nítida em qualquer zoom. A imagem continua embaixo enquanto o
+              SVG carrega, e fica sozinha se ele falhar. Como imagem, o SVG
+              não executa nada. */}
+          {planta.svg && svgComFalha !== planta.svg && (
+            // eslint-disable-next-line @next/next/no-img-element -- URL assinada do R2, fora do otimizador do Next
+            <img
+              src={planta.svg}
+              alt=""
+              aria-hidden
+              draggable={false}
+              data-testid="planta-em-vetor"
+              className={cn(
+                "pointer-events-none absolute inset-0 block size-full rounded-lg bg-white select-none",
+                svgCarregado !== planta.svg && "opacity-0",
+              )}
+              onLoad={() => setSvgCarregado(planta.svg ?? null)}
+              onError={() => setSvgComFalha(planta.svg ?? null)}
+            />
+          )}
           {/* Editando, o toque de um dedo é do ajuste: o celular não aplica
               `touch-action` num polígono, só no SVG inteiro. */}
           <svg
@@ -810,7 +923,46 @@ export function ImagemDaPlanta({
                           .filter(Boolean)
                           .join("; ")
                   }
-                  onClick={editando ? undefined : () => onAbrir(sala)}
+                  onClick={
+                    editando
+                      ? undefined
+                      : () => {
+                          ponteiroNaSala.current = null;
+                          onAbrir(sala);
+                        }
+                  }
+                  onPointerMove={
+                    editando
+                      ? undefined
+                      : (evento) => {
+                          if (evento.pointerType !== "mouse") return;
+                          setApontada({ salaId: sala.id, ponto: pontoDo(evento) });
+                        }
+                  }
+                  onPointerLeave={
+                    editando
+                      ? undefined
+                      : () => setApontada((atual) => (atual?.salaId === sala.id ? null : atual))
+                  }
+                  onFocus={
+                    editando
+                      ? undefined
+                      : // O clique também dá foco: com o mouse já sobre a sala,
+                        // o balão continua junto do ponteiro; no toque ou na
+                        // caneta, não aparece (o toque abre a sala direto).
+                        () => {
+                          const ponteiro = ponteiroNaSala.current;
+                          if (ponteiro !== null && ponteiro !== "mouse") return;
+                          setApontada((atual) =>
+                            atual?.salaId === sala.id && atual.ponto ? atual : { salaId: sala.id, ponto: null },
+                          );
+                        }
+                  }
+                  onBlur={
+                    editando
+                      ? undefined
+                      : () => setApontada((atual) => (atual?.salaId === sala.id ? null : atual))
+                  }
                   onKeyDown={
                     editando
                       ? undefined
@@ -821,13 +973,31 @@ export function ImagemDaPlanta({
                           }
                         }
                   }
-                  onPointerDown={ajustando ? (evento) => comecarArrasto(evento, sala, null) : undefined}
+                  onPointerDown={
+                    ajustando
+                      ? (evento) => comecarArrasto(evento, sala, null)
+                      : editando
+                        ? undefined
+                        : (evento) => {
+                            ponteiroNaSala.current = evento.pointerType;
+                          }
+                  }
+                  onPointerCancel={
+                    editando
+                      ? undefined
+                      : () => {
+                          ponteiroNaSala.current = null;
+                        }
+                  }
                   className={cn(
                     "[stroke-width:2] outline-none transition-[stroke-width]",
                     COR_DA_SITUACAO[situacao].poligono,
                     editando
                       ? "[stroke-dasharray:6_4]"
-                      : "cursor-pointer hover:[stroke-width:3] focus-visible:stroke-secondary focus-visible:[stroke-width:4]",
+                      : "cursor-pointer focus-visible:stroke-secondary focus-visible:[stroke-width:4]",
+                    !editando &&
+                      apontada?.salaId === sala.id &&
+                      cn(COR_DA_SITUACAO[situacao].destaque, "[stroke-width:3]"),
                     ajustando && "cursor-move touch-none",
                     desenhando?.id === sala.id && "opacity-30",
                     destacada === sala.id && "stroke-secondary [stroke-dasharray:none] [stroke-width:4]",
@@ -861,7 +1031,12 @@ export function ImagemDaPlanta({
                     {ROTULO_SITUACAO_SALA[naRonda]}
                   </span>
                 )}
-                <span className="flex max-w-full items-center gap-0.5 rounded bg-white/85 px-1.5 py-px text-[13px] leading-tight font-semibold text-slate-800">
+                <span
+                  className={cn(
+                    "flex max-w-full items-center gap-0.5 rounded bg-white/85 px-1.5 py-px text-[13px] leading-tight font-semibold text-slate-800",
+                    !editando && apontada?.salaId === sala.id && "bg-white shadow-sm ring-1 ring-slate-300",
+                  )}
+                >
                   {/* Não conforme tratado na hora, sem ocorrência aberta:
                       atenção. */}
                   {sala.situacao === "nao_conforme" && <MarcaAtencao />}
@@ -878,6 +1053,9 @@ export function ImagemDaPlanta({
               </span>
             );
           })}
+          {!editando && (
+            <NomeDaSalaApontada apontada={apontada} salas={salas} pontosDa={pontosDa} tamanho={tamanho} />
+          )}
           {/* Os cantos numa lista só, na ordem das salas e não na do desenho:
               a ordem do desenho muda enquanto um canto é ajustado, e o botão
               com foco seria remontado (o foco cairia para o início). */}

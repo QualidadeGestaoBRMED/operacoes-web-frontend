@@ -105,6 +105,13 @@ export interface PlantaUnidade {
   ordem: number;
   /** URL da imagem. */
   imagem: string;
+  /**
+   * URL da planta em vetor, gerada do PDF (STC-1123): nítida em qualquer
+   * zoom. Vazia na planta enviada como imagem e nas antigas.
+   */
+  svg?: string | null;
+  /** No envio: planta pequena, que vai ficar borrada no zoom (STC-1123). */
+  aviso?: string | null;
   largura: number;
   altura: number;
   created_at: string;

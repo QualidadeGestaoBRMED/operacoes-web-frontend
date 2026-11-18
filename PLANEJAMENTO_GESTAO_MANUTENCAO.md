@@ -23,11 +23,12 @@
 | STC-1098 Página da unidade com Planta e Salas e o modo de editar a planta | Planta (STC-1096) | ✅ Mergeada (PR #174) |
 | STC-1109 Sala na planta em polígono, planta inteira na tela e ronda em andamento | Planta (STC-1096) | ✅ Mergeada (PR #175) |
 | STC-1111 Ordenar as salas da ronda e os equipamentos da sala | Planta (STC-1096) | ✅ Mergeada (PR #177) |
+| STC-1124 Expandir a planta, sala em destaque e planta nítida no zoom | Planta (STC-1122) | ✅ Concluída na branch (vetor espera a STC-1123) |
 | STC-1118 Quantidade ao incluir equipamento na sala | P4 | ✅ Mergeada (PR #178) |
 | STC-1113 Nova sala e Editar sala em modal | Melhoria | A fazer |
 | STC-1114 Chamadas repetidas da sessão e das notificações a cada página | Melhoria | A fazer (backlog) |
 | STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | ✅ Mergeada (PR #176) |
-| STC-1039 Fotografia no celular e aba Controles da ronda | P4 | ✅ Concluída na branch |
+| STC-1039 Fotografia no celular e aba Controles da ronda | P4 | ✅ Mergeada (PR #179) |
 | STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | A fazer (25/11) |
 | STC-1119 Consulta da Inspeção da Sala compacta, com resumo das não conformidades | Melhoria | Backlog (depois do P5) |
 | STC-1045 Aba Prestadores e login do prestador pelo QR Code | P6 | A fazer (26/11) |
@@ -272,6 +273,24 @@ Roteiro sugerido da ronda (backend na STC-1110; resumo da sala na STC-1116), mai
   - No celular, o cabeçalho da sala espremia o nome até sumir (visto na captura de tela).
   - Conferido: as quatro categorias são as mesmas no backend, as listas aninhadas (salas e equipamentos) não disputam o arraste, e as setas na alça não rolam a página.
 - **Testes:** `ListaReordenavel.test.tsx` (teclado com aviso, arraste com o ponteiro, sem permissão), `unidades/AbaSalasEquipamentos.test.tsx` (lista compacta e resumo, reordenar salas, quem só vê, busca sem acento, equipamentos dentro da categoria, resumo atualizado ao desativar equipamento, resposta atrasada, desativada fora das posições, aviso da lista que mudou), `planta/VisaoPlanta.test.tsx` (número no roteiro), `rondas/PaginaRonda.test.tsx` (próxima sala).
+
+### Como ficou na STC-1124
+
+Ajustes depois de usar a planta com Niterói (18/11), na issue mãe STC-1122; o backend da planta em vetor é a STC-1123.
+
+- **Página rolando junto (bug da STC-1111):** o aviso ao leitor de tela da `ListaReordenavel` é `sr-only` (posição absoluta) e não tinha bloco posicionado em volta dentro da área de rolagem: ficava preso à janela, no ponto em que a lista termina. Com a Recepção de Niterói (9 equipamentos) aberta, a página tinha 1021 px numa tela de 923 e descia junto. A lista e o aviso ficam num `div.relative`; medido no navegador: 923 de 923.
+- **Sala em destaque:** fora da edição, a sala sob o mouse ganha o preenchimento mais forte da cor dela (`COR_DA_SITUACAO[].destaque`) e borda de 3 px, o rótulo ganha fundo branco e contorno, e um balão junto do ponteiro mostra o nome, a situação e "Clique para ver os detalhes" (perto da borda direita ou de baixo, abre para o outro lado). No foco do teclado, o mesmo destaque, com o balão sob o rótulo e "Enter para ver os detalhes". O toque não destaca: abre a sala direto. O balão é só visual (o polígono já tem o `aria-label`).
+- **Expandir:** botão "Expandir" ao lado do zoom (nome acessível "Expandir a planta", porque o menu lateral já tem "Expandir Legalização"). A própria tela da planta passa a cobrir a janela (`fixed inset-0`), com o mesmo andar, zoom, edição e painel da sala; a planta mede o espaço novo e se ajusta, centralizada na altura (no celular, a planta deitada não fica colada no topo; com zoom, as margens automáticas viram zero e nada fica fora do alcance). Recolhe pelo botão e pelo Esc, que não recolhe quando há outra coisa aberta por cima (painel da sala, modais, marcação em curso).
+- **Planta em vetor:** `PlantaUnidade.svg` (opcional, STC-1123). Com ele, um `<img>` do SVG fica por cima da imagem, no mesmo tamanho; se não carregar, fica a imagem, sem aviso. Como imagem, o SVG não executa nada.
+- **Aviso de planta pequena:** `PlantaUnidade.aviso` no retorno do envio (STC-1123) vira um aviso de 10 s.
+- **Análise de falhas (antes do push):**
+  - **Foco escapando da planta expandida:** 12 Shift+Tab levavam ao menu lateral, escondido atrás. Expandida, a tela é `role="dialog"` com `aria-modal` e o Tab circula dentro dela; com o painel da sala ou um modal por cima, o foco fica com ele.
+  - **Vetor escondendo a planta enquanto carrega:** o `<img>` do SVG (com fundo branco) fica invisível até o `load`.
+  - **Balão trocando no clique:** o clique dá foco ao polígono e o balão pulava para o do teclado; com o mouse já sobre a sala, o foco mantém o balão do ponteiro.
+  - **Remover a última planta expandida:** a próxima abria expandida; agora recolhe.
+  - **Balão cortado em janela estreita:** o lado em que ele abre (`ladoDoBalao`) passou a ser decidido pelo espaço em px até a borda, não por 70% da largura.
+- **Code review (PR #180):** no celular, tocar na sala também dá foco a ela (o `mousedown` de compatibilidade vem depois do `pointerup`), e o foco ligava o balão do teclado por um instante. O polígono guarda o tipo do último ponteiro pressionado (limpo no clique e no cancelamento); foco depois de toque ou caneta não liga o balão.
+- **Testes:** `ListaReordenavel.test.tsx` (aviso preso à lista) e 14 em `VisaoPlanta.test.tsx` (destaque pelo mouse e pelo teclado, sem destaque no toque e na edição, expandir e Esc com o painel aberto, recolher pelo botão, Tab preso na expandida, balão no clique, foco do toque sem balão, vetor só depois de carregado e falha dele, remover a última planta expandida, lado do balão, aviso no envio). Conferido no navegador em 1920 × 923 e 390 × 844.
 
 ### Como ficou na STC-1039
 
