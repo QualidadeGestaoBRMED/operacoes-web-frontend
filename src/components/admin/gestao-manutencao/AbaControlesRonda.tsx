@@ -22,11 +22,9 @@ type Chave =
 interface Edicao extends Record<Chave, boolean> {
   /** Em minutos, como a SRS fala ("1 minuto por sala"); a API guarda segundos. */
   tempoMinimo: string;
-  horizonte: string;
 }
 
 const MINUTOS_MAXIMOS = 60;
-const HORIZONTE_MAXIMO = 180;
 
 function edicaoDe(parametros: ParametrosManutencao): Edicao {
   return {
@@ -37,11 +35,10 @@ function edicaoDe(parametros: ParametrosManutencao): Edicao {
     fotos_so_camera: parametros.fotos_so_camera,
     foto_conclusao_obrigatoria: parametros.foto_conclusao_obrigatoria,
     validacao_conclusao: parametros.validacao_conclusao,
-    horizonte: String(parametros.horizonte_rondas_dias),
   };
 }
 
-type Erros = Partial<Record<"tempoMinimo" | "horizonte", string>>;
+type Erros = Partial<Record<"tempoMinimo", string>>;
 
 function errosDe(edicao: Edicao): Erros {
   const erros: Erros = {};
@@ -54,10 +51,6 @@ function errosDe(edicao: Edicao): Erros {
       erros.tempoMinimo = "Pelo menos 1 segundo.";
     }
   }
-  const dias = Number(edicao.horizonte);
-  if (edicao.horizonte.trim() === "" || !Number.isInteger(dias) || dias < 1 || dias > HORIZONTE_MAXIMO) {
-    erros.horizonte = `De 1 a ${HORIZONTE_MAXIMO} dias.`;
-  }
   return erros;
 }
 
@@ -66,7 +59,9 @@ function errosDe(edicao: Edicao): Erros {
  * tempo mínimo (desativado na tela) fica como estava.
  */
 function mudancas(edicao: Edicao, base: ParametrosManutencao): Partial<ParametrosManutencao> {
-  const novo: ParametrosManutencao = {
+  // O horizonte das rondas não está na tela (semanal de 18/11): nunca vai no
+  // envio e fica como está no servidor.
+  const novo: Omit<ParametrosManutencao, "horizonte_rondas_dias"> = {
     duracao_suspeita_ativa: edicao.duracao_suspeita_ativa,
     tempo_minimo_sala_segundos: edicao.duracao_suspeita_ativa
       ? Math.round(Number(edicao.tempoMinimo.replace(",", ".")) * 60)
@@ -75,7 +70,6 @@ function mudancas(edicao: Edicao, base: ParametrosManutencao): Partial<Parametro
     fotos_so_camera: edicao.fotos_so_camera,
     foto_conclusao_obrigatoria: edicao.foto_conclusao_obrigatoria,
     validacao_conclusao: edicao.validacao_conclusao,
-    horizonte_rondas_dias: Number(edicao.horizonte),
   };
   // Campo que o servidor não mandou (a duração suspeita, para quem não gere
   // unidade) não vai no envio, mesmo que a tela mostre um valor padrão.
@@ -114,8 +108,9 @@ function LinhaChave({
 
 /**
  * Aba "Controles da ronda" dos Parâmetros de Manutenção (STC-1039, SRS
- * §3.1): os controles contra registro sem presença na sala, os parâmetros
- * da conclusão da ocorrência e o horizonte das rondas. Só o Admin da rede
+ * §3.1): os controles contra registro sem presença na sala e os parâmetros
+ * da conclusão da ocorrência. O horizonte das rondas (até quantos dias à
+ * frente elas são geradas) fica fixo no servidor, sem tela. Só o Admin da rede
  * altera; vale para todo o módulo. Mesmo desenho da Régua de férias: só
  * salva o que mudou, e uma edição em andamento não é trocada se a tela
  * recarregar.
@@ -128,7 +123,6 @@ export function AbaControlesRonda() {
   const [erroGeral, setErroGeral] = useState<string>();
   const [salvando, setSalvando] = useState(false);
   const idTempo = useId();
-  const idHorizonte = useId();
 
   // Mudou é o que de fato iria no envio: ligar e desligar a duração
   // suspeita mexendo no tempo no meio não conta (o tempo desligado não vai).
@@ -166,13 +160,10 @@ export function AbaControlesRonda() {
     } catch (falha) {
       const porCampo = errosDeCampo(falha);
       if (Object.keys(porCampo).length > 0) {
-        setErros({
-          tempoMinimo: porCampo.tempo_minimo_sala_segundos,
-          horizonte: porCampo.horizonte_rondas_dias,
-        });
+        setErros({ tempoMinimo: porCampo.tempo_minimo_sala_segundos });
         setErroGeral(
           Object.entries(porCampo)
-            .filter(([campo]) => !["tempo_minimo_sala_segundos", "horizonte_rondas_dias"].includes(campo))
+            .filter(([campo]) => campo !== "tempo_minimo_sala_segundos")
             .map(([, texto]) => texto)
             .join(" ") || undefined,
         );
@@ -194,7 +185,7 @@ export function AbaControlesRonda() {
   return (
     <form onSubmit={(evento) => void aoSalvar(evento)} className="space-y-6" noValidate>
       {/* Como os Parâmetros da Gestão RH: a largura toda. No computador, os
-          controles da ronda à esquerda; a conclusão e o horizonte à direita. */}
+          controles da ronda à esquerda; a conclusão à direita. */}
       <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
         <section aria-labelledby="titulo-controles" className="space-y-3">
           <div className="space-y-1">
@@ -277,37 +268,6 @@ export function AbaControlesRonda() {
                 onMudar={(marcada) => alterar({ validacao_conclusao: marcada })}
               />
             </ul>
-          </section>
-
-          <section aria-labelledby="titulo-horizonte" className="space-y-3">
-            <div className="space-y-1">
-              <h2 id="titulo-horizonte" className="text-base font-semibold text-foreground">
-                Geração das rondas
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                Até quantos dias à frente as rondas previstas são geradas. O valor novo entra na
-                próxima geração diária.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <label htmlFor={idHorizonte} className="text-sm text-foreground">
-                Horizonte das rondas
-              </label>
-              <Input
-                id={idHorizonte}
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={HORIZONTE_MAXIMO}
-                className="h-8 w-20"
-                value={edicao.horizonte}
-                aria-invalid={!!erros.horizonte}
-                aria-describedby={erros.horizonte ? `${idHorizonte}-erro` : undefined}
-                onChange={(evento) => alterar({ horizonte: evento.target.value })}
-              />
-              <span className="text-sm text-muted-foreground">dias</span>
-            </div>
-            <MensagemErro id={`${idHorizonte}-erro`} texto={erros.horizonte} />
           </section>
         </div>
       </div>
