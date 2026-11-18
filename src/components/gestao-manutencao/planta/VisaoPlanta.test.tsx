@@ -11,7 +11,7 @@ import type {
 } from "@/types/gestaoManutencao";
 import { VisaoPlanta } from "./VisaoPlanta";
 
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/gestaoManutencao")>()),
   listarPlantas: vi.fn(),
@@ -24,10 +24,12 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   buscarRonda: vi.fn(),
 }));
 
+import { toast } from "sonner";
 import {
   buscarInspecao,
   buscarRonda,
   desenharSala,
+  enviarPlanta,
   listarEquipamentos,
   listarPlantas,
   listarRondasDoDia,
@@ -851,5 +853,137 @@ describe("VisaoPlanta", () => {
     await screen.findByAltText("Planta: Térreo");
     expect(screen.queryByRole("button", { name: "Editar planta" })).not.toBeInTheDocument();
     expect(screen.getByText(/1 sala ainda não está na planta\./)).toBeInTheDocument();
+  });
+
+  describe("STC-1124", () => {
+    async function comDuasSalas() {
+      vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+      vi.mocked(listarSalas).mockResolvedValue([
+        sala(1, "Consultório 1", { planta: 10, area: AREA, situacao: "ocorrencia_aberta" }),
+        sala(2, "Recepção", { planta: 10, area: deslocada(0.4), situacao: "conforme" }),
+      ]);
+      renderizar({ pode_gerir: false });
+      return screen.findByRole("button", { name: "Consultório 1: Ocorrência aberta" });
+    }
+
+    it("passar o mouse destaca a sala e mostra o nome junto do ponteiro; sair tira", async () => {
+      const consultorio = await comDuasSalas();
+      const em = naTela(consultorio.closest("svg")!.parentElement!);
+      fireEvent.pointerMove(consultorio, { ...em(0.2, 0.2), pointerType: "mouse" });
+      expect(consultorio.getAttribute("class")).toContain("fill-red-500/55");
+      const nome = screen.getByTestId("nome-da-sala-apontada");
+      expect(nome).toHaveTextContent("Consultório 1");
+      expect(nome).toHaveTextContent("Ocorrência aberta");
+      expect(nome).toHaveTextContent("Clique para ver os detalhes");
+      expect(nome).toHaveStyle({ left: "20%", top: "20%" });
+      // A outra sala continua normal.
+      expect(
+        screen.getByRole("button", { name: "Recepção: Conforme" }).getAttribute("class"),
+      ).not.toContain("fill-emerald-500/50");
+
+      fireEvent.pointerLeave(consultorio);
+      expect(screen.queryByTestId("nome-da-sala-apontada")).not.toBeInTheDocument();
+      expect(consultorio.getAttribute("class")).not.toContain("fill-red-500/55");
+
+      // No toque não há "passar por cima": o toque abre a sala direto.
+      fireEvent.pointerMove(consultorio, { ...em(0.2, 0.2), pointerType: "touch" });
+      expect(screen.queryByTestId("nome-da-sala-apontada")).not.toBeInTheDocument();
+    });
+
+    it("o foco do teclado destaca do mesmo jeito, com o nome sob o rótulo", async () => {
+      const consultorio = await comDuasSalas();
+      act(() => consultorio.focus());
+      expect(consultorio.getAttribute("class")).toContain("fill-red-500/55");
+      expect(screen.getByTestId("nome-da-sala-apontada")).toHaveTextContent(
+        "Enter para ver os detalhes",
+      );
+      act(() => consultorio.blur());
+      expect(screen.queryByTestId("nome-da-sala-apontada")).not.toBeInTheDocument();
+    });
+
+    it("editando a planta, passar o mouse não destaca nem mostra o nome", async () => {
+      vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+      vi.mocked(listarSalas).mockResolvedValue([sala(1, "Copa", { planta: 10, area: AREA })]);
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+      const poligono = document.querySelector("polygon")!;
+      fireEvent.pointerMove(poligono, { clientX: 200, clientY: 100, pointerType: "mouse" });
+      expect(screen.queryByTestId("nome-da-sala-apontada")).not.toBeInTheDocument();
+    });
+
+    it("Expandir cobre a janela; Esc com o painel da sala aberto fecha só o painel", async () => {
+      const consultorio = await comDuasSalas();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Expandir a planta" }));
+      const expandida = screen.getByRole("region", { name: "Planta expandida: Térreo" });
+      expect(expandida).toHaveClass("fixed", "inset-0");
+      expect(screen.getByRole("button", { name: "Recolher a planta" })).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+
+      // A sala abre por cima da planta expandida, e o Esc fecha só ela.
+      await user.click(consultorio);
+      expect(await screen.findByRole("dialog")).toBeInTheDocument();
+      await user.keyboard("{Escape}");
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(screen.getByRole("region", { name: "Planta expandida: Térreo" })).toBeInTheDocument();
+
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("region", { name: /Planta expandida/ })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Expandir a planta" })).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+    });
+
+    it("Recolher pelo botão volta ao tamanho da página", async () => {
+      await comDuasSalas();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Expandir a planta" }));
+      await user.click(screen.getByRole("button", { name: "Recolher a planta" }));
+      expect(screen.queryByRole("region", { name: /Planta expandida/ })).not.toBeInTheDocument();
+    });
+
+    it("planta com vetor: o SVG fica por cima da imagem; se não carregar, fica a imagem", async () => {
+      vi.mocked(listarPlantas).mockResolvedValue([{ ...TERREO, svg: "/media/planta-10.svg" }]);
+      vi.mocked(listarSalas).mockResolvedValue([]);
+      renderizar({ pode_gerir: false });
+      const vetor = await screen.findByTestId("planta-em-vetor");
+      expect(vetor).toHaveAttribute("src", "/media/planta-10.svg");
+      expect(screen.getByAltText("Planta: Térreo")).toBeInTheDocument();
+      fireEvent.error(vetor);
+      expect(screen.queryByTestId("planta-em-vetor")).not.toBeInTheDocument();
+      expect(screen.getByAltText("Planta: Térreo")).toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("planta sem vetor: só a imagem", async () => {
+      vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+      vi.mocked(listarSalas).mockResolvedValue([]);
+      renderizar({ pode_gerir: false });
+      await screen.findByAltText("Planta: Térreo");
+      expect(screen.queryByTestId("planta-em-vetor")).not.toBeInTheDocument();
+    });
+
+    it("planta pequena enviada: o aviso do servidor aparece", async () => {
+      vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+      vi.mocked(listarSalas).mockResolvedValue([]);
+      const aviso = "A planta é pequena e vai ficar borrada no zoom. Se puder, envie o PDF.";
+      vi.mocked(enviarPlanta).mockResolvedValue({ ...PRIMEIRO, aviso });
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+      await user.click(screen.getByRole("button", { name: "Enviar planta de outro andar" }));
+      await user.upload(
+        screen.getByLabelText("Arquivo"),
+        new File(["x"], "planta.png", { type: "image/png" }),
+      );
+      await user.click(screen.getByRole("button", { name: "Enviar" }));
+      await vi.waitFor(() =>
+        expect(toast.warning).toHaveBeenCalledWith(aviso, expect.objectContaining({ duration: 10_000 })),
+      );
+    });
   });
 });
