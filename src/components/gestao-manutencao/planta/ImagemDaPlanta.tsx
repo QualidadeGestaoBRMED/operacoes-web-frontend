@@ -315,6 +315,28 @@ function CamadaDeMarcacao({
   );
 }
 
+// Tamanho máximo do balão com o nome (`max-w-56` mais o afastamento do
+// ponteiro) e a altura dele, em px: abaixo disso até a borda, abre para o
+// outro lado.
+const LARGURA_DO_BALAO_PX = 236;
+const ALTURA_DO_BALAO_PX = 80;
+
+/**
+ * Para que lado o balão abre a partir do ponto: para a esquerda ou para
+ * cima quando não cabe até a borda da planta. Sem o tamanho na tela (antes
+ * da primeira medida), pela posição relativa.
+ */
+export function ladoDoBalao(
+  ponto: PontoNaPlanta,
+  tamanho: { largura: number; altura: number } | null,
+): { esquerda: boolean; acima: boolean } {
+  if (!tamanho) return { esquerda: ponto.x > 0.7, acima: ponto.y > 0.8 };
+  return {
+    esquerda: (1 - ponto.x) * tamanho.largura < LARGURA_DO_BALAO_PX,
+    acima: (1 - ponto.y) * tamanho.altura < ALTURA_DO_BALAO_PX,
+  };
+}
+
 /**
  * Nome e situação da sala apontada, junto do ponteiro (ou sob o rótulo dela,
  * no foco do teclado): mostra que a área é clicável. Perto da borda direita
@@ -325,10 +347,13 @@ function NomeDaSalaApontada({
   apontada,
   salas,
   pontosDa,
+  tamanho,
 }: {
   apontada: { salaId: number; ponto: PontoNaPlanta | null } | null;
   salas: Sala[];
   pontosDa: (sala: Sala) => PontoNaPlanta[];
+  /** A planta na tela, em px. */
+  tamanho: { largura: number; altura: number } | null;
 }) {
   const sala = apontada ? salas.find((item) => item.id === apontada.salaId) : undefined;
   if (!apontada || !sala) return null;
@@ -337,6 +362,7 @@ function NomeDaSalaApontada({
   const doTeclado = apontada.ponto === null;
   const ponto = apontada.ponto ?? pontoDoRotulo(pontos);
   const situacao = sala.situacao ?? "sem_inspecao";
+  const lado = ladoDoBalao(ponto, tamanho);
   return (
     <span
       aria-hidden
@@ -344,8 +370,12 @@ function NomeDaSalaApontada({
       style={emPorcento(ponto)}
       className={cn(
         "pointer-events-none absolute z-10 flex w-max max-w-56 flex-col gap-0.5 rounded-md bg-slate-900/95 px-2.5 py-1.5 text-[12px] leading-tight text-white shadow-lg",
-        ponto.x > 0.7 ? "-translate-x-[calc(100%+12px)]" : "translate-x-3",
-        doTeclado ? "-translate-x-1/2 translate-y-4" : ponto.y > 0.8 ? "-translate-y-[calc(100%+12px)]" : "translate-y-3",
+        lado.esquerda ? "-translate-x-[calc(100%+12px)]" : "translate-x-3",
+        doTeclado
+          ? "-translate-x-1/2 translate-y-4"
+          : lado.acima
+            ? "-translate-y-[calc(100%+12px)]"
+            : "translate-y-3",
       )}
     >
       <span className="truncate text-[13px] font-semibold">{sala.nome}</span>
@@ -426,6 +456,8 @@ export function ImagemDaPlanta({
   const [tentativa, setTentativa] = useState(0);
   // O SVG que não carregou: a planta fica só com a imagem, sem aviso.
   const [svgComFalha, setSvgComFalha] = useState<string | null>(null);
+  // O SVG já carregado: até lá ele fica invisível e a imagem aparece.
+  const [svgCarregado, setSvgCarregado] = useState<string | null>(null);
   // Sala sob o mouse (com o ponto do ponteiro) ou com foco do teclado (sem
   // ponto: o nome aparece sob o rótulo dela). Só fora da edição.
   const [apontada, setApontada] = useState<{ salaId: number; ponto: PontoNaPlanta | null } | null>(
@@ -850,7 +882,11 @@ export function ImagemDaPlanta({
               aria-hidden
               draggable={false}
               data-testid="planta-em-vetor"
-              className="pointer-events-none absolute inset-0 block size-full rounded-lg bg-white select-none"
+              className={cn(
+                "pointer-events-none absolute inset-0 block size-full rounded-lg bg-white select-none",
+                svgCarregado !== planta.svg && "opacity-0",
+              )}
+              onLoad={() => setSvgCarregado(planta.svg ?? null)}
               onError={() => setSvgComFalha(planta.svg ?? null)}
             />
           )}
@@ -897,7 +933,16 @@ export function ImagemDaPlanta({
                       ? undefined
                       : () => setApontada((atual) => (atual?.salaId === sala.id ? null : atual))
                   }
-                  onFocus={editando ? undefined : () => setApontada({ salaId: sala.id, ponto: null })}
+                  onFocus={
+                    editando
+                      ? undefined
+                      : // O clique também dá foco: com o mouse já sobre a sala,
+                        // o balão continua junto do ponteiro.
+                        () =>
+                          setApontada((atual) =>
+                            atual?.salaId === sala.id && atual.ponto ? atual : { salaId: sala.id, ponto: null },
+                          )
+                  }
                   onBlur={
                     editando
                       ? undefined
@@ -978,7 +1023,9 @@ export function ImagemDaPlanta({
               </span>
             );
           })}
-          {!editando && <NomeDaSalaApontada apontada={apontada} salas={salas} pontosDa={pontosDa} />}
+          {!editando && (
+            <NomeDaSalaApontada apontada={apontada} salas={salas} pontosDa={pontosDa} tamanho={tamanho} />
+          )}
           {/* Os cantos numa lista só, na ordem das salas e não na do desenho:
               a ordem do desenho muda enquanto um canto é ajustado, e o botão
               com foco seria remontado (o foco cairia para o início). */}

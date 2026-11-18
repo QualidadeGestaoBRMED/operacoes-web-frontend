@@ -63,6 +63,10 @@ import { PainelDeEdicao } from "./PainelDeEdicao";
 import { PainelDaSala } from "./PainelDaSala";
 import { COR_DA_SITUACAO, IconeAtencao } from "./SeloSituacaoDaSala";
 
+// O que recebe foco pelo Tab dentro da planta expandida.
+const FOCAVEIS =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 // Ronda em andamento na planta: busca de novo a cada 20 s com a aba visível.
 const ATUALIZAR_RONDA_MS = 20_000;
 
@@ -251,6 +255,27 @@ export function VisaoPlanta({
     return () => window.removeEventListener("keydown", recolher);
   }, [expandida, escDeOutraCoisa]);
 
+  // Expandida, o Tab circula dentro da planta: o que fica atrás dela não
+  // recebe o foco. Com o painel da sala ou um modal por cima, o foco é dele
+  // (o evento chega aqui pela árvore do React, mesmo vindo do portal).
+  function prenderOTab(evento: React.KeyboardEvent<HTMLDivElement>) {
+    if (!expandida || escDeOutraCoisa || evento.key !== "Tab") return;
+    const focaveis = Array.from(
+      evento.currentTarget.querySelectorAll<HTMLElement | SVGElement>(FOCAVEIS),
+    ).filter((elemento) => !elemento.closest("[hidden], [inert]"));
+    if (focaveis.length === 0) return;
+    const primeiro = focaveis[0];
+    const ultimo = focaveis[focaveis.length - 1];
+    const atual = document.activeElement;
+    if (evento.shiftKey && (atual === primeiro || !evento.currentTarget.contains(atual))) {
+      evento.preventDefault();
+      ultimo.focus();
+    } else if (!evento.shiftKey && atual === ultimo) {
+      evento.preventDefault();
+      primeiro.focus();
+    }
+  }
+
   // Esc cancela a marcação em curso.
   useEffect(() => {
     if (!desenhando) return;
@@ -296,6 +321,8 @@ export function VisaoPlanta({
     try {
       await remover(alvo.id);
       setAndarId(null);
+      // Sem planta não há o que expandir: a próxima não abre expandida.
+      if (plantas?.length === 1) setExpandida(false);
       toast.success(`Planta "${alvo.nome}" removida.`);
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
@@ -370,8 +397,10 @@ export function VisaoPlanta({
           Expandida, a mesma tela cobre a janela inteira (com o mesmo zoom,
           andar e edição); a planta mede o espaço novo e se ajusta. */}
       <div
-        role={expandida ? "region" : undefined}
+        role={expandida ? "dialog" : undefined}
+        aria-modal={expandida ? true : undefined}
         aria-label={expandida ? `Planta expandida: ${planta.nome}` : undefined}
+        onKeyDown={prenderOTab}
         className={cn(
           "flex flex-1 flex-col gap-3",
           expandida && "fixed inset-0 z-40 overflow-y-auto bg-background p-3 sm:p-5",
