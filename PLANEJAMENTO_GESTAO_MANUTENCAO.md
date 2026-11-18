@@ -289,7 +289,8 @@ Ajustes depois de usar a planta com Niterói (18/11), na issue mãe STC-1122; o 
   - **Balão trocando no clique:** o clique dá foco ao polígono e o balão pulava para o do teclado; com o mouse já sobre a sala, o foco mantém o balão do ponteiro.
   - **Remover a última planta expandida:** a próxima abria expandida; agora recolhe.
   - **Balão cortado em janela estreita:** o lado em que ele abre (`ladoDoBalao`) passou a ser decidido pelo espaço em px até a borda, não por 70% da largura.
-- **Testes:** `ListaReordenavel.test.tsx` (aviso preso à lista) e 13 em `VisaoPlanta.test.tsx` (destaque pelo mouse e pelo teclado, sem destaque no toque e na edição, expandir e Esc com o painel aberto, recolher pelo botão, Tab preso na expandida, balão no clique, vetor só depois de carregado e falha dele, remover a última planta expandida, lado do balão, aviso no envio). Conferido no navegador em 1920 × 923 e 390 × 844.
+- **Code review (PR #180):** no celular, tocar na sala também dá foco a ela (o `mousedown` de compatibilidade vem depois do `pointerup`), e o foco ligava o balão do teclado por um instante. O polígono guarda o tipo do último ponteiro pressionado (limpo no clique e no cancelamento); foco depois de toque ou caneta não liga o balão.
+- **Testes:** `ListaReordenavel.test.tsx` (aviso preso à lista) e 14 em `VisaoPlanta.test.tsx` (destaque pelo mouse e pelo teclado, sem destaque no toque e na edição, expandir e Esc com o painel aberto, recolher pelo botão, Tab preso na expandida, balão no clique, foco do toque sem balão, vetor só depois de carregado e falha dele, remover a última planta expandida, lado do balão, aviso no envio). Conferido no navegador em 1920 × 923 e 390 × 844.
 
 ### Como ficou na STC-1039
 
