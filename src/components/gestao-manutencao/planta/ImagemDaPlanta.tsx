@@ -316,6 +316,46 @@ function CamadaDeMarcacao({
 }
 
 /**
+ * Nome e situação da sala apontada, junto do ponteiro (ou sob o rótulo dela,
+ * no foco do teclado): mostra que a área é clicável. Perto da borda direita
+ * ou de baixo, abre para o outro lado, para não ser cortado. Só visual: o
+ * polígono já diz o mesmo ao leitor de tela.
+ */
+function NomeDaSalaApontada({
+  apontada,
+  salas,
+  pontosDa,
+}: {
+  apontada: { salaId: number; ponto: PontoNaPlanta | null } | null;
+  salas: Sala[];
+  pontosDa: (sala: Sala) => PontoNaPlanta[];
+}) {
+  const sala = apontada ? salas.find((item) => item.id === apontada.salaId) : undefined;
+  if (!apontada || !sala) return null;
+  const pontos = pontosDa(sala);
+  if (pontos.length < CANTOS_MINIMOS) return null;
+  const doTeclado = apontada.ponto === null;
+  const ponto = apontada.ponto ?? pontoDoRotulo(pontos);
+  const situacao = sala.situacao ?? "sem_inspecao";
+  return (
+    <span
+      aria-hidden
+      data-testid="nome-da-sala-apontada"
+      style={emPorcento(ponto)}
+      className={cn(
+        "pointer-events-none absolute z-10 flex w-max max-w-56 flex-col gap-0.5 rounded-md bg-slate-900/95 px-2.5 py-1.5 text-[12px] leading-tight text-white shadow-lg",
+        ponto.x > 0.7 ? "-translate-x-[calc(100%+12px)]" : "translate-x-3",
+        doTeclado ? "-translate-x-1/2 translate-y-4" : ponto.y > 0.8 ? "-translate-y-[calc(100%+12px)]" : "translate-y-3",
+      )}
+    >
+      <span className="truncate text-[13px] font-semibold">{sala.nome}</span>
+      <span className="text-white/80">{ROTULO_SITUACAO_DA_SALA[situacao]}</span>
+      <span className="text-white/60">{doTeclado ? "Enter para ver os detalhes" : "Clique para ver os detalhes"}</span>
+    </span>
+  );
+}
+
+/**
  * A imagem da planta com as salas por cima, cada uma no polígono dela
  * (coordenadas relativas, 0 a 1), pintada pela situação; o clique vale só
  * dentro da área. Em 100%, a planta inteira cabe na moldura, que ocupa o
@@ -341,6 +381,7 @@ export function ImagemDaPlanta({
   posicoes = {},
   destacada = null,
   onAlturaNaTela,
+  centralizada = false,
 }: {
   planta: PlantaUnidade;
   salas: Sala[];
@@ -352,6 +393,12 @@ export function ImagemDaPlanta({
   destacada?: number | null;
   /** Altura que a planta ocupa na tela (a lista ao lado acompanha). */
   onAlturaNaTela?: (altura: number | null) => void;
+  /**
+   * No meio da moldura também na altura (planta expandida: a planta deitada
+   * no celular não fica colada no topo). As margens automáticas viram zero
+   * quando a planta passa da moldura: com zoom, nada fica fora do alcance.
+   */
+  centralizada?: boolean;
   zoom: number;
   /** Zoom pela pinça, entre `ZOOM_MINIMO` e `ZOOM_MAXIMO`. */
   onZoom: (zoom: number) => void;
@@ -377,6 +424,13 @@ export function ImagemDaPlanta({
   // sem R2 a URL nunca muda, e numa falha passageira a assinatura ainda vale.
   const [urlComFalha, setUrlComFalha] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
+  // O SVG que não carregou: a planta fica só com a imagem, sem aviso.
+  const [svgComFalha, setSvgComFalha] = useState<string | null>(null);
+  // Sala sob o mouse (com o ponto do ponteiro) ou com foco do teclado (sem
+  // ponto: o nome aparece sob o rótulo dela). Só fora da edição.
+  const [apontada, setApontada] = useState<{ salaId: number; ponto: PontoNaPlanta | null } | null>(
+    null,
+  );
   // A moldura com rolagem e o espaço livre dela; sem medida (antes da
   // primeira medição ou sem ResizeObserver), a planta ocupa a largura.
   const [moldura, setMoldura] = useState<HTMLDivElement | null>(null);
@@ -759,7 +813,10 @@ export function ImagemDaPlanta({
           // tiraria os cantos do lugar.
           // O que passar da folga (o nome de uma sala na borda) é cortado:
           // nada dela gera rolagem na moldura.
-          className="relative m-2 mx-auto mb-auto shrink-0 overflow-clip rounded-lg bg-white ring-1 ring-border [overflow-clip-margin:8px]"
+          className={cn(
+            "relative m-2 mx-auto shrink-0 overflow-clip rounded-lg bg-white ring-1 ring-border [overflow-clip-margin:8px]",
+            centralizada ? "my-auto" : "mb-auto",
+          )}
           style={
             tamanho
               ? { width: tamanho.largura, height: tamanho.altura }
@@ -781,6 +838,22 @@ export function ImagemDaPlanta({
             className="block size-full rounded-lg select-none"
             onError={() => setUrlComFalha(planta.imagem)}
           />
+          {/* A planta em vetor (do PDF), por cima da imagem e no mesmo tamanho:
+              nítida em qualquer zoom. A imagem continua embaixo enquanto o
+              SVG carrega, e fica sozinha se ele falhar. Como imagem, o SVG
+              não executa nada. */}
+          {planta.svg && svgComFalha !== planta.svg && (
+            // eslint-disable-next-line @next/next/no-img-element -- URL assinada do R2, fora do otimizador do Next
+            <img
+              src={planta.svg}
+              alt=""
+              aria-hidden
+              draggable={false}
+              data-testid="planta-em-vetor"
+              className="pointer-events-none absolute inset-0 block size-full rounded-lg bg-white select-none"
+              onError={() => setSvgComFalha(planta.svg ?? null)}
+            />
+          )}
           {/* Editando, o toque de um dedo é do ajuste: o celular não aplica
               `touch-action` num polígono, só no SVG inteiro. */}
           <svg
@@ -811,6 +884,25 @@ export function ImagemDaPlanta({
                           .join("; ")
                   }
                   onClick={editando ? undefined : () => onAbrir(sala)}
+                  onPointerMove={
+                    editando
+                      ? undefined
+                      : (evento) => {
+                          if (evento.pointerType !== "mouse") return;
+                          setApontada({ salaId: sala.id, ponto: pontoDo(evento) });
+                        }
+                  }
+                  onPointerLeave={
+                    editando
+                      ? undefined
+                      : () => setApontada((atual) => (atual?.salaId === sala.id ? null : atual))
+                  }
+                  onFocus={editando ? undefined : () => setApontada({ salaId: sala.id, ponto: null })}
+                  onBlur={
+                    editando
+                      ? undefined
+                      : () => setApontada((atual) => (atual?.salaId === sala.id ? null : atual))
+                  }
                   onKeyDown={
                     editando
                       ? undefined
@@ -827,7 +919,10 @@ export function ImagemDaPlanta({
                     COR_DA_SITUACAO[situacao].poligono,
                     editando
                       ? "[stroke-dasharray:6_4]"
-                      : "cursor-pointer hover:[stroke-width:3] focus-visible:stroke-secondary focus-visible:[stroke-width:4]",
+                      : "cursor-pointer focus-visible:stroke-secondary focus-visible:[stroke-width:4]",
+                    !editando &&
+                      apontada?.salaId === sala.id &&
+                      cn(COR_DA_SITUACAO[situacao].destaque, "[stroke-width:3]"),
                     ajustando && "cursor-move touch-none",
                     desenhando?.id === sala.id && "opacity-30",
                     destacada === sala.id && "stroke-secondary [stroke-dasharray:none] [stroke-width:4]",
@@ -861,7 +956,12 @@ export function ImagemDaPlanta({
                     {ROTULO_SITUACAO_SALA[naRonda]}
                   </span>
                 )}
-                <span className="flex max-w-full items-center gap-0.5 rounded bg-white/85 px-1.5 py-px text-[13px] leading-tight font-semibold text-slate-800">
+                <span
+                  className={cn(
+                    "flex max-w-full items-center gap-0.5 rounded bg-white/85 px-1.5 py-px text-[13px] leading-tight font-semibold text-slate-800",
+                    !editando && apontada?.salaId === sala.id && "bg-white shadow-sm ring-1 ring-slate-300",
+                  )}
+                >
                   {/* Não conforme tratado na hora, sem ocorrência aberta:
                       atenção. */}
                   {sala.situacao === "nao_conforme" && <MarcaAtencao />}
@@ -878,6 +978,7 @@ export function ImagemDaPlanta({
               </span>
             );
           })}
+          {!editando && <NomeDaSalaApontada apontada={apontada} salas={salas} pontosDa={pontosDa} />}
           {/* Os cantos numa lista só, na ordem das salas e não na do desenho:
               a ordem do desenho muda enquanto um canto é ajustado, e o botão
               com foco seria remontado (o foco cairia para o início). */}
