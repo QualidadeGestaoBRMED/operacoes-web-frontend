@@ -205,34 +205,38 @@ export function AbaControlesRonda() {
             </p>
           </div>
           <ul className="divide-y divide-border rounded-md border border-border">
-            <LinhaChave
-              rotulo="Sinalizar duração suspeita"
-              descricao="Marca a sala finalizada em menos tempo que o mínimo. A marca aparece só para quem gere a unidade."
-              marcada={edicao.duracao_suspeita_ativa}
-              onMudar={(marcada) => alterar({ duracao_suspeita_ativa: marcada })}
-            >
-              <div className="flex flex-wrap items-center gap-2 pt-1.5">
-                <label htmlFor={idTempo} className="text-xs text-foreground">
-                  Tempo mínimo por sala
-                </label>
-                <Input
-                  id={idTempo}
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  max={MINUTOS_MAXIMOS}
-                  step="any"
-                  className="h-8 w-20"
-                  value={edicao.tempoMinimo}
-                  aria-invalid={!!erros.tempoMinimo}
-                  aria-describedby={erros.tempoMinimo ? `${idTempo}-erro` : undefined}
-                  disabled={!edicao.duracao_suspeita_ativa}
-                  onChange={(evento) => alterar({ tempoMinimo: evento.target.value })}
-                />
-                <span className="text-xs text-muted-foreground">minutos</span>
-              </div>
-              <MensagemErro id={`${idTempo}-erro`} texto={erros.tempoMinimo} />
-            </LinhaChave>
+            {/* Quem não gere unidade não recebe a duração suspeita: a linha
+                some, em vez de uma chave que não salvaria nada. */}
+            {base?.duracao_suspeita_ativa !== undefined && (
+              <LinhaChave
+                rotulo="Sinalizar duração suspeita"
+                descricao="Marca a sala finalizada em menos tempo que o mínimo. A marca aparece só para quem gere a unidade."
+                marcada={edicao.duracao_suspeita_ativa}
+                onMudar={(marcada) => alterar({ duracao_suspeita_ativa: marcada })}
+              >
+                <div className="flex flex-wrap items-center gap-2 pt-1.5">
+                  <label htmlFor={idTempo} className="text-xs text-foreground">
+                    Tempo mínimo por sala
+                  </label>
+                  <Input
+                    id={idTempo}
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={MINUTOS_MAXIMOS}
+                    step="any"
+                    className="h-8 w-20"
+                    value={edicao.tempoMinimo}
+                    aria-invalid={!!erros.tempoMinimo}
+                    aria-describedby={erros.tempoMinimo ? `${idTempo}-erro` : undefined}
+                    disabled={!edicao.duracao_suspeita_ativa}
+                    onChange={(evento) => alterar({ tempoMinimo: evento.target.value })}
+                  />
+                  <span className="text-xs text-muted-foreground">minutos</span>
+                </div>
+                <MensagemErro id={`${idTempo}-erro`} texto={erros.tempoMinimo} />
+              </LinhaChave>
+            )}
             <LinhaChave
               rotulo="Foto obrigatória no início da sala"
               descricao="Depois da leitura do QR Code, os itens só aparecem depois de uma foto da sala, guardada na inspeção."

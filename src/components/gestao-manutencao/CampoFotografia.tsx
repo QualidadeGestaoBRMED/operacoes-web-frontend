@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Camera, ImageIcon, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { reduzirFoto } from "@/lib/reduzirFoto";
+import { BYTES_MAXIMOS, foiReduzida, reduzirFoto, TIPOS_ACEITOS } from "@/lib/reduzirFoto";
 import { cn } from "@/lib/utils";
 
 /** Até quantas fotos um registro aceita (SRS §3.1: não conformidade e conclusão). */
@@ -72,8 +72,35 @@ export function CampoFotografia({
     if (entram.length === 0) return;
     setPreparando(true);
     try {
-      const reduzidas = await Promise.all(entram.map((arquivo) => reduzirFoto(arquivo)));
-      onChange([...fotos, ...reduzidas]);
+      const preparadas = await Promise.all(
+        entram.map(async (arquivo) => ({ arquivo, foto: await reduzirFoto(arquivo) })),
+      );
+      // Não reduzida (o celular não abriu o formato ou ficou sem memória):
+      // fora de JPG e PNG o servidor recusaria, então fica de fora já aqui;
+      // em JPG ou PNG grande segue, mas o envio pode demorar.
+      const prontas: File[] = [];
+      let recusadas = 0;
+      let grandes = 0;
+      for (const { arquivo, foto } of preparadas) {
+        if (foiReduzida(arquivo, foto)) prontas.push(foto);
+        else if (!TIPOS_ACEITOS.includes(arquivo.type)) recusadas += 1;
+        else {
+          prontas.push(foto);
+          if (foto.size > BYTES_MAXIMOS) grandes += 1;
+        }
+      }
+      if (recusadas > 0) {
+        avisos.push(
+          recusadas === 1
+            ? "Não foi possível preparar a foto neste celular. Tire de novo ou escolha outra (JPG ou PNG)."
+            : `Não foi possível preparar ${recusadas} fotos neste celular. Tire de novo ou escolha outras (JPG ou PNG).`,
+        );
+      }
+      if (grandes > 0) avisos.push("A foto ficou grande e o envio pode demorar um pouco.");
+      if (avisos.length > 0) setAviso(avisos.join(" "));
+      if (prontas.length > 0) onChange([...fotos, ...prontas]);
+    } catch {
+      setAviso("Não foi possível preparar a foto. Tente de novo.");
     } finally {
       setPreparando(false);
     }
