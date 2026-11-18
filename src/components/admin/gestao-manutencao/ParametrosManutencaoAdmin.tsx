@@ -25,11 +25,12 @@ export function ParametrosManutencaoAdmin({ hidden }: { hidden?: boolean }) {
       <Tabs
         value={aba}
         onValueChange={(valor) => setAba(valor as AbaParametros)}
-        className="min-h-0 flex-1 gap-5"
+        className="min-h-0 min-w-0 flex-1 gap-5"
       >
         <TabsList
           variant="line"
-          className="h-11 w-full shrink-0 justify-start gap-5 rounded-none border-b border-border bg-transparent"
+          // Com três abas, no celular a barra rola sozinha, sem levar a página junto.
+          className="scrollbar-discreta h-11 w-full max-w-full shrink-0 justify-start gap-5 overflow-x-auto overflow-y-hidden rounded-none border-b border-border bg-transparent"
         >
           <TabsTrigger value="tipos-equipamento" className={CLASSE_ABA}>
             Equipamentos e estrutura
