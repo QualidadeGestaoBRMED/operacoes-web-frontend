@@ -893,6 +893,24 @@ describe("VisaoPlanta", () => {
       expect(screen.queryByTestId("nome-da-sala-apontada")).not.toBeInTheDocument();
     });
 
+    it("o foco que vem do toque não liga o balão (code review do bot)", async () => {
+      const consultorio = await comDuasSalas();
+      // Toque real: pointerdown e pointerup, depois o foco e o clique.
+      fireEvent.pointerDown(consultorio, { pointerType: "touch" });
+      fireEvent.pointerUp(consultorio, { pointerType: "touch" });
+      act(() => consultorio.focus());
+      expect(screen.queryByTestId("nome-da-sala-apontada")).not.toBeInTheDocument();
+      expect(consultorio.getAttribute("class")).not.toContain("fill-red-500/55");
+      // Depois do clique, o foco pelo teclado volta a mostrar o balão.
+      fireEvent.click(consultorio);
+      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      act(() => consultorio.blur());
+      act(() => consultorio.focus());
+      expect(screen.getByTestId("nome-da-sala-apontada")).toHaveTextContent(
+        "Enter para ver os detalhes",
+      );
+    });
+
     it("o foco do teclado destaca do mesmo jeito, com o nome sob o rótulo", async () => {
       const consultorio = await comDuasSalas();
       act(() => consultorio.focus());
