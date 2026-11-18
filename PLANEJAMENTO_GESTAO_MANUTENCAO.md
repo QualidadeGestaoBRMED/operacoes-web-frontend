@@ -283,7 +283,13 @@ Ajustes depois de usar a planta com Niterói (18/11), na issue mãe STC-1122; o 
 - **Expandir:** botão "Expandir" ao lado do zoom (nome acessível "Expandir a planta", porque o menu lateral já tem "Expandir Legalização"). A própria tela da planta passa a cobrir a janela (`fixed inset-0`), com o mesmo andar, zoom, edição e painel da sala; a planta mede o espaço novo e se ajusta, centralizada na altura (no celular, a planta deitada não fica colada no topo; com zoom, as margens automáticas viram zero e nada fica fora do alcance). Recolhe pelo botão e pelo Esc, que não recolhe quando há outra coisa aberta por cima (painel da sala, modais, marcação em curso).
 - **Planta em vetor:** `PlantaUnidade.svg` (opcional, STC-1123). Com ele, um `<img>` do SVG fica por cima da imagem, no mesmo tamanho; se não carregar, fica a imagem, sem aviso. Como imagem, o SVG não executa nada.
 - **Aviso de planta pequena:** `PlantaUnidade.aviso` no retorno do envio (STC-1123) vira um aviso de 10 s.
-- **Testes:** `ListaReordenavel.test.tsx` (aviso preso à lista) e 8 em `VisaoPlanta.test.tsx` (destaque pelo mouse e pelo teclado, sem destaque no toque e na edição, expandir e Esc com o painel aberto, recolher pelo botão, vetor e falha dele, aviso no envio). Conferido no navegador em 1920 × 923 e 390 × 844.
+- **Análise de falhas (antes do push):**
+  - **Foco escapando da planta expandida:** 12 Shift+Tab levavam ao menu lateral, escondido atrás. Expandida, a tela é `role="dialog"` com `aria-modal` e o Tab circula dentro dela; com o painel da sala ou um modal por cima, o foco fica com ele.
+  - **Vetor escondendo a planta enquanto carrega:** o `<img>` do SVG (com fundo branco) fica invisível até o `load`.
+  - **Balão trocando no clique:** o clique dá foco ao polígono e o balão pulava para o do teclado; com o mouse já sobre a sala, o foco mantém o balão do ponteiro.
+  - **Remover a última planta expandida:** a próxima abria expandida; agora recolhe.
+  - **Balão cortado em janela estreita:** o lado em que ele abre (`ladoDoBalao`) passou a ser decidido pelo espaço em px até a borda, não por 70% da largura.
+- **Testes:** `ListaReordenavel.test.tsx` (aviso preso à lista) e 13 em `VisaoPlanta.test.tsx` (destaque pelo mouse e pelo teclado, sem destaque no toque e na edição, expandir e Esc com o painel aberto, recolher pelo botão, Tab preso na expandida, balão no clique, vetor só depois de carregado e falha dele, remover a última planta expandida, lado do balão, aviso no envio). Conferido no navegador em 1920 × 923 e 390 × 844.
 
 ### Como ficou na STC-1039
 
