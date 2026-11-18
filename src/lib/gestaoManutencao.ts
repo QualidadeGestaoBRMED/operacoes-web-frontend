@@ -532,14 +532,12 @@ export const DESCRICAO_MODELO: Record<ModeloAtendimento, string> = {
 
 export const ROTULO_CATEGORIA: Record<CategoriaEquipamento, string> = {
   infraestrutura: "Infraestrutura",
-  equipamento_clinico: "Equipamento clínico",
   mobiliario: "Mobiliário",
   outros: "Outros",
 };
 
 export const ORDEM_CATEGORIA: CategoriaEquipamento[] = [
   "infraestrutura",
-  "equipamento_clinico",
   "mobiliario",
   "outros",
 ];

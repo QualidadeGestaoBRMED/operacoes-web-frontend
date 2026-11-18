@@ -56,7 +56,7 @@ const MACA: TipoEquipamento = {
 const BALANCA: TipoEquipamento = {
   id: 12,
   nome: "Balança",
-  categoria: "equipamento_clinico",
+  categoria: "outros",
   ativo: false,
   itens: [],
   itens_alterados_em: null,
@@ -372,7 +372,10 @@ describe("Parâmetros de Manutenção · falhas (STC-1032)", () => {
       expect(screen.getByRole("switch", { name: "Foto obrigatória na conclusão" })).toBeChecked();
       expect(screen.getByRole("switch", { name: "Fotos só pela câmera" })).not.toBeChecked();
       expect(screen.getByLabelText("Tempo mínimo por sala")).toHaveValue(1);
-      expect(screen.getByLabelText("Horizonte das rondas")).toHaveValue(30);
+      // Até quantos dias à frente as rondas são geradas: fixo no servidor,
+      // sem tela (semanal de 18/11).
+      expect(screen.queryByLabelText("Horizonte das rondas")).not.toBeInTheDocument();
+      expect(screen.queryByText("Geração das rondas")).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
 
       await user.click(screen.getByRole("switch", { name: "Foto obrigatória no início da sala" }));
@@ -401,13 +404,10 @@ describe("Parâmetros de Manutenção · falhas (STC-1032)", () => {
 
     it("valores fora do limite não vão para o servidor, com o motivo no campo", async () => {
       const user = await abrirAba();
-      await user.clear(screen.getByLabelText("Horizonte das rondas"));
-      await user.type(screen.getByLabelText("Horizonte das rondas"), "181");
       await user.clear(screen.getByLabelText("Tempo mínimo por sala"));
       await user.type(screen.getByLabelText("Tempo mínimo por sala"), "0");
       await user.click(screen.getByRole("button", { name: "Salvar" }));
       expect(salvarParametrosManutencao).not.toHaveBeenCalled();
-      expect(screen.getByLabelText("Horizonte das rondas")).toHaveAccessibleDescription("De 1 a 180 dias.");
       expect(screen.getByLabelText("Tempo mínimo por sala")).toHaveAccessibleDescription(
         "De 1 segundo a 60 minutos.",
       );
@@ -502,16 +502,18 @@ describe("Parâmetros de Manutenção · falhas (STC-1032)", () => {
           statusText: "",
           headers: {},
           config: { headers: new AxiosHeaders() },
-          data: { horizonte_rondas_dias: ["Certifique-se de que este valor seja inferior ou igual a 180."] },
+          data: { tempo_minimo_sala_segundos: ["Certifique-se de que este valor seja inferior ou igual a 3600."] },
         }),
       );
       const user = await abrirAba();
-      await user.clear(screen.getByLabelText("Horizonte das rondas"));
-      await user.type(screen.getByLabelText("Horizonte das rondas"), "45");
+      await user.clear(screen.getByLabelText("Tempo mínimo por sala"));
+      await user.type(screen.getByLabelText("Tempo mínimo por sala"), "2");
       await user.click(screen.getByRole("button", { name: "Salvar" }));
-      expect(await screen.findByLabelText("Horizonte das rondas")).toHaveAccessibleDescription(
-        "Certifique-se de que este valor seja inferior ou igual a 180.",
+      expect(await screen.findByLabelText("Tempo mínimo por sala")).toHaveAccessibleDescription(
+        "Certifique-se de que este valor seja inferior ou igual a 3600.",
       );
+      // O horizonte não vai no envio, nem quando o servidor o devolve.
+      expect(salvarParametrosManutencao).toHaveBeenCalledWith({ tempo_minimo_sala_segundos: 120 });
     });
   });
 });
