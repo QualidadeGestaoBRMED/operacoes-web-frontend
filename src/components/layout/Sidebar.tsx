@@ -4,12 +4,22 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, CircleHelp, Lock, Settings, ShieldCheck, Sparkles } from "lucide-react";
+import {
+  Building2,
+  ChevronDown,
+  CircleHelp,
+  Lock,
+  Settings,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import { PontoDeNovidade } from "@/components/novidades/PontoDeNovidade";
 import { useNovidades } from "@/components/novidades/NovidadesProvider";
+import { MODULOS_FUTUROS } from "@/config/modulos-futuros";
 import {
   subitemAtivo as acharSubitemAtivo,
   useNavegacao,
+  type ModuloDeNavegacao,
   type SubitemDeNavegacao,
 } from "@/hooks/useNavegacao";
 import { cn } from "@/lib/utils";
@@ -49,24 +59,17 @@ export function Sidebar() {
           Menu Principal
         </div>
 
-        {modulos.map((modulo) =>
-          modulo.subitens.length > 1 ? (
-            <SidebarLinkExpansivel
-              key={modulo.nome}
-              href={modulo.rota}
-              icon={modulo.icon}
-              label={modulo.nome}
-              subitens={modulo.subitens}
+        {itensDoMenu(modulos).map((item) =>
+          item.tipo === "grupo" ? (
+            <SidebarGrupo
+              key={`grupo-${item.nome}`}
+              nome={item.nome}
+              icon={item.icon}
+              modulos={item.modulos}
               pathname={pathname}
             />
           ) : (
-            <SidebarLink
-              key={modulo.nome}
-              href={modulo.rota}
-              icon={modulo.icon}
-              label={modulo.nome}
-              active={pathname.startsWith(modulo.rota)}
-            />
+            <SidebarModulo key={item.modulo.nome} modulo={item.modulo} pathname={pathname} />
           ),
         )}
 
@@ -170,16 +173,151 @@ export function Sidebar() {
   );
 }
 
+type ItemDoMenu =
+  | { tipo: "modulo"; modulo: ModuloDeNavegacao }
+  | {
+      tipo: "grupo";
+      nome: string;
+      icon: React.ComponentType<{ className?: string }>;
+      modulos: ModuloDeNavegacao[];
+    };
+
+/**
+ * Os módulos na ordem do menu, com os de um mesmo grupo (`grupo`) juntos,
+ * no lugar do primeiro deles.
+ */
+function itensDoMenu(modulos: ModuloDeNavegacao[]): ItemDoMenu[] {
+  const itens: ItemDoMenu[] = [];
+  for (const modulo of modulos) {
+    if (!modulo.grupo) {
+      itens.push({ tipo: "modulo", modulo });
+      continue;
+    }
+    const grupo = itens.find(
+      (item): item is Extract<ItemDoMenu, { tipo: "grupo" }> =>
+        item.tipo === "grupo" && item.nome === modulo.grupo,
+    );
+    if (grupo) {
+      grupo.modulos.push(modulo);
+    } else {
+      const icon = MODULOS_FUTUROS.find((futuro) => futuro.nome === modulo.grupo)?.icon ?? Building2;
+      itens.push({ tipo: "grupo", nome: modulo.grupo, icon, modulos: [modulo] });
+    }
+  }
+  return itens;
+}
+
+function moduloEstaAtivo(modulo: ModuloDeNavegacao, pathname: string) {
+  return pathname.startsWith(modulo.rota) || Boolean(acharSubitemAtivo(modulo.subitens, pathname));
+}
+
+function SidebarModulo({
+  modulo,
+  pathname,
+  aninhado = false,
+}: {
+  modulo: ModuloDeNavegacao;
+  pathname: string;
+  /** Dentro de um grupo: sem ícone, como os subitens, para o nome caber. */
+  aninhado?: boolean;
+}) {
+  return modulo.subitens.length > 1 ? (
+    <SidebarLinkExpansivel
+      href={modulo.rota}
+      icon={modulo.icon}
+      label={modulo.nome}
+      subitens={modulo.subitens}
+      pathname={pathname}
+      aninhado={aninhado}
+    />
+  ) : (
+    <SidebarLink
+      href={modulo.rota}
+      icon={modulo.icon}
+      label={modulo.nome}
+      active={pathname.startsWith(modulo.rota)}
+      aninhado={aninhado}
+    />
+  );
+}
+
+/**
+ * Grupo do menu (ex.: Arquitetura): não é página, só abre e fecha os módulos
+ * de dentro, um nível abaixo, cada um com os próprios subitens. Abre sozinho
+ * quando a pessoa está numa tela de um deles, como o item expansível.
+ */
+function SidebarGrupo({
+  nome,
+  icon: Icon,
+  modulos,
+  pathname,
+}: {
+  nome: string;
+  icon: React.ComponentType<{ className?: string }>;
+  modulos: ModuloDeNavegacao[];
+  pathname: string;
+}) {
+  const ativo = modulos.some((modulo) => moduloEstaAtivo(modulo, pathname));
+  const [expandido, setExpandido] = useState(ativo);
+
+  useEffect(() => {
+    if (ativo) setExpandido(true);
+  }, [ativo]);
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={() => setExpandido((valor) => !valor)}
+        aria-expanded={expandido}
+        className={cn(
+          "flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-left text-sm font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary-foreground",
+          ativo && "text-sidebar-primary-foreground",
+        )}
+      >
+        <Icon className="size-4 shrink-0" />
+        <span className="min-w-0 flex-1 truncate">{nome}</span>
+        <ChevronDown
+          aria-hidden
+          className={cn(
+            "size-4 shrink-0 text-sidebar-foreground/50 transition-transform duration-200",
+            expandido && "rotate-180",
+          )}
+        />
+      </button>
+      <div
+        // inert recolhido: os links continuam no DOM (altura zero), e o Tab
+        // não deve alcançá-los fora de vista.
+        inert={!expandido}
+        className={cn(
+          "grid transition-[grid-template-rows] duration-200 ease-in-out",
+          expandido ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
+        )}
+      >
+        <div className="overflow-hidden">
+          <div className="mt-0.5 ml-[1.125rem] flex flex-col gap-0.5 border-l border-sidebar-border/40 py-0.5 pl-1">
+            {modulos.map((modulo) => (
+              <SidebarModulo key={modulo.nome} modulo={modulo} pathname={pathname} aninhado />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SidebarLink({
   href,
   icon: Icon,
   label,
   active,
+  aninhado = false,
 }: {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   active: boolean;
+  aninhado?: boolean;
 }) {
   return (
     <Link
@@ -191,7 +329,7 @@ function SidebarLink({
           "bg-gradient-to-b from-sidebar-primary to-sidebar-primary/70 text-sidebar-primary-foreground shadow-[0_1px_2px_0_rgb(0_0_0/.05),inset_0_1px_0_0_rgb(255_255_255/.12)] hover:bg-sidebar-primary hover:text-sidebar-primary-foreground",
       )}
     >
-      <Icon className="size-4 shrink-0" />
+      {!aninhado && <Icon className="size-4 shrink-0" />}
       {label}
     </Link>
   );
@@ -209,12 +347,14 @@ function SidebarLinkExpansivel({
   label,
   subitens,
   pathname,
+  aninhado = false,
 }: {
   href: string;
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   subitens: SubitemDeNavegacao[];
   pathname: string;
+  aninhado?: boolean;
 }) {
   const ativo = pathname.startsWith(href);
   // Sub-rota ativa = o match de prefixo mais específico (mais longo) entre
@@ -246,11 +386,12 @@ function SidebarLinkExpansivel({
           aria-current={ativo ? "page" : undefined}
           className={cn(
             "flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary-foreground",
+            aninhado && "px-1.5",
             ativo &&
               "bg-gradient-to-b from-sidebar-primary to-sidebar-primary/70 text-sidebar-primary-foreground shadow-[0_1px_2px_0_rgb(0_0_0/.05),inset_0_1px_0_0_rgb(255_255_255/.12)] hover:bg-sidebar-primary hover:text-sidebar-primary-foreground",
           )}
         >
-          <Icon className="size-4 shrink-0" />
+          {!aninhado && <Icon className="size-4 shrink-0" />}
           <span className="min-w-0 flex-1 truncate">{label}</span>
         </Link>
         <button
@@ -258,7 +399,10 @@ function SidebarLinkExpansivel({
           onClick={() => setExpandido((valor) => !valor)}
           aria-expanded={expandido}
           aria-label={expandido ? `Recolher ${label}` : `Expandir ${label}`}
-          className="flex size-9 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/50 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground"
+          className={cn(
+            "flex size-9 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/50 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
+            aninhado && "w-6",
+          )}
         >
           <ChevronDown
             className={cn(

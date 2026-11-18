@@ -24,7 +24,8 @@
 | STC-1109 Sala na planta em polígono, planta inteira na tela e ronda em andamento | Planta (STC-1096) | ✅ Mergeada (PR #175) |
 | STC-1111 Ordenar as salas da ronda e os equipamentos da sala | Planta (STC-1096) | ✅ Mergeada (PR #177) |
 | STC-1124 Expandir a planta, sala em destaque e planta nítida no zoom | Planta (STC-1122) | ✅ Mergeada (PR #180; vetor espera a STC-1123) |
-| STC-1129 Esconder Nova ronda, tirar Geração das rondas e a categoria Equipamento clínico | Ajustes da semanal (STC-1127) | ✅ Concluída na branch |
+| STC-1129 Esconder Nova ronda, tirar Geração das rondas e a categoria Equipamento clínico | Ajustes da semanal (STC-1127) | ✅ Mergeada (PR #181) |
+| STC-1133 Gestão de Manutenção dentro de Arquitetura no menu | Semanal de 18/11 | ✅ Concluída na branch |
 | STC-1118 Quantidade ao incluir equipamento na sala | P4 | ✅ Mergeada (PR #178) |
 | STC-1113 Nova sala e Editar sala em modal | Melhoria | A fazer |
 | STC-1114 Chamadas repetidas da sessão e das notificações a cada página | Melhoria | A fazer (backlog) |
@@ -283,6 +284,15 @@ Decididos com a Nathalya na semanal (issue mãe STC-1127; backend na STC-1128).
 - **Geração das rondas fora da tela:** a aba Controles da ronda não mostra mais o horizonte, e ele nunca vai no envio (`mudancas` sem `horizonte_rondas_dias`). Continua no backend, em 30 dias.
 - **Sem a categoria Equipamento clínico:** saiu do tipo `CategoriaEquipamento`, dos rótulos, da ordem dos grupos e dos ícones.
 - **Testes:** os da aba Controles da ronda (horizonte fora da tela e fora do envio; a recusa do servidor agora no tempo mínimo) e o da tela Rondas (botão escondido).
+
+### Menu dentro de Arquitetura (STC-1133)
+
+Semanal de 18/11: a Gestão de Manutenção passa a ser submenu de "Arquitetura", em dois níveis (Arquitetura › Gestão de Manutenção › Rondas, Unidades, Parâmetros).
+
+- `ModuloFuturo.grupo` (`config/modulos-futuros.ts`): a Manutenção tem `grupo: "Arquitetura"`. A Sidebar junta os módulos do mesmo grupo num item que só abre e fecha (`SidebarGrupo`), com o ícone do módulo de mesmo nome da lista; esse módulo deixa de aparecer como "em breve" enquanto algum do grupo estiver liberado (`useNavegacao`). Sem a Manutenção liberada, Arquitetura continua "em breve".
+- O grupo abre sozinho numa tela da Manutenção, inclusive nos Parâmetros (rota fora de `/modulos`). Dentro do grupo, o módulo vai sem ícone, com a seta e o recuo mais estreitos, como os subitens, para "Gestão de Manutenção" caber inteiro. Análise de falhas: na primeira versão o texto cabia com folga zero (cortaria em outra renderização de fonte); agora são 153 px de texto em 171 px de espaço, e cabe mesmo com o texto 2% mais largo (medido no navegador).
+- O celular não muda: a barra inferior continua com "Manutenção" e as abas Rondas, Unidades e Parâmetros.
+- Testes (`Sidebar.test.tsx`, 4): abrir os dois níveis, abrir sozinho na tela de Unidades e nos Parâmetros, e Arquitetura "em breve" sem a Manutenção.
 
 ### Como ficou na STC-1124
 

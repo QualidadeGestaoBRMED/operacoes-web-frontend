@@ -26,6 +26,13 @@ export interface ModuloFuturo {
   // `curto`: rótulo das abas do módulo no celular (STC-787), onde o nome
   // inteiro não cabe.
   subitens?: { label: string; rota: string; curto: string }[];
+  /**
+   * Nome do grupo do menu lateral em que o módulo aparece, um nível abaixo
+   * (ex.: a Gestão de Manutenção dentro de "Arquitetura"). O grupo usa o
+   * ícone do módulo de mesmo nome desta lista e, enquanto algum módulo dele
+   * estiver liberado, esse módulo deixa de aparecer como "em breve".
+   */
+  grupo?: string;
 }
 
 export const MODULOS_FUTUROS: ModuloFuturo[] = [
@@ -70,6 +77,8 @@ export const MODULOS_FUTUROS: ModuloFuturo[] = [
     larguras: ["70%"],
     codigo: "gestao-manutencao",
     rota: "/modulos/gestao-manutencao",
+    // No menu, dentro de Arquitetura (semanal de 18/11).
+    grupo: "Arquitetura",
     // Ocorrências (P5) entra aqui quando a tela existir. Unidades é só de
     // quem gere alguma unidade (useNavegacao).
     subitens: [
