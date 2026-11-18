@@ -595,3 +595,91 @@ describe("Sidebar -- Admin Operações Especiais (STC-747)", () => {
     expect(screen.getByRole("link", { name: "Parâmetros de Gestão RH" })).toBeInTheDocument();
   });
 });
+
+describe("Sidebar -- Gestão de Manutenção dentro de Arquitetura (STC-1133)", () => {
+  const MANUTENCAO = modulo({
+    id: 3,
+    nome: "Gestão de Manutenção",
+    codigo: "gestao-manutencao",
+    status: "ativo",
+  });
+
+  beforeEach(() => {
+    vi.mocked(usePathname).mockReturnValue("/modulos/gestao-demandas");
+    simularAuth({
+      isAdminQG: false,
+      isAdminOps: true,
+      redesAdministradas: ["padrao"],
+    } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([modulo({ status: "ativo" }), MANUTENCAO]);
+  });
+
+  it("Arquitetura abre e mostra a Manutenção, que abre com Rondas, Unidades e Parâmetros", async () => {
+    renderSidebar();
+    const arquitetura = await screen.findByRole("button", { name: "Arquitetura" });
+    expect(arquitetura).toHaveAttribute("aria-expanded", "false");
+    // O grupo em uso não aparece também como "em breve".
+    expect(screen.getAllByText("Arquitetura")).toHaveLength(1);
+
+    const user = userEvent.setup();
+    await user.click(arquitetura);
+    expect(arquitetura).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: "Gestão de Manutenção" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Expandir Gestão de Manutenção" }));
+    expect(screen.getByRole("link", { name: "Rondas" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao",
+    );
+    expect(screen.getByRole("link", { name: "Unidades" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/unidades",
+    );
+    expect(screen.getByRole("link", { name: "Parâmetros" })).toHaveAttribute(
+      "href",
+      "/admin/permissoes/parametros-manutencao",
+    );
+  });
+
+  it("numa tela da Manutenção, os dois níveis abrem sozinhos com o item marcado", async () => {
+    vi.mocked(usePathname).mockReturnValue("/modulos/gestao-manutencao/unidades");
+    renderSidebar();
+
+    expect(await screen.findByRole("button", { name: "Arquitetura" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "Recolher Gestão de Manutenção" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("link", { name: "Unidades" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Rondas" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("nos Parâmetros (fora de /modulos), o grupo também abre", async () => {
+    vi.mocked(usePathname).mockReturnValue("/admin/permissoes/parametros-manutencao");
+    renderSidebar();
+
+    expect(await screen.findByRole("button", { name: "Arquitetura" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    expect(screen.getByRole("link", { name: "Parâmetros" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("sem a Manutenção liberada, Arquitetura continua em breve", async () => {
+    vi.mocked(listarModulos).mockResolvedValue([
+      modulo({ status: "ativo" }),
+      { ...MANUTENCAO, status: "em_breve" },
+    ]);
+    renderSidebar();
+
+    await screen.findByRole("link", { name: "Matriz de Conformidade" });
+    expect(screen.queryByRole("button", { name: "Arquitetura" })).not.toBeInTheDocument();
+    expect(screen.getByText("Arquitetura")).toBeInTheDocument();
+  });
+});
