@@ -20,6 +20,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   buscarInspecao: vi.fn(),
   listarEquipamentos: vi.fn(),
   enviarPlanta: vi.fn(),
+  removerPlanta: vi.fn(),
   listarRondasDoDia: vi.fn(),
   buscarRonda: vi.fn(),
 }));
@@ -34,7 +35,9 @@ import {
   listarPlantas,
   listarRondasDoDia,
   listarSalas,
+  removerPlanta,
 } from "@/lib/gestaoManutencao";
+import { ladoDoBalao } from "./ImagemDaPlanta";
 
 function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutencaoDetalhe {
   return {
@@ -916,7 +919,7 @@ describe("VisaoPlanta", () => {
       const consultorio = await comDuasSalas();
       const user = userEvent.setup();
       await user.click(screen.getByRole("button", { name: "Expandir a planta" }));
-      const expandida = screen.getByRole("region", { name: "Planta expandida: Térreo" });
+      const expandida = screen.getByRole("dialog", { name: "Planta expandida: Térreo" });
       expect(expandida).toHaveClass("fixed", "inset-0");
       expect(screen.getByRole("button", { name: "Recolher a planta" })).toHaveAttribute(
         "aria-pressed",
@@ -925,13 +928,15 @@ describe("VisaoPlanta", () => {
 
       // A sala abre por cima da planta expandida, e o Esc fecha só ela.
       await user.click(consultorio);
-      expect(await screen.findByRole("dialog")).toBeInTheDocument();
+      const painel = () =>
+        screen.queryAllByRole("dialog").find((dialogo) => !dialogo.getAttribute("aria-label")?.startsWith("Planta expandida"));
+      await vi.waitFor(() => expect(painel()).toHaveTextContent("Consultório 1"));
       await user.keyboard("{Escape}");
-      await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-      expect(screen.getByRole("region", { name: "Planta expandida: Térreo" })).toBeInTheDocument();
+      await vi.waitFor(() => expect(painel()).toBeUndefined());
+      expect(screen.getByRole("dialog", { name: "Planta expandida: Térreo" })).toBeInTheDocument();
 
       await user.keyboard("{Escape}");
-      expect(screen.queryByRole("region", { name: /Planta expandida/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: /Planta expandida/ })).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Expandir a planta" })).toHaveAttribute(
         "aria-pressed",
         "false",
@@ -943,7 +948,7 @@ describe("VisaoPlanta", () => {
       const user = userEvent.setup();
       await user.click(screen.getByRole("button", { name: "Expandir a planta" }));
       await user.click(screen.getByRole("button", { name: "Recolher a planta" }));
-      expect(screen.queryByRole("region", { name: /Planta expandida/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: /Planta expandida/ })).not.toBeInTheDocument();
     });
 
     it("planta com vetor: o SVG fica por cima da imagem; se não carregar, fica a imagem", async () => {
@@ -984,6 +989,84 @@ describe("VisaoPlanta", () => {
       await vi.waitFor(() =>
         expect(toast.warning).toHaveBeenCalledWith(aviso, expect.objectContaining({ duration: 10_000 })),
       );
+    });
+
+    it("expandida, o Tab circula dentro da planta e não vai para o que fica atrás", async () => {
+      await comDuasSalas();
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Expandir a planta" }));
+      const expandida = screen.getByRole("dialog", { name: "Planta expandida: Térreo" });
+      expect(expandida).toHaveAttribute("aria-modal", "true");
+      const recolher = screen.getByRole("button", { name: "Recolher a planta" });
+      expect(recolher).toHaveFocus();
+      // Do primeiro, Shift+Tab vai para o último de dentro; do último, Tab volta ao primeiro.
+      await user.tab({ shift: true });
+      expect(expandida).toContainElement(document.activeElement as HTMLElement);
+      expect(document.activeElement).not.toBe(recolher);
+      await user.tab();
+      expect(recolher).toHaveFocus();
+    });
+
+    it("o clique numa sala não troca o balão do mouse pelo do teclado", async () => {
+      const consultorio = await comDuasSalas();
+      const em = naTela(consultorio.closest("svg")!.parentElement!);
+      fireEvent.pointerMove(consultorio, { ...em(0.2, 0.2), pointerType: "mouse" });
+      act(() => consultorio.focus());
+      expect(screen.getByTestId("nome-da-sala-apontada")).toHaveTextContent(
+        "Clique para ver os detalhes",
+      );
+    });
+
+    it("o vetor só aparece depois de carregado: até lá, a imagem", async () => {
+      vi.mocked(listarPlantas).mockResolvedValue([{ ...TERREO, svg: "/media/planta-10.svg" }]);
+      vi.mocked(listarSalas).mockResolvedValue([]);
+      renderizar({ pode_gerir: false });
+      const vetor = await screen.findByTestId("planta-em-vetor");
+      expect(vetor).toHaveClass("opacity-0");
+      fireEvent.load(vetor);
+      expect(vetor).not.toHaveClass("opacity-0");
+    });
+
+    it("remover a última planta com a tela expandida recolhe", async () => {
+      vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+      vi.mocked(listarSalas).mockResolvedValue([]);
+      vi.mocked(removerPlanta).mockImplementation(async () => {
+        vi.mocked(listarPlantas).mockResolvedValue([]);
+      });
+      renderizar();
+      const user = userEvent.setup();
+      await user.click(await screen.findByRole("button", { name: "Expandir a planta" }));
+      await user.click(screen.getByRole("button", { name: "Editar planta" }));
+      await user.click(screen.getByRole("button", { name: "Remover a planta do Térreo" }));
+      await user.click(await screen.findByRole("button", { name: "Remover" }));
+      expect(await screen.findByText("A unidade ainda não tem planta.")).toBeInTheDocument();
+
+      // A planta nova aparece no tamanho da página.
+      vi.mocked(listarPlantas).mockResolvedValue([PRIMEIRO]);
+      vi.mocked(enviarPlanta).mockResolvedValue(PRIMEIRO);
+      await user.click(screen.getByRole("button", { name: "Enviar planta" }));
+      await user.upload(
+        screen.getByLabelText("Arquivo"),
+        new File(["x"], "planta.png", { type: "image/png" }),
+      );
+      await user.click(screen.getByRole("button", { name: "Enviar" }));
+      expect(await screen.findByRole("button", { name: "Expandir a planta" })).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      );
+      expect(screen.queryByRole("dialog", { name: /Planta expandida/ })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("lado do balão com o nome da sala (STC-1124)", () => {
+    it("abre para a esquerda ou para cima quando não cabe até a borda, em px", () => {
+      const larga = { largura: 1200, altura: 600 };
+      expect(ladoDoBalao({ x: 0.7, y: 0.5 }, larga)).toEqual({ esquerda: false, acima: false });
+      expect(ladoDoBalao({ x: 0.85, y: 0.9 }, larga)).toEqual({ esquerda: true, acima: true });
+      // Planta estreita: a 60% já não cabe (40% de 500 px = 200 px).
+      expect(ladoDoBalao({ x: 0.6, y: 0.5 }, { largura: 500, altura: 300 }).esquerda).toBe(true);
+      // Sem medida, pela posição.
+      expect(ladoDoBalao({ x: 0.75, y: 0.5 }, null)).toEqual({ esquerda: true, acima: false });
     });
   });
 });
