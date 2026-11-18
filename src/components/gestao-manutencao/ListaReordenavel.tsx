@@ -129,47 +129,52 @@ export function ListaReordenavel<T extends { id: number }>({
       onDragEnd={aoSoltar}
       accessibility={acessibilidade}
     >
-      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <ul className={className}>
-          {itens.map((item, indice) => (
-            <ItemReordenavel key={item.id} id={item.id} habilitado={habilitado} className={classNameDoItem}>
-              {({ ref, props, arrastando }) =>
-                children(
-                  item,
-                  habilitado ? (
-                    <button
-                      type="button"
-                      ref={(no) => {
-                        ref(no);
-                        if (no) alcas.current.set(item.id, no);
-                        else alcas.current.delete(item.id);
-                      }}
-                      {...props}
-                      aria-label={`Mover ${rotulo(item)}, posição ${indice + 1} de ${itens.length}`}
-                      title="Arraste para mudar a ordem (ou use as setas para cima e para baixo)"
-                      onKeyDown={(evento) => {
-                        if (evento.key === "ArrowUp" || evento.key === "ArrowDown") {
-                          evento.preventDefault();
-                          moverPara(indice, indice + (evento.key === "ArrowUp" ? -1 : 1), true);
-                        }
-                      }}
-                      className={cn(
-                        "flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none",
-                        arrastando && "cursor-grabbing",
-                      )}
-                    >
-                      <GripVertical aria-hidden className="size-4" />
-                    </button>
-                  ) : null,
-                )
-              }
-            </ItemReordenavel>
-          ))}
-        </ul>
-      </SortableContext>
-      <p role="status" aria-live="polite" className="sr-only">
-        {aviso}
-      </p>
+      {/* `relative`: o aviso `sr-only` tem posição absoluta e, sem um bloco
+          posicionado em volta, ficaria preso à janela, no ponto em que a
+          lista termina; com a lista longa, abaixo da tela, esticando a página. */}
+      <div className="relative">
+        <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+          <ul className={className}>
+            {itens.map((item, indice) => (
+              <ItemReordenavel key={item.id} id={item.id} habilitado={habilitado} className={classNameDoItem}>
+                {({ ref, props, arrastando }) =>
+                  children(
+                    item,
+                    habilitado ? (
+                      <button
+                        type="button"
+                        ref={(no) => {
+                          ref(no);
+                          if (no) alcas.current.set(item.id, no);
+                          else alcas.current.delete(item.id);
+                        }}
+                        {...props}
+                        aria-label={`Mover ${rotulo(item)}, posição ${indice + 1} de ${itens.length}`}
+                        title="Arraste para mudar a ordem (ou use as setas para cima e para baixo)"
+                        onKeyDown={(evento) => {
+                          if (evento.key === "ArrowUp" || evento.key === "ArrowDown") {
+                            evento.preventDefault();
+                            moverPara(indice, indice + (evento.key === "ArrowUp" ? -1 : 1), true);
+                          }
+                        }}
+                        className={cn(
+                          "flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none",
+                          arrastando && "cursor-grabbing",
+                        )}
+                      >
+                        <GripVertical aria-hidden className="size-4" />
+                      </button>
+                    ) : null,
+                  )
+                }
+              </ItemReordenavel>
+            ))}
+          </ul>
+        </SortableContext>
+        <p role="status" aria-live="polite" className="sr-only">
+          {aviso}
+        </p>
+      </div>
     </DndContext>
   );
 }
