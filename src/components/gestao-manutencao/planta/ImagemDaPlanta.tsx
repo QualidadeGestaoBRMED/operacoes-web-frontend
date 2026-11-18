@@ -463,6 +463,10 @@ export function ImagemDaPlanta({
   const [apontada, setApontada] = useState<{ salaId: number; ponto: PontoNaPlanta | null } | null>(
     null,
   );
+  // Ponteiro que acabou de pressionar uma sala: o toque também dá foco (o
+  // `mousedown` de compatibilidade vem depois do `pointerup`), e esse foco
+  // não liga o balão. Limpo no clique, que vem depois do foco.
+  const ponteiroNaSala = useRef<string | null>(null);
   // A moldura com rolagem e o espaço livre dela; sem medida (antes da
   // primeira medição ou sem ResizeObserver), a planta ocupa a largura.
   const [moldura, setMoldura] = useState<HTMLDivElement | null>(null);
@@ -919,7 +923,14 @@ export function ImagemDaPlanta({
                           .filter(Boolean)
                           .join("; ")
                   }
-                  onClick={editando ? undefined : () => onAbrir(sala)}
+                  onClick={
+                    editando
+                      ? undefined
+                      : () => {
+                          ponteiroNaSala.current = null;
+                          onAbrir(sala);
+                        }
+                  }
                   onPointerMove={
                     editando
                       ? undefined
@@ -937,11 +948,15 @@ export function ImagemDaPlanta({
                     editando
                       ? undefined
                       : // O clique também dá foco: com o mouse já sobre a sala,
-                        // o balão continua junto do ponteiro.
-                        () =>
+                        // o balão continua junto do ponteiro; no toque ou na
+                        // caneta, não aparece (o toque abre a sala direto).
+                        () => {
+                          const ponteiro = ponteiroNaSala.current;
+                          if (ponteiro !== null && ponteiro !== "mouse") return;
                           setApontada((atual) =>
                             atual?.salaId === sala.id && atual.ponto ? atual : { salaId: sala.id, ponto: null },
-                          )
+                          );
+                        }
                   }
                   onBlur={
                     editando
@@ -958,7 +973,22 @@ export function ImagemDaPlanta({
                           }
                         }
                   }
-                  onPointerDown={ajustando ? (evento) => comecarArrasto(evento, sala, null) : undefined}
+                  onPointerDown={
+                    ajustando
+                      ? (evento) => comecarArrasto(evento, sala, null)
+                      : editando
+                        ? undefined
+                        : (evento) => {
+                            ponteiroNaSala.current = evento.pointerType;
+                          }
+                  }
+                  onPointerCancel={
+                    editando
+                      ? undefined
+                      : () => {
+                          ponteiroNaSala.current = null;
+                        }
+                  }
                   className={cn(
                     "[stroke-width:2] outline-none transition-[stroke-width]",
                     COR_DA_SITUACAO[situacao].poligono,
