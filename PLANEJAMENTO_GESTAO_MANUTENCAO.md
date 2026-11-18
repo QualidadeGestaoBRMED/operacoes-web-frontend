@@ -274,6 +274,15 @@ Roteiro sugerido da ronda (backend na STC-1110; resumo da sala na STC-1116), mai
   - Conferido: as quatro categorias são as mesmas no backend, as listas aninhadas (salas e equipamentos) não disputam o arraste, e as setas na alça não rolam a página.
 - **Testes:** `ListaReordenavel.test.tsx` (teclado com aviso, arraste com o ponteiro, sem permissão), `unidades/AbaSalasEquipamentos.test.tsx` (lista compacta e resumo, reordenar salas, quem só vê, busca sem acento, equipamentos dentro da categoria, resumo atualizado ao desativar equipamento, resposta atrasada, desativada fora das posições, aviso da lista que mudou), `planta/VisaoPlanta.test.tsx` (número no roteiro), `rondas/PaginaRonda.test.tsx` (próxima sala).
 
+### Menu dentro de Arquitetura (STC-1133)
+
+Semanal de 18/11: a Gestão de Manutenção passa a ser submenu de "Arquitetura", em dois níveis (Arquitetura › Gestão de Manutenção › Rondas, Unidades, Parâmetros).
+
+- `ModuloFuturo.grupo` (`config/modulos-futuros.ts`): a Manutenção tem `grupo: "Arquitetura"`. A Sidebar junta os módulos do mesmo grupo num item que só abre e fecha (`SidebarGrupo`), com o ícone do módulo de mesmo nome da lista; esse módulo deixa de aparecer como "em breve" enquanto algum do grupo estiver liberado (`useNavegacao`). Sem a Manutenção liberada, Arquitetura continua "em breve".
+- O grupo abre sozinho numa tela da Manutenção, inclusive nos Parâmetros (rota fora de `/modulos`). Dentro do grupo, o módulo vai sem ícone e com a seta mais estreita, como os subitens, para "Gestão de Manutenção" caber inteiro (medido no navegador).
+- O celular não muda: a barra inferior continua com "Manutenção" e as abas Rondas, Unidades e Parâmetros.
+- Testes (`Sidebar.test.tsx`, 4): abrir os dois níveis, abrir sozinho na tela de Unidades e nos Parâmetros, e Arquitetura "em breve" sem a Manutenção.
+
 ### Como ficou na STC-1124
 
 Ajustes depois de usar a planta com Niterói (18/11), na issue mãe STC-1122; o backend da planta em vetor é a STC-1123.
