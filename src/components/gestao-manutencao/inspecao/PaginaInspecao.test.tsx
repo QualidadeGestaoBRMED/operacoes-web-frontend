@@ -304,12 +304,70 @@ describe("PaginaInspecao", () => {
     expect(await screen.findByRole("heading", { name: "Foto de início" })).toBeInTheDocument();
     expect(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" })).toBeDisabled();
 
+    // Câmera ou galeria; o campo é o de fotografia do módulo.
+    expect(screen.getByRole("button", { name: "Escolher da galeria" })).toBeInTheDocument();
     const foto = new File(["x"], "sala.jpg", { type: "image/jpeg" });
-    await user.upload(screen.getByLabelText("Foto de início da sala"), foto);
-    expect(enviarFotoInicio).toHaveBeenCalledWith(7, foto);
+    await user.upload(screen.getByLabelText("Foto de início da sala: tirar foto"), foto);
+    // Sem como redesenhar a imagem (jsdom), segue a original; a redução tem teste próprio.
+    await vi.waitFor(() => expect(enviarFotoInicio).toHaveBeenCalledWith(7, foto));
     await vi.waitFor(() =>
       expect(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" })).toBeEnabled(),
     );
     expect(screen.queryByRole("heading", { name: "Foto de início" })).not.toBeInTheDocument();
+  });
+
+  it("a foto de início enviada aparece na inspeção e abre inteira", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(
+      inspecao({ foto_inicio: "https://arquivos.exemplo/foto-inicio/7.jpg" }),
+    );
+    renderizar();
+    const link = await screen.findByRole("link", { name: /Foto de início.*Ver a foto inteira/ });
+    expect(link).toHaveAttribute("href", "https://arquivos.exemplo/foto-inicio/7.jpg");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
+
+  it("consulta da sala em andamento: quem faz, há quanto tempo, quanto já foi respondido", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-17T14:05:00Z"), toFake: ["Date"] });
+    try {
+      vi.mocked(buscarInspecao).mockResolvedValue(
+        inspecao({ modo: "consulta", inicio: "2026-11-17T11:00:00Z", itens_sem_resposta: 1 }),
+      );
+      renderizar();
+      expect(await screen.findByText(/Iniciada às 08:00 por Paulo · em inspeção há 3 h 05 min/)).toBeInTheDocument();
+      expect(screen.getByText("1 de 2 itens respondidos")).toBeInTheDocument();
+      expect(screen.getByText("Consulta: a inspeção é respondida pelo responsável, no celular.")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("o responsável, respondendo, não vê o aviso de consulta", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    renderizar();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+    expect(screen.queryByText(/Consulta: a inspeção/)).not.toBeInTheDocument();
+    expect(screen.getByText(/por Paulo/)).toBeInTheDocument();
+  });
+
+  it("foto de início com Fotos só pela câmera: sem a galeria; envio recusado avisa e deixa tirar de novo", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(
+      inspecao({ falta_foto_inicio: true, controles: { foto_inicio_obrigatoria: true, fotos_so_camera: true } }),
+    );
+    vi.mocked(enviarFotoInicio).mockReset();
+    vi.mocked(enviarFotoInicio).mockRejectedValueOnce(
+      erroDoServidor(400, "Envie uma foto em JPG ou PNG."),
+    );
+    renderizar();
+    const user = userEvent.setup();
+    expect(await screen.findByRole("heading", { name: "Foto de início" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Escolher da galeria" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Foto de início da sala: escolher da galeria")).not.toBeInTheDocument();
+
+    await user.upload(
+      screen.getByLabelText("Foto de início da sala: tirar foto"),
+      new File(["x"], "sala.jpg", { type: "image/jpeg" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("A foto não foi enviada: Envie uma foto em JPG ou PNG.");
+    expect(screen.getByRole("button", { name: "Tirar foto" })).toBeEnabled();
   });
 });

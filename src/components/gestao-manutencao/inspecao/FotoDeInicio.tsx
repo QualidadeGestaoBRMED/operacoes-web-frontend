@@ -1,17 +1,22 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Camera, Loader2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { Loader2 } from "lucide-react";
 import { extrairMensagemErro } from "@/lib/erros";
 import { enviarFotoInicio } from "@/lib/gestaoManutencao";
 import type { InspecaoSala } from "@/types/gestaoManutencao";
+import { CampoFotografia } from "../CampoFotografia";
+
+// A foto vai na hora: o campo nunca guarda uma foto escolhida. Uma lista só,
+// para o campo não refazer as prévias a cada atualização da tela.
+const SEM_FOTOS: File[] = [];
 
 /**
  * Foto de início da sala, quando o controle está ligado: sem ela, o
- * servidor não aceita as respostas. Uma foto pela câmera; o componente de
- * fotografia completo (redução no celular, até 5 fotos, só câmera) é da
- * STC-1039.
+ * servidor não aceita as respostas. Uma foto (SRS §3.1: "uma fotografia da
+ * sala"), pelo campo de fotografia do módulo: reduzida no celular e enviada
+ * assim que escolhida. "Fotos só pela câmera" vale como estava no início da
+ * inspeção (`controles`), como o servidor confere.
  */
 export function FotoDeInicio({
   inspecao,
@@ -20,20 +25,20 @@ export function FotoDeInicio({
   inspecao: InspecaoSala;
   onEnviada: (inspecao: InspecaoSala) => void;
 }) {
-  const refArquivo = useRef<HTMLInputElement>(null);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  async function enviar(arquivo: File) {
+  async function enviar(fotos: File[]) {
+    const [foto] = fotos;
+    if (!foto) return;
     setEnviando(true);
     setErro(null);
     try {
-      onEnviada(await enviarFotoInicio(inspecao.id, arquivo));
+      onEnviada(await enviarFotoInicio(inspecao.id, foto));
     } catch (falha) {
       setErro(extrairMensagemErro(falha));
     } finally {
       setEnviando(false);
-      if (refArquivo.current) refArquivo.current.value = "";
     }
   }
 
@@ -45,30 +50,23 @@ export function FotoDeInicio({
           Antes de responder, tire uma foto da sala como ela está agora.
         </p>
       </div>
-      <input
-        ref={refArquivo}
-        type="file"
-        accept="image/jpeg,image/png"
-        capture="environment"
-        className="sr-only"
-        aria-label="Foto de início da sala"
-        onChange={(evento) => {
-          const arquivo = evento.target.files?.[0];
-          if (arquivo) void enviar(arquivo);
-        }}
-      />
-      <Button
-        type="button"
-        className="h-11 w-full sm:w-fit"
-        disabled={enviando}
-        onClick={() => refArquivo.current?.click()}
-      >
-        {enviando ? <Loader2 aria-hidden className="animate-spin" /> : <Camera aria-hidden />}
-        {enviando ? "Enviando a foto" : "Tirar foto de início"}
-      </Button>
+      {enviando ? (
+        <p className="inline-flex h-11 items-center gap-2 text-[13px] font-medium" aria-live="polite">
+          <Loader2 aria-hidden className="size-4 animate-spin" />
+          Enviando a foto...
+        </p>
+      ) : (
+        <CampoFotografia
+          fotos={SEM_FOTOS}
+          onChange={(fotos) => void enviar(fotos)}
+          maximo={1}
+          soCamera={Boolean(inspecao.controles.fotos_so_camera)}
+          rotulo="Foto de início da sala"
+        />
+      )}
       {erro && (
         <p role="alert" className="text-[12.5px] text-destructive">
-          {erro}
+          A foto não foi enviada: {erro} Tire de novo para tentar outra vez.
         </p>
       )}
     </section>

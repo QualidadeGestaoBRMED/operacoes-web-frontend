@@ -9,6 +9,7 @@ import {
   atualizarTipoEquipamento,
   atualizarTipoSala,
   buscarInspecao,
+  buscarParametrosManutencao,
   lerQrDaSala,
   buscarRonda,
   buscarUnidadeManutencao,
@@ -29,6 +30,7 @@ import {
   listarSalas,
   reordenarEquipamentos,
   reordenarSalas,
+  salvarParametrosManutencao,
   listarTiposEquipamento,
   listarTiposSala,
   listarUnidadesManutencao,
@@ -522,5 +524,26 @@ export function useAcoesDaRonda() {
     remarcar: (id: number, payload: RemarcarRondaPayload) =>
       executar(id, () => remarcarRonda(id, payload)),
     encerrar: (id: number) => executar(id, () => encerrarRonda(id)),
+  };
+}
+
+const CHAVE_PARAMETROS = "gestao-manutencao-parametros";
+
+/** Parâmetros de Manutenção (STC-1039): a gravação troca o cache pela resposta. */
+export function useParametrosManutencao() {
+  const { data, error, isLoading, mutate } = useSWR(CHAVE_PARAMETROS, buscarParametrosManutencao);
+
+  async function salvar(payload: Parameters<typeof salvarParametrosManutencao>[0]) {
+    const parametros = await salvarParametrosManutencao(payload);
+    await mutate(parametros, { revalidate: false });
+    return parametros;
+  }
+
+  return {
+    parametros: data,
+    isLoading,
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+    salvar,
   };
 }
