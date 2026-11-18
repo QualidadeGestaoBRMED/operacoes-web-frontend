@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, CheckCircle2, CloudOff, QrCode } from "lucide-react";
 import { toast } from "sonner";
@@ -42,8 +42,29 @@ function comResposta(inspecao: InspecaoSala, gravada: RespostaGravada): Inspecao
   };
 }
 
+/** O relógio da tela, de minuto em minuto (o "há quanto tempo" anda sozinho). */
+function useAgora() {
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    const relogio = setInterval(() => setAgora(Date.now()), 60_000);
+    return () => clearInterval(relogio);
+  }, []);
+  return agora;
+}
+
 function Cabecalho({ inspecao }: { inspecao: InspecaoSala }) {
   const { sala, ronda } = inspecao;
+  const agora = useAgora();
+  const emAndamento = inspecao.situacao === "em_inspecao";
+  const consulta = inspecao.modo === "consulta";
+  const totalDeItens = inspecao.equipamentos.reduce((soma, equipamento) => soma + equipamento.itens.length, 0);
+  const respondidos = totalDeItens - inspecao.itens_sem_resposta;
+  // Há quanto tempo a sala está em inspeção: uma inspeção esquecida (o
+  // técnico saiu sem finalizar) aparece para quem gere.
+  const emInspecaoHa =
+    emAndamento && inspecao.inicio
+      ? duracaoLegivel(Math.max(0, (agora - new Date(inspecao.inicio).getTime()) / 1000))
+      : null;
   return (
     <header className="flex flex-col gap-3">
       <Link
@@ -64,12 +85,27 @@ function Cabecalho({ inspecao }: { inspecao: InspecaoSala }) {
       </div>
       <p className="text-[13px] text-muted-foreground">
         {inspecao.inicio && `Iniciada às ${horaCurta(inspecao.inicio)}`}
+        {/* Quem faz a ronda: a primeira pergunta de quem acompanha. */}
+        {inspecao.inicio && ` por ${ronda.responsavel.nome}`}
+        {emInspecaoHa && ` · em inspeção há ${emInspecaoHa}`}
         {inspecao.fim && ` · finalizada às ${horaCurta(inspecao.fim)}`}
         {inspecao.duracao_segundos !== null && ` · ${duracaoLegivel(inspecao.duracao_segundos)}`}
         {inspecao.duracao_suspeita && (
           <span className="font-medium text-amber-800"> · duração suspeita</span>
         )}
       </p>
+      {/* Quem consulta uma sala em andamento vê quanto já foi feito e que a
+          resposta é do responsável, no celular (aqui não há o que responder). */}
+      {consulta && emAndamento && (
+        <div className="flex flex-col gap-0.5 rounded-md border border-border bg-muted/40 px-3 py-2">
+          <p className="text-[13px] font-medium text-foreground">
+            {respondidos} de {totalDeItens} {totalDeItens === 1 ? "item respondido" : "itens respondidos"}
+          </p>
+          <p className="text-[12.5px] text-muted-foreground">
+            Consulta: a inspeção é respondida pelo responsável, no celular.
+          </p>
+        </div>
+      )}
       {/* A foto de início fica guardada na inspeção e quem gere pode abri-la
           (SRS §3.1); a miniatura abre a foto inteira numa aba nova. */}
       {inspecao.foto_inicio && (
@@ -85,8 +121,12 @@ function Cabecalho({ inspecao }: { inspecao: InspecaoSala }) {
             alt=""
             className="size-16 rounded-md border border-border object-cover"
           />
-          <span className="text-[13px] font-medium text-secondary underline-offset-2 hover:underline">
-            Ver a foto de início
+          <span className="flex flex-col">
+            <span className="text-[13px] font-medium text-foreground">Foto de início</span>
+            <span className="text-[12.5px] text-muted-foreground">Como a sala estava ao começar</span>
+            <span className="text-[13px] font-medium text-secondary underline-offset-2 hover:underline">
+              Ver a foto inteira
+            </span>
           </span>
         </a>
       )}
