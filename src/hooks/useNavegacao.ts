@@ -25,6 +25,8 @@ export interface ModuloDeNavegacao {
   rota: string;
   icon: LucideIcon;
   subitens: SubitemDeNavegacao[];
+  /** Grupo do menu lateral em que aparece (ver `ModuloFuturo.grupo`). */
+  grupo?: string;
 }
 
 // Hub escondido por enquanto (bloqueado de vez, ver src/app/(app)/hub/page.tsx):
@@ -135,15 +137,21 @@ export function useNavegacao() {
         rota: modulo.rota as string,
         icon: modulo.icon,
         subitens: subitensDoModulo(modulo.codigo, modulo.subitens ?? []),
+        grupo: modulo.grupo,
       })),
   ];
   // Enquanto a lista de módulos não chega, nenhum módulo no menu, em vez de
   // mostrar um que depois some.
   const modulos = carregando ? [] : liberados;
 
+  // O módulo que dá nome a um grupo em uso (Arquitetura, com a Manutenção
+  // dentro) não aparece também como "em breve".
+  const gruposEmUso = new Set(modulos.flatMap((modulo) => (modulo.grupo ? [modulo.grupo] : [])));
   const bloqueados = [
     HUB_BLOQUEADO,
-    ...(carregando ? [] : modulosNavegacao.filter((modulo) => !modulo.ativo)),
+    ...(carregando
+      ? []
+      : modulosNavegacao.filter((modulo) => !modulo.ativo && !gruposEmUso.has(modulo.nome))),
   ];
 
   return {
