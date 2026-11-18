@@ -295,7 +295,7 @@ function SidebarGrupo({
         )}
       >
         <div className="overflow-hidden">
-          <div className="mt-0.5 ml-[1.125rem] flex flex-col gap-0.5 border-l border-sidebar-border/40 py-0.5 pl-1.5">
+          <div className="mt-0.5 ml-[1.125rem] flex flex-col gap-0.5 border-l border-sidebar-border/40 py-0.5 pl-1">
             {modulos.map((modulo) => (
               <SidebarModulo key={modulo.nome} modulo={modulo} pathname={pathname} aninhado />
             ))}
@@ -386,7 +386,7 @@ function SidebarLinkExpansivel({
           aria-current={ativo ? "page" : undefined}
           className={cn(
             "flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-primary-foreground",
-            aninhado && "px-2",
+            aninhado && "px-1.5",
             ativo &&
               "bg-gradient-to-b from-sidebar-primary to-sidebar-primary/70 text-sidebar-primary-foreground shadow-[0_1px_2px_0_rgb(0_0_0/.05),inset_0_1px_0_0_rgb(255_255_255/.12)] hover:bg-sidebar-primary hover:text-sidebar-primary-foreground",
           )}
@@ -401,7 +401,7 @@ function SidebarLinkExpansivel({
           aria-label={expandido ? `Recolher ${label}` : `Expandir ${label}`}
           className={cn(
             "flex size-9 shrink-0 items-center justify-center rounded-md text-sidebar-foreground/50 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
-            aninhado && "w-7",
+            aninhado && "w-6",
           )}
         >
           <ChevronDown
