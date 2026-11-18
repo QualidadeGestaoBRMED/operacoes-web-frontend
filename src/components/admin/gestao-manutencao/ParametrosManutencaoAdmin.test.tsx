@@ -443,6 +443,43 @@ describe("Parâmetros de Manutenção · falhas (STC-1032)", () => {
       expect(salvarParametrosManutencao).toHaveBeenCalledWith({ fotos_so_camera: true });
     });
 
+    it("ao abrir, carrega sem mostrar erro antes do formulário", async () => {
+      const user = userEvent.setup();
+      render(
+        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+          <ParametrosManutencaoAdmin />
+        </SWRConfig>,
+      );
+      await user.click(screen.getByRole("tab", { name: "Controles da ronda" }));
+      await screen.findByRole("heading", { name: "Controles da ronda" });
+      expect(screen.queryByText(/não encontrados/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Tentar novamente" })).not.toBeInTheDocument();
+    });
+
+    it("falha ao buscar os parâmetros: aviso com tentar de novo", async () => {
+      vi.mocked(buscarParametrosManutencao).mockRejectedValue(new Error("Servidor fora do ar."));
+      const user = userEvent.setup();
+      render(
+        <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, shouldRetryOnError: false }}>
+          <ParametrosManutencaoAdmin />
+        </SWRConfig>,
+      );
+      await user.click(screen.getByRole("tab", { name: "Controles da ronda" }));
+      expect(await screen.findByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
+    });
+
+    it("duração suspeita que o servidor não mandou não vai no envio", async () => {
+      const semDuracao = { ...PARAMETROS };
+      delete semDuracao.duracao_suspeita_ativa;
+      delete semDuracao.tempo_minimo_sala_segundos;
+      vi.mocked(buscarParametrosManutencao).mockResolvedValue(semDuracao);
+      vi.mocked(salvarParametrosManutencao).mockResolvedValue({ ...semDuracao, fotos_so_camera: true });
+      const user = await abrirAba();
+      await user.click(screen.getByRole("switch", { name: "Fotos só pela câmera" }));
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+      expect(salvarParametrosManutencao).toHaveBeenCalledWith({ fotos_so_camera: true });
+    });
+
     it("recusa do servidor aparece no campo", async () => {
       vi.mocked(salvarParametrosManutencao).mockRejectedValue(
         new AxiosError("falha", "ERR_BAD_REQUEST", undefined, undefined, {
