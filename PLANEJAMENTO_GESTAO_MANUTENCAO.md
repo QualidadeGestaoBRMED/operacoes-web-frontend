@@ -23,11 +23,11 @@
 | STC-1098 Página da unidade com Planta e Salas e o modo de editar a planta | Planta (STC-1096) | ✅ Mergeada (PR #174) |
 | STC-1109 Sala na planta em polígono, planta inteira na tela e ronda em andamento | Planta (STC-1096) | ✅ Mergeada (PR #175) |
 | STC-1111 Ordenar as salas da ronda e os equipamentos da sala | Planta (STC-1096) | ✅ Mergeada (PR #177) |
-| STC-1118 Quantidade ao incluir equipamento na sala | P4 | ✅ Concluída na branch (backend: STC-1117) |
+| STC-1118 Quantidade ao incluir equipamento na sala | P4 | ✅ Mergeada (PR #178) |
 | STC-1113 Nova sala e Editar sala em modal | Melhoria | A fazer |
 | STC-1114 Chamadas repetidas da sessão e das notificações a cada página | Melhoria | A fazer (backlog) |
 | STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | ✅ Mergeada (PR #176) |
-| STC-1039 Fotografia no celular e aba Controles da ronda | P4 | A fazer (19/11) |
+| STC-1039 Fotografia no celular e aba Controles da ronda | P4 | ✅ Concluída na branch |
 | STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | A fazer (25/11) |
 | STC-1045 Aba Prestadores e login do prestador pelo QR Code | P6 | A fazer (26/11) |
 | STC-1048 Cartões de indicadores, filtro de duração suspeita e aba Recorrência | P7 | A fazer (27/11) |
@@ -271,6 +271,15 @@ Roteiro sugerido da ronda (backend na STC-1110; resumo da sala na STC-1116), mai
   - No celular, o cabeçalho da sala espremia o nome até sumir (visto na captura de tela).
   - Conferido: as quatro categorias são as mesmas no backend, as listas aninhadas (salas e equipamentos) não disputam o arraste, e as setas na alça não rolam a página.
 - **Testes:** `ListaReordenavel.test.tsx` (teclado com aviso, arraste com o ponteiro, sem permissão), `unidades/AbaSalasEquipamentos.test.tsx` (lista compacta e resumo, reordenar salas, quem só vê, busca sem acento, equipamentos dentro da categoria, resumo atualizado ao desativar equipamento, resposta atrasada, desativada fora das posições, aviso da lista que mudou), `planta/VisaoPlanta.test.tsx` (número no roteiro), `rondas/PaginaRonda.test.tsx` (próxima sala).
+
+### Como ficou na STC-1039
+
+- **`CampoFotografia`**, o mesmo no início da sala, na não conformidade e na conclusão (estes dois entram no P5): "Tirar foto" abre a câmera (`capture`) e "Escolher da galeria" abre os arquivos; com "Fotos só pela câmera", a galeria some (é o que a web permite: o site não impede de todo a escolha de outro arquivo). Até 5 fotos por registro (SRS §3.1), com miniatura, "Tirar a foto N" e o contador "2 de 5"; o que passa do limite ou não é imagem fica de fora, com aviso. Quem usa decide quando enviar.
+- **Redução no celular** (`lib/reduzirFoto.ts`, SRS §6.1): a imagem é aberta já na orientação certa, redesenhada com no máximo 1600 px no lado maior e salva em JPEG, baixando a qualidade (e, se preciso, o tamanho) até 1 MB. Sem biblioteca nova. Navegador que não abre a imagem fica com o arquivo original; o servidor confere tipo e tamanho.
+- **Foto de início:** uma foto só (SRS §3.1: "uma fotografia da sala"), pelo campo, enviada assim que escolhida; respeita o "só câmera" que valia no início da inspeção (`controles`). Envio recusado avisa e deixa tirar de novo. A foto enviada aparece na Inspeção da Sala ("Ver a foto de início"), abrindo inteira, como pede a SRS para quem gere.
+- **Aba Controles da ronda** (Parâmetros de Manutenção, só o Admin da rede): duração suspeita com o tempo mínimo em minutos (a API guarda segundos), foto obrigatória no início, fotos só pela câmera, foto obrigatória e validação na conclusão, horizonte das rondas em dias. Mesmo desenho da Régua de férias: salva só o que mudou, Cancelar volta, limites conferidos antes de enviar, recusa do servidor no campo. No celular, a barra das três abas rola sozinha, sem levar a página.
+- **Conferido no navegador** (Pixel 7, 4G simulado): uma imagem de ruído de 11 MB e 4032 × 3024 (pior caso, quase não comprime) chegou ao servidor com 1600 × 1200 e 991 KB; da escolha até liberar os itens, 4,1 s. Validação em Android e iPhone com QR Code impresso fica para a homologação (P8).
+- **Testes:** `lib/reduzirFoto.test.ts` (tamanho e lado, qualidade e tamanho até caber, imagem pequena, navegador que não abre), `CampoFotografia.test.tsx` (até 5 com aviso, tirar da lista, só imagens, só câmera), `inspecao/PaginaInspecao.test.tsx` (foto de início pelo campo, só câmera e envio recusado, foto na inspeção), `admin/gestao-manutencao/ParametrosManutencaoAdmin.test.tsx` (aba: só o que mudou, Cancelar, limites, tempo desativado, recusa do servidor).
 
 ### Como ficou na STC-1118
 
