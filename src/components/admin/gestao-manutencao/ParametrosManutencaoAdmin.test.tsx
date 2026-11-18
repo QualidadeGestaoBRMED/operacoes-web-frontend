@@ -475,6 +475,9 @@ describe("Parâmetros de Manutenção · falhas (STC-1032)", () => {
       vi.mocked(buscarParametrosManutencao).mockResolvedValue(semDuracao);
       vi.mocked(salvarParametrosManutencao).mockResolvedValue({ ...semDuracao, fotos_so_camera: true });
       const user = await abrirAba();
+      // Sem o campo, a linha some: nada de chave que não salvaria.
+      expect(screen.queryByRole("switch", { name: "Sinalizar duração suspeita" })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Tempo mínimo por sala")).not.toBeInTheDocument();
       await user.click(screen.getByRole("switch", { name: "Fotos só pela câmera" }));
       await user.click(screen.getByRole("button", { name: "Salvar" }));
       expect(salvarParametrosManutencao).toHaveBeenCalledWith({ fotos_so_camera: true });

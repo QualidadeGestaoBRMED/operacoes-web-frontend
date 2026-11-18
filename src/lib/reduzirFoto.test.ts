@@ -72,4 +72,12 @@ describe("reduzirFoto", () => {
     const original = foto();
     expect(await reduzirFoto(original)).toBe(original);
   });
+
+  it("celular sem memória para redesenhar ou salvar: fica com o arquivo original", async () => {
+    vi.mocked(HTMLCanvasElement.prototype.toBlob).mockImplementationOnce(() => {
+      throw new Error("sem memória");
+    });
+    const original = foto();
+    expect(await reduzirFoto(original)).toBe(original);
+  });
 });

@@ -4,10 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { CampoFotografia } from "./CampoFotografia";
 
-vi.mock("@/lib/reduzirFoto", () => ({
+vi.mock("@/lib/reduzirFoto", async (original) => ({
+  ...(await original<typeof import("@/lib/reduzirFoto")>()),
   // A redução tem teste próprio; aqui, a foto "reduzida" leva um sufixo.
   reduzirFoto: vi.fn(async (arquivo: File) => new File(["r"], `${arquivo.name}.reduzida.jpg`, { type: "image/jpeg" })),
 }));
+import { reduzirFoto } from "@/lib/reduzirFoto";
 
 beforeAll(() => {
   // jsdom não cria endereços de prévia.
@@ -102,5 +104,39 @@ describe("CampoFotografia", () => {
     );
     const prevista = await screen.findByRole("img", { name: "Foto 1" });
     await vi.waitFor(() => expect(vivos.has(prevista.getAttribute("src") ?? "")).toBe(true));
+  });
+
+  it("foto que o celular não consegue preparar: fora de JPG e PNG fica de fora, com o motivo", async () => {
+    // Sem redução, volta o próprio arquivo (HEIC num Android, por exemplo).
+    vi.mocked(reduzirFoto).mockImplementationOnce(async (arquivo: File) => arquivo);
+    const aoMudar = vi.fn();
+    render(<Campo aoMudar={aoMudar} />);
+    await userEvent.setup().upload(
+      screen.getByLabelText("Fotos da ocorrência: escolher da galeria"),
+      new File(["x"], "IMG_1.HEIC", { type: "image/heic" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível preparar a foto neste celular. Tire de novo ou escolha outra (JPG ou PNG).",
+    );
+    expect(aoMudar).not.toHaveBeenCalled();
+  });
+
+  it("JPG grande que não pôde ser reduzido segue, avisando que o envio pode demorar", async () => {
+    const grande = new File([new Uint8Array(3_000_000)], "grande.jpg", { type: "image/jpeg" });
+    vi.mocked(reduzirFoto).mockImplementationOnce(async (arquivo: File) => arquivo);
+    const aoMudar = vi.fn();
+    render(<Campo aoMudar={aoMudar} />);
+    await userEvent.setup().upload(screen.getByLabelText("Fotos da ocorrência: escolher da galeria"), grande);
+    expect(await screen.findByRole("alert")).toHaveTextContent("A foto ficou grande e o envio pode demorar um pouco.");
+    expect(aoMudar).toHaveBeenCalledWith([grande]);
+  });
+
+  it("falha inesperada ao preparar: avisa e o campo volta a funcionar", async () => {
+    vi.mocked(reduzirFoto).mockRejectedValueOnce(new Error("sem memória"));
+    render(<Campo />);
+    const user = userEvent.setup();
+    await user.upload(screen.getByLabelText("Fotos da ocorrência: escolher da galeria"), foto("a.jpg"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível preparar a foto. Tente de novo.");
+    expect(screen.getByRole("button", { name: "Tirar foto" })).toBeEnabled();
   });
 });
