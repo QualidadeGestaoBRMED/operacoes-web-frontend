@@ -77,8 +77,13 @@ function mudancas(edicao: Edicao, base: ParametrosManutencao): Partial<Parametro
     validacao_conclusao: edicao.validacao_conclusao,
     horizonte_rondas_dias: Number(edicao.horizonte),
   };
+  // Campo que o servidor não mandou (a duração suspeita, para quem não gere
+  // unidade) não vai no envio, mesmo que a tela mostre um valor padrão.
   return Object.fromEntries(
-    Object.entries(novo).filter(([campo, valor]) => base[campo as keyof ParametrosManutencao] !== valor),
+    Object.entries(novo).filter(([campo, valor]) => {
+      const atual = base[campo as keyof ParametrosManutencao];
+      return atual !== undefined && atual !== valor;
+    }),
   );
 }
 
@@ -177,15 +182,12 @@ export function AbaControlesRonda() {
     }
   }
 
-  if (isLoading) return <Skeleton className="h-96 w-full" />;
-  if (!edicao) {
-    return (
-      <ErroAoCarregar
-        mensagem={mensagemErro ?? "Parâmetros de Manutenção não encontrados."}
-        aoTentarNovamente={recarregar}
-      />
-    );
+  // Erro só quando a busca falhou sem dado nenhum. Com os parâmetros já
+  // chegando e o formulário ainda por montar, é carregamento, não erro.
+  if (mensagemErro && !parametros && !edicao) {
+    return <ErroAoCarregar mensagem={mensagemErro} aoTentarNovamente={recarregar} />;
   }
+  if (isLoading || !edicao) return <Skeleton className="h-96 w-full" />;
 
   return (
     <form onSubmit={(evento) => void aoSalvar(evento)} className="space-y-6" noValidate>
