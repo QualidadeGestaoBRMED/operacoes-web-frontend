@@ -70,6 +70,26 @@ function Cabecalho({ inspecao }: { inspecao: InspecaoSala }) {
           <span className="font-medium text-amber-800"> · duração suspeita</span>
         )}
       </p>
+      {/* A foto de início fica guardada na inspeção e quem gere pode abri-la
+          (SRS §3.1); a miniatura abre a foto inteira numa aba nova. */}
+      {inspecao.foto_inicio && (
+        <a
+          href={inspecao.foto_inicio}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex w-fit items-center gap-3 rounded-md focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- foto no R2, endereço temporário */}
+          <img
+            src={inspecao.foto_inicio}
+            alt=""
+            className="size-16 rounded-md border border-border object-cover"
+          />
+          <span className="text-[13px] font-medium text-secondary underline-offset-2 hover:underline">
+            Ver a foto de início
+          </span>
+        </a>
+      )}
       {inspecao.origem === "liberada_sem_qr" && (
         <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-[12.5px]">
           Liberada sem QR Code
