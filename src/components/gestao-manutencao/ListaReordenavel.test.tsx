@@ -83,4 +83,14 @@ describe("ListaReordenavel", () => {
     expect(screen.queryByRole("button", { name: /^Mover/ })).not.toBeInTheDocument();
     expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(3);
   });
+
+  it("o aviso ao leitor de tela fica preso à lista e não estica a página", () => {
+    renderizar();
+    // `sr-only` tem posição absoluta: sem um bloco posicionado em volta, ele
+    // ficaria no fim da lista medido pela janela, abaixo da tela numa lista
+    // longa (STC-1124).
+    const aviso = document.querySelector('p[aria-live="polite"].sr-only');
+    expect(aviso?.parentElement).toHaveClass("relative");
+    expect(aviso?.parentElement).toContainElement(screen.getByRole("list"));
+  });
 });
