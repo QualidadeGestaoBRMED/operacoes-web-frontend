@@ -316,6 +316,16 @@ describe("PaginaInspecao", () => {
     expect(screen.queryByRole("heading", { name: "Foto de início" })).not.toBeInTheDocument();
   });
 
+  it("a foto de início enviada aparece na inspeção e abre inteira", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(
+      inspecao({ foto_inicio: "https://arquivos.exemplo/foto-inicio/7.jpg" }),
+    );
+    renderizar();
+    const link = await screen.findByRole("link", { name: "Ver a foto de início" });
+    expect(link).toHaveAttribute("href", "https://arquivos.exemplo/foto-inicio/7.jpg");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
+
   it("foto de início com Fotos só pela câmera: sem a galeria; envio recusado avisa e deixa tirar de novo", async () => {
     vi.mocked(buscarInspecao).mockResolvedValue(
       inspecao({ falta_foto_inicio: true, controles: { foto_inicio_obrigatoria: true, fotos_so_camera: true } }),
