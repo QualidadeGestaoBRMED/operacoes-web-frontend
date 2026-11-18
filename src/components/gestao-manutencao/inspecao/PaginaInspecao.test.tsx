@@ -321,9 +321,32 @@ describe("PaginaInspecao", () => {
       inspecao({ foto_inicio: "https://arquivos.exemplo/foto-inicio/7.jpg" }),
     );
     renderizar();
-    const link = await screen.findByRole("link", { name: "Ver a foto de início" });
+    const link = await screen.findByRole("link", { name: /Foto de início.*Ver a foto inteira/ });
     expect(link).toHaveAttribute("href", "https://arquivos.exemplo/foto-inicio/7.jpg");
     expect(link).toHaveAttribute("target", "_blank");
+  });
+
+  it("consulta da sala em andamento: quem faz, há quanto tempo, quanto já foi respondido", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-17T14:05:00Z"), toFake: ["Date"] });
+    try {
+      vi.mocked(buscarInspecao).mockResolvedValue(
+        inspecao({ modo: "consulta", inicio: "2026-11-17T11:00:00Z", itens_sem_resposta: 1 }),
+      );
+      renderizar();
+      expect(await screen.findByText(/Iniciada às 08:00 por Paulo · em inspeção há 3 h 05 min/)).toBeInTheDocument();
+      expect(screen.getByText("1 de 2 itens respondidos")).toBeInTheDocument();
+      expect(screen.getByText("Consulta: a inspeção é respondida pelo responsável, no celular.")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("o responsável, respondendo, não vê o aviso de consulta", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    renderizar();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+    expect(screen.queryByText(/Consulta: a inspeção/)).not.toBeInTheDocument();
+    expect(screen.getByText(/por Paulo/)).toBeInTheDocument();
   });
 
   it("foto de início com Fotos só pela câmera: sem a galeria; envio recusado avisa e deixa tirar de novo", async () => {
