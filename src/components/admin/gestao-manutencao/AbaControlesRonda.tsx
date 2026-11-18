@@ -188,116 +188,121 @@ export function AbaControlesRonda() {
   }
 
   return (
-    <form onSubmit={(evento) => void aoSalvar(evento)} className="max-w-3xl space-y-6" noValidate>
-      <section aria-labelledby="titulo-controles" className="space-y-3">
-        <div className="space-y-1">
-          <h2 id="titulo-controles" className="text-base font-semibold text-foreground">
-            Controles da ronda
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Contra o registro de uma sala sem a pessoa ter passado por ela. Valem para as salas
-            iniciadas depois de salvar; a inspeção já começada segue como começou.
-          </p>
-        </div>
-        <ul className="divide-y divide-border rounded-md border border-border">
-          <LinhaChave
-            rotulo="Sinalizar duração suspeita"
-            descricao="Marca a sala finalizada em menos tempo que o mínimo. A marca aparece só para quem gere a unidade."
-            marcada={edicao.duracao_suspeita_ativa}
-            onMudar={(marcada) => alterar({ duracao_suspeita_ativa: marcada })}
-          >
-            <div className="flex flex-wrap items-center gap-2 pt-1.5">
-              <label htmlFor={idTempo} className="text-xs text-foreground">
-                Tempo mínimo por sala
+    <form onSubmit={(evento) => void aoSalvar(evento)} className="space-y-6" noValidate>
+      {/* Como os Parâmetros da Gestão RH: a largura toda. No computador, os
+          controles da ronda à esquerda; a conclusão e o horizonte à direita. */}
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
+        <section aria-labelledby="titulo-controles" className="space-y-3">
+          <div className="space-y-1">
+            <h2 id="titulo-controles" className="text-base font-semibold text-foreground">
+              Controles da ronda
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Contra o registro de uma sala sem a pessoa ter passado por ela. Valem para as salas
+              iniciadas depois de salvar; a inspeção já começada segue como começou.
+            </p>
+          </div>
+          <ul className="divide-y divide-border rounded-md border border-border">
+            <LinhaChave
+              rotulo="Sinalizar duração suspeita"
+              descricao="Marca a sala finalizada em menos tempo que o mínimo. A marca aparece só para quem gere a unidade."
+              marcada={edicao.duracao_suspeita_ativa}
+              onMudar={(marcada) => alterar({ duracao_suspeita_ativa: marcada })}
+            >
+              <div className="flex flex-wrap items-center gap-2 pt-1.5">
+                <label htmlFor={idTempo} className="text-xs text-foreground">
+                  Tempo mínimo por sala
+                </label>
+                <Input
+                  id={idTempo}
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={MINUTOS_MAXIMOS}
+                  step="any"
+                  className="h-8 w-20"
+                  value={edicao.tempoMinimo}
+                  aria-invalid={!!erros.tempoMinimo}
+                  aria-describedby={erros.tempoMinimo ? `${idTempo}-erro` : undefined}
+                  disabled={!edicao.duracao_suspeita_ativa}
+                  onChange={(evento) => alterar({ tempoMinimo: evento.target.value })}
+                />
+                <span className="text-xs text-muted-foreground">minutos</span>
+              </div>
+              <MensagemErro id={`${idTempo}-erro`} texto={erros.tempoMinimo} />
+            </LinhaChave>
+            <LinhaChave
+              rotulo="Foto obrigatória no início da sala"
+              descricao="Depois da leitura do QR Code, os itens só aparecem depois de uma foto da sala, guardada na inspeção."
+              marcada={edicao.foto_inicio_obrigatoria}
+              onMudar={(marcada) => alterar({ foto_inicio_obrigatoria: marcada })}
+            />
+            <LinhaChave
+              rotulo="Fotos só pela câmera"
+              descricao="Todas as fotos do módulo (início da sala, não conformidade e conclusão) abrem direto a câmera, sem a opção da galeria."
+              marcada={edicao.fotos_so_camera}
+              onMudar={(marcada) => alterar({ fotos_so_camera: marcada })}
+            />
+          </ul>
+        </section>
+        <div className="space-y-6">
+          <section aria-labelledby="titulo-conclusao" className="space-y-3">
+            <div className="space-y-1">
+              <h2 id="titulo-conclusao" className="text-base font-semibold text-foreground">
+                Conclusão da ocorrência
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Como uma ocorrência é dada por concluída, inclusive no &quot;Já corrigi&quot;.
+              </p>
+            </div>
+            <ul className="divide-y divide-border rounded-md border border-border">
+              <LinhaChave
+                rotulo="Foto obrigatória na conclusão"
+                descricao="Concluir uma ocorrência pede a foto do serviço executado."
+                marcada={edicao.foto_conclusao_obrigatoria}
+                onMudar={(marcada) => alterar({ foto_conclusao_obrigatoria: marcada })}
+              />
+              <LinhaChave
+                rotulo="Validação da conclusão"
+                descricao="A ocorrência concluída fica Aguardando validação até quem gere a manutenção aprovar ou devolver."
+                marcada={edicao.validacao_conclusao}
+                onMudar={(marcada) => alterar({ validacao_conclusao: marcada })}
+              />
+            </ul>
+          </section>
+
+          <section aria-labelledby="titulo-horizonte" className="space-y-3">
+            <div className="space-y-1">
+              <h2 id="titulo-horizonte" className="text-base font-semibold text-foreground">
+                Geração das rondas
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Até quantos dias à frente as rondas previstas são geradas. O valor novo entra na
+                próxima geração diária.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor={idHorizonte} className="text-sm text-foreground">
+                Horizonte das rondas
               </label>
               <Input
-                id={idTempo}
+                id={idHorizonte}
                 type="number"
-                inputMode="decimal"
-                min={0}
-                max={MINUTOS_MAXIMOS}
-                step="any"
+                inputMode="numeric"
+                min={1}
+                max={HORIZONTE_MAXIMO}
                 className="h-8 w-20"
-                value={edicao.tempoMinimo}
-                aria-invalid={!!erros.tempoMinimo}
-                aria-describedby={erros.tempoMinimo ? `${idTempo}-erro` : undefined}
-                disabled={!edicao.duracao_suspeita_ativa}
-                onChange={(evento) => alterar({ tempoMinimo: evento.target.value })}
+                value={edicao.horizonte}
+                aria-invalid={!!erros.horizonte}
+                aria-describedby={erros.horizonte ? `${idHorizonte}-erro` : undefined}
+                onChange={(evento) => alterar({ horizonte: evento.target.value })}
               />
-              <span className="text-xs text-muted-foreground">minutos</span>
+              <span className="text-sm text-muted-foreground">dias</span>
             </div>
-            <MensagemErro id={`${idTempo}-erro`} texto={erros.tempoMinimo} />
-          </LinhaChave>
-          <LinhaChave
-            rotulo="Foto obrigatória no início da sala"
-            descricao="Depois da leitura do QR Code, os itens só aparecem depois de uma foto da sala, guardada na inspeção."
-            marcada={edicao.foto_inicio_obrigatoria}
-            onMudar={(marcada) => alterar({ foto_inicio_obrigatoria: marcada })}
-          />
-          <LinhaChave
-            rotulo="Fotos só pela câmera"
-            descricao="Todas as fotos do módulo (início da sala, não conformidade e conclusão) abrem direto a câmera, sem a opção da galeria."
-            marcada={edicao.fotos_so_camera}
-            onMudar={(marcada) => alterar({ fotos_so_camera: marcada })}
-          />
-        </ul>
-      </section>
-
-      <section aria-labelledby="titulo-conclusao" className="space-y-3">
-        <div className="space-y-1">
-          <h2 id="titulo-conclusao" className="text-base font-semibold text-foreground">
-            Conclusão da ocorrência
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Como uma ocorrência é dada por concluída, inclusive no &quot;Já corrigi&quot;.
-          </p>
+            <MensagemErro id={`${idHorizonte}-erro`} texto={erros.horizonte} />
+          </section>
         </div>
-        <ul className="divide-y divide-border rounded-md border border-border">
-          <LinhaChave
-            rotulo="Foto obrigatória na conclusão"
-            descricao="Concluir uma ocorrência pede a foto do serviço executado."
-            marcada={edicao.foto_conclusao_obrigatoria}
-            onMudar={(marcada) => alterar({ foto_conclusao_obrigatoria: marcada })}
-          />
-          <LinhaChave
-            rotulo="Validação da conclusão"
-            descricao="A ocorrência concluída fica Aguardando validação até quem gere a manutenção aprovar ou devolver."
-            marcada={edicao.validacao_conclusao}
-            onMudar={(marcada) => alterar({ validacao_conclusao: marcada })}
-          />
-        </ul>
-      </section>
-
-      <section aria-labelledby="titulo-horizonte" className="space-y-3">
-        <div className="space-y-1">
-          <h2 id="titulo-horizonte" className="text-base font-semibold text-foreground">
-            Geração das rondas
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Até quantos dias à frente as rondas previstas são geradas. O valor novo entra na
-            próxima geração diária.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor={idHorizonte} className="text-sm text-foreground">
-            Horizonte das rondas
-          </label>
-          <Input
-            id={idHorizonte}
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={HORIZONTE_MAXIMO}
-            className="h-8 w-20"
-            value={edicao.horizonte}
-            aria-invalid={!!erros.horizonte}
-            aria-describedby={erros.horizonte ? `${idHorizonte}-erro` : undefined}
-            onChange={(evento) => alterar({ horizonte: evento.target.value })}
-          />
-          <span className="text-sm text-muted-foreground">dias</span>
-        </div>
-        <MensagemErro id={`${idHorizonte}-erro`} texto={erros.horizonte} />
-      </section>
+      </div>
 
       <MensagemErro texto={erroGeral} />
 
