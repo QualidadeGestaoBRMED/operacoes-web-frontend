@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { StrictMode, useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -84,5 +84,23 @@ describe("CampoFotografia", () => {
     expect(screen.getByLabelText("Fotos da ocorrência: tirar foto")).toHaveAttribute("capture", "environment");
     expect(screen.queryByLabelText("Fotos da ocorrência: escolher da galeria")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Escolher da galeria" })).not.toBeInTheDocument();
+  });
+
+  it("aberto já com fotos (e montado duas vezes, como no StrictMode), a prévia continua válida", async () => {
+    const vivos = new Set<string>();
+    let contador = 0;
+    vi.mocked(URL.createObjectURL).mockImplementation(() => {
+      const endereco = `blob:prévia-${contador++}`;
+      vivos.add(endereco);
+      return endereco;
+    });
+    vi.mocked(URL.revokeObjectURL).mockImplementation((endereco: string) => void vivos.delete(endereco));
+    render(
+      <StrictMode>
+        <CampoFotografia fotos={[foto("a.jpg")]} onChange={() => {}} rotulo="Fotos da ocorrência" />
+      </StrictMode>,
+    );
+    const prevista = await screen.findByRole("img", { name: "Foto 1" });
+    await vi.waitFor(() => expect(vivos.has(prevista.getAttribute("src") ?? "")).toBe(true));
   });
 });

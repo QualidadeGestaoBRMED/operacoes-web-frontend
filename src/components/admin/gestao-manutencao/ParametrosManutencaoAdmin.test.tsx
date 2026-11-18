@@ -419,6 +419,30 @@ describe("Parâmetros de Manutenção · falhas (STC-1032)", () => {
       expect(screen.getByLabelText("Tempo mínimo por sala")).toBeDisabled();
     });
 
+    it("tempo inválido com a duração suspeita desligada não trava o Salvar e fica como estava", async () => {
+      vi.mocked(salvarParametrosManutencao).mockResolvedValue({ ...PARAMETROS, duracao_suspeita_ativa: false });
+      const user = await abrirAba();
+      await user.clear(screen.getByLabelText("Tempo mínimo por sala"));
+      await user.click(screen.getByRole("switch", { name: "Sinalizar duração suspeita" }));
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+      expect(salvarParametrosManutencao).toHaveBeenCalledWith({ duracao_suspeita_ativa: false });
+    });
+
+    it("tempo que não dá minutos exatos aparece com duas casas e volta igual ao salvar", async () => {
+      vi.mocked(buscarParametrosManutencao).mockResolvedValue({ ...PARAMETROS, tempo_minimo_sala_segundos: 100 });
+      vi.mocked(salvarParametrosManutencao).mockResolvedValue({
+        ...PARAMETROS,
+        tempo_minimo_sala_segundos: 100,
+        fotos_so_camera: true,
+      });
+      const user = await abrirAba();
+      expect(screen.getByLabelText("Tempo mínimo por sala")).toHaveValue(1.67);
+      await user.click(screen.getByRole("switch", { name: "Fotos só pela câmera" }));
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+      // 1,67 minuto volta a 100 segundos: o tempo não conta como mudança.
+      expect(salvarParametrosManutencao).toHaveBeenCalledWith({ fotos_so_camera: true });
+    });
+
     it("recusa do servidor aparece no campo", async () => {
       vi.mocked(salvarParametrosManutencao).mockRejectedValue(
         new AxiosError("falha", "ERR_BAD_REQUEST", undefined, undefined, {
