@@ -307,6 +307,23 @@ describe("KanbanBoard", () => {
     expect(buscarDemanda).not.toHaveBeenCalled();
   });
 
+  it("card da Gestão de Manutenção (aceita mudar o prazo) abre o detalhe em vez de navegar (STC-1134)", async () => {
+    const card = criarDemanda({
+      titulo: "Manutenção · Não conformidades da ronda de 19/11/2026",
+      origem_url: "/modulos/gestao-manutencao/rondas/7",
+      origem_bloqueada: true,
+      origem_aceita_prazo: true,
+    });
+    mockarDemandas([card]);
+    const user = userEvent.setup();
+
+    renderBoard();
+    await user.click(await screen.findByText(card.titulo));
+
+    expect(navegarPush).not.toHaveBeenCalled();
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
   it("move um card com sucesso (dispara o onDragEnd real do board)", async () => {
     // Precisa de responsável principal -- backlog -> em_andamento sem isso
     // é bloqueado estruturalmente (mesma regra de mensagemBloqueioConhecido
