@@ -27,6 +27,7 @@ import {
   ROTULO_MODELO,
   textoDaFrequencia,
 } from "@/lib/gestaoManutencao";
+import { ROTA_OCORRENCIAS } from "@/lib/ocorrenciasManutencao";
 import type { UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
 import { VisaoPlanta } from "../planta/VisaoPlanta";
 import { AbaPerfilManutencao } from "../unidades/AbaPerfilManutencao";
@@ -65,7 +66,18 @@ function ResumoDaUnidade({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
       <CampoMeta rotulo="Próxima ronda">
         {unidade.proxima_ronda ? formatarDataISO(unidade.proxima_ronda) : "—"}
       </CampoMeta>
-      <CampoMeta rotulo="Ocorrências abertas">{unidade.ocorrencias_abertas}</CampoMeta>
+      <CampoMeta rotulo="Ocorrências abertas">
+        {unidade.ocorrencias_abertas > 0 ? (
+          <Link
+            href={`${ROTA_OCORRENCIAS}?unidade=${unidade.id}&status=abertas`}
+            className="font-semibold text-secondary hover:underline"
+          >
+            {unidade.ocorrencias_abertas}
+          </Link>
+        ) : (
+          0
+        )}
+      </CampoMeta>
       {unidade.salas_duracao_suspeita !== null && (
         <CampoMeta rotulo="Duração suspeita (30 dias)">
           {unidade.salas_duracao_suspeita}{" "}

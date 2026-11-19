@@ -16,6 +16,7 @@ import {
   textoDaFrequencia,
   type CampoOrdenavelUnidades,
 } from "@/lib/gestaoManutencao";
+import { ROTA_OCORRENCIAS } from "@/lib/ocorrenciasManutencao";
 import type { Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
 import type { UnidadeManutencao } from "@/types/gestaoManutencao";
@@ -264,7 +265,19 @@ export function TabelaUnidades({
                       {unidade.proxima_ronda ? formatarDataISO(unidade.proxima_ronda) : SEM_VALOR}
                     </td>
                     <td className="px-3 py-2.5 text-[13px] tabular-nums">
-                      <Contagem valor={unidade.ocorrencias_abertas} cor="vermelho" />
+                      {unidade.ocorrencias_abertas > 0 ? (
+                        // Atalho para Ocorrências, filtrada pela unidade e só as em aberto.
+                        <Link
+                          href={`${ROTA_OCORRENCIAS}?unidade=${unidade.id}&status=abertas`}
+                          onClick={(evento) => evento.stopPropagation()}
+                          aria-label={`Ver as ${unidade.ocorrencias_abertas} ocorrências abertas de ${unidade.nome}`}
+                          className="rounded-full hover:opacity-80 focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+                        >
+                          <Contagem valor={unidade.ocorrencias_abertas} cor="vermelho" />
+                        </Link>
+                      ) : (
+                        <Contagem valor={unidade.ocorrencias_abertas} cor="vermelho" />
+                      )}
                     </td>
                     {comDuracaoSuspeita && (
                       <td
