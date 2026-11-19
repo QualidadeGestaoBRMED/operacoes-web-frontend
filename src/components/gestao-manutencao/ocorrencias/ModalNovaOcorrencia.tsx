@@ -87,9 +87,9 @@ function Formulario({
 }) {
   const { registrar } = useAcoesDaOcorrencia();
   const abertas = origem.tipo === "ronda" ? origem.abertas : [];
-  const [vincularA, setVincularA] = useState<string>(
-    abertas.length > 0 ? String(abertas[0].id) : NENHUM,
-  );
+  // Com ocorrência aberta no equipamento, "É o mesmo?" começa sem resposta:
+  // o técnico escolhe, para não vincular um problema novo por engano.
+  const [vincularA, setVincularA] = useState<string>(abertas.length > 0 ? "" : NENHUM);
   const [unidade, setUnidade] = useState<string>(
     origem.tipo === "avulsa" && origem.unidades.length === 1 ? String(origem.unidades[0].id) : "",
   );
@@ -109,9 +109,12 @@ function Formulario({
   );
   const { equipamentos } = useEquipamentosDaSala(sala === NENHUM ? null : Number(sala));
 
-  const vinculando = vincularA !== NENHUM;
+  const escolheu = vincularA !== "";
+  const vinculando = escolheu && vincularA !== NENHUM;
   const podeJaCorrigi = classificacao === "correcao_imediata";
-  const completo = vinculando
+  const completo = !escolheu
+    ? false
+    : vinculando
     ? true
     : Boolean(descricao.trim()) &&
       Boolean(classificacao) &&
@@ -181,7 +184,7 @@ function Formulario({
             <Label>Este equipamento já tem problema aberto. É o mesmo?</Label>
             <Select value={vincularA} onValueChange={setVincularA}>
               <SelectTrigger aria-label="Vincular à ocorrência aberta">
-                <SelectValue />
+                <SelectValue placeholder="Escolha" />
               </SelectTrigger>
               <SelectContent position="popper">
                 {abertas.map((aberta) => (
@@ -269,7 +272,7 @@ function Formulario({
           </>
         )}
 
-        {!vinculando && (
+        {escolheu && !vinculando && (
           <>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="nova-ocorrencia-descricao">O que está errado?</Label>

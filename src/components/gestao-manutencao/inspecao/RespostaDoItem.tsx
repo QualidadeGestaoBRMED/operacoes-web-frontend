@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Check, CloudOff, Loader2, Minus, X, type LucideIcon } from "lucide-react";
 import type { RespostaLocal } from "@/hooks/useRespostasDaInspecao";
 import { ROTULO_RESULTADO } from "@/lib/gestaoManutencao";
@@ -29,6 +30,7 @@ export function RespostaDoItem({
   editavel,
   bloqueado = false,
   onResponder,
+  acao,
 }: {
   item: ItemDaInspecao;
   /** A resposta deste aparelho ainda não confirmada pelo servidor. */
@@ -37,6 +39,8 @@ export function RespostaDoItem({
   /** Em execução, mas sem poder responder ainda (falta a foto de início). */
   bloqueado?: boolean;
   onResponder: (resultado: ResultadoDoItem) => void;
+  /** Ação abaixo da resposta, como registrar o problema do Não conforme. */
+  acao?: ReactNode;
 }) {
   const resultado = local?.estado === "erro" ? item.resultado : (local?.resultado ?? item.resultado);
 
@@ -104,6 +108,7 @@ export function RespostaDoItem({
           Não foi salva: {local.mensagem}
         </span>
       )}
+      {acao}
     </li>
   );
 }

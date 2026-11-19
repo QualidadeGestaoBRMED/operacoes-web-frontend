@@ -160,6 +160,9 @@ export function PaginaInspecao({ id }: { id: number }) {
   });
   const [finalizando, setFinalizando] = useState(false);
   const [naoConforme, setNaoConforme] = useState<OrigemDaNovaOcorrencia | null>(null);
+  // Itens Não conforme já registrados ou vinculados nesta tela: o vínculo a
+  // uma ocorrência de outro item não aparece em ocorrencias_abertas.
+  const [registrados, setRegistrados] = useState<Set<string>>(() => new Set());
 
   if (mensagemErro && !inspecao) {
     return (
@@ -278,36 +281,68 @@ export function PaginaInspecao({ id }: { id: number }) {
                         </div>
                       )}
                       <ul className="divide-y divide-border">
-                        {equipamento.itens.map((item) => (
-                          <RespostaDoItem
-                            key={item.id}
-                            item={item}
-                            local={respostas.local(equipamento.id, item.id)}
-                            editavel={execucao}
-                            bloqueado={faltaFoto}
-                            onResponder={(resultado) => {
-                              // A resposta grava como sempre (guardada no
-                              // aparelho sem conexão). O Não conforme novo
-                              // pede, em seguida, o registro do problema ou
-                              // o vínculo a uma ocorrência aberta.
-                              respostas.responder(equipamento.id, item.id, resultado);
-                              if (resultado === "nao_conforme" && item.resultado !== "nao_conforme") {
-                                setNaoConforme({
-                                  tipo: "ronda",
-                                  inspecaoSala: inspecao.id,
-                                  equipamento: {
-                                    id: equipamento.id,
-                                    nome:
-                                      nomes.get(equipamento.id) ??
-                                      equipamento.tipo_equipamento_nome,
-                                  },
-                                  item: { id: item.id, nome: item.descricao },
-                                  abertas: ocorrencias,
-                                });
+                        {equipamento.itens.map((item) => {
+                          const local = respostas.local(equipamento.id, item.id);
+                          const resultado =
+                            local?.estado === "erro"
+                              ? item.resultado
+                              : (local?.resultado ?? item.resultado);
+                          const chave = `${equipamento.id}-${item.id}`;
+                          // Não conforme sem ocorrência (o modal foi fechado
+                          // ou faltou conexão): o registro fica disponível.
+                          const semOcorrencia =
+                            execucao &&
+                            resultado === "nao_conforme" &&
+                            !registrados.has(chave) &&
+                            !ocorrencias.some(
+                              (ocorrencia) => ocorrencia.item_verificacao === item.id,
+                            );
+                          const abrirRegistro = () =>
+                            setNaoConforme({
+                              tipo: "ronda",
+                              inspecaoSala: inspecao.id,
+                              equipamento: {
+                                id: equipamento.id,
+                                nome:
+                                  nomes.get(equipamento.id) ?? equipamento.tipo_equipamento_nome,
+                              },
+                              item: { id: item.id, nome: item.descricao },
+                              abertas: ocorrencias,
+                            });
+                          return (
+                            <RespostaDoItem
+                              key={item.id}
+                              item={item}
+                              local={local}
+                              editavel={execucao}
+                              bloqueado={faltaFoto}
+                              onResponder={(novo) => {
+                                // A resposta grava como sempre (guardada no
+                                // aparelho sem conexão). O Não conforme novo
+                                // pede, em seguida, o registro do problema ou
+                                // o vínculo a uma ocorrência aberta.
+                                respostas.responder(equipamento.id, item.id, novo);
+                                if (novo === "nao_conforme" && resultado !== "nao_conforme") {
+                                  abrirRegistro();
+                                }
+                              }}
+                              acao={
+                                semOcorrencia && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="w-fit border-red-600/40 text-red-700"
+                                    onClick={abrirRegistro}
+                                  >
+                                    <AlertTriangle aria-hidden className="size-3.5" />
+                                    Registrar o problema
+                                  </Button>
+                                )
                               }
-                            }}
-                          />
-                        ))}
+                            />
+                          );
+                        })}
                       </ul>
                     </article>
                   );
@@ -364,7 +399,13 @@ export function PaginaInspecao({ id }: { id: number }) {
       <ModalNovaOcorrencia
         origem={naoConforme}
         onFechar={() => setNaoConforme(null)}
-        onRegistrada={() => void mutate()}
+        onRegistrada={() => {
+          if (naoConforme?.tipo === "ronda") {
+            const chave = `${naoConforme.equipamento.id}-${naoConforme.item.id}`;
+            setRegistrados((atuais) => new Set(atuais).add(chave));
+          }
+          void mutate();
+        }}
       />
     </div>
   );
