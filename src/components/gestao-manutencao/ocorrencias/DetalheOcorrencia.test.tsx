@@ -60,7 +60,12 @@ function detalhe(dados: Partial<OcorrenciaDetalhe> = {}): OcorrenciaDetalhe {
 }
 
 function renderizar(ocorrencia: OcorrenciaDetalhe) {
-  vi.mocked(useOcorrencia).mockReturnValue({ ocorrencia, carregando: false, mensagemErro: null });
+  vi.mocked(useOcorrencia).mockReturnValue({
+    ocorrencia,
+    carregando: false,
+    mensagemErro: null,
+    recarregar: vi.fn(),
+  });
   render(<DetalheOcorrencia ocorrenciaId={ocorrencia.id} onFechar={vi.fn()} onCancelar={vi.fn()} />);
 }
 
@@ -143,5 +148,32 @@ describe("DetalheOcorrencia (STC-1043)", () => {
     await user.click(await screen.findByRole("option", { name: "Correção imediata" }));
 
     expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+  });
+
+  it("erro ao carregar oferece tentar de novo", async () => {
+    const recarregar = vi.fn();
+    vi.mocked(useOcorrencia).mockReturnValue({
+      ocorrencia: undefined,
+      carregando: false,
+      mensagemErro: "Sem conexão",
+      recarregar,
+    });
+    render(<DetalheOcorrencia ocorrenciaId={9} onFechar={vi.fn()} onCancelar={vi.fn()} />);
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Tentar novamente" }));
+
+    expect(recarregar).toHaveBeenCalled();
+  });
+
+  it("volta para a aba em que estava depois de uma ação", async () => {
+    const user = userEvent.setup();
+    renderizar(detalhe({ pode_atualizar: true, classificacao_tratativa: "depende_material" }));
+
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+    await user.click(screen.getByRole("button", { name: /Tratativa/ }));
+    await user.type(screen.getByLabelText("Nº do pedido"), "123");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    expect(await screen.findByRole("tab", { name: "Histórico" })).toHaveAttribute("aria-selected", "true");
   });
 });

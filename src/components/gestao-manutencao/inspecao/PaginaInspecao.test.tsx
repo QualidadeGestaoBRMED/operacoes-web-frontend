@@ -451,4 +451,26 @@ describe("PaginaInspecao — Não conforme abre a ocorrência (STC-1043)", () =>
     expect(await screen.findByText("Ocorrência aberta: Barulho forte")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Registrar o problema" })).not.toBeInTheDocument();
   });
+
+  it("em consulta, Nova ocorrência abre fora de rota com a unidade e a sala da inspeção", async () => {
+    modalDoNaoConforme.origens.length = 0;
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao({ modo: "consulta" }));
+    renderizar();
+
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Nova ocorrência" }));
+
+    expect(modalDoNaoConforme.origens.at(-1)).toEqual({
+      tipo: "avulsa",
+      unidades: [{ id: 1, nome: "Niterói" }],
+      sala: 5,
+    });
+  });
+
+  it("em execução, sem o botão de ocorrência fora de rota", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    renderizar();
+
+    await screen.findByRole("group", { name: "Sem ruído" });
+    expect(screen.queryByRole("button", { name: "Nova ocorrência" })).not.toBeInTheDocument();
+  });
 });

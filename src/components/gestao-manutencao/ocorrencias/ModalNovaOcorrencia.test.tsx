@@ -105,4 +105,21 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
     expect(screen.getByRole("combobox", { name: "Como resolver?" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Foto (opcional)" })).toBeInTheDocument();
   });
+
+  it("da Inspeção da Sala em consulta: abre com a unidade e a sala já escolhidas", async () => {
+    const user = userEvent.setup();
+    render(
+      <ModalNovaOcorrencia
+        origem={{ tipo: "avulsa", unidades: [{ id: 1, nome: "Niterói" }], sala: 10 }}
+        onFechar={vi.fn()}
+      />,
+    );
+
+    await user.type(screen.getByLabelText("O que está errado?"), "Infiltração no teto");
+    await user.click(screen.getByRole("combobox", { name: "Como resolver?" }));
+    await user.click(await screen.findByRole("option", { name: "Depende de terceiro" }));
+    await user.click(screen.getByRole("button", { name: "Registrar" }));
+
+    expect(registrar).toHaveBeenCalledWith(expect.objectContaining({ unidade: 1, sala: 10 }));
+  });
 });

@@ -181,4 +181,31 @@ describe("PainelOcorrencias (STC-1043)", () => {
       data_ate: "2026-11-01",
     });
   });
+
+  it("trocar a unidade pela URL volta a sala para todas", async () => {
+    const user = userEvent.setup();
+    vi.mocked(useSearchParams).mockReturnValue(
+      new URLSearchParams("unidade=1") as unknown as ReturnType<typeof useSearchParams>,
+    );
+    const { rerender } = render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <PainelOcorrencias />
+      </SWRConfig>,
+    );
+    await screen.findByText("Problema 1");
+    await user.click(screen.getByRole("combobox", { name: "Sala" }));
+    await user.click(await screen.findByRole("option", { name: "Recepção" }));
+    expect(screen.getByRole("combobox", { name: "Sala" })).toHaveTextContent("Recepção");
+
+    vi.mocked(useSearchParams).mockReturnValue(
+      new URLSearchParams("unidade=2") as unknown as ReturnType<typeof useSearchParams>,
+    );
+    rerender(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <PainelOcorrencias />
+      </SWRConfig>,
+    );
+
+    expect(screen.getByRole("combobox", { name: "Sala" })).toHaveTextContent("Todas as salas");
+  });
 });
