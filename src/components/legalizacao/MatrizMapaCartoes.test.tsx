@@ -8,9 +8,10 @@ vi.mock("./MatrizMapaGrid", () => ({ LegendaMapa: () => null }));
 
 const CABO_FRIO = { id: 7, nome: "Cabo Frio" } as Unidade;
 const NITEROI = { id: 1, nome: "Niterói" } as Unidade;
+const CAMPANHA = { id: 9, nome: "Campanha" } as Unidade;
 
 const grade: GradeMapa = {
-  unidades: [CABO_FRIO, NITEROI],
+  unidades: [CABO_FRIO, NITEROI, CAMPANHA],
   celulas: new Map([
     ["7:infraestrutura", { bucket: "vencido", contagem: 2 }],
     ["7:regularizacao", { bucket: "regular", contagem: 3 }],
@@ -40,5 +41,23 @@ describe("MatrizMapaCartoes (STC-1144)", () => {
 
     const cartao = screen.getByRole("heading", { name: "Niterói" }).closest("li")!;
     expect(within(cartao).getByText("Tudo em dia")).toBeInTheDocument();
+  });
+
+  it("conta no plural e mostra o nome curto da categoria embaixo de cada quadrado", () => {
+    render(<MatrizMapaCartoes grade={grade} carregando={false} />);
+
+    const cartao = screen.getByRole("heading", { name: "Cabo Frio" }).closest("li")!;
+    expect(within(cartao).getByText("2 vencidos")).toBeInTheDocument();
+    expect(within(cartao).getByText("Regul.")).toBeInTheDocument();
+    expect(within(cartao).getByText("Resíd.")).toBeInTheDocument();
+  });
+
+  it("unidade sem nenhum documento não aparece como em dia", () => {
+    render(<MatrizMapaCartoes grade={grade} carregando={false} />);
+
+    const cartao = screen.getByRole("heading", { name: "Campanha" }).closest("li")!;
+    expect(within(cartao).getByText("Sem documento cadastrado")).toBeInTheDocument();
+    expect(within(cartao).queryByText("Tudo em dia")).not.toBeInTheDocument();
+    expect(within(cartao).queryAllByLabelText(/^Campanha, /)).toHaveLength(0);
   });
 });
