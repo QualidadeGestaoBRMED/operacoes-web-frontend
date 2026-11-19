@@ -13,7 +13,7 @@ const OPCOES: { resultado: ResultadoDoItem; Icone: LucideIcon; marcado: string }
   { resultado: "nao_se_aplica", Icone: Minus, marcado: "border-slate-600 bg-slate-600 text-white" },
 ];
 
-const COR_DO_RESULTADO: Record<ResultadoDoItem, string> = {
+export const COR_DO_RESULTADO: Record<ResultadoDoItem, string> = {
   conforme: "bg-emerald-600/12 text-emerald-800",
   nao_conforme: "bg-red-600/10 text-red-700",
   nao_se_aplica: "bg-slate-500/12 text-slate-700",
