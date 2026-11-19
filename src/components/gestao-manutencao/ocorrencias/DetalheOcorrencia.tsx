@@ -222,13 +222,16 @@ export function DetalheOcorrencia({
   onFechar: () => void;
   onCancelar: (ocorrencia: OcorrenciaDetalhe) => void;
 }) {
-  const { ocorrencia, carregando, mensagemErro } = useOcorrencia(ocorrenciaId);
+  const { ocorrencia, carregando, mensagemErro, recarregar } = useOcorrencia(ocorrenciaId);
   // Um formulário por vez no lugar das abas; volta para a leitura ao salvar.
   const [modo, setModo] = useState<"ver" | "tratativa" | "concluir" | "validar">("ver");
+  // A aba fica guardada: quem salva uma ação a partir do Histórico volta a ele.
+  const [aba, setAba] = useState("dados");
   const [modoDaOcorrencia, setModoDaOcorrencia] = useState(ocorrenciaId);
   if (modoDaOcorrencia !== ocorrenciaId) {
     setModoDaOcorrencia(ocorrenciaId);
     setModo("ver");
+    setAba("dados");
   }
   const TITULO_DO_MODO = {
     tratativa: "Tratativa",
@@ -245,9 +248,12 @@ export function DetalheOcorrencia({
             <Skeleton className="h-40 w-full" />
           </div>
         ) : !ocorrencia ? (
-          <div className="p-6 text-sm text-destructive">
+          <div className="flex flex-col items-start gap-3 p-6 text-sm text-destructive">
             <DialogTitle className="sr-only">Ocorrência</DialogTitle>
             Não foi possível carregar a ocorrência: {mensagemErro}
+            <Button type="button" variant="outline" size="sm" onClick={recarregar}>
+              Tentar novamente
+            </Button>
           </div>
         ) : (
           <>
@@ -261,7 +267,7 @@ export function DetalheOcorrencia({
               </DialogDescription>
             </DialogHeader>
             {modo === "ver" ? (
-              <Tabs defaultValue="dados" className="min-h-0 flex-1 gap-0">
+              <Tabs value={aba} onValueChange={setAba} className="min-h-0 flex-1 gap-0">
                 <TabsList variant="line" className="h-10 w-full justify-start gap-4 rounded-none border-b border-border bg-transparent px-6">
                   <TabsTrigger value="dados" className="rounded-none px-1 text-[13px]">
                     Dados

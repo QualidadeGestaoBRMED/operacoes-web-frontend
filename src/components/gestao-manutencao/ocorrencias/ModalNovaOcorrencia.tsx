@@ -49,7 +49,12 @@ export type OrigemDaNovaOcorrencia =
       /** Ocorrências abertas do equipamento: a constatação pode ir para uma delas. */
       abertas: OcorrenciaAbertaDaSala[];
     }
-  | { tipo: "avulsa"; unidades: ReferenciaManutencao[] };
+  | {
+      tipo: "avulsa";
+      unidades: ReferenciaManutencao[];
+      /** Da Inspeção da Sala em consulta: a sala já escolhida. */
+      sala?: number;
+    };
 
 /**
  * Nova Ocorrência. Da ronda, já vem com o item não conforme e pode, em vez
@@ -93,7 +98,9 @@ function Formulario({
   const [unidade, setUnidade] = useState<string>(
     origem.tipo === "avulsa" && origem.unidades.length === 1 ? String(origem.unidades[0].id) : "",
   );
-  const [sala, setSala] = useState<string>(NENHUM);
+  const [sala, setSala] = useState<string>(
+    origem.tipo === "avulsa" && origem.sala ? String(origem.sala) : NENHUM,
+  );
   const [equipamento, setEquipamento] = useState<string>(NENHUM);
   const [descricao, setDescricao] = useState("");
   const [classificacao, setClassificacao] = useState<ClassificacaoOcorrencia | "">("");
@@ -183,7 +190,8 @@ function Formulario({
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="nova-ocorrencia-vinculo">Este equipamento já tem problema aberto. É o mesmo?</Label>
             <Select value={vincularA} onValueChange={setVincularA}>
-              <SelectTrigger className="w-full min-w-0" id="nova-ocorrencia-vinculo">
+              <SelectTrigger className="w-full min-w-0" id="nova-ocorrencia-vinculo"
+                  aria-required>
                 <SelectValue placeholder="Escolha" />
               </SelectTrigger>
               <SelectContent position="popper">
@@ -210,7 +218,8 @@ function Formulario({
                   setEquipamento(NENHUM);
                 }}
               >
-                <SelectTrigger className="w-full min-w-0" id="nova-ocorrencia-unidade">
+                <SelectTrigger className="w-full min-w-0" id="nova-ocorrencia-unidade"
+                  aria-required>
                   <SelectValue placeholder="Escolha a unidade" />
                 </SelectTrigger>
                 <SelectContent position="popper" className="max-h-72">
@@ -278,6 +287,7 @@ function Formulario({
               <Label htmlFor="nova-ocorrencia-descricao">O que está errado?</Label>
               <Textarea
                 id="nova-ocorrencia-descricao"
+                aria-required
                 value={descricao}
                 onChange={(evento) => setDescricao(evento.target.value)}
                 placeholder="Ex.: ar-condicionado pingando sobre a maca"
@@ -293,7 +303,8 @@ function Formulario({
                   if (valor !== "correcao_imediata") setJaCorrigi(false);
                 }}
               >
-                <SelectTrigger className="w-full min-w-0" id="nova-ocorrencia-classificacao">
+                <SelectTrigger className="w-full min-w-0" id="nova-ocorrencia-classificacao"
+                  aria-required>
                   <SelectValue placeholder="Escolha" />
                 </SelectTrigger>
                 <SelectContent position="popper">
@@ -312,13 +323,16 @@ function Formulario({
               <CampoFotografia fotos={fotos} onChange={setFotos} rotulo="Foto do problema" />
             </div>
             {podeJaCorrigi && (
-              <label className="flex items-center gap-2 text-[13px] font-medium">
+              <div className="flex items-center gap-2">
                 <Checkbox
+                  id="nova-ocorrencia-ja-corrigi"
                   checked={jaCorrigi}
                   onCheckedChange={(marcado) => setJaCorrigi(marcado === true)}
                 />
-                Já corrigi
-              </label>
+                <Label htmlFor="nova-ocorrencia-ja-corrigi" className="text-[13px]">
+                  Já corrigi
+                </Label>
+              </div>
             )}
             {jaCorrigi && podeJaCorrigi && (
               <>
@@ -326,6 +340,7 @@ function Formulario({
                   <Label htmlFor="nova-ocorrencia-servico">O que foi feito?</Label>
                   <Textarea
                     id="nova-ocorrencia-servico"
+                    aria-required
                     value={servico}
                     onChange={(evento) => setServico(evento.target.value)}
                     rows={2}

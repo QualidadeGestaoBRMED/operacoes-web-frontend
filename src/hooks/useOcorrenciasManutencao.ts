@@ -38,7 +38,7 @@ export function useOcorrencias(filtro: FiltroOcorrencias) {
 }
 
 export function useOcorrencia(id: number | null) {
-  const { data, error, isLoading } = useSWR(
+  const { data, error, isLoading, mutate } = useSWR(
     id === null ? null : [CHAVE_OCORRENCIAS, "detalhe", id],
     () => buscarOcorrencia(id as number),
   );
@@ -46,6 +46,7 @@ export function useOcorrencia(id: number | null) {
     ocorrencia: data,
     carregando: isLoading,
     mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
   };
 }
 

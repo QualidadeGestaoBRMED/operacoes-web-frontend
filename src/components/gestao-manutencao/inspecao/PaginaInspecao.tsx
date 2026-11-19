@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, CheckCircle2, CloudOff, QrCode } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, CloudOff, Plus, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -222,6 +222,26 @@ export function PaginaInspecao({ id }: { id: number }) {
             inspecao={inspecao}
             onEnviada={(atualizada) => void mutate(atualizada, { revalidate: false })}
           />
+        )}
+
+        {!execucao && (
+          // Em consulta: problema visto fora da ronda, já com a unidade e a sala.
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-fit"
+            onClick={() =>
+              setNaoConforme({
+                tipo: "avulsa",
+                unidades: [{ id: inspecao.sala.unidade, nome: inspecao.sala.unidade_nome }],
+                sala: inspecao.sala.id,
+              })
+            }
+          >
+            <Plus aria-hidden className="size-4" />
+            Nova ocorrência
+          </Button>
         )}
 
         {ocorrenciasDaSala.length > 0 && (

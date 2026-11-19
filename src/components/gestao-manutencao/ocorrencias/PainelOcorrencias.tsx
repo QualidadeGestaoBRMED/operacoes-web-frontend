@@ -182,6 +182,13 @@ export function PainelOcorrencias() {
   const { refPai, refTabela, maxHeight } = useAlturaSemLinhaCortada(-ESPACO_ABAIXO_DA_TABELA);
 
   const unidade = numeroDaUrl(searchParams.get("unidade"));
+  // A sala é da unidade: trocar a unidade por qualquer caminho (seletor,
+  // botão voltar, atalho de Unidades com a tela aberta) volta a sala ao padrão.
+  const [unidadeDaSala, setUnidadeDaSala] = useState(unidade);
+  if (unidadeDaSala !== unidade) {
+    setUnidadeDaSala(unidade);
+    setSala(TODOS);
+  }
   const status = statusDaUrl(searchParams.get("status"));
   const ocorrenciaNaUrl = numeroDaUrl(searchParams.get("ocorrencia"));
   // A URL muda depois de um instante (router.replace): o detalhe fecha na
