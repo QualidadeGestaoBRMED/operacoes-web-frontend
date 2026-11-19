@@ -92,10 +92,10 @@ function Dados({ ocorrencia }: { ocorrencia: OcorrenciaDetalhe }) {
               {ROTULO_CATEGORIA[ocorrencia.equipamento.categoria]}
             </Campo>
           )}
+          <Campo rotulo="Origem">{ROTULO_ORIGEM_OCORRENCIA[ocorrencia.origem]}</Campo>
           <Campo rotulo="Aberta por">
             {ocorrencia.aberta_por}, {formatarDataHora(ocorrencia.aberta_em)}
           </Campo>
-          <Campo rotulo="Origem">{ROTULO_ORIGEM_OCORRENCIA[ocorrencia.origem]}</Campo>
         </div>
         <Fotos titulo="Fotos da abertura" fotos={abertura} />
       </Secao>
@@ -105,9 +105,15 @@ function Dados({ ocorrencia }: { ocorrencia: OcorrenciaDetalhe }) {
           <Campo rotulo="Classificação">
             {ROTULO_CLASSIFICACAO_OCORRENCIA[ocorrencia.classificacao_tratativa]}
           </Campo>
-          <Campo rotulo="Prioridade">{ocorrencia.prioridade?.nome ?? SEM_VALOR}</Campo>
+          {/* Prioridade só quando definida: o backend ainda não lista as
+              prioridades, e ninguém consegue preenchê-la pela tela. */}
+          {ocorrencia.prioridade && (
+            <Campo rotulo="Prioridade">{ocorrencia.prioridade.nome}</Campo>
+          )}
           <Campo rotulo="Responsável">{ocorrencia.responsavel?.nome ?? SEM_VALOR}</Campo>
-          <Campo rotulo="Prazo previsto">
+          {/* O conserto, não o prazo do card no Gestor de Demandas (este
+              cobra a coordenação e segue o próprio prazo). */}
+          <Campo rotulo="Previsão de conclusão">
             {ocorrencia.prazo_previsto ? formatarDataISO(ocorrencia.prazo_previsto) : SEM_VALOR}
           </Campo>
         </div>

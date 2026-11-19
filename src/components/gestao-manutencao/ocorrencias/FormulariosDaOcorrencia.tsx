@@ -204,7 +204,7 @@ export function FormTratativa({
           </Select>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="tratativa-prazo">Prazo previsto</Label>
+          <Label htmlFor="tratativa-prazo">Previsão de conclusão</Label>
           <Input
             id="tratativa-prazo"
             type="date"
