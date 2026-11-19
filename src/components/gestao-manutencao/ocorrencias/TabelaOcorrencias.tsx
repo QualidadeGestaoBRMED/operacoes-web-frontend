@@ -62,7 +62,11 @@ export function TabelaOcorrencias({
       )}
     >
       <div
-        style={{ maxHeight: rolagemNaPagina ? undefined : maxHeight }}
+        // Lista vazia: o aviso ocupa a área toda, sem travar em linhas inteiras
+        // (a "linha" do aviso é alta e sobraria um vão embaixo).
+        style={{
+          maxHeight: rolagemNaPagina || ocorrencias.length === 0 ? undefined : maxHeight,
+        }}
         aria-busy={atualizando || undefined}
         className={cn(
           "flex flex-col overflow-hidden rounded-lg border border-border bg-card transition-opacity",
@@ -168,6 +172,11 @@ export function TabelaOcorrencias({
           </table>
         </div>
       </div>
+      {!carregandoPrimeiraVez && (
+        <p className="shrink-0 pt-3 text-[12px] text-muted-foreground">
+          {ocorrencias.length} {ocorrencias.length === 1 ? "ocorrência" : "ocorrências"}
+        </p>
+      )}
     </div>
   );
 }
