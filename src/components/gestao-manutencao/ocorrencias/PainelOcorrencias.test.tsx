@@ -81,6 +81,7 @@ describe("PainelOcorrencias (STC-1043)", () => {
     expect(linhasDaTabela()).toHaveLength(2);
     expect(screen.queryByText("Problema 2")).not.toBeInTheDocument();
     expect(screen.getAllByText("Recepção · Ar-condicionado")).toHaveLength(2);
+    expect(screen.getByText("2 ocorrências")).toBeInTheDocument();
   });
 
   it("Todos os status pela URL mostra também as encerradas", async () => {
