@@ -372,7 +372,8 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
 - **Não conforme na inspeção:** a resposta grava como antes (inclusive sem conexão) e abre a Nova ocorrência com o item preenchido. Com problema aberto no mesmo equipamento, pergunta se é o mesmo (sem resposta marcada) e, se for, vincula a constatação a ele. O item Não conforme que ainda não abriu ocorrência (modal fechado, sem conexão) mostra "Registrar o problema", que reabre o registro.
 - **Nova ocorrência fora de rota** pela tela Ocorrências: unidade, sala e equipamento opcionais.
 - **Detalhe:** abas Dados e Histórico; Tratativa (status, classificação, responsável, prazo e terceiro, só o que mudou), Concluir, Validar (aprovar ou devolver com justificativa) e Cancelar, cada um só quando o backend libera.
-- **Fica para depois:** a prioridade (o backend não lista as prioridades), a contagem de ocorrências na lista de rondas e o selo no equipamento (dependem de contagem no backend), o link do card da ronda apontar para Ocorrências da ronda (filtro por ronda no backend) e o texto do backend que manda o profissional "tratar em Ocorrências", tela que ele não tem.
+- **Dois prazos, de propósito:** o card no Gestor de Demandas tem o prazo de 5 dias úteis para a coordenação tratar (adiável, STC-1134); a ocorrência tem a "Previsão de conclusão" do conserto, definida na tratativa. O card da ronda junta várias ocorrências, cada uma com a sua previsão, então os dois não se sincronizam. A confirmar na semanal de 25/11.
+- **Fica para depois:** a prioridade (o backend não lista as prioridades; no detalhe, o campo só aparece quando definido), a contagem de ocorrências na lista de rondas e o selo no equipamento (dependem de contagem no backend), o link do card da ronda apontar para Ocorrências da ronda (filtro por ronda no backend) e o texto do backend que manda o profissional "tratar em Ocorrências", tela que ele não tem.
 
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
