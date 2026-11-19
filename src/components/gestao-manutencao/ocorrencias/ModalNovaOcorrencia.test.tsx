@@ -27,7 +27,13 @@ const daRonda: OrigemDaNovaOcorrencia = {
 beforeEach(() => {
   vi.resetAllMocks();
   registrar.mockResolvedValue({});
-  vi.mocked(useAcoesDaOcorrencia).mockReturnValue({ registrar, cancelar: vi.fn() });
+  vi.mocked(useAcoesDaOcorrencia).mockReturnValue({
+    registrar,
+    atualizar: vi.fn(),
+    concluir: vi.fn(),
+    validar: vi.fn(),
+    cancelar: vi.fn(),
+  });
 });
 
 describe("ModalNovaOcorrencia (STC-1043)", () => {
