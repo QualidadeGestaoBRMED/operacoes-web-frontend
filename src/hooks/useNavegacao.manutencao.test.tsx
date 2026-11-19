@@ -57,9 +57,9 @@ describe("Subitens por alcance (STC-1035)", () => {
     expect(subitensDaManutencao()).toEqual(["Rondas", "Ocorrências", "Unidades"]);
   });
 
-  it("o profissional, que não gere nenhuma, tem Rondas e Ocorrências", () => {
+  it("o profissional, que não gere nenhuma, tem só Rondas", () => {
     modulo.alcance = "proprios";
-    expect(subitensDaManutencao()).toEqual(["Rondas", "Ocorrências"]);
+    expect(subitensDaManutencao()).toEqual(["Rondas"]);
   });
 
   it("sem o alcance na resposta (backend anterior), o menu inteiro", () => {
