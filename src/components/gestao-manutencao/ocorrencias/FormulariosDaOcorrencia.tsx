@@ -154,7 +154,7 @@ export function FormTratativa({
         <div className="flex flex-col gap-1.5">
           <Label>Status</Label>
           <Select value={status} onValueChange={(valor) => setStatus(valor as StatusOcorrencia)}>
-            <SelectTrigger aria-label="Status">
+            <SelectTrigger className="w-full min-w-0" aria-label="Status">
               <SelectValue />
             </SelectTrigger>
             <SelectContent position="popper">
@@ -175,7 +175,7 @@ export function FormTratativa({
             value={classificacao}
             onValueChange={(valor) => setClassificacao(valor as ClassificacaoOcorrencia)}
           >
-            <SelectTrigger aria-label="Classificação">
+            <SelectTrigger className="w-full min-w-0" aria-label="Classificação">
               <SelectValue />
             </SelectTrigger>
             <SelectContent position="popper">
@@ -190,7 +190,7 @@ export function FormTratativa({
         <div className="flex flex-col gap-1.5">
           <Label>Responsável</Label>
           <Select value={responsavel} onValueChange={setResponsavel}>
-            <SelectTrigger aria-label="Responsável">
+            <SelectTrigger className="w-full min-w-0" aria-label="Responsável">
               <SelectValue />
             </SelectTrigger>
             <SelectContent position="popper" className="max-h-72">
@@ -220,7 +220,7 @@ export function FormTratativa({
           <div className="flex flex-col gap-1.5">
             <Label>Prestador</Label>
             <Select value={prestador} onValueChange={setPrestador}>
-              <SelectTrigger aria-label="Prestador">
+              <SelectTrigger className="w-full min-w-0" aria-label="Prestador">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent position="popper" className="max-h-72">

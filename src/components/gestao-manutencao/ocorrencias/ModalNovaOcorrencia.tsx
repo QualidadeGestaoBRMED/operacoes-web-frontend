@@ -183,7 +183,7 @@ function Formulario({
           <div className="flex flex-col gap-1.5">
             <Label>Este equipamento já tem problema aberto. É o mesmo?</Label>
             <Select value={vincularA} onValueChange={setVincularA}>
-              <SelectTrigger aria-label="Vincular à ocorrência aberta">
+              <SelectTrigger className="w-full min-w-0" aria-label="Vincular à ocorrência aberta">
                 <SelectValue placeholder="Escolha" />
               </SelectTrigger>
               <SelectContent position="popper">
@@ -210,7 +210,7 @@ function Formulario({
                   setEquipamento(NENHUM);
                 }}
               >
-                <SelectTrigger aria-label="Unidade">
+                <SelectTrigger className="w-full min-w-0" aria-label="Unidade">
                   <SelectValue placeholder="Escolha a unidade" />
                 </SelectTrigger>
                 <SelectContent position="popper" className="max-h-72">
@@ -233,7 +233,7 @@ function Formulario({
                   }}
                   disabled={!unidade}
                 >
-                  <SelectTrigger aria-label="Sala">
+                  <SelectTrigger className="w-full min-w-0" aria-label="Sala">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position="popper" className="max-h-72">
@@ -251,7 +251,7 @@ function Formulario({
               <div className="flex flex-col gap-1.5">
                 <Label>Equipamento</Label>
                 <Select value={equipamento} onValueChange={setEquipamento} disabled={sala === NENHUM}>
-                  <SelectTrigger aria-label="Equipamento">
+                  <SelectTrigger className="w-full min-w-0" aria-label="Equipamento">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position="popper" className="max-h-72">
@@ -293,7 +293,7 @@ function Formulario({
                   if (valor !== "correcao_imediata") setJaCorrigi(false);
                 }}
               >
-                <SelectTrigger aria-label="Classificação">
+                <SelectTrigger className="w-full min-w-0" aria-label="Classificação">
                   <SelectValue placeholder="Escolha" />
                 </SelectTrigger>
                 <SelectContent position="popper">
