@@ -298,6 +298,9 @@ export function PainelOcorrencias() {
         </div>
       ) : (
         <>
+          {/* Sala e Categoria, de texto curto, mais estreitas: numa tela larga
+              os oito filtros cabem na primeira linha e o botão fica embaixo, à
+              direita. */}
           <div className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-4 sm:px-7">
             <CampoDeData id="ocorrencias-de" rotulo="De" valor={dataDe} onChange={setDataDe} invalido={Boolean(erroPeriodo)} />
             <CampoDeData id="ocorrencias-ate" rotulo="Até" valor={dataAte} onChange={setDataAte} invalido={Boolean(erroPeriodo)} />
@@ -313,13 +316,21 @@ export function PainelOcorrencias() {
               todos="Todas as unidades"
               largura="w-full sm:w-56"
             />
-            <Filtro rotulo="Sala" valor={sala} onChange={setSala} opcoes={opcoesDeSala} todos="Todas as salas" />
+            <Filtro
+              rotulo="Sala"
+              valor={sala}
+              onChange={setSala}
+              opcoes={opcoesDeSala}
+              todos="Todas as salas"
+              largura="sm:w-44"
+            />
             <Filtro
               rotulo="Categoria"
               valor={categoria}
               onChange={setCategoria}
               opcoes={Object.entries(ROTULO_CATEGORIA)}
               todos="Todas as categorias"
+              largura="sm:w-44"
             />
             <Filtro
               rotulo="Status"
