@@ -379,7 +379,7 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
 ### Como ficou na STC-1119
 
 - **Consulta da Inspeção da Sala compacta:** uma linha por item, com o resultado à direita, numa coluna só (sem o vão da grade de duas colunas). O nome do equipamento fica à esquerda no computador e acima dos itens no celular; "Sem resposta" vira um traço discreto. A execução (o técnico respondendo) não muda.
-- **Resumo no topo** da inspeção finalizada ou interrompida: "N itens · N conformes · N não conformes · N não se aplica". Cada Não conforme leva ao item (que fica destacado) e, quando a ocorrência aberta nasceu dele, a "Ver ocorrência".
+- **Resumo no topo** da inspeção finalizada ou interrompida: "N itens · N conformes · N não conformes · N não se aplica · N sem resposta" (as duas últimas só quando houver; a soma fecha com o total). Cada Não conforme leva ao item (que fica destacado) e, quando a ocorrência aberta nasceu dele, a "Ver ocorrência".
 - **Ocorrência aberta no equipamento** (desta ronda ou de antes) aparece sob o nome dele, com link para a ocorrência.
 
 ## Pacote P6 — Prestador (STC-1045) · 26/11
