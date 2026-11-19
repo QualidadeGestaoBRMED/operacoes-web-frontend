@@ -7,7 +7,9 @@ import {
   buscarOcorrencia,
   cancelarOcorrencia,
   listarOcorrencias,
+  registrarOcorrencia,
   type FiltroOcorrencias,
+  type NovaOcorrenciaPayload,
 } from "@/lib/ocorrenciasManutencao";
 
 const CHAVE_OCORRENCIAS = "gestao-manutencao-ocorrencias";
@@ -56,6 +58,11 @@ export function useAcoesDaOcorrencia() {
   const { mutate } = useSWRConfig();
   const atualizarTudo = () => mutate(ehChaveDeOcorrencias);
   return {
+    registrar: async (payload: NovaOcorrenciaPayload) => {
+      const ocorrencia = await registrarOcorrencia(payload);
+      await atualizarTudo();
+      return ocorrencia;
+    },
     cancelar: async (id: number, justificativa: string) => {
       const ocorrencia = await cancelarOcorrencia(id, justificativa);
       await atualizarTudo();

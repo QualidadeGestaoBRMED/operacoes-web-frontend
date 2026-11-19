@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import { useAlturaSemLinhaCortada } from "@/hooks/useAlturaSemLinhaCortada";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import { useOcorrencias } from "@/hooks/useOcorrenciasManutencao";
 import { ROTULO_CATEGORIA } from "@/lib/gestaoManutencao";
 import {
@@ -37,6 +38,7 @@ import type {
 } from "@/types/gestaoManutencao";
 import { DetalheOcorrencia } from "./DetalheOcorrencia";
 import { ModalCancelarOcorrencia } from "./ModalCancelarOcorrencia";
+import { ModalNovaOcorrencia } from "./ModalNovaOcorrencia";
 import { TabelaOcorrencias } from "./TabelaOcorrencias";
 
 const TODOS = "todos";
@@ -164,6 +166,16 @@ export function PainelOcorrencias() {
   const [responsavel, setResponsavel] = useState<string>(TODOS);
   const [ordenacao, setOrdenacao] = useState<Ordenacao<CampoOrdenavelOcorrencias> | null>(null);
   const [cancelando, setCancelando] = useState<OcorrenciaDetalhe | null>(null);
+  const [novaAberta, setNovaAberta] = useState(false);
+  const { unidades } = useUnidadesManutencao();
+  const unidadesDaNova = useMemo(
+    () =>
+      (unidades ?? [])
+        .filter((opcao) => opcao.ativa)
+        .map((opcao) => ({ id: opcao.id, nome: opcao.nome }))
+        .toSorted((a, b) => a.nome.localeCompare(b.nome)),
+    [unidades],
+  );
 
   const ehMobile = useMediaQuery("(max-width: 639px)");
   const { refPai, refTabela, maxHeight } = useAlturaSemLinhaCortada(-ESPACO_ABAIXO_DA_TABELA);
@@ -328,6 +340,17 @@ export function PainelOcorrencias() {
                 Limpar filtros
               </button>
             )}
+            {unidadesDaNova.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 w-full sm:ml-auto sm:w-auto"
+                onClick={() => setNovaAberta(true)}
+              >
+                <Plus aria-hidden className="size-4" />
+                Nova ocorrência
+              </Button>
+            )}
             {erroPeriodo && (
               <p role="alert" className="w-full text-[12.5px] text-destructive">
                 {erroPeriodo}
@@ -369,6 +392,10 @@ export function PainelOcorrencias() {
           setCancelando(ocorrencia);
           mudarNaUrl("ocorrencia", null);
         }}
+      />
+      <ModalNovaOcorrencia
+        origem={novaAberta ? { tipo: "avulsa", unidades: unidadesDaNova } : null}
+        onFechar={() => setNovaAberta(false)}
       />
       <ModalCancelarOcorrencia ocorrencia={cancelando} onFechar={() => setCancelando(null)} />
     </div>

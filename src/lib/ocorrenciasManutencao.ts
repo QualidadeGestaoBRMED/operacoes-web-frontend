@@ -146,3 +146,33 @@ export async function cancelarOcorrencia(
   });
   return data;
 }
+
+export interface NovaOcorrenciaPayload {
+  /** Da ronda: a inspeção da sala, o equipamento e o item não conforme. */
+  inspecao_sala?: number;
+  item_verificacao?: number;
+  /** Avulsa (fora de rota): a unidade, com sala e equipamento opcionais. */
+  unidade?: number;
+  sala?: number | null;
+  equipamento?: number | null;
+  descricao: string;
+  classificacao_tratativa: ClassificacaoOcorrencia;
+  ja_corrigi?: boolean;
+  descricao_servico?: string;
+  fotos?: File[];
+  fotos_conclusao?: File[];
+}
+
+/** Registra a ocorrência; com fotos, vai em multipart. */
+export async function registrarOcorrencia(
+  payload: NovaOcorrenciaPayload,
+): Promise<OcorrenciaDetalhe> {
+  const corpo = new FormData();
+  for (const [campo, valor] of Object.entries(payload)) {
+    if (valor === undefined || valor === null) continue;
+    if (Array.isArray(valor)) for (const foto of valor) corpo.append(campo, foto);
+    else corpo.append(campo, String(valor));
+  }
+  const { data } = await api.post<OcorrenciaDetalhe>(OCORRENCIAS_URL, corpo);
+  return data;
+}

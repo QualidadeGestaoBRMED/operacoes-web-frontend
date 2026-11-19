@@ -1,0 +1,359 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { CampoFotografia } from "@/components/gestao-manutencao/CampoFotografia";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useEquipamentosDaSala, useSalasManutencao } from "@/hooks/useGestaoManutencao";
+import { useAcoesDaOcorrencia } from "@/hooks/useOcorrenciasManutencao";
+import { extrairMensagemErro } from "@/lib/erros";
+import { responderItem } from "@/lib/gestaoManutencao";
+import {
+  ORDEM_CLASSIFICACAO_OCORRENCIA,
+  ROTULO_CLASSIFICACAO_OCORRENCIA,
+  type NovaOcorrenciaPayload,
+} from "@/lib/ocorrenciasManutencao";
+import type {
+  ClassificacaoOcorrencia,
+  OcorrenciaAbertaDaSala,
+  ReferenciaManutencao,
+} from "@/types/gestaoManutencao";
+
+const NENHUM = "nenhum";
+
+/** De onde vem a ocorrência: o item não conforme da ronda ou fora de rota. */
+export type OrigemDaNovaOcorrencia =
+  | {
+      tipo: "ronda";
+      inspecaoSala: number;
+      equipamento: ReferenciaManutencao;
+      item: ReferenciaManutencao;
+      /** Ocorrências abertas do equipamento: a constatação pode ir para uma delas. */
+      abertas: OcorrenciaAbertaDaSala[];
+    }
+  | { tipo: "avulsa"; unidades: ReferenciaManutencao[] };
+
+/**
+ * Nova Ocorrência. Da ronda, já vem com o item não conforme e pode, em vez
+ * de abrir outra, vincular a constatação a uma ocorrência aberta do mesmo
+ * equipamento. Avulsa: unidade, com sala e equipamento opcionais. Descrição
+ * e classificação obrigatórias; foto opcional. Na Correção imediata, "Já
+ * corrigi" fecha na hora, com o serviço feito.
+ */
+export function ModalNovaOcorrencia({
+  origem,
+  onFechar,
+  onRegistrada,
+}: {
+  origem: OrigemDaNovaOcorrencia | null;
+  onFechar: () => void;
+  onRegistrada?: () => void;
+}) {
+  return (
+    <Dialog open={origem !== null} onOpenChange={(proximo) => !proximo && onFechar()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        {origem && <Formulario origem={origem} onFechar={onFechar} onRegistrada={onRegistrada} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Formulario({
+  origem,
+  onFechar,
+  onRegistrada,
+}: {
+  origem: OrigemDaNovaOcorrencia;
+  onFechar: () => void;
+  onRegistrada?: () => void;
+}) {
+  const { registrar } = useAcoesDaOcorrencia();
+  const abertas = origem.tipo === "ronda" ? origem.abertas : [];
+  const [vincularA, setVincularA] = useState<string>(
+    abertas.length > 0 ? String(abertas[0].id) : NENHUM,
+  );
+  const [unidade, setUnidade] = useState<string>(
+    origem.tipo === "avulsa" && origem.unidades.length === 1 ? String(origem.unidades[0].id) : "",
+  );
+  const [sala, setSala] = useState<string>(NENHUM);
+  const [equipamento, setEquipamento] = useState<string>(NENHUM);
+  const [descricao, setDescricao] = useState("");
+  const [classificacao, setClassificacao] = useState<ClassificacaoOcorrencia | "">("");
+  const [fotos, setFotos] = useState<File[]>([]);
+  const [jaCorrigi, setJaCorrigi] = useState(false);
+  const [servico, setServico] = useState("");
+  const [fotosConclusao, setFotosConclusao] = useState<File[]>([]);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  const { salas } = useSalasManutencao(
+    origem.tipo === "avulsa" && unidade ? Number(unidade) : null,
+  );
+  const { equipamentos } = useEquipamentosDaSala(sala === NENHUM ? null : Number(sala));
+
+  const vinculando = vincularA !== NENHUM;
+  const podeJaCorrigi = classificacao === "correcao_imediata";
+  const completo = vinculando
+    ? true
+    : Boolean(descricao.trim()) &&
+      Boolean(classificacao) &&
+      (origem.tipo === "ronda" || Boolean(unidade)) &&
+      (!jaCorrigi || Boolean(servico.trim()));
+
+  async function enviar() {
+    setEnviando(true);
+    setErro(null);
+    try {
+      if (origem.tipo === "ronda" && vinculando) {
+        await responderItem(origem.inspecaoSala, {
+          equipamento: origem.equipamento.id,
+          item_verificacao: origem.item.id,
+          resultado: "nao_conforme",
+          ocorrencia: Number(vincularA),
+        });
+        toast.success("Constatação vinculada à ocorrência aberta.");
+      } else {
+        const comum: NovaOcorrenciaPayload = {
+          descricao: descricao.trim(),
+          classificacao_tratativa: classificacao as ClassificacaoOcorrencia,
+          fotos,
+          ...(jaCorrigi && podeJaCorrigi
+            ? { ja_corrigi: true, descricao_servico: servico.trim(), fotos_conclusao: fotosConclusao }
+            : {}),
+        };
+        await registrar(
+          origem.tipo === "ronda"
+            ? {
+                ...comum,
+                inspecao_sala: origem.inspecaoSala,
+                equipamento: origem.equipamento.id,
+                item_verificacao: origem.item.id,
+              }
+            : {
+                ...comum,
+                unidade: Number(unidade),
+                sala: sala === NENHUM ? null : Number(sala),
+                equipamento: equipamento === NENHUM ? null : Number(equipamento),
+              },
+        );
+        toast.success(jaCorrigi ? "Correção registrada." : "Ocorrência registrada.");
+      }
+      onRegistrada?.();
+      onFechar();
+    } catch (falha) {
+      setErro(extrairMensagemErro(falha));
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{origem.tipo === "ronda" ? "Não conforme" : "Nova ocorrência"}</DialogTitle>
+        <DialogDescription>
+          {origem.tipo === "ronda"
+            ? `${origem.equipamento.nome} · ${origem.item.nome}`
+            : "Problema encontrado fora da ronda."}
+        </DialogDescription>
+      </DialogHeader>
+
+      <div className="flex flex-col gap-4">
+        {abertas.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <Label>Este equipamento já tem problema aberto. É o mesmo?</Label>
+            <Select value={vincularA} onValueChange={setVincularA}>
+              <SelectTrigger aria-label="Vincular à ocorrência aberta">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                {abertas.map((aberta) => (
+                  <SelectItem key={aberta.id} value={String(aberta.id)}>
+                    Sim, é o mesmo: {aberta.descricao}
+                  </SelectItem>
+                ))}
+                <SelectItem value={NENHUM}>Não, é outro problema</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+
+        {origem.tipo === "avulsa" && (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <Label>Unidade</Label>
+              <Select
+                value={unidade}
+                onValueChange={(valor) => {
+                  setUnidade(valor);
+                  setSala(NENHUM);
+                  setEquipamento(NENHUM);
+                }}
+              >
+                <SelectTrigger aria-label="Unidade">
+                  <SelectValue placeholder="Escolha a unidade" />
+                </SelectTrigger>
+                <SelectContent position="popper" className="max-h-72">
+                  {origem.unidades.map((opcao) => (
+                    <SelectItem key={opcao.id} value={String(opcao.id)}>
+                      {opcao.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label>Sala</Label>
+                <Select
+                  value={sala}
+                  onValueChange={(valor) => {
+                    setSala(valor);
+                    setEquipamento(NENHUM);
+                  }}
+                  disabled={!unidade}
+                >
+                  <SelectTrigger aria-label="Sala">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper" className="max-h-72">
+                    <SelectItem value={NENHUM}>Sem sala</SelectItem>
+                    {(salas ?? [])
+                      .filter((opcao) => opcao.ativa)
+                      .map((opcao) => (
+                        <SelectItem key={opcao.id} value={String(opcao.id)}>
+                          {opcao.nome}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>Equipamento</Label>
+                <Select value={equipamento} onValueChange={setEquipamento} disabled={sala === NENHUM}>
+                  <SelectTrigger aria-label="Equipamento">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper" className="max-h-72">
+                    <SelectItem value={NENHUM}>Sem equipamento</SelectItem>
+                    {(equipamentos ?? [])
+                      .filter((opcao) => opcao.ativo)
+                      .map((opcao) => (
+                        <SelectItem key={opcao.id} value={String(opcao.id)}>
+                          {opcao.identificacao
+                            ? `${opcao.tipo_equipamento_nome} (${opcao.identificacao})`
+                            : opcao.tipo_equipamento_nome}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </>
+        )}
+
+        {!vinculando && (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="nova-ocorrencia-descricao">O que está errado?</Label>
+              <Textarea
+                id="nova-ocorrencia-descricao"
+                value={descricao}
+                onChange={(evento) => setDescricao(evento.target.value)}
+                placeholder="Ex.: ar-condicionado pingando sobre a maca"
+                rows={3}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>Como resolver?</Label>
+              <Select
+                value={classificacao}
+                onValueChange={(valor) => {
+                  setClassificacao(valor as ClassificacaoOcorrencia);
+                  if (valor !== "correcao_imediata") setJaCorrigi(false);
+                }}
+              >
+                <SelectTrigger aria-label="Classificação">
+                  <SelectValue placeholder="Escolha" />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  {ORDEM_CLASSIFICACAO_OCORRENCIA.map((valor) => (
+                    <SelectItem key={valor} value={valor}>
+                      {ROTULO_CLASSIFICACAO_OCORRENCIA[valor]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>Foto (opcional)</Label>
+              <CampoFotografia fotos={fotos} onChange={setFotos} rotulo="Foto do problema" />
+            </div>
+            {podeJaCorrigi && (
+              <label className="flex items-center gap-2 text-[13px] font-medium">
+                <Checkbox
+                  checked={jaCorrigi}
+                  onCheckedChange={(marcado) => setJaCorrigi(marcado === true)}
+                />
+                Já corrigi
+              </label>
+            )}
+            {jaCorrigi && podeJaCorrigi && (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="nova-ocorrencia-servico">O que foi feito?</Label>
+                  <Textarea
+                    id="nova-ocorrencia-servico"
+                    value={servico}
+                    onChange={(evento) => setServico(evento.target.value)}
+                    rows={2}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label>Foto do serviço feito</Label>
+                  <CampoFotografia
+                    fotos={fotosConclusao}
+                    onChange={setFotosConclusao}
+                    rotulo="Foto do serviço feito"
+                  />
+                </div>
+              </>
+            )}
+          </>
+        )}
+
+        {erro && (
+          <p role="alert" className="text-[12.5px] text-destructive">
+            {erro}
+          </p>
+        )}
+      </div>
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onFechar} disabled={enviando}>
+          Voltar
+        </Button>
+        <Button type="button" onClick={enviar} disabled={enviando || !completo}>
+          {enviando ? "Salvando..." : vinculando ? "Vincular" : "Registrar"}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}

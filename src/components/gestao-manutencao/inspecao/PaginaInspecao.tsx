@@ -20,6 +20,10 @@ import {
 } from "@/lib/gestaoManutencao";
 import type { InspecaoSala, RespostaGravada } from "@/types/gestaoManutencao";
 import { TituloDaCategoria } from "../TituloDaCategoria";
+import {
+  ModalNovaOcorrencia,
+  type OrigemDaNovaOcorrencia,
+} from "@/components/gestao-manutencao/ocorrencias/ModalNovaOcorrencia";
 import { FotoDeInicio } from "./FotoDeInicio";
 import { RespostaDoItem } from "./RespostaDoItem";
 import { SeloSituacaoSalaDaRonda } from "./SeloSituacaoSalaDaRonda";
@@ -155,6 +159,7 @@ export function PaginaInspecao({ id }: { id: number }) {
     void mutate((atual) => (atual ? comResposta(atual, gravada) : atual), { revalidate: false });
   });
   const [finalizando, setFinalizando] = useState(false);
+  const [naoConforme, setNaoConforme] = useState<OrigemDaNovaOcorrencia | null>(null);
 
   if (mensagemErro && !inspecao) {
     return (
@@ -280,9 +285,27 @@ export function PaginaInspecao({ id }: { id: number }) {
                             local={respostas.local(equipamento.id, item.id)}
                             editavel={execucao}
                             bloqueado={faltaFoto}
-                            onResponder={(resultado) =>
-                              respostas.responder(equipamento.id, item.id, resultado)
-                            }
+                            onResponder={(resultado) => {
+                              // A resposta grava como sempre (guardada no
+                              // aparelho sem conexão). O Não conforme novo
+                              // pede, em seguida, o registro do problema ou
+                              // o vínculo a uma ocorrência aberta.
+                              respostas.responder(equipamento.id, item.id, resultado);
+                              if (resultado === "nao_conforme" && item.resultado !== "nao_conforme") {
+                                setNaoConforme({
+                                  tipo: "ronda",
+                                  inspecaoSala: inspecao.id,
+                                  equipamento: {
+                                    id: equipamento.id,
+                                    nome:
+                                      nomes.get(equipamento.id) ??
+                                      equipamento.tipo_equipamento_nome,
+                                  },
+                                  item: { id: item.id, nome: item.descricao },
+                                  abertas: ocorrencias,
+                                });
+                              }
+                            }}
                           />
                         ))}
                       </ul>
@@ -338,6 +361,11 @@ export function PaginaInspecao({ id }: { id: number }) {
           </div>
         </footer>
       )}
+      <ModalNovaOcorrencia
+        origem={naoConforme}
+        onFechar={() => setNaoConforme(null)}
+        onRegistrada={() => void mutate()}
+      />
     </div>
   );
 }
