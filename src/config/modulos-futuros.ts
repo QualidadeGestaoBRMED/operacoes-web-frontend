@@ -79,14 +79,10 @@ export const MODULOS_FUTUROS: ModuloFuturo[] = [
     rota: "/modulos/gestao-manutencao",
     // No menu, dentro de Arquitetura (semanal de 18/11).
     grupo: "Arquitetura",
-    // Unidades é só de quem gere alguma unidade (useNavegacao).
+    // Inspeções reúne Rondas e Ocorrências em abas (AbasInspecoes). Unidades
+    // é só de quem gere alguma unidade (useNavegacao).
     subitens: [
-      { label: "Rondas", rota: "/modulos/gestao-manutencao", curto: "Rondas" },
-      {
-        label: "Ocorrências",
-        rota: "/modulos/gestao-manutencao/ocorrencias",
-        curto: "Ocorrências",
-      },
+      { label: "Inspeções", rota: "/modulos/gestao-manutencao", curto: "Inspeções" },
       { label: "Unidades", rota: "/modulos/gestao-manutencao/unidades", curto: "Unidades" },
     ],
   },
