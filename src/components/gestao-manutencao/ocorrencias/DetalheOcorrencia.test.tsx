@@ -99,13 +99,26 @@ describe("DetalheOcorrencia (STC-1043)", () => {
 
   it("a tratativa envia só o que mudou", async () => {
     const user = userEvent.setup();
-    renderizar(detalhe({ pode_atualizar: true }));
+    renderizar(detalhe({ pode_atualizar: true, classificacao_tratativa: "depende_material" }));
 
     await user.click(screen.getByRole("button", { name: /Tratativa/ }));
     expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
-    await user.type(screen.getByLabelText("Pedido no F2W"), "F2W-123");
+    await user.type(screen.getByLabelText("Nº do pedido"), "F2W-123");
     await user.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(atualizar).toHaveBeenCalledWith(9, { pedido_f2w: "F2W-123" });
+  });
+
+  it("na Correção imediata, a tratativa não mostra o bloco Terceiro até mudar a classificação", async () => {
+    const user = userEvent.setup();
+    renderizar(detalhe({ pode_atualizar: true, classificacao_tratativa: "correcao_imediata" }));
+
+    await user.click(screen.getByRole("button", { name: /Tratativa/ }));
+    expect(screen.queryByLabelText("Nº do pedido")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("combobox", { name: "Classificação" }));
+    await user.click(await screen.findByRole("option", { name: "Depende de terceiro" }));
+
+    expect(screen.getByLabelText("Nº do pedido")).toBeInTheDocument();
   });
 });
