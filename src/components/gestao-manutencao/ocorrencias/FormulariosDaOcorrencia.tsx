@@ -214,6 +214,11 @@ export function FormTratativa({
         </div>
       </div>
 
+      {/* Terceiro (prestador, acionamento, pedido de compra) só quando a
+          ocorrência depende de algo de fora; com dado já preenchido, aparece
+          sempre, para não esconder o que foi registrado. */}
+      {(classificacao !== "correcao_imediata" ||
+        Boolean(ocorrencia.prestador || ocorrencia.data_acionamento || ocorrencia.pedido_f2w)) && (
       <div className="flex flex-col gap-3 rounded-md border border-border p-3">
         <span className="text-[12.5px] font-semibold">Terceiro</span>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -244,15 +249,16 @@ export function FormTratativa({
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="tratativa-f2w">Pedido no F2W</Label>
+          <Label htmlFor="tratativa-f2w">Nº do pedido</Label>
           <Input
             id="tratativa-f2w"
             value={f2w}
             onChange={(evento) => setF2w(evento.target.value)}
-            placeholder="Número ou referência do pedido"
+            placeholder="Número do pedido no sistema de compras"
           />
         </div>
       </div>
+      )}
 
       <Erro erro={erro} />
       <Rodape

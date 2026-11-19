@@ -70,7 +70,7 @@ export const ROTULO_EVENTO_OCORRENCIA: Record<string, string> = {
   prestador_alterado: "Definiu o terceiro",
   data_acionamento_alterada: "Mudou a data de acionamento",
   prazo_previsto_alterado: "Mudou a previsão de conclusão",
-  pedido_f2w_alterado: "Registrou o pedido no F2W",
+  pedido_f2w_alterado: "Registrou o nº do pedido",
   evidencias_enviadas: "Enviou fotos",
   evidencia_removida: "Removeu uma foto",
   ocorrencia_concluida: "Concluiu",

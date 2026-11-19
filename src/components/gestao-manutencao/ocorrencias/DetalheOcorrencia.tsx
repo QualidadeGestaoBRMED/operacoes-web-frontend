@@ -128,7 +128,7 @@ function Dados({ ocorrencia }: { ocorrencia: OcorrenciaDetalhe }) {
                 ? formatarDataISO(ocorrencia.data_acionamento)
                 : SEM_VALOR}
             </Campo>
-            <Campo rotulo="Pedido no F2W">{ocorrencia.pedido_f2w || SEM_VALOR}</Campo>
+            <Campo rotulo="Nº do pedido">{ocorrencia.pedido_f2w || SEM_VALOR}</Campo>
           </div>
         </Secao>
       )}
