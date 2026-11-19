@@ -39,31 +39,31 @@ beforeEach(() => {
 describe("Parâmetros de Manutenção no menu (STC-1032)", () => {
   it("Admin da rede própria tem Unidades e Parâmetros", () => {
     auth.atual = { isAdminOps: true, administraRedePadrao: true };
-    expect(subitensDaManutencao()).toEqual(["Rondas", "Unidades", "Parâmetros"]);
+    expect(subitensDaManutencao()).toEqual(["Rondas", "Ocorrências", "Unidades", "Parâmetros"]);
   });
 
   it("Admin só de Operações Especiais não tem Parâmetros", () => {
     auth.atual = { isAdminOps: true, administraRedePadrao: false };
-    expect(subitensDaManutencao()).toEqual(["Rondas", "Unidades"]);
+    expect(subitensDaManutencao()).toEqual(["Rondas", "Ocorrências", "Unidades"]);
   });
 
   it("quem não é Admin não tem Parâmetros", () => {
-    expect(subitensDaManutencao()).toEqual(["Rondas", "Unidades"]);
+    expect(subitensDaManutencao()).toEqual(["Rondas", "Ocorrências", "Unidades"]);
   });
 });
 
 describe("Subitens por alcance (STC-1035)", () => {
-  it("quem gere alguma unidade tem Rondas e Unidades", () => {
-    expect(subitensDaManutencao()).toEqual(["Rondas", "Unidades"]);
+  it("quem gere alguma unidade tem Rondas, Ocorrências e Unidades", () => {
+    expect(subitensDaManutencao()).toEqual(["Rondas", "Ocorrências", "Unidades"]);
   });
 
-  it("o profissional, que não gere nenhuma, tem só Rondas", () => {
+  it("o profissional, que não gere nenhuma, tem Rondas e Ocorrências", () => {
     modulo.alcance = "proprios";
-    expect(subitensDaManutencao()).toEqual(["Rondas"]);
+    expect(subitensDaManutencao()).toEqual(["Rondas", "Ocorrências"]);
   });
 
   it("sem o alcance na resposta (backend anterior), o menu inteiro", () => {
     modulo.alcance = undefined;
-    expect(subitensDaManutencao()).toEqual(["Rondas", "Unidades"]);
+    expect(subitensDaManutencao()).toEqual(["Rondas", "Ocorrências", "Unidades"]);
   });
 });
