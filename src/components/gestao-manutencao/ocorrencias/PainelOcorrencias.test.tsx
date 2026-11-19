@@ -17,8 +17,21 @@ vi.mock("@/lib/ocorrenciasManutencao", async (original) => ({
   listarOcorrencias: vi.fn(),
 }));
 vi.mock("./DetalheOcorrencia", () => ({
-  DetalheOcorrencia: ({ ocorrenciaId }: { ocorrenciaId: number | null }) =>
-    ocorrenciaId === null ? null : <div data-testid="detalhe">{ocorrenciaId}</div>,
+  DetalheOcorrencia: ({
+    ocorrenciaId,
+    onCancelar,
+  }: {
+    ocorrenciaId: number | null;
+    onCancelar: (ocorrencia: { id: number }) => void;
+  }) =>
+    ocorrenciaId === null ? null : (
+      <div data-testid="detalhe">
+        {ocorrenciaId}
+        <button type="button" onClick={() => onCancelar({ id: ocorrenciaId })}>
+          Cancelar ocorrência
+        </button>
+      </div>
+    ),
 }));
 vi.mock("./ModalCancelarOcorrencia", () => ({ ModalCancelarOcorrencia: () => null }));
 
@@ -131,6 +144,16 @@ describe("PainelOcorrencias (STC-1043)", () => {
     renderizar("ocorrencia=3");
 
     expect(await screen.findByTestId("detalhe")).toHaveTextContent("3");
+  });
+
+  it("cancelar fecha o detalhe na hora, sem esperar a URL mudar", async () => {
+    const user = userEvent.setup();
+    renderizar("ocorrencia=3");
+
+    await user.click(within(await screen.findByTestId("detalhe")).getByRole("button"));
+
+    expect(screen.queryByTestId("detalhe")).not.toBeInTheDocument();
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias", { scroll: false });
   });
 
   it("clicar na linha põe a ocorrência na URL", async () => {
