@@ -176,3 +176,55 @@ export async function registrarOcorrencia(
   const { data } = await api.post<OcorrenciaDetalhe>(OCORRENCIAS_URL, corpo);
   return data;
 }
+
+export interface AtualizarOcorrenciaPayload {
+  status?: StatusOcorrencia;
+  classificacao_tratativa?: ClassificacaoOcorrencia;
+  responsavel?: number | null;
+  prestador?: number | null;
+  data_acionamento?: string | null;
+  prazo_previsto?: string | null;
+  pedido_f2w?: string;
+}
+
+/** Status que quem atua na unidade escolhe; os demais vêm da conclusão,
+ * da validação e do cancelamento. */
+export const STATUS_DO_ACOMPANHAMENTO: StatusOcorrencia[] = [
+  "aberta",
+  "em_execucao",
+  "aguardando_orcamento",
+  "aguardando_material",
+  "aguardando_terceiro",
+];
+
+export async function atualizarOcorrencia(
+  id: number,
+  payload: AtualizarOcorrenciaPayload,
+): Promise<OcorrenciaDetalhe> {
+  const { data } = await api.patch<OcorrenciaDetalhe>(`${OCORRENCIAS_URL}${id}/`, payload);
+  return data;
+}
+
+export async function concluirOcorrencia(
+  id: number,
+  descricaoServico: string,
+  fotos: File[],
+): Promise<OcorrenciaDetalhe> {
+  const corpo = new FormData();
+  corpo.append("descricao_servico", descricaoServico);
+  for (const foto of fotos) corpo.append("fotos", foto);
+  const { data } = await api.post<OcorrenciaDetalhe>(`${OCORRENCIAS_URL}${id}/concluir/`, corpo);
+  return data;
+}
+
+export async function validarOcorrencia(
+  id: number,
+  aprovar: boolean,
+  justificativa: string,
+): Promise<OcorrenciaDetalhe> {
+  const { data } = await api.post<OcorrenciaDetalhe>(`${OCORRENCIAS_URL}${id}/validar/`, {
+    aprovar,
+    justificativa,
+  });
+  return data;
+}

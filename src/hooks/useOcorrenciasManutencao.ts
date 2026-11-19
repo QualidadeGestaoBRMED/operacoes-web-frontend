@@ -3,11 +3,15 @@
 import useSWR, { useSWRConfig } from "swr";
 import { extrairMensagemErro } from "@/lib/erros";
 import {
+  atualizarOcorrencia,
   buscarHistoricoDaOcorrencia,
   buscarOcorrencia,
   cancelarOcorrencia,
+  concluirOcorrencia,
   listarOcorrencias,
   registrarOcorrencia,
+  validarOcorrencia,
+  type AtualizarOcorrenciaPayload,
   type FiltroOcorrencias,
   type NovaOcorrenciaPayload,
 } from "@/lib/ocorrenciasManutencao";
@@ -60,6 +64,21 @@ export function useAcoesDaOcorrencia() {
   return {
     registrar: async (payload: NovaOcorrenciaPayload) => {
       const ocorrencia = await registrarOcorrencia(payload);
+      await atualizarTudo();
+      return ocorrencia;
+    },
+    atualizar: async (id: number, payload: AtualizarOcorrenciaPayload) => {
+      const ocorrencia = await atualizarOcorrencia(id, payload);
+      await atualizarTudo();
+      return ocorrencia;
+    },
+    concluir: async (id: number, descricaoServico: string, fotos: File[]) => {
+      const ocorrencia = await concluirOcorrencia(id, descricaoServico, fotos);
+      await atualizarTudo();
+      return ocorrencia;
+    },
+    validar: async (id: number, aprovar: boolean, justificativa: string) => {
+      const ocorrencia = await validarOcorrencia(id, aprovar, justificativa);
       await atualizarTudo();
       return ocorrencia;
     },

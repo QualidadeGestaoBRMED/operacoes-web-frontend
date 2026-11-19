@@ -1,6 +1,7 @@
 "use client";
 
-import { Ban } from "lucide-react";
+import { useState } from "react";
+import { Ban, CheckCheck, ClipboardCheck, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,6 +23,7 @@ import {
 } from "@/lib/ocorrenciasManutencao";
 import { formatarDataHora } from "@/lib/utils";
 import type { EvidenciaOcorrencia, OcorrenciaDetalhe } from "@/types/gestaoManutencao";
+import { FormConclusao, FormTratativa, FormValidacao } from "./FormulariosDaOcorrencia";
 import { SeloStatusOcorrencia } from "./SeloStatusOcorrencia";
 
 function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
@@ -215,6 +217,18 @@ export function DetalheOcorrencia({
   onCancelar: (ocorrencia: OcorrenciaDetalhe) => void;
 }) {
   const { ocorrencia, carregando, mensagemErro } = useOcorrencia(ocorrenciaId);
+  // Um formulário por vez no lugar das abas; volta para a leitura ao salvar.
+  const [modo, setModo] = useState<"ver" | "tratativa" | "concluir" | "validar">("ver");
+  const [modoDaOcorrencia, setModoDaOcorrencia] = useState(ocorrenciaId);
+  if (modoDaOcorrencia !== ocorrenciaId) {
+    setModoDaOcorrencia(ocorrenciaId);
+    setModo("ver");
+  }
+  const TITULO_DO_MODO = {
+    tratativa: "Tratativa",
+    concluir: "Concluir ocorrência",
+    validar: "Validar a conclusão",
+  } as const;
   return (
     <Dialog open={ocorrenciaId !== null} onOpenChange={(proximo) => !proximo && onFechar()}>
       <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
@@ -240,24 +254,44 @@ export function DetalheOcorrencia({
                 <SeloStatusOcorrencia status={ocorrencia.status} />
               </DialogDescription>
             </DialogHeader>
-            <Tabs defaultValue="dados" className="min-h-0 flex-1 gap-0">
-              <TabsList variant="line" className="h-10 w-full justify-start gap-4 rounded-none border-b border-border bg-transparent px-6">
-                <TabsTrigger value="dados" className="rounded-none px-1 text-[13px]">
-                  Dados
-                </TabsTrigger>
-                <TabsTrigger value="historico" className="rounded-none px-1 text-[13px]">
-                  Histórico
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="dados" className="scrollbar-discreta min-h-0 overflow-y-auto px-6 py-4">
-                <Dados ocorrencia={ocorrencia} />
-              </TabsContent>
-              <TabsContent value="historico" className="scrollbar-discreta min-h-0 overflow-y-auto px-6 py-4">
-                <Historico ocorrenciaId={ocorrencia.id} />
-              </TabsContent>
-            </Tabs>
-            {ocorrencia.pode_cancelar && (
-              <div className="flex justify-end border-t border-border px-6 py-3">
+            {modo === "ver" ? (
+              <Tabs defaultValue="dados" className="min-h-0 flex-1 gap-0">
+                <TabsList variant="line" className="h-10 w-full justify-start gap-4 rounded-none border-b border-border bg-transparent px-6">
+                  <TabsTrigger value="dados" className="rounded-none px-1 text-[13px]">
+                    Dados
+                  </TabsTrigger>
+                  <TabsTrigger value="historico" className="rounded-none px-1 text-[13px]">
+                    Histórico
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="dados" className="scrollbar-discreta min-h-0 overflow-y-auto px-6 py-4">
+                  <Dados ocorrencia={ocorrencia} />
+                </TabsContent>
+                <TabsContent value="historico" className="scrollbar-discreta min-h-0 overflow-y-auto px-6 py-4">
+                  <Historico ocorrenciaId={ocorrencia.id} />
+                </TabsContent>
+              </Tabs>
+            ) : (
+              <div className="scrollbar-discreta min-h-0 overflow-y-auto px-6 py-4">
+                <h3 className="mb-3 text-[14px] font-semibold">{TITULO_DO_MODO[modo]}</h3>
+                {modo === "tratativa" && (
+                  <FormTratativa ocorrencia={ocorrencia} onVoltar={() => setModo("ver")} />
+                )}
+                {modo === "concluir" && (
+                  <FormConclusao ocorrencia={ocorrencia} onVoltar={() => setModo("ver")} />
+                )}
+                {modo === "validar" && (
+                  <FormValidacao ocorrencia={ocorrencia} onVoltar={() => setModo("ver")} />
+                )}
+              </div>
+            )}
+            {modo === "ver" &&
+              (ocorrencia.pode_atualizar ||
+                ocorrencia.pode_concluir ||
+                ocorrencia.pode_validar ||
+                ocorrencia.pode_cancelar) && (
+              <div className="flex flex-wrap justify-end gap-2 border-t border-border px-6 py-3">
+                {ocorrencia.pode_cancelar && (
                 <Button
                   type="button"
                   variant="outline"
@@ -268,6 +302,25 @@ export function DetalheOcorrencia({
                   <Ban aria-hidden className="size-3.5" />
                   Cancelar ocorrência
                 </Button>
+                )}
+                {ocorrencia.pode_atualizar && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setModo("tratativa")}>
+                    <Pencil aria-hidden className="size-3.5" />
+                    Tratativa
+                  </Button>
+                )}
+                {ocorrencia.pode_concluir && (
+                  <Button type="button" size="sm" onClick={() => setModo("concluir")}>
+                    <CheckCheck aria-hidden className="size-3.5" />
+                    Concluir
+                  </Button>
+                )}
+                {ocorrencia.pode_validar && (
+                  <Button type="button" size="sm" onClick={() => setModo("validar")}>
+                    <ClipboardCheck aria-hidden className="size-3.5" />
+                    Validar
+                  </Button>
+                )}
               </div>
             )}
           </>
