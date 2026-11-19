@@ -28,11 +28,11 @@ import { SeloStatusOcorrencia } from "./SeloStatusOcorrencia";
 
 function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
+    <div className="flex min-w-0 flex-col gap-1">
+      <span className="text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
         {rotulo}
       </span>
-      <span className="text-[13px] break-words text-foreground">{children}</span>
+      <span className="text-sm font-medium break-words text-foreground">{children}</span>
     </div>
   );
 }
@@ -42,7 +42,7 @@ const SEM_VALOR = <span className="text-muted-foreground/70">Não informado</spa
 function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="text-[13px] font-semibold text-foreground">{titulo}</h3>
+      <h3 className="text-sm font-semibold text-foreground">{titulo}</h3>
       {children}
     </section>
   );
@@ -80,7 +80,7 @@ function Dados({ ocorrencia }: { ocorrencia: OcorrenciaDetalhe }) {
   return (
     <div className="flex flex-col gap-5">
       <Secao titulo="Problema">
-        <p className="rounded-md bg-muted/40 p-2.5 text-[13px] leading-relaxed whitespace-pre-line">
+        <p className="rounded-md bg-muted/40 p-2.5 text-sm leading-relaxed whitespace-pre-line">
           {ocorrencia.descricao}
         </p>
         <div className="grid grid-cols-2 gap-3">
@@ -136,7 +136,7 @@ function Dados({ ocorrencia }: { ocorrencia: OcorrenciaDetalhe }) {
       {(ocorrencia.concluida_em || conclusao.length > 0) && (
         <Secao titulo="Conclusão">
           {ocorrencia.descricao_servico && (
-            <p className="rounded-md bg-muted/40 p-2.5 text-[13px] leading-relaxed whitespace-pre-line">
+            <p className="rounded-md bg-muted/40 p-2.5 text-sm leading-relaxed whitespace-pre-line">
               {ocorrencia.descricao_servico}
             </p>
           )}
@@ -158,7 +158,7 @@ function Dados({ ocorrencia }: { ocorrencia: OcorrenciaDetalhe }) {
 
       {ocorrencia.status === "cancelada" && ocorrencia.justificativa_cancelamento && (
         <Secao titulo="Cancelamento">
-          <p className="text-[13px] whitespace-pre-line">{ocorrencia.justificativa_cancelamento}</p>
+          <p className="text-sm whitespace-pre-line">{ocorrencia.justificativa_cancelamento}</p>
         </Secao>
       )}
     </div>
