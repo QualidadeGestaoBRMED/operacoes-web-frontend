@@ -74,12 +74,48 @@ beforeEach(() => {
 });
 
 describe("PainelOcorrencias (STC-1043)", () => {
-  it("lista as ocorrências com onde, o quê e o status", async () => {
+  it("abre nas Em aberto, com onde e o quê", async () => {
     renderizar();
 
     expect(await screen.findByText("Problema 1")).toBeInTheDocument();
+    expect(linhasDaTabela()).toHaveLength(2);
+    expect(screen.queryByText("Problema 2")).not.toBeInTheDocument();
+    expect(screen.getAllByText("Recepção · Ar-condicionado")).toHaveLength(2);
+  });
+
+  it("Todos os status pela URL mostra também as encerradas", async () => {
+    renderizar("status=todos");
+
+    expect(await screen.findByText("Problema 2")).toBeInTheDocument();
     expect(linhasDaTabela()).toHaveLength(3);
-    expect(screen.getAllByText("Recepção · Ar-condicionado")).toHaveLength(3);
+  });
+
+  it("escolher Todos os status vai para a URL", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText("Problema 1");
+
+    await user.click(screen.getByRole("combobox", { name: "Status" }));
+    await user.click(await screen.findByRole("option", { name: "Todos os status" }));
+
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias?status=todos", {
+      scroll: false,
+    });
+  });
+
+  it("sem ocorrência e sem filtro, o aviso não manda mudar os filtros", async () => {
+    vi.mocked(listarOcorrencias).mockResolvedValue([]);
+    renderizar();
+
+    expect(await screen.findByText("Nenhuma ocorrência em aberto")).toBeInTheDocument();
+    expect(screen.queryByText("Mude o período ou os filtros.")).not.toBeInTheDocument();
+  });
+
+  it("com filtro e nada encontrado, sugere mudar os filtros", async () => {
+    renderizar("unidade=99");
+
+    expect(await screen.findByText("Nenhuma ocorrência encontrada")).toBeInTheDocument();
+    expect(screen.getByText("Mude o período ou os filtros.")).toBeInTheDocument();
   });
 
   it("abre filtrada pela URL: unidade e só as em aberto (atalho da tela Unidades)", async () => {
@@ -100,9 +136,9 @@ describe("PainelOcorrencias (STC-1043)", () => {
     const user = userEvent.setup();
     renderizar();
 
-    await user.click(await screen.findByText("Problema 2"));
+    await user.click(await screen.findByText("Problema 3"));
 
-    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias?ocorrencia=2", {
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias?ocorrencia=3", {
       scroll: false,
     });
   });
