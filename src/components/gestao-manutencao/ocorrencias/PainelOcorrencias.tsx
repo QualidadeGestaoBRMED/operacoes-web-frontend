@@ -54,11 +54,12 @@ function numeroDaUrl(valor: string | null): number | null {
   return Number(valor);
 }
 
+/** Sem status na URL, abre nas Em aberto: o que ainda pede ação. */
 function statusDaUrl(valor: string | null): FiltroStatus {
-  if (valor === EM_ABERTO) return EM_ABERTO;
+  if (valor === TODOS) return TODOS;
   return ORDEM_STATUS_OCORRENCIA.includes(valor as StatusOcorrencia)
     ? (valor as StatusOcorrencia)
-    : TODOS;
+    : EM_ABERTO;
 }
 
 function diasEntre(de: string, ate: string): number {
@@ -244,13 +245,33 @@ export function PainelOcorrencias() {
 
   const temFiltrosAtivos =
     unidade !== null ||
-    status !== TODOS ||
+    status !== EM_ABERTO ||
     sala !== TODOS ||
     categoria !== TODOS ||
     classificacao !== TODOS ||
     responsavel !== TODOS ||
     Boolean(dataDe) ||
     Boolean(dataAte);
+
+  // Lista vazia: com filtro escolhido, sugere mudar os filtros; sem filtro
+  // ("Em aberto" é o padrão da tela, e "Todos os status" não filtra), não há
+  // ocorrência e o aviso diz isso.
+  const filtrando =
+    unidade !== null ||
+    sala !== TODOS ||
+    categoria !== TODOS ||
+    classificacao !== TODOS ||
+    responsavel !== TODOS ||
+    Boolean(dataDe) ||
+    Boolean(dataAte) ||
+    (status !== EM_ABERTO && status !== TODOS);
+  const vazio = filtrando
+    ? { titulo: "Nenhuma ocorrência encontrada", detalhe: "Mude o período ou os filtros." }
+    : {
+        titulo:
+          status === EM_ABERTO ? "Nenhuma ocorrência em aberto" : "Nenhuma ocorrência registrada",
+        detalhe: "Os problemas registrados nas rondas e fora de rota aparecem aqui.",
+      };
 
   function limparFiltros() {
     setDataDe("");
@@ -303,7 +324,7 @@ export function PainelOcorrencias() {
             <Filtro
               rotulo="Status"
               valor={status}
-              onChange={(valor) => mudarNaUrl("status", valor === TODOS ? null : valor)}
+              onChange={(valor) => mudarNaUrl("status", valor === EM_ABERTO ? null : valor)}
               opcoes={[
                 [EM_ABERTO, "Em aberto"],
                 ...ORDEM_STATUS_OCORRENCIA.map((valor): [string, string] => [
@@ -380,6 +401,7 @@ export function PainelOcorrencias() {
             rolagemNaPagina={ehMobile}
             refTabela={refTabela}
             maxHeight={maxHeight}
+            vazio={vazio}
           />
         </>
       )}

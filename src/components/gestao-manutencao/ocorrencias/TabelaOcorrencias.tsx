@@ -40,6 +40,7 @@ export function TabelaOcorrencias({
   rolagemNaPagina,
   refTabela,
   maxHeight,
+  vazio,
 }: {
   ocorrencias: Ocorrencia[];
   carregandoPrimeiraVez: boolean;
@@ -50,6 +51,8 @@ export function TabelaOcorrencias({
   rolagemNaPagina: boolean;
   refTabela: React.RefObject<HTMLDivElement | null>;
   maxHeight: number | undefined;
+  /** O aviso da lista vazia: com filtro ou sem nada registrado. */
+  vazio: { titulo: string; detalhe: string };
 }) {
   return (
     <div
@@ -109,8 +112,8 @@ export function TabelaOcorrencias({
                   <td colSpan={COLUNAS.length} className="px-4 py-12">
                     <div className="flex flex-col items-center gap-2 text-center text-muted-foreground">
                       <ClipboardCheck aria-hidden className="size-8" />
-                      <span className="text-sm font-medium">Nenhuma ocorrência encontrada</span>
-                      <span className="text-[12.5px]">Mude o período ou os filtros.</span>
+                      <span className="text-sm font-medium">{vazio.titulo}</span>
+                      <span className="text-[12.5px]">{vazio.detalhe}</span>
                     </div>
                   </td>
                 </tr>
