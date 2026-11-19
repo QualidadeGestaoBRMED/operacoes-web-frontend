@@ -122,18 +122,28 @@ export function FormTratativa({
   const [prazo, setPrazo] = useState(ocorrencia.prazo_previsto ?? "");
   const [f2w, setF2w] = useState(ocorrencia.pedido_f2w);
 
+  // Terceiro (prestador, acionamento, pedido de compra) só quando a
+  // ocorrência depende de algo de fora; com dado já preenchido, aparece
+  // sempre, para não esconder o que foi registrado. Escondido, o que foi
+  // digitado nele não vai no envio.
+  const mostraTerceiro =
+    classificacao !== "correcao_imediata" ||
+    Boolean(ocorrencia.prestador || ocorrencia.data_acionamento || ocorrencia.pedido_f2w);
   const mudancas: AtualizarOcorrenciaPayload = {};
   if (status !== ocorrencia.status) mudancas.status = status;
   if (classificacao !== ocorrencia.classificacao_tratativa)
     mudancas.classificacao_tratativa = classificacao;
   if (responsavel !== (ocorrencia.responsavel ? String(ocorrencia.responsavel.id) : NENHUM))
     mudancas.responsavel = responsavel === NENHUM ? null : Number(responsavel);
-  if (prestador !== (ocorrencia.prestador ? String(ocorrencia.prestador.id) : NENHUM))
+  if (
+    mostraTerceiro &&
+    prestador !== (ocorrencia.prestador ? String(ocorrencia.prestador.id) : NENHUM)
+  )
     mudancas.prestador = prestador === NENHUM ? null : Number(prestador);
-  if (acionamento !== (ocorrencia.data_acionamento ?? ""))
+  if (mostraTerceiro && acionamento !== (ocorrencia.data_acionamento ?? ""))
     mudancas.data_acionamento = acionamento || null;
   if (prazo !== (ocorrencia.prazo_previsto ?? "")) mudancas.prazo_previsto = prazo || null;
-  if (f2w !== ocorrencia.pedido_f2w) mudancas.pedido_f2w = f2w;
+  if (mostraTerceiro && f2w !== ocorrencia.pedido_f2w) mudancas.pedido_f2w = f2w;
 
   // O responsável atual pode não estar mais entre as opções (saiu da
   // unidade): continua aparecendo para não sumir da tela.
@@ -214,11 +224,7 @@ export function FormTratativa({
         </div>
       </div>
 
-      {/* Terceiro (prestador, acionamento, pedido de compra) só quando a
-          ocorrência depende de algo de fora; com dado já preenchido, aparece
-          sempre, para não esconder o que foi registrado. */}
-      {(classificacao !== "correcao_imediata" ||
-        Boolean(ocorrencia.prestador || ocorrencia.data_acionamento || ocorrencia.pedido_f2w)) && (
+      {mostraTerceiro && (
       <div className="flex flex-col gap-3 rounded-md border border-border p-3">
         <span className="text-[12.5px] font-semibold">Terceiro</span>
         <div className="grid gap-3 sm:grid-cols-2">

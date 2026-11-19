@@ -279,7 +279,10 @@ export function PainelOcorrencias() {
     ? { titulo: "Nenhuma ocorrência encontrada", detalhe: "Mude o período ou os filtros." }
     : {
         titulo:
-          status === EM_ABERTO ? "Nenhuma ocorrência em aberto" : "Nenhuma ocorrência registrada",
+          // Sem período, o backend traz as encerradas só dos últimos 90 dias.
+          status === EM_ABERTO
+            ? "Nenhuma ocorrência em aberto"
+            : "Nenhuma ocorrência nos últimos 90 dias",
         detalhe: "Os problemas registrados nas rondas e fora de rota aparecem aqui.",
       };
 
