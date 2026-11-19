@@ -570,3 +570,12 @@ Requisito já confirmado, não uma ideia nova (RN22, `Requisitos Funcionais.md`/
 - Tela Biblioteca de Documentos (P4.6 acima).
 - Suíte completa de testes automatizados/E2E.
 - **Modo responsivo/mobile** — a Lista já tem tratamento mobile (STC-378): `MatrizFiltros.tsx` colapsa os selects num `Popover` abaixo de 640px, `MatrizTable.tsx` rola na horizontal (`min-w-[820px]`, mesmo padrão de `GerenciarUsuarios.tsx`). O Mapa, por decisão de produto (STC-379), **não** ganhou layout mobile — em vez disso fica indisponível em telas estreitas, redirecionando pra Lista (ver P4.2 acima). O desenho antes cogitado pro Mapa (cards fixos + grade rolável com coluna "Unidade" congelada, mesmo espírito do Kanban mobile) foi descartado — fica só como referência histórica em `projeto_responsivo_mapa_legalizacao.md`, caso a decisão mude no futuro. Segue fast-follow: nenhum dos modais (Detalhe/P4.3, Renovação/P4.4 e Movimentação Profissional/P4.5, todos já implementados) tem consideração de mobile nenhuma ainda. Pré-requisito ainda sem solução, relevante se algum dia o Mapa (ou outro módulo do Atlas) ganhar mobile de verdade: nenhum módulo tem hoje um substituto real de navegação pra quando a sidebar desaparece em telas estreitas.
+
+### Mapa de Conformidade no celular (STC-1144)
+
+- Abaixo de 640 px, o Mapa vira um cartão por unidade (`MatrizMapaCartoes.tsx`): nome, resumo ("Tudo em dia", "2 categorias pedem ação" ou "Sem documento cadastrado"), as 7 categorias numa faixa de quadrados com a cor da legenda e o nome curto embaixo (Regul., Reg. téc., Capac., Infra., Equip., Progr., Resíd.), e por extenso as categorias que pedem ação ("Programas obrigatórios · 1 vencido"). Quadrado e linha levam à Lista filtrada, como a célula da grade.
+- A página inteira rola no celular (resumo, legenda e cartões); o Mapa não redireciona mais para a Lista, e o Mapa/Lista aparece no celular.
+- Unidade sem nenhum documento: só o nome e "Sem documento cadastrado", sem a faixa.
+- A dica do checklist (que abre com o mouse na grade) não existe no celular; a Lista filtrada mostra o mesmo conteúdo.
+- Comparada com a grade com rolagem lateral e coluna Unidade fixa: num celular de 390 px a grade mostrava 3 das 7 categorias (escondia vencidos à direita) e criava duas rolagens, uma dentro da outra. Escolhidos os cartões.
+- Fica para depois: os cartões de resumo do topo cortam o texto no celular (também na Lista).
