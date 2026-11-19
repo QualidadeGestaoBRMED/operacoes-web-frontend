@@ -575,7 +575,7 @@ Requisito já confirmado, não uma ideia nova (RN22, `Requisitos Funcionais.md`/
 
 - Abaixo de 640 px, o Mapa vira um cartão por unidade (`MatrizMapaCartoes.tsx`): nome, resumo ("Tudo em dia", "2 categorias pedem ação" ou "Sem documento cadastrado"), as 7 categorias numa faixa de quadrados com a cor da legenda e o nome curto embaixo (Regul., Reg. téc., Capac., Infra., Equip., Progr., Resíd.), e por extenso as categorias que pedem ação ("Programas obrigatórios · 1 vencido"). Quadrado e linha levam à Lista filtrada, como a célula da grade.
 - A página inteira rola no celular (resumo, legenda e cartões); o Mapa não redireciona mais para a Lista, e o Mapa/Lista aparece no celular.
-- Unidade sem nenhum documento: só o nome e "Sem documento cadastrado", sem a faixa.
+- Unidade sem nenhum documento: só o nome e "Sem documento cadastrado", sem a faixa. O cartão "Sem pendência" do topo segue contando essa unidade (regra de produto mantida em 19/11/2026), então o número do topo pode ser maior que os cartões "Tudo em dia".
 - A dica do checklist (que abre com o mouse na grade) não existe no celular; a Lista filtrada mostra o mesmo conteúdo.
 - Comparada com a grade com rolagem lateral e coluna Unidade fixa: num celular de 390 px a grade mostrava 3 das 7 categorias (escondia vencidos à direita) e criava duas rolagens, uma dentro da outra. Escolhidos os cartões.
 - Fica para depois: os cartões de resumo do topo cortam o texto no celular (também na Lista).
