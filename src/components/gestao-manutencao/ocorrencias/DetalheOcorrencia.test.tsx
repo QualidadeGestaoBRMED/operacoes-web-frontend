@@ -121,4 +121,27 @@ describe("DetalheOcorrencia (STC-1043)", () => {
 
     expect(screen.getByLabelText("Nº do pedido")).toBeInTheDocument();
   });
+
+  it("o que foi escolhido no bloco Terceiro não vai no envio se ele for escondido", async () => {
+    const user = userEvent.setup();
+    vi.mocked(useUnidadeManutencao).mockReturnValue({
+      unidade: {
+        opcoes_de_responsavel: {
+          usuarios: [{ id: 7, nome: "Carlos Souza" }],
+          prestadores: [{ id: 30, nome: "Frio Total" }],
+        },
+      },
+    } as unknown as ReturnType<typeof useUnidadeManutencao>);
+    renderizar(detalhe({ pode_atualizar: true, classificacao_tratativa: "correcao_imediata" }));
+    await user.click(screen.getByRole("button", { name: /Tratativa/ }));
+
+    await user.click(screen.getByRole("combobox", { name: "Classificação" }));
+    await user.click(await screen.findByRole("option", { name: "Depende de terceiro" }));
+    await user.click(screen.getByRole("combobox", { name: "Prestador" }));
+    await user.click(await screen.findByRole("option", { name: "Frio Total" }));
+    await user.click(screen.getByRole("combobox", { name: "Classificação" }));
+    await user.click(await screen.findByRole("option", { name: "Correção imediata" }));
+
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+  });
 });
