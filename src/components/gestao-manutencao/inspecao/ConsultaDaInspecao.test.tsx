@@ -40,7 +40,9 @@ describe("ConsultaDaInspecao (STC-1119)", () => {
     render(<ConsultaDaInspecao grupos={grupos} nomes={nomes} abertas={[aberta]} finalizada />);
 
     const resumo = screen.getByRole("region", { name: "Resumo da inspeção" });
-    expect(resumo).toHaveTextContent("4 itens · 1 conforme · 1 não conforme · 1 não se aplica");
+    expect(resumo).toHaveTextContent(
+      "4 itens · 1 conforme · 1 não conforme · 1 não se aplica · 1 sem resposta",
+    );
     expect(within(resumo).getByRole("link", { name: "Ar-condicionado · Liga e resfria" })).toHaveAttribute(
       "href",
       "#item-20-100",
