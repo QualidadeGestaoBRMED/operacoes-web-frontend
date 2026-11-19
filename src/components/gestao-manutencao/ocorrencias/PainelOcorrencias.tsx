@@ -1,0 +1,456 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Plus, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useAlturaSemLinhaCortada } from "@/hooks/useAlturaSemLinhaCortada";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
+import { useOcorrencias } from "@/hooks/useOcorrenciasManutencao";
+import { ROTULO_CATEGORIA } from "@/lib/gestaoManutencao";
+import {
+  ORDEM_CLASSIFICACAO_OCORRENCIA,
+  ORDEM_STATUS_OCORRENCIA,
+  ordenarOcorrencias,
+  ROTULO_CLASSIFICACAO_OCORRENCIA,
+  ROTULO_STATUS_OCORRENCIA,
+  STATUS_FINAIS_OCORRENCIA,
+  type CampoOrdenavelOcorrencias,
+} from "@/lib/ocorrenciasManutencao";
+import { proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
+import { cn } from "@/lib/utils";
+import type {
+  CategoriaEquipamento,
+  ClassificacaoOcorrencia,
+  Ocorrencia,
+  OcorrenciaDetalhe,
+  StatusOcorrencia,
+} from "@/types/gestaoManutencao";
+import { DetalheOcorrencia } from "./DetalheOcorrencia";
+import { ModalCancelarOcorrencia } from "./ModalCancelarOcorrencia";
+import { ModalNovaOcorrencia } from "./ModalNovaOcorrencia";
+import { TabelaOcorrencias } from "./TabelaOcorrencias";
+
+const TODOS = "todos";
+/** Status "em aberto": tudo que ainda não foi Concluída nem Cancelada. */
+const EM_ABERTO = "abertas";
+const PERIODO_MAXIMO_DIAS = 366;
+const ESPACO_ABAIXO_DA_TABELA = 12 + 18 + 28;
+
+type FiltroStatus = StatusOcorrencia | typeof EM_ABERTO | typeof TODOS;
+
+function numeroDaUrl(valor: string | null): number | null {
+  if (!valor || !/^\d+$/.test(valor)) return null;
+  return Number(valor);
+}
+
+/** Sem status na URL, abre nas Em aberto: o que ainda pede ação. */
+function statusDaUrl(valor: string | null): FiltroStatus {
+  if (valor === TODOS) return TODOS;
+  return ORDEM_STATUS_OCORRENCIA.includes(valor as StatusOcorrencia)
+    ? (valor as StatusOcorrencia)
+    : EM_ABERTO;
+}
+
+function diasEntre(de: string, ate: string): number {
+  const [a1, m1, d1] = de.split("-").map(Number);
+  const [a2, m2, d2] = ate.split("-").map(Number);
+  return (Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) / 86_400_000;
+}
+
+function CampoDeData({
+  id,
+  rotulo,
+  valor,
+  onChange,
+  invalido,
+}: {
+  id: string;
+  rotulo: string;
+  valor: string;
+  onChange: (valor: string) => void;
+  invalido: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex h-8 w-[calc(50%-6px)] items-center gap-1.5 rounded-md border border-input bg-transparent px-3 shadow-xs sm:w-auto",
+        invalido && "border-destructive",
+      )}
+    >
+      <Label htmlFor={id} className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
+        {rotulo}
+      </Label>
+      <Input
+        id={id}
+        type="date"
+        value={valor}
+        onChange={(evento) => onChange(evento.target.value)}
+        aria-invalid={invalido || undefined}
+        className="h-full w-full min-w-0 border-0 bg-transparent p-0 text-xs shadow-none focus-visible:ring-0 aria-invalid:ring-0"
+      />
+    </div>
+  );
+}
+
+function Filtro<T extends string>({
+  rotulo,
+  valor,
+  onChange,
+  opcoes,
+  todos,
+  largura = "sm:w-48",
+}: {
+  rotulo: string;
+  valor: T;
+  onChange: (valor: T) => void;
+  opcoes: [string, string][];
+  todos: string;
+  largura?: string;
+}) {
+  return (
+    <Select value={valor} onValueChange={(proximo) => onChange(proximo as T)}>
+      <SelectTrigger size="sm" className={cn("h-8 w-[calc(50%-6px)]", largura)} aria-label={rotulo}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent position="popper" className="max-h-72">
+        <SelectItem value={TODOS}>{todos}</SelectItem>
+        {opcoes.map(([chave, nome]) => (
+          <SelectItem key={chave} value={chave}>
+            {nome}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function opcoesUnicas(
+  ocorrencias: Ocorrencia[],
+  extrair: (ocorrencia: Ocorrencia) => { id: number; nome: string } | null,
+): [string, string][] {
+  const vistos = new Map<string, string>();
+  for (const ocorrencia of ocorrencias) {
+    const valor = extrair(ocorrencia);
+    if (valor) vistos.set(String(valor.id), valor.nome);
+  }
+  return [...vistos].toSorted((a, b) => a[1].localeCompare(b[1]));
+}
+
+/**
+ * Tela Ocorrências: lista com filtros simultâneos e ordenação por coluna.
+ * Unidade, status e a ocorrência aberta vêm da URL, para os atalhos de
+ * outras telas (Unidades, card do Gestor de Demandas) abrirem já filtrados.
+ */
+export function PainelOcorrencias() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const [dataDe, setDataDe] = useState("");
+  const [dataAte, setDataAte] = useState("");
+  const [sala, setSala] = useState<string>(TODOS);
+  const [categoria, setCategoria] = useState<CategoriaEquipamento | typeof TODOS>(TODOS);
+  const [classificacao, setClassificacao] = useState<ClassificacaoOcorrencia | typeof TODOS>(
+    TODOS,
+  );
+  const [responsavel, setResponsavel] = useState<string>(TODOS);
+  const [ordenacao, setOrdenacao] = useState<Ordenacao<CampoOrdenavelOcorrencias> | null>(null);
+  const [cancelando, setCancelando] = useState<OcorrenciaDetalhe | null>(null);
+  const [novaAberta, setNovaAberta] = useState(false);
+  const { unidades } = useUnidadesManutencao();
+  const unidadesDaNova = useMemo(
+    () =>
+      (unidades ?? [])
+        .filter((opcao) => opcao.ativa)
+        .map((opcao) => ({ id: opcao.id, nome: opcao.nome }))
+        .toSorted((a, b) => a.nome.localeCompare(b.nome)),
+    [unidades],
+  );
+
+  const ehMobile = useMediaQuery("(max-width: 639px)");
+  const { refPai, refTabela, maxHeight } = useAlturaSemLinhaCortada(-ESPACO_ABAIXO_DA_TABELA);
+
+  const unidade = numeroDaUrl(searchParams.get("unidade"));
+  // A sala é da unidade: trocar a unidade por qualquer caminho (seletor,
+  // botão voltar, atalho de Unidades com a tela aberta) volta a sala ao padrão.
+  const [unidadeDaSala, setUnidadeDaSala] = useState(unidade);
+  if (unidadeDaSala !== unidade) {
+    setUnidadeDaSala(unidade);
+    setSala(TODOS);
+  }
+  const status = statusDaUrl(searchParams.get("status"));
+  const ocorrenciaNaUrl = numeroDaUrl(searchParams.get("ocorrencia"));
+  // A URL muda depois de um instante (router.replace): o detalhe fecha na
+  // hora do clique, sem ficar aberto atrás do cancelamento até a URL mudar.
+  const [detalheFechado, setDetalheFechado] = useState<number | null>(null);
+  if (detalheFechado !== null && ocorrenciaNaUrl !== detalheFechado) setDetalheFechado(null);
+  const ocorrenciaAberta = ocorrenciaNaUrl === detalheFechado ? null : ocorrenciaNaUrl;
+
+  // Sem período, o backend devolve as abertas e as encerradas dos últimos 90
+  // dias. Período incompleto ou inválido não vai para a busca.
+  const erroPeriodo =
+    dataDe && dataAte && dataAte < dataDe
+      ? "A data final vem depois da inicial."
+      : dataDe && dataAte && diasEntre(dataDe, dataAte) > PERIODO_MAXIMO_DIAS
+        ? `Escolha um período de até ${PERIODO_MAXIMO_DIAS} dias.`
+        : null;
+  const [periodo, setPeriodo] = useState<{ data_de?: string; data_ate?: string }>({});
+  const periodoValido = erroPeriodo ? null : { data_de: dataDe || undefined, data_ate: dataAte || undefined };
+  if (
+    periodoValido &&
+    (periodo.data_de !== periodoValido.data_de || periodo.data_ate !== periodoValido.data_ate)
+  ) {
+    setPeriodo(periodoValido);
+  }
+
+  const { ocorrencias, carregandoPrimeiraVez, atualizando, mensagemErro, recarregar } =
+    useOcorrencias(periodo);
+  const todas = useMemo(() => ocorrencias ?? [], [ocorrencias]);
+
+  const opcoesDeUnidade = useMemo(() => opcoesUnicas(todas, (o) => o.unidade), [todas]);
+  const daUnidade = useMemo(
+    () => todas.filter((o) => unidade === null || o.unidade.id === unidade),
+    [todas, unidade],
+  );
+  const opcoesDeSala = useMemo(() => opcoesUnicas(daUnidade, (o) => o.sala), [daUnidade]);
+  const opcoesDeResponsavel = useMemo(
+    () => opcoesUnicas(todas, (o) => o.responsavel),
+    [todas],
+  );
+
+  const linhas = useMemo(() => {
+    const filtradas = daUnidade.filter(
+      (o) =>
+        (sala === TODOS || String(o.sala?.id) === sala) &&
+        (categoria === TODOS || o.equipamento?.categoria === categoria) &&
+        (classificacao === TODOS || o.classificacao_tratativa === classificacao) &&
+        (responsavel === TODOS || String(o.responsavel?.id) === responsavel) &&
+        (status === TODOS ||
+          (status === EM_ABERTO ? !STATUS_FINAIS_OCORRENCIA.includes(o.status) : o.status === status)),
+    );
+    return ordenarOcorrencias(filtradas, ordenacao);
+  }, [daUnidade, sala, categoria, classificacao, responsavel, status, ordenacao]);
+
+  function mudarNaUrl(nome: string, valor: string | null) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (valor === null) params.delete(nome);
+    else params.set(nome, valor);
+    const busca = params.toString();
+    router.replace(busca ? `${pathname}?${busca}` : pathname, { scroll: false });
+  }
+
+  function fecharDetalhe() {
+    setDetalheFechado(ocorrenciaNaUrl);
+    mudarNaUrl("ocorrencia", null);
+  }
+
+  function filtrarUnidade(valor: string) {
+    setSala(TODOS);
+    mudarNaUrl("unidade", valor === TODOS ? null : valor);
+  }
+
+  const temFiltrosAtivos =
+    unidade !== null ||
+    status !== EM_ABERTO ||
+    sala !== TODOS ||
+    categoria !== TODOS ||
+    classificacao !== TODOS ||
+    responsavel !== TODOS ||
+    Boolean(dataDe) ||
+    Boolean(dataAte);
+
+  // Lista vazia: com filtro escolhido, sugere mudar os filtros; sem filtro
+  // ("Em aberto" é o padrão da tela, e "Todos os status" não filtra), não há
+  // ocorrência e o aviso diz isso.
+  const filtrando =
+    unidade !== null ||
+    sala !== TODOS ||
+    categoria !== TODOS ||
+    classificacao !== TODOS ||
+    responsavel !== TODOS ||
+    Boolean(dataDe) ||
+    Boolean(dataAte) ||
+    (status !== EM_ABERTO && status !== TODOS);
+  const vazio = filtrando
+    ? { titulo: "Nenhuma ocorrência encontrada", detalhe: "Mude o período ou os filtros." }
+    : {
+        titulo:
+          // Sem período, o backend traz as encerradas só dos últimos 90 dias.
+          status === EM_ABERTO
+            ? "Nenhuma ocorrência em aberto"
+            : "Nenhuma ocorrência nos últimos 90 dias",
+        detalhe: "Os problemas registrados nas rondas e fora de rota aparecem aqui.",
+      };
+
+  function limparFiltros() {
+    setDataDe("");
+    setDataAte("");
+    setSala(TODOS);
+    setCategoria(TODOS);
+    setClassificacao(TODOS);
+    setResponsavel(TODOS);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("unidade");
+    params.delete("status");
+    const busca = params.toString();
+    router.replace(busca ? `${pathname}?${busca}` : pathname, { scroll: false });
+  }
+
+  return (
+    <div ref={refPai} className={cn("flex h-full min-h-0 flex-col", ehMobile && "overflow-y-auto")}>
+      {mensagemErro && !ocorrencias ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-sm text-destructive">
+          Não foi possível carregar as ocorrências: {mensagemErro}
+          <Button type="button" variant="outline" size="sm" onClick={recarregar}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : (
+        <>
+          {/* Sala e Categoria, de texto curto, mais estreitas: numa tela larga
+              os oito filtros cabem na primeira linha e o botão fica embaixo, à
+              direita. */}
+          <div className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-4 sm:px-7">
+            <CampoDeData id="ocorrencias-de" rotulo="De" valor={dataDe} onChange={setDataDe} invalido={Boolean(erroPeriodo)} />
+            <CampoDeData id="ocorrencias-ate" rotulo="Até" valor={dataAte} onChange={setDataAte} invalido={Boolean(erroPeriodo)} />
+            <Filtro
+              rotulo="Unidade"
+              valor={unidade === null ? TODOS : String(unidade)}
+              onChange={filtrarUnidade}
+              opcoes={
+                unidade !== null && !opcoesDeUnidade.some(([id]) => id === String(unidade))
+                  ? [[String(unidade), "Unidade escolhida"], ...opcoesDeUnidade]
+                  : opcoesDeUnidade
+              }
+              todos="Todas as unidades"
+              largura="w-full sm:w-56"
+            />
+            <Filtro
+              rotulo="Sala"
+              valor={sala}
+              onChange={setSala}
+              opcoes={opcoesDeSala}
+              todos="Todas as salas"
+              largura="sm:w-44"
+            />
+            <Filtro
+              rotulo="Categoria"
+              valor={categoria}
+              onChange={setCategoria}
+              opcoes={Object.entries(ROTULO_CATEGORIA)}
+              todos="Todas as categorias"
+              largura="sm:w-44"
+            />
+            <Filtro
+              rotulo="Status"
+              valor={status}
+              onChange={(valor) => mudarNaUrl("status", valor === EM_ABERTO ? null : valor)}
+              opcoes={[
+                [EM_ABERTO, "Em aberto"],
+                ...ORDEM_STATUS_OCORRENCIA.map((valor): [string, string] => [
+                  valor,
+                  ROTULO_STATUS_OCORRENCIA[valor],
+                ]),
+              ]}
+              todos="Todos os status"
+            />
+            <Filtro
+              rotulo="Classificação"
+              valor={classificacao}
+              onChange={setClassificacao}
+              opcoes={ORDEM_CLASSIFICACAO_OCORRENCIA.map((valor) => [
+                valor,
+                ROTULO_CLASSIFICACAO_OCORRENCIA[valor],
+              ])}
+              todos="Todas as classificações"
+            />
+            <Filtro
+              rotulo="Responsável"
+              valor={responsavel}
+              onChange={setResponsavel}
+              opcoes={opcoesDeResponsavel}
+              todos="Todos os responsáveis"
+            />
+            {temFiltrosAtivos && (
+              <button
+                type="button"
+                onClick={limparFiltros}
+                className="flex items-center gap-1 text-xs font-medium text-secondary hover:underline"
+              >
+                <X aria-hidden className="size-3.5" />
+                Limpar filtros
+              </button>
+            )}
+            {unidadesDaNova.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 w-full sm:ml-auto sm:w-auto"
+                onClick={() => setNovaAberta(true)}
+              >
+                <Plus aria-hidden className="size-4" />
+                Nova ocorrência
+              </Button>
+            )}
+            {erroPeriodo && (
+              <p role="alert" className="w-full text-[12.5px] text-destructive">
+                {erroPeriodo}
+              </p>
+            )}
+          </div>
+
+          {mensagemErro && (
+            <div
+              role="alert"
+              className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive sm:mx-7"
+            >
+              Não foi possível atualizar as ocorrências: {mensagemErro}
+              <Button type="button" variant="outline" size="sm" onClick={recarregar}>
+                Tentar novamente
+              </Button>
+            </div>
+          )}
+
+          <TabelaOcorrencias
+            ocorrencias={linhas}
+            carregandoPrimeiraVez={carregandoPrimeiraVez}
+            atualizando={atualizando}
+            ordenacao={ordenacao}
+            onOrdenar={(campo) => setOrdenacao((atual) => proximaOrdenacao(atual, campo))}
+            onAbrir={(ocorrencia) => mudarNaUrl("ocorrencia", String(ocorrencia.id))}
+            rolagemNaPagina={ehMobile}
+            refTabela={refTabela}
+            maxHeight={maxHeight}
+            vazio={vazio}
+          />
+        </>
+      )}
+
+      <DetalheOcorrencia
+        ocorrenciaId={ocorrenciaAberta}
+        onFechar={fecharDetalhe}
+        onCancelar={(ocorrencia) => {
+          // Um diálogo por vez: o detalhe fecha e o cancelamento abre.
+          fecharDetalhe();
+          setCancelando(ocorrencia);
+        }}
+      />
+      <ModalNovaOcorrencia
+        origem={novaAberta ? { tipo: "avulsa", unidades: unidadesDaNova } : null}
+        onFechar={() => setNovaAberta(false)}
+      />
+      <ModalCancelarOcorrencia ocorrencia={cancelando} onFechar={() => setCancelando(null)} />
+    </div>
+  );
+}

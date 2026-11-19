@@ -277,7 +277,13 @@ export async function criarRondaNaoProgramada(unidade: number): Promise<RondaDet
 /** Grava a resposta de um item; o reenvio substitui a anterior. */
 export async function responderItem(
   inspecao: number,
-  payload: { equipamento: number; item_verificacao: number; resultado: ResultadoDoItem },
+  payload: {
+    equipamento: number;
+    item_verificacao: number;
+    resultado: ResultadoDoItem;
+    /** Vincula a constatação a uma ocorrência aberta do equipamento. */
+    ocorrencia?: number;
+  },
 ): Promise<RespostaGravada> {
   const { data } = await api.put<RespostaGravada>(`${INSPECOES_URL}${inspecao}/respostas/`, payload);
   return data;

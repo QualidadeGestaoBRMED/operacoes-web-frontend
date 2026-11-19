@@ -1,0 +1,230 @@
+import api from "./api";
+import { ordenarPor, type Ordenacao } from "./ordenacao";
+import type {
+  ClassificacaoOcorrencia,
+  HistoricoDaOcorrencia,
+  Ocorrencia,
+  OcorrenciaDetalhe,
+  OrigemOcorrencia,
+  StatusOcorrencia,
+} from "@/types/gestaoManutencao";
+
+const OCORRENCIAS_URL = "/modulos/gestao-manutencao/ocorrencias/";
+
+export const ROTA_OCORRENCIAS = "/modulos/gestao-manutencao/ocorrencias";
+
+/** Mesmo link do card da corretiva no Gestor de Demandas (backend, cards.py). */
+export function rotaDaOcorrencia(id: number): string {
+  return `${ROTA_OCORRENCIAS}?ocorrencia=${id}`;
+}
+
+export const ORDEM_STATUS_OCORRENCIA: StatusOcorrencia[] = [
+  "aberta",
+  "em_execucao",
+  "aguardando_orcamento",
+  "aguardando_material",
+  "aguardando_terceiro",
+  "aguardando_validacao",
+  "concluida",
+  "cancelada",
+];
+
+export const ROTULO_STATUS_OCORRENCIA: Record<StatusOcorrencia, string> = {
+  aberta: "Aberta",
+  em_execucao: "Em execução",
+  aguardando_orcamento: "Aguardando orçamento",
+  aguardando_material: "Aguardando material",
+  aguardando_terceiro: "Aguardando terceiro",
+  aguardando_validacao: "Aguardando validação",
+  concluida: "Concluída",
+  cancelada: "Cancelada",
+};
+
+export const STATUS_FINAIS_OCORRENCIA: StatusOcorrencia[] = ["concluida", "cancelada"];
+
+export const ORDEM_CLASSIFICACAO_OCORRENCIA: ClassificacaoOcorrencia[] = [
+  "correcao_imediata",
+  "depende_orcamento",
+  "depende_material",
+  "depende_terceiro",
+];
+
+export const ROTULO_CLASSIFICACAO_OCORRENCIA: Record<ClassificacaoOcorrencia, string> = {
+  correcao_imediata: "Correção imediata",
+  depende_orcamento: "Depende de orçamento",
+  depende_material: "Depende de material",
+  depende_terceiro: "Depende de terceiro",
+};
+
+export const ROTULO_ORIGEM_OCORRENCIA: Record<OrigemOcorrencia, string> = {
+  ronda: "Ronda",
+  avulsa: "Fora de rota",
+};
+
+export const ROTULO_EVENTO_OCORRENCIA: Record<string, string> = {
+  ocorrencia_aberta: "Registrou a ocorrência",
+  status_alterado: "Mudou o status",
+  classificacao_alterada: "Mudou a classificação",
+  prioridade_alterada: "Mudou a prioridade",
+  responsavel_alterado: "Trocou o responsável",
+  prestador_alterado: "Definiu o terceiro",
+  data_acionamento_alterada: "Mudou a data de acionamento",
+  prazo_previsto_alterado: "Mudou a previsão de conclusão",
+  pedido_f2w_alterado: "Registrou o nº do pedido",
+  evidencias_enviadas: "Enviou fotos",
+  evidencia_removida: "Removeu uma foto",
+  ocorrencia_concluida: "Concluiu",
+  conclusao_aprovada: "Aprovou a conclusão",
+  conclusao_devolvida: "Devolveu a conclusão",
+  ocorrencia_cancelada: "Cancelou",
+  constatacao_desvinculada: "Desvinculou uma constatação",
+};
+
+/** Onde: sala · equipamento, ou a unidade na ocorrência sem sala. */
+export function localDaOcorrencia(ocorrencia: Ocorrencia): string {
+  const equipamento = ocorrencia.equipamento
+    ? ocorrencia.equipamento.identificacao
+      ? `${ocorrencia.equipamento.nome} (${ocorrencia.equipamento.identificacao})`
+      : ocorrencia.equipamento.nome
+    : null;
+  return [ocorrencia.sala?.nome, equipamento].filter(Boolean).join(" · ") || "Sem sala";
+}
+
+export type CampoOrdenavelOcorrencias =
+  | "aberta_em"
+  | "unidade"
+  | "local"
+  | "classificacao"
+  | "status"
+  | "responsavel";
+
+export function ordenarOcorrencias(
+  ocorrencias: Ocorrencia[],
+  ordenacao: Ordenacao<CampoOrdenavelOcorrencias> | null,
+): Ocorrencia[] {
+  return ordenarPor(ocorrencias, ordenacao, {
+    aberta_em: (ocorrencia) => ocorrencia.aberta_em,
+    unidade: (ocorrencia) => ocorrencia.unidade.nome,
+    local: (ocorrencia) => localDaOcorrencia(ocorrencia),
+    classificacao: (ocorrencia) =>
+      ORDEM_CLASSIFICACAO_OCORRENCIA.indexOf(ocorrencia.classificacao_tratativa),
+    status: (ocorrencia) => ORDEM_STATUS_OCORRENCIA.indexOf(ocorrencia.status),
+    responsavel: (ocorrencia) => ocorrencia.responsavel?.nome ?? null,
+  });
+}
+
+export interface FiltroOcorrencias {
+  data_de?: string;
+  data_ate?: string;
+}
+
+/**
+ * Sem período, o backend devolve as abertas e as encerradas dos últimos 90
+ * dias; com período, as abertas nele (até 366 dias).
+ */
+export async function listarOcorrencias(filtro: FiltroOcorrencias): Promise<Ocorrencia[]> {
+  const { data } = await api.get<Ocorrencia[]>(OCORRENCIAS_URL, { params: filtro });
+  return data;
+}
+
+export async function buscarOcorrencia(id: number): Promise<OcorrenciaDetalhe> {
+  const { data } = await api.get<OcorrenciaDetalhe>(`${OCORRENCIAS_URL}${id}/`);
+  return data;
+}
+
+export async function buscarHistoricoDaOcorrencia(id: number): Promise<HistoricoDaOcorrencia> {
+  const { data } = await api.get<HistoricoDaOcorrencia>(`${OCORRENCIAS_URL}${id}/historico/`);
+  return data;
+}
+
+export async function cancelarOcorrencia(
+  id: number,
+  justificativa: string,
+): Promise<OcorrenciaDetalhe> {
+  const { data } = await api.post<OcorrenciaDetalhe>(`${OCORRENCIAS_URL}${id}/cancelar/`, {
+    justificativa,
+  });
+  return data;
+}
+
+export interface NovaOcorrenciaPayload {
+  /** Da ronda: a inspeção da sala, o equipamento e o item não conforme. */
+  inspecao_sala?: number;
+  item_verificacao?: number;
+  /** Avulsa (fora de rota): a unidade, com sala e equipamento opcionais. */
+  unidade?: number;
+  sala?: number | null;
+  equipamento?: number | null;
+  descricao: string;
+  classificacao_tratativa: ClassificacaoOcorrencia;
+  ja_corrigi?: boolean;
+  descricao_servico?: string;
+  fotos?: File[];
+  fotos_conclusao?: File[];
+}
+
+/** Registra a ocorrência; com fotos, vai em multipart. */
+export async function registrarOcorrencia(
+  payload: NovaOcorrenciaPayload,
+): Promise<OcorrenciaDetalhe> {
+  const corpo = new FormData();
+  for (const [campo, valor] of Object.entries(payload)) {
+    if (valor === undefined || valor === null) continue;
+    if (Array.isArray(valor)) for (const foto of valor) corpo.append(campo, foto);
+    else corpo.append(campo, String(valor));
+  }
+  const { data } = await api.post<OcorrenciaDetalhe>(OCORRENCIAS_URL, corpo);
+  return data;
+}
+
+export interface AtualizarOcorrenciaPayload {
+  status?: StatusOcorrencia;
+  classificacao_tratativa?: ClassificacaoOcorrencia;
+  responsavel?: number | null;
+  prestador?: number | null;
+  data_acionamento?: string | null;
+  prazo_previsto?: string | null;
+  pedido_f2w?: string;
+}
+
+/** Status que quem atua na unidade escolhe; os demais vêm da conclusão,
+ * da validação e do cancelamento. */
+export const STATUS_DO_ACOMPANHAMENTO: StatusOcorrencia[] = [
+  "aberta",
+  "em_execucao",
+  "aguardando_orcamento",
+  "aguardando_material",
+  "aguardando_terceiro",
+];
+
+export async function atualizarOcorrencia(
+  id: number,
+  payload: AtualizarOcorrenciaPayload,
+): Promise<OcorrenciaDetalhe> {
+  const { data } = await api.patch<OcorrenciaDetalhe>(`${OCORRENCIAS_URL}${id}/`, payload);
+  return data;
+}
+
+export async function concluirOcorrencia(
+  id: number,
+  descricaoServico: string,
+  fotos: File[],
+): Promise<OcorrenciaDetalhe> {
+  const corpo = new FormData();
+  corpo.append("descricao_servico", descricaoServico);
+  for (const foto of fotos) corpo.append("fotos", foto);
+  const { data } = await api.post<OcorrenciaDetalhe>(`${OCORRENCIAS_URL}${id}/concluir/`, corpo);
+  return data;
+}
+
+export async function validarOcorrencia(
+  id: number,
+  aprovar: boolean,
+  justificativa: string,
+): Promise<OcorrenciaDetalhe> {
+  const { data } = await api.post<OcorrenciaDetalhe>(`${OCORRENCIAS_URL}${id}/validar/`, {
+    aprovar,
+    justificativa,
+  });
+  return data;
+}

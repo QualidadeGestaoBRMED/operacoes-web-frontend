@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, CheckCircle2, CloudOff, QrCode } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, CloudOff, Plus, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,6 +20,10 @@ import {
 } from "@/lib/gestaoManutencao";
 import type { InspecaoSala, RespostaGravada } from "@/types/gestaoManutencao";
 import { TituloDaCategoria } from "../TituloDaCategoria";
+import {
+  ModalNovaOcorrencia,
+  type OrigemDaNovaOcorrencia,
+} from "@/components/gestao-manutencao/ocorrencias/ModalNovaOcorrencia";
 import { FotoDeInicio } from "./FotoDeInicio";
 import { RespostaDoItem } from "./RespostaDoItem";
 import { SeloSituacaoSalaDaRonda } from "./SeloSituacaoSalaDaRonda";
@@ -155,6 +159,10 @@ export function PaginaInspecao({ id }: { id: number }) {
     void mutate((atual) => (atual ? comResposta(atual, gravada) : atual), { revalidate: false });
   });
   const [finalizando, setFinalizando] = useState(false);
+  const [naoConforme, setNaoConforme] = useState<OrigemDaNovaOcorrencia | null>(null);
+  // Itens Não conforme já registrados ou vinculados nesta tela: o vínculo a
+  // uma ocorrência de outro item não aparece em ocorrencias_abertas.
+  const [registrados, setRegistrados] = useState<Set<string>>(() => new Set());
 
   if (mensagemErro && !inspecao) {
     return (
@@ -216,6 +224,26 @@ export function PaginaInspecao({ id }: { id: number }) {
           />
         )}
 
+        {!execucao && (
+          // Em consulta: problema visto fora da ronda, já com a unidade e a sala.
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-fit"
+            onClick={() =>
+              setNaoConforme({
+                tipo: "avulsa",
+                unidades: [{ id: inspecao.sala.unidade, nome: inspecao.sala.unidade_nome }],
+                sala: inspecao.sala.id,
+              })
+            }
+          >
+            <Plus aria-hidden className="size-4" />
+            Nova ocorrência
+          </Button>
+        )}
+
         {ocorrenciasDaSala.length > 0 && (
           <section className="flex flex-col gap-1.5 rounded-lg border border-red-600/25 bg-red-600/5 p-3">
             <h2 className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-red-700">
@@ -273,18 +301,68 @@ export function PaginaInspecao({ id }: { id: number }) {
                         </div>
                       )}
                       <ul className="divide-y divide-border">
-                        {equipamento.itens.map((item) => (
-                          <RespostaDoItem
-                            key={item.id}
-                            item={item}
-                            local={respostas.local(equipamento.id, item.id)}
-                            editavel={execucao}
-                            bloqueado={faltaFoto}
-                            onResponder={(resultado) =>
-                              respostas.responder(equipamento.id, item.id, resultado)
-                            }
-                          />
-                        ))}
+                        {equipamento.itens.map((item) => {
+                          const local = respostas.local(equipamento.id, item.id);
+                          const resultado =
+                            local?.estado === "erro"
+                              ? item.resultado
+                              : (local?.resultado ?? item.resultado);
+                          const chave = `${equipamento.id}-${item.id}`;
+                          // Não conforme sem ocorrência (o modal foi fechado
+                          // ou faltou conexão): o registro fica disponível.
+                          const semOcorrencia =
+                            execucao &&
+                            resultado === "nao_conforme" &&
+                            !registrados.has(chave) &&
+                            !ocorrencias.some(
+                              (ocorrencia) => ocorrencia.item_verificacao === item.id,
+                            );
+                          const abrirRegistro = () =>
+                            setNaoConforme({
+                              tipo: "ronda",
+                              inspecaoSala: inspecao.id,
+                              equipamento: {
+                                id: equipamento.id,
+                                nome:
+                                  nomes.get(equipamento.id) ?? equipamento.tipo_equipamento_nome,
+                              },
+                              item: { id: item.id, nome: item.descricao },
+                              abertas: ocorrencias,
+                            });
+                          return (
+                            <RespostaDoItem
+                              key={item.id}
+                              item={item}
+                              local={local}
+                              editavel={execucao}
+                              bloqueado={faltaFoto}
+                              onResponder={(novo) => {
+                                // A resposta grava como sempre (guardada no
+                                // aparelho sem conexão). O Não conforme novo
+                                // pede, em seguida, o registro do problema ou
+                                // o vínculo a uma ocorrência aberta.
+                                respostas.responder(equipamento.id, item.id, novo);
+                                if (novo === "nao_conforme" && resultado !== "nao_conforme") {
+                                  abrirRegistro();
+                                }
+                              }}
+                              acao={
+                                semOcorrencia && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="w-fit border-red-600/40 text-red-700"
+                                    onClick={abrirRegistro}
+                                  >
+                                    <AlertTriangle aria-hidden className="size-3.5" />
+                                    Registrar o problema
+                                  </Button>
+                                )
+                              }
+                            />
+                          );
+                        })}
                       </ul>
                     </article>
                   );
@@ -338,6 +416,17 @@ export function PaginaInspecao({ id }: { id: number }) {
           </div>
         </footer>
       )}
+      <ModalNovaOcorrencia
+        origem={naoConforme}
+        onFechar={() => setNaoConforme(null)}
+        onRegistrada={() => {
+          if (naoConforme?.tipo === "ronda") {
+            const chave = `${naoConforme.equipamento.id}-${naoConforme.item.id}`;
+            setRegistrados((atuais) => new Set(atuais).add(chave));
+          }
+          void mutate();
+        }}
+      />
     </div>
   );
 }

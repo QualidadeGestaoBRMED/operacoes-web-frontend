@@ -70,8 +70,9 @@ export function useNavegacao() {
   function subitensDoModulo(codigo: string | undefined, todos: SubitemDeNavegacao[]) {
     // STC-976: quem vê só os próprios documentos não tem a Biblioteca (os
     // arquivos vigentes de todas as unidades).
-    // STC-1035: na Manutenção, quem não gere nenhuma unidade (o
-    // profissional) fica sem Unidades e vê só as próprias rondas.
+    // Na Manutenção, quem não gere nenhuma unidade (o profissional) fica sem
+    // Unidades: tem só Inspeções, onde vê as próprias rondas (sem a aba
+    // Ocorrências, ver AbasInspecoes).
     const base =
       codigo === "legalizacao" && soOsPropriosNaLegalizacao
         ? todos.filter((subitem) => subitem.rota !== ROTA_BIBLIOTECA)

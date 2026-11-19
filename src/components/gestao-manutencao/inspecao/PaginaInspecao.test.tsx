@@ -6,6 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InspecaoSala, RespostaGravada } from "@/types/gestaoManutencao";
 import { PaginaInspecao } from "./PaginaInspecao";
 
+const modalDoNaoConforme = vi.hoisted(() => ({ origens: [] as unknown[] }));
+vi.mock("@/components/gestao-manutencao/ocorrencias/ModalNovaOcorrencia", () => ({
+  ModalNovaOcorrencia: ({ origem }: { origem: unknown }) => {
+    if (origem) modalDoNaoConforme.origens.push(origem);
+    return null;
+  },
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/gestaoManutencao")>()),
@@ -369,5 +376,101 @@ describe("PaginaInspecao", () => {
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("A foto não foi enviada: Envie uma foto em JPG ou PNG.");
     expect(screen.getByRole("button", { name: "Tirar foto" })).toBeEnabled();
+  });
+});
+
+describe("PaginaInspecao — Não conforme abre a ocorrência (STC-1043)", () => {
+  it("grava a resposta e pede o registro do problema com o item já preenchido", async () => {
+    modalDoNaoConforme.origens.length = 0;
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    vi.mocked(responderItem).mockResolvedValue(gravada(101, "nao_conforme", 1));
+    renderizar();
+
+    await userEvent.setup().click(
+      within(await screen.findByRole("group", { name: "Sem ruído" })).getByRole("button", {
+        name: "Não conforme",
+      }),
+    );
+
+    expect(responderItem).toHaveBeenCalled();
+    expect(modalDoNaoConforme.origens.at(-1)).toMatchObject({
+      tipo: "ronda",
+      inspecaoSala: 7,
+      equipamento: { id: 20 },
+      item: { id: 101, nome: "Sem ruído" },
+    });
+  });
+
+  function comNaoConforme(dados: Partial<InspecaoSala> = {}) {
+    const base = inspecao();
+    return inspecao({
+      equipamentos: [
+        {
+          ...base.equipamentos[0],
+          itens: base.equipamentos[0].itens.map((item) =>
+            item.id === 101 ? { ...item, resultado: "nao_conforme" } : item,
+          ),
+        },
+      ],
+      ...dados,
+    });
+  }
+
+  it("Não conforme sem ocorrência (modal fechado): o botão reabre o registro", async () => {
+    modalDoNaoConforme.origens.length = 0;
+    vi.mocked(buscarInspecao).mockResolvedValue(comNaoConforme());
+    renderizar();
+
+    await userEvent.setup().click(
+      await screen.findByRole("button", { name: "Registrar o problema" }),
+    );
+
+    expect(modalDoNaoConforme.origens.at(-1)).toMatchObject({
+      tipo: "ronda",
+      item: { id: 101 },
+    });
+  });
+
+  it("o item que já abriu ocorrência não mostra o botão", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(
+      comNaoConforme({
+        ocorrencias_abertas: [
+          {
+            id: 55,
+            descricao: "Barulho forte",
+            status: "aberta",
+            equipamento: 20,
+            item_verificacao: 101,
+            aberta_em: "2026-11-17T11:10:00Z",
+          },
+        ],
+      }),
+    );
+    renderizar();
+
+    expect(await screen.findByText("Ocorrência aberta: Barulho forte")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Registrar o problema" })).not.toBeInTheDocument();
+  });
+
+  it("em consulta, Nova ocorrência abre fora de rota com a unidade e a sala da inspeção", async () => {
+    modalDoNaoConforme.origens.length = 0;
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao({ modo: "consulta" }));
+    renderizar();
+
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Nova ocorrência" }));
+
+    expect(modalDoNaoConforme.origens.at(-1)).toEqual({
+      tipo: "avulsa",
+      unidades: [{ id: 1, nome: "Niterói" }],
+      sala: 5,
+    });
+  });
+
+  it("em execução, sem o botão de ocorrência fora de rota", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    renderizar();
+
+    await screen.findByRole("group", { name: "Sem ruído" });
+    expect(screen.queryByRole("button", { name: "Nova ocorrência" })).not.toBeInTheDocument();
   });
 });

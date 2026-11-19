@@ -365,6 +365,16 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
 - **Card travado:** sem Editar, Mudar status, responsáveis e arraste no Kanban; comentários e anexos seguem as exceções do card. Vale para qualquer card travado por outro módulo.
 - **Descrição** com as quebras de linha, uma não conformidade por linha.
 
+### Como ficou na STC-1043
+
+- **Menu:** o item Inspeções reúne Rondas e Ocorrências em abas no topo da tela, como os Tipos de Gestão no Gestor de Demandas; cada aba mantém a própria rota (`/modulos/gestao-manutencao` e `/ocorrencias`). Quem gere tem Inspeções, Unidades e Parâmetros. O profissional tem só Inspeções, sem abas: vê as próprias rondas e registra o problema dentro da sala.
+- **Lista:** filtros juntos (período, unidade, sala, categoria, status com "Em aberto", classificação, responsável), ordenação em todas as colunas. Abre em "Em aberto" (`?status=todos` mostra as encerradas também). Sem período, o backend devolve as abertas e as encerradas dos últimos 90 dias. A lista vazia sem filtro diz que não há ocorrência, sem mandar mudar os filtros. `?unidade=`, `?status=abertas` e `?ocorrencia=` vêm pela URL (atalho de Unidades e link do card no Gestor de Demandas).
+- **Não conforme na inspeção:** a resposta grava como antes (inclusive sem conexão) e abre a Nova ocorrência com o item preenchido. Com problema aberto no mesmo equipamento, pergunta se é o mesmo (sem resposta marcada) e, se for, vincula a constatação a ele. O item Não conforme que ainda não abriu ocorrência (modal fechado, sem conexão) mostra "Registrar o problema", que reabre o registro.
+- **Nova ocorrência fora de rota** pela tela Ocorrências (unidade, sala e equipamento opcionais) e pela Inspeção da Sala em consulta, já com a unidade e a sala.
+- **Detalhe:** abas Dados e Histórico; Tratativa (status, classificação, responsável, prazo e terceiro, só o que mudou), Concluir, Validar (aprovar ou devolver com justificativa) e Cancelar, cada um só quando o backend libera.
+- **Dois prazos, de propósito:** o card no Gestor de Demandas tem o prazo de 5 dias úteis para a coordenação tratar (adiável, STC-1134); a ocorrência tem a "Previsão de conclusão" do conserto, definida na tratativa. O card da ronda junta várias ocorrências, cada uma com a sua previsão, então os dois não se sincronizam. A confirmar na semanal de 25/11.
+- **Fica para depois:** a prioridade (o backend não lista as prioridades; no detalhe, o campo só aparece quando definido), a contagem de ocorrências na lista de rondas e o selo no equipamento (dependem de contagem no backend), o link do card da ronda apontar para Ocorrências da ronda (filtro por ronda no backend) e o texto do backend que manda o profissional "tratar em Ocorrências", tela que ele não tem.
+
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
 - **Parâmetros › Prestadores** (só Admin): cadastro, unidades atendidas, gerar ou redefinir senha (mostrada uma vez, para o Admin repassar ao coordenador).
