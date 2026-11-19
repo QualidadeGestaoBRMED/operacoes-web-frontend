@@ -21,7 +21,7 @@ import { SeloStatusOcorrencia } from "./SeloStatusOcorrencia";
 const COLUNAS: { rotulo: string; largura: string; campo: CampoOrdenavelOcorrencias }[] = [
   { rotulo: "Aberta em", largura: "w-[15%]", campo: "aberta_em" },
   { rotulo: "Unidade", largura: "w-[17%]", campo: "unidade" },
-  { rotulo: "Onde e o quê", largura: "w-[30%]", campo: "local" },
+  { rotulo: "O quê e onde", largura: "w-[30%]", campo: "local" },
   { rotulo: "Classificação", largura: "w-[14%]", campo: "classificacao" },
   { rotulo: "Status", largura: "w-[12%]", campo: "status" },
   { rotulo: "Responsável", largura: "w-[12%]", campo: "responsavel" },
@@ -146,12 +146,14 @@ export function TabelaOcorrencias({
                     <td className="truncate px-3 py-2.5 text-sm" title={ocorrencia.unidade.nome}>
                       {ocorrencia.unidade.nome}
                     </td>
+                    {/* O problema em destaque: é o que distingue uma linha da
+                        outra quando o mesmo equipamento tem várias. */}
                     <td className="px-3 py-2.5">
-                      <span className="block truncate text-sm font-medium" title={localDaOcorrencia(ocorrencia)}>
-                        {localDaOcorrencia(ocorrencia)}
-                      </span>
-                      <span className="block truncate text-[12px] text-muted-foreground" title={ocorrencia.descricao}>
+                      <span className="block truncate text-sm font-medium" title={ocorrencia.descricao}>
                         {ocorrencia.descricao}
+                      </span>
+                      <span className="block truncate text-[12px] text-muted-foreground" title={localDaOcorrencia(ocorrencia)}>
+                        {localDaOcorrencia(ocorrencia)}
                       </span>
                     </td>
                     <td className="truncate px-3 py-2.5 text-[13px]">
