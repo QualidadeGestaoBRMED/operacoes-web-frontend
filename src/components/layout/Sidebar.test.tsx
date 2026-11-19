@@ -614,7 +614,7 @@ describe("Sidebar -- Gestão de Manutenção dentro de Arquitetura (STC-1133)", 
     vi.mocked(listarModulos).mockResolvedValue([modulo({ status: "ativo" }), MANUTENCAO]);
   });
 
-  it("Arquitetura abre e mostra a Manutenção, que abre com Rondas, Unidades e Parâmetros", async () => {
+  it("Arquitetura abre e mostra a Manutenção, que abre com Inspeções, Unidades e Parâmetros", async () => {
     renderSidebar();
     const arquitetura = await screen.findByRole("button", { name: "Arquitetura" });
     expect(arquitetura).toHaveAttribute("aria-expanded", "false");
@@ -630,7 +630,7 @@ describe("Sidebar -- Gestão de Manutenção dentro de Arquitetura (STC-1133)", 
     );
 
     await user.click(screen.getByRole("button", { name: "Expandir Gestão de Manutenção" }));
-    expect(screen.getByRole("link", { name: "Rondas" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Inspeções" })).toHaveAttribute(
       "href",
       "/modulos/gestao-manutencao",
     );
@@ -657,7 +657,17 @@ describe("Sidebar -- Gestão de Manutenção dentro de Arquitetura (STC-1133)", 
       "true",
     );
     expect(screen.getByRole("link", { name: "Unidades" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Rondas" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Inspeções" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("em Ocorrências, o item marcado é Inspeções (Rondas e Ocorrências em abas)", async () => {
+    vi.mocked(usePathname).mockReturnValue("/modulos/gestao-manutencao/ocorrencias");
+    renderSidebar();
+
+    expect(await screen.findByRole("link", { name: "Inspeções" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("nos Parâmetros (fora de /modulos), o grupo também abre", async () => {
