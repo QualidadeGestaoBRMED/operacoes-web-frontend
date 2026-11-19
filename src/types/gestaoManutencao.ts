@@ -411,3 +411,99 @@ export interface ParametrosManutencao {
   foto_conclusao_obrigatoria: boolean;
   horizonte_rondas_dias: number;
 }
+
+/* Ocorrências (P5, STC-1043) */
+
+export type StatusOcorrencia =
+  | "aberta"
+  | "em_execucao"
+  | "aguardando_orcamento"
+  | "aguardando_material"
+  | "aguardando_terceiro"
+  | "aguardando_validacao"
+  | "concluida"
+  | "cancelada";
+
+export type ClassificacaoOcorrencia =
+  | "correcao_imediata"
+  | "depende_orcamento"
+  | "depende_material"
+  | "depende_terceiro";
+
+export type OrigemOcorrencia = "ronda" | "avulsa";
+
+export interface ReferenciaManutencao {
+  id: number;
+  nome: string;
+}
+
+export interface Ocorrencia {
+  id: number;
+  unidade: ReferenciaManutencao;
+  sala: ReferenciaManutencao | null;
+  equipamento: {
+    id: number;
+    nome: string;
+    identificacao: string;
+    categoria: CategoriaEquipamento;
+  } | null;
+  item_verificacao: { id: number; descricao: string } | null;
+  inspecao_sala: number | null;
+  origem: OrigemOcorrencia;
+  descricao: string;
+  classificacao_tratativa: ClassificacaoOcorrencia;
+  prioridade: ReferenciaManutencao | null;
+  status: StatusOcorrencia;
+  responsavel: ReferenciaManutencao | null;
+  aberta_por: string;
+  aberta_em: string;
+  prazo_previsto: string | null;
+  /** Constatações de outras rondas vinculadas a esta ocorrência. */
+  constatacoes_vinculadas: number;
+}
+
+export interface EvidenciaOcorrencia {
+  id: number;
+  tipo: "abertura" | "conclusao";
+  url: string;
+  enviada_por: string;
+  created_at: string;
+}
+
+export interface OcorrenciaDetalhe extends Ocorrencia {
+  prestador: ReferenciaManutencao | null;
+  data_acionamento: string | null;
+  pedido_f2w: string;
+  descricao_servico: string;
+  concluida_por: string | null;
+  concluida_em: string | null;
+  validada_por: string | null;
+  validada_em: string | null;
+  justificativa_cancelamento: string;
+  evidencias: EvidenciaOcorrencia[];
+  pode_atualizar: boolean;
+  pode_definir_prioridade: boolean;
+  pode_concluir: boolean;
+  pode_validar: boolean;
+  pode_cancelar: boolean;
+  pode_remover_foto: boolean;
+}
+
+export interface HistoricoDaOcorrencia {
+  eventos: {
+    acao: string;
+    autor: string;
+    valor_anterior: string;
+    valor_novo: string;
+    justificativa: string;
+    created_at: string;
+  }[];
+  constatacoes: {
+    inspecao_sala: number;
+    sala: string;
+    data_da_ronda: string;
+    responsavel: string;
+    item_verificacao: string;
+    respondida_em: string;
+  }[];
+}

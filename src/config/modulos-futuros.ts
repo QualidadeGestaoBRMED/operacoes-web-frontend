@@ -79,10 +79,14 @@ export const MODULOS_FUTUROS: ModuloFuturo[] = [
     rota: "/modulos/gestao-manutencao",
     // No menu, dentro de Arquitetura (semanal de 18/11).
     grupo: "Arquitetura",
-    // Ocorrências (P5) entra aqui quando a tela existir. Unidades é só de
-    // quem gere alguma unidade (useNavegacao).
+    // Unidades é só de quem gere alguma unidade (useNavegacao).
     subitens: [
       { label: "Rondas", rota: "/modulos/gestao-manutencao", curto: "Rondas" },
+      {
+        label: "Ocorrências",
+        rota: "/modulos/gestao-manutencao/ocorrencias",
+        curto: "Ocorrências",
+      },
       { label: "Unidades", rota: "/modulos/gestao-manutencao/unidades", curto: "Unidades" },
     ],
   },
