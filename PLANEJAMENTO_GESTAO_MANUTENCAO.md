@@ -375,6 +375,13 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
 - **Dois prazos, de propósito:** o card no Gestor de Demandas tem o prazo de 5 dias úteis para a coordenação tratar (adiável, STC-1134); a ocorrência tem a "Previsão de conclusão" do conserto, definida na tratativa. O card da ronda junta várias ocorrências, cada uma com a sua previsão, então os dois não se sincronizam. A confirmar na semanal de 25/11.
 - **Fica para depois:** a prioridade (o backend não lista as prioridades; no detalhe, o campo só aparece quando definido), a contagem de ocorrências na lista de rondas e o selo no equipamento (dependem de contagem no backend), o link do card da ronda apontar para Ocorrências da ronda (filtro por ronda no backend) e o texto do backend que manda o profissional "tratar em Ocorrências", tela que ele não tem.
 
+
+### Como ficou na STC-1119
+
+- **Consulta da Inspeção da Sala compacta:** uma linha por item, com o resultado à direita, numa coluna só (sem o vão da grade de duas colunas). O nome do equipamento fica à esquerda no computador e acima dos itens no celular; "Sem resposta" vira um traço discreto. A execução (o técnico respondendo) não muda.
+- **Resumo no topo** da inspeção finalizada ou interrompida: "N itens · N conformes · N não conformes · N não se aplica". Cada Não conforme leva ao item (que fica destacado) e, quando a ocorrência aberta nasceu dele, a "Ver ocorrência".
+- **Ocorrência aberta no equipamento** (desta ronda ou de antes) aparece sob o nome dele, com link para a ocorrência.
+
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
 - **Parâmetros › Prestadores** (só Admin): cadastro, unidades atendidas, gerar ou redefinir senha (mostrada uma vez, para o Admin repassar ao coordenador).
