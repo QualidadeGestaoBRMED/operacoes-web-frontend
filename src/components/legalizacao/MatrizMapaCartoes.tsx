@@ -16,6 +16,25 @@ import { cn } from "@/lib/utils";
 import type { CategoriaDocumento } from "@/types/legalizacao";
 import { LegendaMapa } from "./MatrizMapaGrid";
 
+/** Nome curto da categoria, embaixo do quadrado, na ordem das colunas da grade. */
+const CATEGORIA_CURTA: Record<CategoriaDocumento, string> = {
+  regularizacao: "Regul.",
+  registros_tecnicos: "Reg. téc.",
+  capacitacao: "Capac.",
+  infraestrutura: "Infra.",
+  equipamentos: "Equip.",
+  programas: "Progr.",
+  residuos: "Resíd.",
+};
+
+/** "2 vencidos", "1 atenção", "4 em andamento". */
+function contagemDaSituacao(contagem: number, bucket: BucketCelula): string {
+  const rotulo = LABEL_BUCKET_CELULA[bucket];
+  if (contagem <= 1) return contagem === 1 ? `1 ${rotulo}` : rotulo;
+  const plural = bucket === "vencido" ? "vencidos" : bucket === "nao_iniciado" ? "não iniciados" : rotulo;
+  return `${contagem} ${plural}`;
+}
+
 /** Situações que pedem ação: entram na lista de pontos do cartão. */
 const PEDEM_ACAO: BucketCelula[] = ["vencido", "atencao", "nao_iniciado", "andamento", "encerramento"];
 
@@ -34,7 +53,7 @@ export function MatrizMapaCartoes({
   carregando: boolean;
 }) {
   return (
-    <div className="scrollbar-discreta flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pt-3 pb-6">
+    <div className="flex shrink-0 flex-col gap-3 px-4 pt-3 pb-6">
       <LegendaMapa />
       {carregando || !grade ? (
         Array.from({ length: 3 }, (_, indice) => (
@@ -53,6 +72,7 @@ export function MatrizMapaCartoes({
               ...celulaDaGrade(grade, unidade.id, categoria),
             }));
             const pontos = celulas.filter((celula) => PEDEM_ACAO.includes(celula.bucket));
+            const semDocumento = celulas.every((celula) => celula.bucket === "pendente");
             return (
               <li
                 key={unidade.id}
@@ -65,10 +85,12 @@ export function MatrizMapaCartoes({
                   <span
                     className={cn(
                       "shrink-0 text-[12px] font-medium",
-                      pontos.length === 0 ? "text-green-700" : "text-muted-foreground",
+                      pontos.length === 0 && !semDocumento ? "text-green-700" : "text-muted-foreground",
                     )}
                   >
-                    {pontos.length === 0
+                    {semDocumento
+                      ? "Sem documento cadastrado"
+                      : pontos.length === 0
                       ? "Tudo em dia"
                       : pontos.length === 1
                         ? "1 categoria pede ação"
@@ -76,17 +98,23 @@ export function MatrizMapaCartoes({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-7 gap-1.5">
-                  {celulas.map((celula) => (
-                    <Quadrado
-                      key={celula.categoria}
-                      unidade={unidade}
-                      categoria={celula.categoria}
-                      bucket={celula.bucket}
-                      contagem={celula.contagem}
-                    />
-                  ))}
-                </div>
+                {!semDocumento && (
+                  <div className="grid grid-cols-7 gap-1.5">
+                    {celulas.map((celula) => (
+                      <div key={celula.categoria} className="flex min-w-0 flex-col items-center gap-1">
+                        <Quadrado
+                          unidade={unidade}
+                          categoria={celula.categoria}
+                          bucket={celula.bucket}
+                          contagem={celula.contagem}
+                        />
+                        <span aria-hidden className="max-w-full truncate text-[9.5px] leading-none text-muted-foreground">
+                          {CATEGORIA_CURTA[celula.categoria]}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {pontos.length > 0 && (
                   <ul className="flex flex-col divide-y divide-border border-t border-border">
@@ -104,8 +132,7 @@ export function MatrizMapaCartoes({
                             {LABEL_CATEGORIA[celula.categoria]}
                           </span>
                           <span className="shrink-0 text-[12px] font-semibold text-muted-foreground">
-                            {celula.contagem > 0 && `${celula.contagem} `}
-                            {LABEL_BUCKET_CELULA[celula.bucket]}
+                            {contagemDaSituacao(celula.contagem, celula.bucket)}
                           </span>
                         </Link>
                       </li>
@@ -140,7 +167,7 @@ function Quadrado({
       <div
         role="img"
         aria-label={rotulo}
-        className="h-10 rounded-md border border-border bg-[repeating-linear-gradient(45deg,var(--muted),var(--muted)_5px,var(--card)_5px,var(--card)_10px)]"
+        className="h-10 w-full rounded-md border border-border bg-[repeating-linear-gradient(45deg,var(--muted),var(--muted)_5px,var(--card)_5px,var(--card)_10px)]"
       />
     );
   }
@@ -149,7 +176,7 @@ function Quadrado({
       href={hrefDaCelula(unidade.id, categoria, bucket)}
       aria-label={rotulo}
       className={cn(
-        "flex h-10 items-center justify-center rounded-md text-[13px] font-extrabold text-white outline-none",
+        "flex h-10 w-full items-center justify-center rounded-md text-[13px] font-extrabold text-white outline-none",
         "focus-visible:ring-ring/50 focus-visible:ring-offset-card focus-visible:ring-[3px] focus-visible:ring-offset-2",
         COR_BUCKET_CELULA[bucket],
       )}

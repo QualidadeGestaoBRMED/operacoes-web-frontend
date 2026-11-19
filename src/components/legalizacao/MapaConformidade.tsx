@@ -9,6 +9,7 @@ import { useTiposDocumento } from "@/hooks/useTiposDocumento";
 import { useRedeDaLegalizacao } from "@/hooks/useRedeDaLegalizacao";
 import { useUnidades } from "@/hooks/useUnidades";
 import { extrairMensagemErro } from "@/lib/erros";
+import { cn } from "@/lib/utils";
 import {
   calcularGradeMapa,
   calcularResumoMapa,
@@ -88,7 +89,9 @@ export function MapaConformidade() {
       : undefined;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    // No celular a página inteira rola (resumo, legenda e unidades), como as
+    // outras telas do Atlas no celular; no computador só a grade rola.
+    <div className={cn("flex h-full min-h-0 flex-col", ehMobile && "overflow-y-auto")}>
       <ToggleMapaLista
         ativo="mapa"
         dica="Panorama por unidade e categoria regulatória · clique numa célula pra ver a lista filtrada"
