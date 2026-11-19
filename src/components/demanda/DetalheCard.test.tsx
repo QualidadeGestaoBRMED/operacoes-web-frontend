@@ -14,10 +14,21 @@ vi.mock("@/hooks/useDemandas", () => ({ useDemanda: vi.fn() }));
 vi.mock("@/hooks/useHistorico", () => ({ useHistorico: vi.fn() }));
 
 vi.mock("./AnexoList", () => ({ AnexoList: () => null }));
-vi.mock("./ComentarioFeed", () => ({ ComentarioFeed: () => null }));
+vi.mock("./ComentarioFeed", () => ({
+  ComentarioFeed: ({ podeComentar }: { podeComentar: boolean }) => (
+    <div data-testid="pode-comentar">{podeComentar ? "sim" : "não"}</div>
+  ),
+}));
 vi.mock("./HistoricoTimeline", () => ({ HistoricoTimeline: () => null }));
 vi.mock("./ResponsavelSection", () => ({ ResponsavelSection: () => null }));
-vi.mock("./TransicaoStatusSection", () => ({ TransicaoStatusSection: () => null }));
+vi.mock("./TransicaoStatusSection", () => ({
+  TransicaoStatusSection: ({ podeEscrever }: { podeEscrever: boolean }) => (
+    <div data-testid="pode-mudar-status">{podeEscrever ? "sim" : "não"}</div>
+  ),
+}));
+vi.mock("./AlterarPrazoSection", () => ({
+  AlterarPrazoSection: () => <div data-testid="alterar-prazo" />,
+}));
 vi.mock("./EditarDemandaSection", () => ({
   EditarDemandaSection: ({ podeEditar }: { podeEditar: boolean }) => (
     <div data-testid="capacidade-edicao">{podeEditar ? "permitida" : "negada"}</div>
@@ -142,5 +153,48 @@ describe("DetalheCard — fechamento (STC-960)", () => {
     expect(textos.join("\n")).not.toContain("Não foi possível carregar esta demanda.");
     // Depois da saída, para de buscar a demanda.
     await waitFor(() => expect(vi.mocked(useDemanda)).toHaveBeenLastCalledWith(null));
+  });
+});
+
+describe("DetalheCard — card travado que aceita mudar o prazo (STC-1134)", () => {
+  const cardDaManutencao = {
+    origem_url: "/modulos/gestao-manutencao/rondas/7",
+    origem_bloqueada: true,
+    origem_aceita_comentarios: true,
+    origem_aceita_anexos: true,
+    origem_aceita_prazo: true,
+  };
+
+  it("libera o prazo e os comentários; edição e status continuam travados", () => {
+    renderizar(true, cardDaManutencao);
+
+    expect(screen.getByTestId("alterar-prazo")).toBeInTheDocument();
+    expect(screen.getByTestId("pode-comentar")).toHaveTextContent("sim");
+    expect(screen.getByTestId("capacidade-edicao")).toHaveTextContent("negada");
+    expect(screen.getByTestId("pode-mudar-status")).toHaveTextContent("não");
+    expect(screen.getByRole("link", { name: /abrir na origem/i })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/rondas/7",
+    );
+  });
+
+  it("quem não pode editar a demanda não muda o prazo", () => {
+    renderizar(false, cardDaManutencao);
+
+    expect(screen.queryByTestId("alterar-prazo")).not.toBeInTheDocument();
+  });
+
+  it("card travado sem a exceção (outro módulo): nada fica liberado", () => {
+    renderizar(true, { origem_url: "/modulos/legalizacao?documento=58", origem_bloqueada: true });
+
+    expect(screen.queryByTestId("alterar-prazo")).not.toBeInTheDocument();
+    expect(screen.getByTestId("pode-comentar")).toHaveTextContent("não");
+  });
+
+  it("demanda comum: segue como antes, sem o botão de prazo", () => {
+    renderizar(true);
+
+    expect(screen.queryByTestId("alterar-prazo")).not.toBeInTheDocument();
+    expect(screen.getByTestId("pode-mudar-status")).toHaveTextContent("sim");
   });
 });

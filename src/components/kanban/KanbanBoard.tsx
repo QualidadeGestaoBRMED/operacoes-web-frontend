@@ -437,12 +437,12 @@ export function KanbanBoard() {
   }
 
   function selecionarDemanda(demanda: Demanda) {
-    // STC-451: card espelho de outro módulo (ex. Legalização, STC-448) --
-    // origem_url preenchido substitui o modal de demanda inteiro, não abre
-    // como um passo a mais dentro dele. O card em si não tem nada
-    // acionável (edição bloqueada por origem_bloqueada, STC-371/448); quem
-    // decide o que fazer é a tela real de onde ele veio.
-    if (demanda.origem_url) {
+    // Card espelho de outro módulo (ex. Legalização): origem_url preenchido
+    // leva direto à tela de onde ele veio, que é quem decide o que fazer.
+    // O card que aceita mudar o prazo (Gestão de Manutenção) abre o
+    // detalhe: a descrição lista as não conformidades e o prazo é ajustado
+    // aqui, com o link para a origem no cabeçalho.
+    if (demanda.origem_url && !demanda.origem_aceita_prazo) {
       router.push(demanda.origem_url);
       return;
     }

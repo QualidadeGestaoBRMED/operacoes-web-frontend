@@ -158,9 +158,14 @@ export interface Demanda {
   // Legalização, STC-448) -- vazio ("") no caso comum. Link de volta pra
   // tela real de onde a demanda foi gerada (STC-450/STC-451).
   origem_url: string;
-  // Card controlado por outro módulo que aceita anexos mesmo assim (ex.:
-  // card de absenteísmo do Gestão RH, STC-846).
+  // Card controlado por outro módulo: ninguém edita nem muda o status à mão.
+  origem_bloqueada: boolean;
+  // Exceções do card travado: o que ele aceita mesmo assim (ex.: anexos no
+  // card de absenteísmo do Gestão RH; comentários, anexos e prazo no card da
+  // Gestão de Manutenção).
+  origem_aceita_comentarios: boolean;
   origem_aceita_anexos: boolean;
+  origem_aceita_prazo: boolean;
   comentarios_count: number;
   anexos_count: number;
   // Capacidade calculada pelo backend para o usuário autenticado. Inclui

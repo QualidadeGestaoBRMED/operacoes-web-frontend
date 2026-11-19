@@ -117,3 +117,16 @@ describe("DemandaCard em ver como (STC-790)", () => {
     expect(arrastavel(container)).toHaveAttribute("aria-disabled", "false");
   });
 });
+
+describe("DemandaCard travado por outro módulo (STC-1134)", () => {
+  it("o card não arrasta: o status acompanha a origem", () => {
+    const { container } = render(
+      <DemandaCard demanda={criarDemanda({ origem_bloqueada: true })} onClick={vi.fn()} />,
+    );
+
+    expect(container.querySelector("[aria-roledescription]")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+});

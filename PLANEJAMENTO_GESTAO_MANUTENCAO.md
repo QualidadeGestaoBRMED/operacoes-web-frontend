@@ -358,6 +358,13 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
 - Detalhe da Ocorrência: dados, fotos, tratativa, status, dados do terceiro, histórico, conclusão e validação; abre também pelo card espelho no Kanban (`origem_url`).
 - Modal Cancelar ocorrência (justificativa obrigatória), para quem gere.
 
+### Como ficou na STC-1134
+
+- **Card da Manutenção no Gestor de Demandas:** o clique no Kanban abre o detalhe da demanda (e não a tela da ronda, como nos cards da Legalização e da Gestão RH), para o coordenador ver a lista de não conformidades. O link "Abrir na origem" no cabeçalho leva à ronda.
+- **Prazo:** "Alterar prazo" no campo Prazo, para quem pode editar a demanda (Admin, quem criou e os responsáveis). Salvar envia só a data prevista, a exceção `origem_aceita_prazo` do backend (STC-1042).
+- **Card travado:** sem Editar, Mudar status, responsáveis e arraste no Kanban; comentários e anexos seguem as exceções do card. Vale para qualquer card travado por outro módulo.
+- **Descrição** com as quebras de linha, uma não conformidade por linha.
+
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
 - **Parâmetros › Prestadores** (só Admin): cadastro, unidades atendidas, gerar ou redefinir senha (mostrada uma vez, para o Admin repassar ao coordenador).

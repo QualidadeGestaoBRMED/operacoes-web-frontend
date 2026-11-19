@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Calendar, Lock, MessageSquare, Paperclip, Clock as ClockIcon } from "lucide-react";
+import { Calendar, ExternalLink, Lock, MessageSquare, Paperclip, Clock as ClockIcon } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +26,8 @@ import { redeDaUnidade } from "@/lib/redes";
 import { cn, nomeExibicao } from "@/lib/utils";
 import { useVerComo } from "@/lib/verComo";
 import type { StatusDemanda } from "@/types";
+import Link from "next/link";
+import { AlterarPrazoSection } from "./AlterarPrazoSection";
 import { AnexoList } from "./AnexoList";
 import { ComentarioFeed } from "./ComentarioFeed";
 import { EditarDemandaSection } from "./EditarDemandaSection";
@@ -103,6 +105,14 @@ export function DetalheCard({
   // PermissaoUsuario temporaria "editar" vigente no escopo da demanda.
   // Replicar essa regra aqui faria a UI divergir em expiracao/revogacao.
   const podeEditar = (demanda?.pode_editar ?? false) && !verComo;
+  // Card travado por outro módulo (Gestão de Manutenção): só o que ele
+  // aceita mesmo assim fica liberado; edição, status e responsáveis não.
+  const travado = demanda?.origem_bloqueada ?? false;
+  const podeMexerNoCard = podeEscrever && !travado;
+  const podeComentar = podeEscrever && (!travado || demanda?.origem_aceita_comentarios === true);
+  const podeAnexar = podeEscrever && (!travado || demanda?.origem_aceita_anexos === true);
+  const podeAlterarPrazo =
+    podeEditar && podeEscrever && travado && demanda?.origem_aceita_prazo === true;
 
   // Qual seção com formulário está aberta -- ResponsavelSection (adicionar/
   // trocar principal), TransicaoStatusSection (mudar status) e agora
@@ -153,6 +163,15 @@ export function DetalheCard({
                 <DialogTitle className="text-[17px] leading-snug font-semibold text-foreground">
                   {demanda.titulo}
                 </DialogTitle>
+                {demanda.origem_url && (
+                  <Link
+                    href={demanda.origem_url}
+                    className="mr-8 flex shrink-0 items-center gap-1 text-[12px] font-semibold text-primary hover:underline"
+                  >
+                    Abrir na origem
+                    <ExternalLink className="size-3.5" />
+                  </Link>
+                )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span
@@ -194,7 +213,7 @@ export function DetalheCard({
               <div className="scrollbar-discreta flex max-h-[35vh] shrink-0 flex-col gap-4 overflow-y-auto border-b border-border p-4.5 sm:max-h-none sm:shrink sm:border-r sm:border-b-0">
                 <EditarDemandaSection
                   demanda={demanda}
-                  podeEditar={podeEditar}
+                  podeEditar={podeEditar && !travado}
                   ativo={secaoAberta === "editar"}
                   aoAbrir={() => setSecaoAberta("editar")}
                   aoFechar={() => setSecaoAberta(null)}
@@ -257,22 +276,25 @@ export function DetalheCard({
 
                 {secaoAberta !== "editar" && (
                   <CampoMeta rotulo="Prazo">
-                    {(() => {
-                      const prazo = formatarPrazo(demanda.data_prevista);
-                      return (
-                        <span
-                          className={cn(
-                            "flex items-center gap-1.5",
-                            prazo.atrasada && "text-destructive",
-                            prazo.proxima && !prazo.atrasada && "text-destructive/70",
-                          )}
-                        >
-                          <Calendar className="size-3.5 shrink-0" />
-                          {prazo.texto}
-                          {prazo.atrasada && " · atrasada"}
-                        </span>
-                      );
-                    })()}
+                    <div className="flex flex-col gap-1.5">
+                      {(() => {
+                        const prazo = formatarPrazo(demanda.data_prevista);
+                        return (
+                          <span
+                            className={cn(
+                              "flex items-center gap-1.5",
+                              prazo.atrasada && "text-destructive",
+                              prazo.proxima && !prazo.atrasada && "text-destructive/70",
+                            )}
+                          >
+                            <Calendar className="size-3.5 shrink-0" />
+                            {prazo.texto}
+                            {prazo.atrasada && " · atrasada"}
+                          </span>
+                        );
+                      })()}
+                      {podeAlterarPrazo && <AlterarPrazoSection demanda={demanda} />}
+                    </div>
                   </CampoMeta>
                 )}
 
@@ -284,7 +306,7 @@ export function DetalheCard({
 
                 <TransicaoStatusSection
                   demanda={demanda}
-                  podeEscrever={podeEscrever}
+                  podeEscrever={podeMexerNoCard}
                   ativo={secaoAberta === "status"}
                   aoAbrir={() => setSecaoAberta("status")}
                   aoFechar={() => setSecaoAberta(null)}
@@ -294,7 +316,7 @@ export function DetalheCard({
                 <CampoMeta rotulo="Responsáveis">
                   <ResponsavelSection
                     demanda={demanda}
-                    podeEscrever={podeEscrever}
+                    podeEscrever={podeMexerNoCard}
                     ativo={secaoAberta === "responsavel"}
                     aoAbrir={() => setSecaoAberta("responsavel")}
                     aoFechar={() => setSecaoAberta(null)}
@@ -306,7 +328,7 @@ export function DetalheCard({
 
                 {secaoAberta !== "editar" && (
                   <CampoMeta rotulo="Descrição">
-                    <p className="rounded-md bg-muted/40 p-2.5 text-[13px] leading-relaxed font-normal text-foreground">
+                    <p className="rounded-md whitespace-pre-line bg-muted/40 p-2.5 text-[13px] leading-relaxed font-normal text-foreground">
                       {demanda.descricao || "Sem descrição."}
                     </p>
                   </CampoMeta>
@@ -358,12 +380,12 @@ export function DetalheCard({
                 </TabsList>
 
                 <TabsContent value="comentarios" className="flex min-h-0 flex-col overflow-hidden">
-                  <ComentarioFeed fonte={fonteDaDemanda(demanda.id)} podeComentar={podeEscrever} />
+                  <ComentarioFeed fonte={fonteDaDemanda(demanda.id)} podeComentar={podeComentar} />
                 </TabsContent>
                 <TabsContent value="anexos" className="flex min-h-0 flex-col overflow-hidden">
                   <AnexoList
                     demandaId={demanda.id}
-                    podeAnexar={podeEscrever}
+                    podeAnexar={podeAnexar}
                     rede={redeDaUnidade(demanda.unidade)}
                   />
                 </TabsContent>

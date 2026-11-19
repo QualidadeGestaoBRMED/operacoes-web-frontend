@@ -220,10 +220,11 @@ export function DemandaCard({ demanda, onClick, onRestaurar }: DemandaCardProps)
   // Card na lixeira não é arrastável -- sair de lá é só pelo botão
   // "Restaurar" (backend trata isso via /restaurar/, não PATCH .../status/).
   // "Ver como" (STC-790): só leitura, o card não muda de coluna.
+  // Card travado por outro módulo: o status anda sozinho com a origem.
   const verComo = useVerComo();
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: demanda.id,
-    disabled: naLixeira || Boolean(verComo),
+    disabled: naLixeira || Boolean(verComo) || demanda.origem_bloqueada,
     // Consumido pelo coordinateGetter customizado do KeyboardSensor (pular
     // direto pra fase seguinte/anterior) -- ele não sabe a fase atual do
     // card sem isso.
