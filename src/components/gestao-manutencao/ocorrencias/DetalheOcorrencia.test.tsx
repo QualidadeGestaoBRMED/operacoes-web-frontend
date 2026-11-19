@@ -90,6 +90,13 @@ describe("DetalheOcorrencia (STC-1043)", () => {
     expect(screen.queryByRole("button", { name: /Cancelar ocorrência/ })).not.toBeInTheDocument();
   });
 
+  it("sem prioridade definida, não mostra o campo; o prazo é a previsão de conclusão", () => {
+    renderizar(detalhe());
+
+    expect(screen.queryByText("Prioridade")).not.toBeInTheDocument();
+    expect(screen.getByText("Previsão de conclusão")).toBeInTheDocument();
+  });
+
   it("a tratativa envia só o que mudou", async () => {
     const user = userEvent.setup();
     renderizar(detalhe({ pode_atualizar: true }));
