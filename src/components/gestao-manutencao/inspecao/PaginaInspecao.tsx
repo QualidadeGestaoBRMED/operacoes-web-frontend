@@ -24,6 +24,7 @@ import {
   ModalNovaOcorrencia,
   type OrigemDaNovaOcorrencia,
 } from "@/components/gestao-manutencao/ocorrencias/ModalNovaOcorrencia";
+import { ConsultaDaInspecao } from "./ConsultaDaInspecao";
 import { FotoDeInicio } from "./FotoDeInicio";
 import { RespostaDoItem } from "./RespostaDoItem";
 import { SeloSituacaoSalaDaRonda } from "./SeloSituacaoSalaDaRonda";
@@ -262,6 +263,13 @@ export function PaginaInspecao({ id }: { id: number }) {
           <p className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-[13px] text-muted-foreground">
             A sala não tem equipamento com itens de verificação.
           </p>
+        ) : !execucao ? (
+          <ConsultaDaInspecao
+            grupos={grupos}
+            nomes={nomes}
+            abertas={inspecao.ocorrencias_abertas}
+            finalizada={inspecao.situacao === "finalizada" || inspecao.situacao === "interrompida"}
+          />
         ) : (
           grupos.map((grupo) => (
             <section key={grupo.categoria} className="flex flex-col gap-2">
