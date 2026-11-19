@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { useRouter } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuth } from "@/hooks/useAuth";
@@ -34,6 +34,13 @@ vi.mock("./MatrizMapaGrid", () => ({
     </div>
   ),
 }));
+vi.mock("./MatrizMapaCartoes", () => ({
+  MatrizMapaCartoes: ({ grade }: { grade?: { unidades: Unidade[] } }) => (
+    <div data-testid="cartoes-do-mapa">
+      {grade?.unidades.map((unidade) => unidade.nome).join(",")}
+    </div>
+  ),
+}));
 vi.mock("./ResumoCards", () => ({ ResumoCards: () => null }));
 vi.mock("./ToggleMapaLista", () => ({ ToggleMapaLista: () => <div data-testid="toggle-mapa" /> }));
 
@@ -62,7 +69,7 @@ beforeEach(() => {
   } as never);
 });
 
-describe("MapaConformidade -- redirect de mobile", () => {
+describe("MapaConformidade no celular e no computador", () => {
   it("renderiza o Mapa normalmente fora de mobile", () => {
     render(<MapaConformidade />);
 
@@ -70,12 +77,14 @@ describe("MapaConformidade -- redirect de mobile", () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it("continua redirecionando em mobile, independente do perfil (comportamento já existente)", async () => {
+  it("no celular, mostra um cartão por unidade no lugar da grade, sem sair do Mapa", () => {
     vi.mocked(useMediaQuery).mockReturnValue(true);
 
     render(<MapaConformidade />);
 
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/modulos/legalizacao"));
+    expect(screen.getByTestId("cartoes-do-mapa")).toHaveTextContent("Niterói,Vitória");
+    expect(screen.queryByTestId("unidades-da-grade")).not.toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
   });
 });
 

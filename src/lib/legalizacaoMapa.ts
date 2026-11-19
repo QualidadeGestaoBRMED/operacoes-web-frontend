@@ -168,6 +168,19 @@ export function situacaoNaUrl(bucket: BucketCelula): string | null {
     : null;
 }
 
+/** Lista filtrada pela unidade, categoria e situação da célula do Mapa. */
+export function hrefDaCelula(
+  unidadeId: number,
+  categoria: CategoriaDocumento,
+  bucket: BucketCelula,
+): string {
+  const situacao = situacaoNaUrl(bucket);
+  return (
+    `/modulos/legalizacao?unidade=${unidadeId}&categoria=${categoria}` +
+    (situacao ? `&situacao=${situacao}` : "")
+  );
+}
+
 // Valor da URL editável à mão: só os valores conhecidos viram filtro.
 export function filtroDaSituacao(valor: string | null): {
   status?: StatusDocumento;

@@ -51,10 +51,20 @@ describe("ToggleMapaLista", () => {
     expect(link).toHaveClass("hidden", "md:inline");
   });
 
-  it("sem seletor de rede, a barra inteira some no celular", () => {
-    const { container } = render(<ToggleMapaLista ativo="lista" linkBiblioteca />);
+  it("sem seletor de rede e sem Mapa, a barra inteira some no celular", () => {
+    const { container } = render(
+      <ToggleMapaLista ativo="lista" linkBiblioteca mostrarMapa={false} />,
+    );
 
     expect(container.firstElementChild).toHaveClass("hidden", "sm:flex");
+  });
+
+  it("com o Mapa, a barra e o Mapa/Lista continuam no celular", () => {
+    const { container } = render(<ToggleMapaLista ativo="lista" linkBiblioteca />);
+
+    expect(container.firstElementChild).toHaveClass("flex");
+    expect(container.firstElementChild).not.toHaveClass("hidden");
+    expect(screen.getByRole("link", { name: "Mapa" }).parentElement).not.toHaveClass("hidden");
   });
 
   it("com seletor de rede, a barra continua no celular", () => {
