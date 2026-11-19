@@ -43,7 +43,7 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
 
     expect(screen.getByRole("button", { name: "Registrar" })).toBeDisabled();
     await user.type(screen.getByLabelText("O que está errado?"), "Pingando na maca");
-    await user.click(screen.getByRole("combobox", { name: "Classificação" }));
+    await user.click(screen.getByRole("combobox", { name: "Como resolver?" }));
     await user.click(await screen.findByRole("option", { name: "Depende de material" }));
     await user.click(screen.getByRole("button", { name: "Registrar" }));
 
@@ -83,7 +83,7 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
     // Começa sem resposta: não vincula por engano.
     expect(screen.getByRole("button", { name: "Registrar" })).toBeDisabled();
     expect(screen.queryByLabelText("O que está errado?")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("combobox", { name: "Vincular à ocorrência aberta" }));
+    await user.click(screen.getByRole("combobox", { name: "Este equipamento já tem problema aberto. É o mesmo?" }));
     await user.click(await screen.findByRole("option", { name: "Sim, é o mesmo: Barulho forte" }));
     await user.click(screen.getByRole("button", { name: "Vincular" }));
 
@@ -94,5 +94,15 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
       ocorrencia: 55,
     });
     expect(registrar).not.toHaveBeenCalled();
+  });
+
+  it("cada lista e cada foto têm o nome do rótulo que aparece na tela", () => {
+    render(<ModalNovaOcorrencia origem={{ tipo: "avulsa", unidades: [{ id: 1, nome: "Niterói" }] }} onFechar={vi.fn()} />);
+
+    expect(screen.getByRole("combobox", { name: "Unidade" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Sala" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Equipamento" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Como resolver?" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Foto (opcional)" })).toBeInTheDocument();
   });
 });
