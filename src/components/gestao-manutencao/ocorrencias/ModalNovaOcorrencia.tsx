@@ -181,9 +181,9 @@ function Formulario({
       <div className="flex flex-col gap-4">
         {abertas.length > 0 && (
           <div className="flex flex-col gap-1.5">
-            <Label>Este equipamento já tem problema aberto. É o mesmo?</Label>
+            <Label htmlFor="nova-ocorrencia-vinculo">Este equipamento já tem problema aberto. É o mesmo?</Label>
             <Select value={vincularA} onValueChange={setVincularA}>
-              <SelectTrigger className="w-full min-w-0" aria-label="Vincular à ocorrência aberta">
+              <SelectTrigger className="w-full min-w-0" id="nova-ocorrencia-vinculo">
                 <SelectValue placeholder="Escolha" />
               </SelectTrigger>
               <SelectContent position="popper">
@@ -201,7 +201,7 @@ function Formulario({
         {origem.tipo === "avulsa" && (
           <>
             <div className="flex flex-col gap-1.5">
-              <Label>Unidade</Label>
+              <Label htmlFor="nova-ocorrencia-unidade">Unidade</Label>
               <Select
                 value={unidade}
                 onValueChange={(valor) => {
@@ -210,7 +210,7 @@ function Formulario({
                   setEquipamento(NENHUM);
                 }}
               >
-                <SelectTrigger className="w-full min-w-0" aria-label="Unidade">
+                <SelectTrigger className="w-full min-w-0" id="nova-ocorrencia-unidade">
                   <SelectValue placeholder="Escolha a unidade" />
                 </SelectTrigger>
                 <SelectContent position="popper" className="max-h-72">
@@ -224,7 +224,7 @@ function Formulario({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <Label>Sala</Label>
+                <Label htmlFor="nova-ocorrencia-sala">Sala</Label>
                 <Select
                   value={sala}
                   onValueChange={(valor) => {
@@ -233,7 +233,7 @@ function Formulario({
                   }}
                   disabled={!unidade}
                 >
-                  <SelectTrigger className="w-full min-w-0" aria-label="Sala">
+                  <SelectTrigger className="w-full min-w-0" id="nova-ocorrencia-sala">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position="popper" className="max-h-72">
@@ -249,9 +249,9 @@ function Formulario({
                 </Select>
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label>Equipamento</Label>
+                <Label htmlFor="nova-ocorrencia-equipamento">Equipamento</Label>
                 <Select value={equipamento} onValueChange={setEquipamento} disabled={sala === NENHUM}>
-                  <SelectTrigger className="w-full min-w-0" aria-label="Equipamento">
+                  <SelectTrigger className="w-full min-w-0" id="nova-ocorrencia-equipamento">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position="popper" className="max-h-72">
@@ -285,7 +285,7 @@ function Formulario({
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label>Como resolver?</Label>
+              <Label htmlFor="nova-ocorrencia-classificacao">Como resolver?</Label>
               <Select
                 value={classificacao}
                 onValueChange={(valor) => {
@@ -293,7 +293,7 @@ function Formulario({
                   if (valor !== "correcao_imediata") setJaCorrigi(false);
                 }}
               >
-                <SelectTrigger className="w-full min-w-0" aria-label="Classificação">
+                <SelectTrigger className="w-full min-w-0" id="nova-ocorrencia-classificacao">
                   <SelectValue placeholder="Escolha" />
                 </SelectTrigger>
                 <SelectContent position="popper">
@@ -305,8 +305,10 @@ function Formulario({
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>Foto (opcional)</Label>
+            <div role="group" aria-labelledby="nova-ocorrencia-foto" className="flex flex-col gap-1.5">
+              <span id="nova-ocorrencia-foto" className="text-sm leading-none font-medium">
+                Foto (opcional)
+              </span>
               <CampoFotografia fotos={fotos} onChange={setFotos} rotulo="Foto do problema" />
             </div>
             {podeJaCorrigi && (
@@ -329,8 +331,14 @@ function Formulario({
                     rows={2}
                   />
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label>Foto do serviço feito</Label>
+                <div
+                  role="group"
+                  aria-labelledby="nova-ocorrencia-foto-servico"
+                  className="flex flex-col gap-1.5"
+                >
+                  <span id="nova-ocorrencia-foto-servico" className="text-sm leading-none font-medium">
+                    Foto do serviço feito
+                  </span>
                   <CampoFotografia
                     fotos={fotosConclusao}
                     onChange={setFotosConclusao}
