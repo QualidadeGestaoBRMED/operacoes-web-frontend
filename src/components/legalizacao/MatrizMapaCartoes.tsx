@@ -78,13 +78,15 @@ export function MatrizMapaCartoes({
                 key={unidade.id}
                 className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3.5"
               >
-                <div className="flex items-baseline justify-between gap-3">
-                  <h3 className="truncate text-[15px] font-semibold text-foreground">
+                {/* O nome quebra em duas linhas em vez de cortar: unidades como
+                    "Rio de Janeiro (Barra)" e "(Centro)" só se distinguem no fim. */}
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="min-w-0 text-[15px] leading-snug font-semibold break-words text-foreground">
                     {unidade.nome}
                   </h3>
                   <span
                     className={cn(
-                      "shrink-0 text-[12px] font-medium",
+                      "shrink-0 pt-0.5 text-right text-[12px] font-medium",
                       pontos.length === 0 && !semDocumento ? "text-green-700" : "text-muted-foreground",
                     )}
                   >
@@ -108,7 +110,7 @@ export function MatrizMapaCartoes({
                           bucket={celula.bucket}
                           contagem={celula.contagem}
                         />
-                        <span aria-hidden className="max-w-full truncate text-[9.5px] leading-none text-muted-foreground">
+                        <span aria-hidden className="max-w-full truncate text-[9.5px] leading-tight text-muted-foreground">
                           {CATEGORIA_CURTA[celula.categoria]}
                         </span>
                       </div>
