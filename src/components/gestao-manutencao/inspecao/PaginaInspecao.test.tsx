@@ -6,6 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InspecaoSala, RespostaGravada } from "@/types/gestaoManutencao";
 import { PaginaInspecao } from "./PaginaInspecao";
 
+const modalDoNaoConforme = vi.hoisted(() => ({ origens: [] as unknown[] }));
+vi.mock("@/components/gestao-manutencao/ocorrencias/ModalNovaOcorrencia", () => ({
+  ModalNovaOcorrencia: ({ origem }: { origem: unknown }) => {
+    if (origem) modalDoNaoConforme.origens.push(origem);
+    return null;
+  },
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/gestaoManutencao")>()),
@@ -369,5 +376,28 @@ describe("PaginaInspecao", () => {
     );
     expect(await screen.findByRole("alert")).toHaveTextContent("A foto não foi enviada: Envie uma foto em JPG ou PNG.");
     expect(screen.getByRole("button", { name: "Tirar foto" })).toBeEnabled();
+  });
+});
+
+describe("PaginaInspecao — Não conforme abre a ocorrência (STC-1043)", () => {
+  it("grava a resposta e pede o registro do problema com o item já preenchido", async () => {
+    modalDoNaoConforme.origens.length = 0;
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    vi.mocked(responderItem).mockResolvedValue(gravada(101, "nao_conforme", 1));
+    renderizar();
+
+    await userEvent.setup().click(
+      within(await screen.findByRole("group", { name: "Sem ruído" })).getByRole("button", {
+        name: "Não conforme",
+      }),
+    );
+
+    expect(responderItem).toHaveBeenCalled();
+    expect(modalDoNaoConforme.origens.at(-1)).toMatchObject({
+      tipo: "ronda",
+      inspecaoSala: 7,
+      equipamento: { id: 20 },
+      item: { id: 101, nome: "Sem ruído" },
+    });
   });
 });
