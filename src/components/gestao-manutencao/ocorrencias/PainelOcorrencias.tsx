@@ -183,7 +183,12 @@ export function PainelOcorrencias() {
 
   const unidade = numeroDaUrl(searchParams.get("unidade"));
   const status = statusDaUrl(searchParams.get("status"));
-  const ocorrenciaAberta = numeroDaUrl(searchParams.get("ocorrencia"));
+  const ocorrenciaNaUrl = numeroDaUrl(searchParams.get("ocorrencia"));
+  // A URL muda depois de um instante (router.replace): o detalhe fecha na
+  // hora do clique, sem ficar aberto atrás do cancelamento até a URL mudar.
+  const [detalheFechado, setDetalheFechado] = useState<number | null>(null);
+  if (detalheFechado !== null && ocorrenciaNaUrl !== detalheFechado) setDetalheFechado(null);
+  const ocorrenciaAberta = ocorrenciaNaUrl === detalheFechado ? null : ocorrenciaNaUrl;
 
   // Sem período, o backend devolve as abertas e as encerradas dos últimos 90
   // dias. Período incompleto ou inválido não vai para a busca.
@@ -236,6 +241,11 @@ export function PainelOcorrencias() {
     else params.set(nome, valor);
     const busca = params.toString();
     router.replace(busca ? `${pathname}?${busca}` : pathname, { scroll: false });
+  }
+
+  function fecharDetalhe() {
+    setDetalheFechado(ocorrenciaNaUrl);
+    mudarNaUrl("ocorrencia", null);
   }
 
   function filtrarUnidade(valor: string) {
@@ -419,11 +429,11 @@ export function PainelOcorrencias() {
 
       <DetalheOcorrencia
         ocorrenciaId={ocorrenciaAberta}
-        onFechar={() => mudarNaUrl("ocorrencia", null)}
+        onFechar={fecharDetalhe}
         onCancelar={(ocorrencia) => {
           // Um diálogo por vez: o detalhe fecha e o cancelamento abre.
+          fecharDetalhe();
           setCancelando(ocorrencia);
-          mudarNaUrl("ocorrencia", null);
         }}
       />
       <ModalNovaOcorrencia
