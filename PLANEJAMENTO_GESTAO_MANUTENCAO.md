@@ -365,6 +365,15 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
 - **Card travado:** sem Editar, Mudar status, responsáveis e arraste no Kanban; comentários e anexos seguem as exceções do card. Vale para qualquer card travado por outro módulo.
 - **Descrição** com as quebras de linha, uma não conformidade por linha.
 
+### Como ficou na STC-1043
+
+- **Menu:** Ocorrências entre Rondas e Unidades, para quem gere. O profissional vê só Rondas: registra o problema dentro da sala, na ronda.
+- **Lista:** filtros juntos (período, unidade, sala, categoria, status com "Em aberto", classificação, responsável), ordenação em todas as colunas. Sem período, as abertas e as encerradas dos últimos 90 dias. `?unidade=`, `?status=abertas` e `?ocorrencia=` vêm pela URL (atalho de Unidades e link do card no Gestor de Demandas).
+- **Não conforme na inspeção:** a resposta grava como antes (inclusive sem conexão) e abre a Nova ocorrência com o item preenchido. Com problema aberto no mesmo equipamento, a primeira opção é vincular a constatação a ele.
+- **Nova ocorrência fora de rota** pela tela Ocorrências: unidade, sala e equipamento opcionais.
+- **Detalhe:** abas Dados e Histórico; Tratativa (status, classificação, responsável, prazo e terceiro, só o que mudou), Concluir, Validar (aprovar ou devolver com justificativa) e Cancelar, cada um só quando o backend libera.
+- **Fica para depois:** a prioridade (o backend não lista as prioridades), a contagem de ocorrências na lista de rondas e o selo no equipamento (dependem de contagem no backend), e o link do card da ronda apontar para Ocorrências da ronda (filtro por ronda no backend).
+
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
 - **Parâmetros › Prestadores** (só Admin): cadastro, unidades atendidas, gerar ou redefinir senha (mostrada uma vez, para o Admin repassar ao coordenador).
