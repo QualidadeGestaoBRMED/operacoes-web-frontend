@@ -64,6 +64,7 @@ export function ConsultaDaInspecao({
   const contar = (resultado: ResultadoDoItem) =>
     itens.filter(({ item }) => item.resultado === resultado).length;
   const naoConformes = itens.filter(({ item }) => item.resultado === "nao_conforme");
+  const semResposta = itens.filter(({ item }) => item.resultado === null).length;
 
   return (
     <div className="flex flex-col gap-5">
@@ -81,6 +82,9 @@ export function ConsultaDaInspecao({
               {plural(naoConformes.length, "não conforme", "não conformes")}
             </span>
             {contar("nao_se_aplica") > 0 && ` · ${contar("nao_se_aplica")} não se aplica`}
+            {/* A inspeção interrompida pode ter item sem resposta: entra na
+                conta, para o total bater com as partes. */}
+            {semResposta > 0 && ` · ${semResposta} sem resposta`}
           </p>
           {naoConformes.length > 0 && (
             <ul className="flex flex-col gap-1 border-t border-border pt-2">
