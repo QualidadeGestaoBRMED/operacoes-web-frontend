@@ -57,23 +57,22 @@ export function ToggleMapaLista({
   const soOsProprios = veSoOsProprios(useAlcanceNoModulo("legalizacao"));
   const comMapa = mostrarMapa && !soOsProprios;
   return (
-    // Abaixo de `sm` (640px), o toggle Mapa/Lista e a dica ficam
-    // escondidos: o Mapa não tem layout estreito (MapaConformidade.tsx
-    // redireciona para a Lista abaixo de 640px). O link da Biblioteca some
+    // Abaixo de `sm` (640px), a dica fica escondida; o toggle Mapa/Lista
+    // continua (o Mapa vira cartões por unidade no celular). O link da Biblioteca some
     // abaixo de `md` (768px), o mesmo corte de QUERY_MOBILE em que o
     // AppShell troca o menu lateral pelas abas do módulo (AbasDoModulo),
     // que já levam à Biblioteca. Abaixo de `sm` sobra só o seletor de rede;
-    // sem ele, a barra inteira some, para não deixar uma faixa vazia entre
-    // as abas e a busca.
+    // sem ele e sem o Mapa, a barra inteira some, para não deixar uma faixa
+    // vazia entre as abas e a busca.
     <div
       className={cn(
-        "items-center justify-between gap-4 border-b border-border px-7 py-3",
-        podeEscolher ? "flex" : "hidden sm:flex",
+        "items-center justify-between gap-4 border-b border-border px-4 py-3 sm:px-7",
+        podeEscolher || comMapa ? "flex" : "hidden sm:flex",
       )}
     >
       <div className="flex items-center gap-3">
         {comMapa ? (
-          <div className="hidden rounded-md bg-muted p-0.5 sm:flex">
+          <div className="flex rounded-md bg-muted p-0.5">
             <Link
               href="/modulos/legalizacao/mapa"
               aria-current={ativo === "mapa" ? "page" : undefined}

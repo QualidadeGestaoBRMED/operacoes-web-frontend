@@ -11,10 +11,9 @@ import {
   LEGENDA_BUCKET_CELULA,
   ORDEM_LEGENDA_BUCKET,
   celulaDaGrade,
+  hrefDaCelula,
   percentualCadastrado,
-  situacaoNaUrl,
   textoDeCadastrados,
-  type BucketCelula,
   type ChecklistDaCelula,
   type GradeMapa,
   type SituacaoNoChecklist,
@@ -35,7 +34,7 @@ const COLUNAS_GRID = "grid-cols-[176px_repeat(7,minmax(0,1fr))]";
 // deixava óbvio que é a mesma coisa que o card "A vencer / Protocolado" lá
 // em cima -- rótulos diferentes pro mesmo conceito, sem nada na tela
 // conectando os dois.
-function LegendaMapa() {
+export function LegendaMapa() {
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-3.5 pt-3 pb-1 text-[11.5px] text-muted-foreground">
       <strong className="font-semibold text-foreground">Legenda:</strong>
@@ -138,25 +137,6 @@ interface MatrizMapaGridProps {
 }
 
 export function MatrizMapaGrid({ grade, carregando, checklist }: MatrizMapaGridProps) {
-  // Achado no code review: era <button onClick={() => router.push(...)}>,
-  // navegação de página de verdade (mesma rota da Lista, só com querystring
-  // diferente) tratada como ação local -- sem href real, não dava pra abrir
-  // em nova aba (Ctrl/Cmd+clique), nem aparecia "Abrir link em nova guia" no
-  // menu de contexto. O próprio ToggleMapaLista.tsx já segue o princípio
-  // certo ("navegação entre página é papel de link"), só não tinha sido
-  // aplicado aqui.
-  function hrefListaFiltrada(
-    unidadeId: number,
-    categoria: CategoriaDocumento,
-    bucket: BucketCelula,
-  ): string {
-    const situacao = situacaoNaUrl(bucket);
-    return (
-      `/modulos/legalizacao?unidade=${unidadeId}&categoria=${categoria}` +
-      (situacao ? `&situacao=${situacao}` : "")
-    );
-  }
-
   return (
     // px-7 pb-7 no wrapper de fora (não mx-7 no card + pb-1 solto na
     // legenda) -- mesmo padrão de MatrizTable.tsx/LegendaStatus: acabava
@@ -305,7 +285,7 @@ export function MatrizMapaGrid({ grade, carregando, checklist }: MatrizMapaGridP
                     return comDica(
                       <Link
                         key={categoria}
-                        href={hrefListaFiltrada(unidade.id, categoria, celula.bucket)}
+                        href={hrefDaCelula(unidade.id, categoria, celula.bucket)}
                         aria-label={aria}
                         className={cn(
                           "flex h-16 flex-col items-center justify-center gap-0.5 rounded-md text-white outline-none transition-transform",

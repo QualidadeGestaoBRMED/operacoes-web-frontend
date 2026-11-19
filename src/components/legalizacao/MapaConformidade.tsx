@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useMemo } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { unidadesDoUsuario as unidadesDe } from "@/lib/redes";
 import { useDocumentosLegalizacao } from "@/hooks/useDocumentosLegalizacao";
@@ -16,28 +15,19 @@ import {
   checklistDaCelula,
   indiceDoChecklist,
 } from "@/lib/legalizacaoMapa";
+import { MatrizMapaCartoes } from "./MatrizMapaCartoes";
 import { MatrizMapaGrid } from "./MatrizMapaGrid";
 import { ResumoCards } from "./ResumoCards";
 import { ToggleMapaLista } from "./ToggleMapaLista";
 import type { CategoriaDocumento } from "@/types/legalizacao";
 
 export function MapaConformidade() {
-  const router = useRouter();
-  // Decisão de produto -- Mapa é uma grade densa (176px + 7 colunas fixas)
-  // sem layout mobile nenhum (fast-follow, PLANEJAMENTO_LEGALIZACAO.md);
-  // em telas estreitas só a Lista fica disponível. Mesmo breakpoint de
-  // MatrizFiltros.tsx. Redireciona antes de renderizar a grade quebrada,
-  // não só esconde o link no toggle -- cobre também quem chega direto por
-  // um link salvo/compartilhado em mobile.
+  // No celular, a grade (Unidade + 7 categorias) não cabe: um cartão por
+  // unidade, com rolagem só para baixo. Mesmo breakpoint de MatrizFiltros.tsx.
   const ehMobile = useMediaQuery("(max-width: 639px)");
   const { user, isLoading: carregandoSessao, isCoordenacaoUnidade } = useAuth();
   const unidadesDoUsuario = unidadesDe(user);
-  const redireciona = ehMobile;
   const { rede } = useRedeDaLegalizacao();
-  useEffect(() => {
-    if (redireciona) router.replace("/modulos/legalizacao");
-  }, [redireciona, router]);
-
   const {
     documentos,
     carregandoPrimeiraVez,
@@ -97,10 +87,6 @@ export function MapaConformidade() {
           checklistDaCelula(indice, tiposDocumento, unidadeId, categoria)
       : undefined;
 
-  // Depois de todos os hooks (regra dos hooks) -- evita desenhar a grade
-  // por um frame antes do redirect dar tempo de disparar.
-  if (redireciona) return null;
-
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ToggleMapaLista
@@ -115,7 +101,11 @@ export function MapaConformidade() {
       ) : (
         <>
           <ResumoCards resumo={resumo} carregando={carregando} />
-          <MatrizMapaGrid grade={grade} carregando={carregando} checklist={checklist} />
+          {ehMobile ? (
+            <MatrizMapaCartoes grade={grade} carregando={carregando} />
+          ) : (
+            <MatrizMapaGrid grade={grade} carregando={carregando} checklist={checklist} />
+          )}
         </>
       )}
     </div>
