@@ -400,4 +400,55 @@ describe("PaginaInspecao — Não conforme abre a ocorrência (STC-1043)", () =>
       item: { id: 101, nome: "Sem ruído" },
     });
   });
+
+  function comNaoConforme(dados: Partial<InspecaoSala> = {}) {
+    const base = inspecao();
+    return inspecao({
+      equipamentos: [
+        {
+          ...base.equipamentos[0],
+          itens: base.equipamentos[0].itens.map((item) =>
+            item.id === 101 ? { ...item, resultado: "nao_conforme" } : item,
+          ),
+        },
+      ],
+      ...dados,
+    });
+  }
+
+  it("Não conforme sem ocorrência (modal fechado): o botão reabre o registro", async () => {
+    modalDoNaoConforme.origens.length = 0;
+    vi.mocked(buscarInspecao).mockResolvedValue(comNaoConforme());
+    renderizar();
+
+    await userEvent.setup().click(
+      await screen.findByRole("button", { name: "Registrar o problema" }),
+    );
+
+    expect(modalDoNaoConforme.origens.at(-1)).toMatchObject({
+      tipo: "ronda",
+      item: { id: 101 },
+    });
+  });
+
+  it("o item que já abriu ocorrência não mostra o botão", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(
+      comNaoConforme({
+        ocorrencias_abertas: [
+          {
+            id: 55,
+            descricao: "Barulho forte",
+            status: "aberta",
+            equipamento: 20,
+            item_verificacao: 101,
+            aberta_em: "2026-11-17T11:10:00Z",
+          },
+        ],
+      }),
+    );
+    renderizar();
+
+    expect(await screen.findByText("Ocorrência aberta: Barulho forte")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Registrar o problema" })).not.toBeInTheDocument();
+  });
 });

@@ -80,6 +80,11 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
       />,
     );
 
+    // Começa sem resposta: não vincula por engano.
+    expect(screen.getByRole("button", { name: "Registrar" })).toBeDisabled();
+    expect(screen.queryByLabelText("O que está errado?")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("combobox", { name: "Vincular à ocorrência aberta" }));
+    await user.click(await screen.findByRole("option", { name: "Sim, é o mesmo: Barulho forte" }));
     await user.click(screen.getByRole("button", { name: "Vincular" }));
 
     expect(responderItem).toHaveBeenCalledWith(7, {
