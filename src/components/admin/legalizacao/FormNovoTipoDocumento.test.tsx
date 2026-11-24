@@ -458,7 +458,7 @@ describe("FormNovoTipoDocumento -- nome da área por rede (STC-985)", () => {
 });
 
 describe("FormNovoTipoDocumento -- avisar no vencimento o setor de apoio e a Legalização (STC-1143)", () => {
-  const CAIXA = "Avisar no vencimento o setor de apoio e a Legalização";
+  const CAIXA = "Avisar no vencimento também o setor de apoio e o setor Legalização";
   const tipoSemAviso: TipoDocumentoRegulatorio = {
     id: 7,
     codigo: "brigada",
@@ -482,7 +482,7 @@ describe("FormNovoTipoDocumento -- avisar no vencimento o setor de apoio e a Leg
 
     expect(screen.getByRole("checkbox", { name: CAIXA })).toBeChecked();
     expect(
-      screen.getByText(/passa a ver e comentar os documentos deste tipo em todas as unidades/),
+      screen.getByText(/Hoje o alerta vai só para os responsáveis do documento/),
     ).toBeInTheDocument();
   });
 
