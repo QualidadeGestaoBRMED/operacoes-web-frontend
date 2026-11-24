@@ -440,12 +440,13 @@ export function FormNovoTipoDocumento({
             </div>
 
             <div className="space-y-1.5">
-              <label className="flex items-center gap-2 text-sm">
+              <label className="flex items-start gap-2 text-sm">
                 <Controller
                   control={control}
                   name="avisar_setor_apoio_e_legalizacao"
                   render={({ field }) => (
                     <Checkbox
+                      className="mt-0.5"
                       checked={field.value}
                       onCheckedChange={(marcado) => field.onChange(marcado === true)}
                     />
