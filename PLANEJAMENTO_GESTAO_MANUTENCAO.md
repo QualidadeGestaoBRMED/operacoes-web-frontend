@@ -404,6 +404,12 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
 - **Filtro "Só com duração suspeita"** (caixa ao lado dos filtros, mesmo desenho do "Incluir desligados" do Absenteísmo), ligado ao mesmo estado do cartão; entra no "Limpar filtros". O filtro é feito na tela, como os outros da lista; o `?duracao_suspeita=true` da API fica disponível.
 - **Marca na linha:** "N com duração suspeita" embaixo da contagem de salas, em âmbar. A API manda a contagem nula a quem não gere a unidade, então a marca, o cartão e a caixa não aparecem para o profissional nem para o prestador (testes por perfil).
 - **Ocorrências, para todos os perfis:** cartões Em aberto (hoje, de qualquer data, com o tempo médio em aberto e a divisão por status na dica), Registradas (com as fora de rota), Concluídas (das registradas no período, com o tempo médio até a conclusão, sem o Já corrigi) e Mais recorrente (o equipamento com mais ocorrências). Seguem o período e a unidade da tela; sem período, os últimos 30 dias da API. Mais recorrente abre a Recorrência no mesmo período e unidade.
+- **Análise de falhas:**
+  - Com uma unidade escolhida que a pessoa não gere, a API não manda os números das rondas: Cumprimento e Salas não inspecionadas saem da tela (antes ficavam em "carregando..."). Na falha da busca, os dois mostram "não foi possível carregar".
+  - Seis cartões numa linha só a partir de `2xl`, com o rótulo em duas linhas, como no Absenteísmo; com quatro (gere alguma unidade, mas não a escolhida), quatro por linha.
+  - Na falha dos indicadores, nada de números da busca anterior: Rondas avisa no cartão e Ocorrências avisa no lugar dos cartões.
+  - Mais recorrente só com 2 ocorrências ou mais no mesmo equipamento; abaixo disso, "nenhum equipamento repetido".
+  - A dica de cada cartão de Ocorrências diz que ele segue o período e a unidade, e não os outros filtros.
 - **Aba Recorrência:** terceira aba de Inspeções (`/ocorrencias/recorrencia`), com período (padrão, os últimos 30 dias; até 366), unidade (na URL) e categoria. Três tabelas, por unidade, por sala e por equipamento, na ordem da quantidade que vem da API; o cabeçalho reordena e o terceiro clique volta a essa ordem. Só consulta, sem alerta. O período da URL só abre a aba (vindo do cartão); trocar a unidade ou limpar os filtros o tira da URL.
 
 ## Pacote P8 — Homologação e piloto (STC-1050) · 30/11 a 09/12
