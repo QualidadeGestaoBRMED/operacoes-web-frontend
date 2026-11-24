@@ -579,3 +579,9 @@ Requisito já confirmado, não uma ideia nova (RN22, `Requisitos Funcionais.md`/
 - A dica do checklist (que abre com o mouse na grade) não existe no celular; a Lista filtrada mostra o mesmo conteúdo.
 - Comparada com a grade com rolagem lateral e coluna Unidade fixa: num celular de 390 px a grade mostrava 3 das 7 categorias (escondia vencidos à direita) e criava duas rolagens, uma dentro da outra. Escolhidos os cartões.
 - Fica para depois: os cartões de resumo do topo cortam o texto no celular (também na Lista).
+
+### Avisar no vencimento o setor de apoio e a Legalização (STC-1143)
+
+- No formulário do tipo de documento (Catálogo), logo abaixo de "Setor de apoio", a caixa "Avisar no vencimento o setor de apoio e a Legalização" (`avisar_setor_apoio_e_legalizacao`, STC-1142). Tipo novo nasce marcado; tipo existente mostra o valor salvo (a migração do backend deixou desligado onde o setor de apoio não é a Arquitetura).
+- A ajuda diz as duas consequências: o setor de apoio e, nos tipos da Legalização, o setor Legalização recebem o alerta de vencimento; e o setor de apoio passa a ver e comentar os documentos do tipo em todas as unidades.
+- A mudança aparece no histórico do tipo ("Avisar o setor de apoio e a Legalização").
