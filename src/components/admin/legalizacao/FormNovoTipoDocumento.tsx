@@ -451,13 +451,14 @@ export function FormNovoTipoDocumento({
                     />
                   )}
                 />
-                Avisar no vencimento o setor de apoio e a Legalização
+                Avisar no vencimento também o setor de apoio e o setor Legalização
               </label>
               <p className="text-xs text-muted-foreground">
-                O setor de apoio e, nos tipos da Legalização, o setor
-                Legalização recebem o alerta de vencimento junto com os
-                responsáveis. O setor de apoio também passa a ver e comentar os
-                documentos deste tipo em todas as unidades.
+                Hoje o alerta vai só para os responsáveis do documento. Com esta
+                opção, recebem também as pessoas do setor de apoio e, nos tipos
+                em que a área responsável é a Legalização, o setor Legalização. O
+                setor de apoio também passa a ver e comentar os documentos deste
+                tipo em todas as unidades.
               </p>
             </div>
 
