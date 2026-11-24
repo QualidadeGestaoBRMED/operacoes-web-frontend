@@ -506,4 +506,17 @@ describe("FormNovoTipoDocumento -- avisar no vencimento o setor de apoio e a Leg
       );
     });
   });
+
+  it("sem o campo na resposta (backend ainda sem a STC-1142), a edição continua salvando", async () => {
+    const tipoAntigo: Partial<TipoDocumentoRegulatorio> = { ...tipoSemAviso };
+    delete tipoAntigo.avisar_setor_apoio_e_legalizacao;
+    vi.mocked(atualizarTipoDocumento).mockResolvedValue(tipoSemAviso);
+    const user = userEvent.setup();
+    renderForm(vi.fn(), tipoAntigo as TipoDocumentoRegulatorio);
+
+    expect(await screen.findByRole("checkbox", { name: CAIXA })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: /salvar/i }));
+
+    await waitFor(() => expect(atualizarTipoDocumento).toHaveBeenCalled());
+  });
 });
