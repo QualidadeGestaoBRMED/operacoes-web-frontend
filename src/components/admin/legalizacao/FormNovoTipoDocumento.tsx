@@ -157,7 +157,9 @@ function valoresDe(
     categoria: tipo.categoria,
     area_responsavel: tipo.area_responsavel,
     abrangencia: tipo.abrangencia,
-    avisar_setor_apoio_e_legalizacao: tipo.avisar_setor_apoio_e_legalizacao,
+    // Backend sem o campo ainda no ar (STC-1142): o padrão dele, ligado. O
+    // backend antigo ignora o campo no envio, e salvar continua funcionando.
+    avisar_setor_apoio_e_legalizacao: tipo.avisar_setor_apoio_e_legalizacao ?? true,
     exige_validade: tipo.exige_validade,
     exige_protocolo: tipo.exige_protocolo,
     exige_evidencia: tipo.exige_evidencia,
