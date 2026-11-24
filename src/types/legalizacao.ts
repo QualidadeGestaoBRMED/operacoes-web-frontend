@@ -27,6 +27,10 @@ export interface TipoDocumentoRegulatorio {
   area_responsavel: AreaResponsavelDocumento;
   abrangencia: AbrangenciaTipoDocumento;
   setor_apoio: string;
+  // STC-1142: o setor de apoio e, nos tipos da área Legalização, o setor
+  // Legalização recebem o alerta de vencimento; o setor de apoio vê e
+  // comenta os documentos do tipo.
+  avisar_setor_apoio_e_legalizacao: boolean;
   exige_validade: boolean;
   exige_protocolo: boolean;
   exige_evidencia: boolean;
@@ -213,6 +217,7 @@ export interface TipoDocumentoRegulatorioPayload {
   // STC-526: nome do setor_apoio.setor_apoio_id (write-only no backend) --
   // ver TipoDocumentoRegulatorioSerializer.
   setor_apoio_id?: number | null;
+  avisar_setor_apoio_e_legalizacao?: boolean;
   exige_validade: boolean;
   exige_protocolo: boolean;
   exige_evidencia: boolean;

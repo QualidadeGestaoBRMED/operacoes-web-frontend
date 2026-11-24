@@ -26,6 +26,7 @@ const LABEL_CAMPO: Record<string, string> = {
   area_responsavel: "Área responsável",
   abrangencia: "Usado em",
   setor_apoio: "Setor de apoio",
+  avisar_setor_apoio_e_legalizacao: "Avisar o setor de apoio e a Legalização",
   exige_validade: "Exige validade",
   exige_protocolo: "Exige protocolo",
   exige_evidencia: "Exige evidência",
