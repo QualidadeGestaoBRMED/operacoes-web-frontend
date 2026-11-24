@@ -96,6 +96,7 @@ describe("FormNovoTipoDocumento (STC-415)", () => {
       area_responsavel: "legalizacao",
       abrangencia: "padrao",
       setor_apoio: "",
+      avisar_setor_apoio_e_legalizacao: true,
       exige_validade: true,
       exige_protocolo: false,
       exige_evidencia: true,
@@ -134,6 +135,7 @@ describe("FormNovoTipoDocumento (STC-415)", () => {
         categoria: "regularizacao",
         area_responsavel: "legalizacao",
         abrangencia: "padrao",
+        avisar_setor_apoio_e_legalizacao: true,
         exige_validade: true,
         exige_protocolo: false,
         exige_evidencia: true,
@@ -153,6 +155,7 @@ describe("FormNovoTipoDocumento (STC-415)", () => {
       area_responsavel: "coordenacao",
       abrangencia: "padrao",
       setor_apoio: "",
+      avisar_setor_apoio_e_legalizacao: true,
       exige_validade: false,
       exige_protocolo: true,
       exige_evidencia: false,
@@ -203,6 +206,7 @@ describe("FormNovoTipoDocumento (STC-415)", () => {
       area_responsavel: "legalizacao",
       abrangencia: "padrao",
       setor_apoio: "",
+      avisar_setor_apoio_e_legalizacao: true,
       exige_validade: true,
       exige_protocolo: false,
       exige_evidencia: true,
@@ -262,6 +266,7 @@ describe("FormNovoTipoDocumento (STC-415)", () => {
       area_responsavel: "legalizacao",
       abrangencia: "padrao",
       setor_apoio: "TI",
+      avisar_setor_apoio_e_legalizacao: true,
       exige_validade: true,
       exige_protocolo: false,
       exige_evidencia: true,
@@ -283,7 +288,7 @@ describe("FormNovoTipoDocumento (STC-415)", () => {
     await user.click(
       await screen.findByRole("option", { name: "Legalização" }),
     );
-    await user.click(screen.getByLabelText(/setor de apoio/i));
+    await user.click(screen.getByLabelText("Setor de apoio"));
     await user.click(await screen.findByRole("option", { name: "TI" }));
 
     await user.click(
@@ -306,6 +311,7 @@ describe("FormNovoTipoDocumento (STC-415)", () => {
       area_responsavel: "legalizacao",
       abrangencia: "padrao",
       setor_apoio: "TI",
+      avisar_setor_apoio_e_legalizacao: true,
       exige_validade: true,
       exige_protocolo: false,
       exige_evidencia: true,
@@ -345,6 +351,7 @@ describe("FormNovoTipoDocumento (STC-415)", () => {
       area_responsavel: "legalizacao",
       abrangencia: "padrao",
       setor_apoio: "TI",
+      avisar_setor_apoio_e_legalizacao: true,
       exige_validade: true,
       exige_protocolo: false,
       exige_evidencia: true,
@@ -388,7 +395,7 @@ describe("FormNovoTipoDocumento -- novo tipo com os setores chegando depois (cod
     resolverSetores([SETOR_TI]);
     // Os setores chegaram (setores.length foi de 0 para 1): o setor aparece
     // na lista do campo.
-    await user.click(screen.getByLabelText(/setor de apoio/i));
+    await user.click(screen.getByLabelText("Setor de apoio"));
     expect(await screen.findByRole("option", { name: "TI" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
 
@@ -447,5 +454,56 @@ describe("FormNovoTipoDocumento -- nome da área por rede (STC-985)", () => {
       "Legalização",
       "Coordenação / Ponto focal",
     ]);
+  });
+});
+
+describe("FormNovoTipoDocumento -- avisar no vencimento o setor de apoio e a Legalização (STC-1143)", () => {
+  const CAIXA = "Avisar no vencimento o setor de apoio e a Legalização";
+  const tipoSemAviso: TipoDocumentoRegulatorio = {
+    id: 7,
+    codigo: "brigada",
+    nome: "Treinamento de Brigada",
+    categoria: "capacitacao",
+    area_responsavel: "coordenacao",
+    abrangencia: "padrao",
+    setor_apoio: "TI",
+    avisar_setor_apoio_e_legalizacao: false,
+    exige_validade: true,
+    exige_protocolo: false,
+    exige_evidencia: true,
+    controlado_por_profissional: false,
+    permite_multiplas_instancias: false,
+    ativo: true,
+    created_at: "2026-01-01T00:00:00Z",
+  };
+
+  it("tipo novo nasce com a caixa marcada e a ajuda diz o que ela faz", () => {
+    renderForm();
+
+    expect(screen.getByRole("checkbox", { name: CAIXA })).toBeChecked();
+    expect(
+      screen.getByText(/passa a ver e comentar os documentos deste tipo em todas as unidades/),
+    ).toBeInTheDocument();
+  });
+
+  it("ao editar, mostra o valor salvo e envia a mudança", async () => {
+    vi.mocked(atualizarTipoDocumento).mockResolvedValue({
+      ...tipoSemAviso,
+      avisar_setor_apoio_e_legalizacao: true,
+    });
+    const user = userEvent.setup();
+    renderForm(vi.fn(), tipoSemAviso);
+
+    const caixa = await screen.findByRole("checkbox", { name: CAIXA });
+    expect(caixa).not.toBeChecked();
+    await user.click(caixa);
+    await user.click(screen.getByRole("button", { name: /salvar/i }));
+
+    await waitFor(() => {
+      expect(atualizarTipoDocumento).toHaveBeenCalledWith(
+        7,
+        expect.objectContaining({ avisar_setor_apoio_e_legalizacao: true }),
+      );
+    });
   });
 });
