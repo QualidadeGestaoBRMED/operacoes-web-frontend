@@ -42,8 +42,10 @@ export function useIndicadoresManutencao(filtro: FiltroIndicadores, ativo = true
     () => buscarIndicadores(filtro),
     { keepPreviousData: true },
   );
+  // Na falha, nada de números: com keepPreviousData, `data` ainda seria a
+  // busca anterior (outro período ou unidade), sem aviso nenhum.
   return {
-    indicadores: data,
+    indicadores: error ? undefined : data,
     carregando: isLoading && !data,
     mensagemErro: error ? extrairMensagemErro(error) : null,
   };

@@ -160,11 +160,29 @@ function RondasDeQuemGere() {
   // Cumprimento, salas e duração suspeita são de quem gere a unidade: a API
   // não manda a marca aos demais, e a tela não mostra cartão nem filtro.
   const gereAlguma = (unidades ?? []).some((unidade) => unidade.pode_gerir);
-  const { indicadores } = useIndicadoresManutencao(
+  // Com uma unidade escolhida, a API só manda os números das rondas se a
+  // pessoa gere essa unidade: sem isso, Cumprimento e Salas saem da tela.
+  const gereAUnidadeFiltrada =
+    unidadeFiltrada === null
+      ? gereAlguma
+      : (unidades ?? []).some((unidade) => unidade.id === unidadeFiltrada && unidade.pode_gerir);
+  const {
+    indicadores,
+    carregando: carregandoIndicadores,
+    mensagemErro: erroIndicadores,
+  } = useIndicadoresManutencao(
     { ...periodo, unidade: unidadeFiltrada ?? undefined },
-    gereAlguma,
+    gereAUnidadeFiltrada,
   );
   const indicadoresDasRondas = indicadores?.rondas ?? null;
+  const mostraCumprimento =
+    gereAUnidadeFiltrada && !(indicadores && indicadores.rondas === null);
+  const legendaSemIndicadores = erroIndicadores
+    ? "não foi possível carregar"
+    : carregandoIndicadores
+      ? "carregando..."
+      : null;
+  const quantosCartoes = 3 + (gereAlguma ? 1 : 0) + (mostraCumprimento ? 2 : 0);
 
   const opcoesDeUnidade = useMemo(
     () => (unidades ?? []).toSorted((a, b) => a.nome.localeCompare(b.nome)),
@@ -299,14 +317,18 @@ function RondasDeQuemGere() {
       ) : (
         <>
           {rondas && (
+            // Seis cartões numa linha só a partir de 2xl, com o rótulo em duas
+            // linhas, como no Absenteísmo: abaixo disso o rótulo não cabe.
             <div
               className={cn(
-                "grid grid-cols-2 gap-3 px-4 pt-4 sm:grid-cols-3 sm:px-7",
-                gereAlguma && "xl:grid-cols-6",
+                "grid grid-cols-2 gap-3 px-4 pt-4 sm:px-7",
+                quantosCartoes === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3",
+                quantosCartoes === 6 && "2xl:grid-cols-6",
               )}
             >
               <CardIndicador
                 rotulo="Rondas de hoje"
+                rotuloEmDuasLinhas={quantosCartoes > 3}
                 valor={deHoje.length}
                 legenda={
                   deHoje.length > 0
@@ -320,6 +342,7 @@ function RondasDeQuemGere() {
               />
               <CardIndicador
                 rotulo="Não realizadas"
+                rotuloEmDuasLinhas={quantosCartoes > 3}
                 valor={naoRealizadas}
                 legenda={naoRealizadas > 0 ? "só voltam a valer se remarcadas" : "nenhuma no período"}
                 cor={naoRealizadas > 0 ? "vencido" : "neutro"}
@@ -330,6 +353,7 @@ function RondasDeQuemGere() {
               />
               <CardIndicador
                 rotulo="Realizadas parcialmente"
+                rotuloEmDuasLinhas={quantosCartoes > 3}
                 valor={parciais}
                 legenda={parciais > 0 ? "com sala que ficou para trás" : "nenhuma no período"}
                 cor={parciais > 0 ? "atencao" : "neutro"}
@@ -338,10 +362,11 @@ function RondasDeQuemGere() {
                 selecionado={situacao === "realizada_parcialmente"}
                 dica="Rondas encerradas com sala Não inspecionada ou Interrompida"
               />
-              {gereAlguma && (
+              {mostraCumprimento && (
                 <>
                   <CardIndicador
                     rotulo="Cumprimento"
+                    rotuloEmDuasLinhas={quantosCartoes > 3}
                     valor={
                       indicadoresDasRondas?.percentual_realizadas == null
                         ? "—"
@@ -349,7 +374,7 @@ function RondasDeQuemGere() {
                     }
                     legenda={
                       !indicadoresDasRondas
-                        ? "carregando..."
+                        ? legendaSemIndicadores
                         : indicadoresDasRondas.previstas > 0
                           ? `${indicadoresDasRondas.realizadas} de ${indicadoresDasRondas.previstas} previstas realizadas`
                           : "nenhuma prevista encerrada"
@@ -360,33 +385,37 @@ function RondasDeQuemGere() {
                   />
                   <CardIndicador
                     rotulo="Salas não inspecionadas"
+                    rotuloEmDuasLinhas={quantosCartoes > 3}
                     valor={indicadoresDasRondas?.salas.nao_inspecionadas ?? "—"}
                     legenda={
-                      indicadoresDasRondas?.salas.percentual_inspecionadas == null
-                        ? !indicadoresDasRondas
-                          ? "carregando..."
-                          : "nenhuma sala em ronda encerrada"
-                        : `${percentualLegivel(indicadoresDasRondas.salas.percentual_inspecionadas)} inspecionadas`
+                      !indicadoresDasRondas
+                        ? legendaSemIndicadores
+                        : indicadoresDasRondas.salas.percentual_inspecionadas === null
+                          ? "nenhuma sala em ronda encerrada"
+                          : `${percentualLegivel(indicadoresDasRondas.salas.percentual_inspecionadas)} inspecionadas`
                     }
                     cor={(indicadoresDasRondas?.salas.nao_inspecionadas ?? 0) > 0 ? "atencao" : "neutro"}
                     Icone={DoorOpen}
                     dica="Salas das rondas programadas e manuais já encerradas no período que ficaram Não inspecionadas ou Interrompidas. Conta todos os responsáveis."
                   />
-                  <CardIndicador
-                    rotulo="Duração suspeita"
-                    valor={salasComDuracaoSuspeita}
-                    legenda={
-                      comDuracaoSuspeita.length > 0
-                        ? `${salasComDuracaoSuspeita === 1 ? "sala" : "salas"} em ${comDuracaoSuspeita.length} ${comDuracaoSuspeita.length === 1 ? "ronda" : "rondas"}`
-                        : "nenhuma no período"
-                    }
-                    cor={salasComDuracaoSuspeita > 0 ? "atencao" : "neutro"}
-                    Icone={Timer}
-                    onClick={() => setSoDuracaoSuspeita((atual) => !atual)}
-                    selecionado={soDuracaoSuspeita}
-                    dica="Salas finalizadas em menos tempo que o mínimo dos Parâmetros de Manutenção"
-                  />
                 </>
+              )}
+              {gereAlguma && (
+                <CardIndicador
+                  rotulo="Duração suspeita"
+                  rotuloEmDuasLinhas={quantosCartoes > 3}
+                  valor={salasComDuracaoSuspeita}
+                  legenda={
+                    comDuracaoSuspeita.length > 0
+                      ? `${salasComDuracaoSuspeita === 1 ? "sala" : "salas"} em ${comDuracaoSuspeita.length} ${comDuracaoSuspeita.length === 1 ? "ronda" : "rondas"}`
+                      : "nenhuma no período"
+                  }
+                  cor={salasComDuracaoSuspeita > 0 ? "atencao" : "neutro"}
+                  Icone={Timer}
+                  onClick={() => setSoDuracaoSuspeita((atual) => !atual)}
+                  selecionado={soDuracaoSuspeita}
+                  dica="Salas finalizadas em menos tempo que o mínimo dos Parâmetros de Manutenção"
+                />
               )}
             </div>
           )}

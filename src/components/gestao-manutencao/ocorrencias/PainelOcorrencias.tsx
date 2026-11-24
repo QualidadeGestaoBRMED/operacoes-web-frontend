@@ -180,7 +180,7 @@ function CartoesOcorrencias({
   onRecorrencia: () => void;
 }) {
   const { em_aberto: emAberto } = indicadores;
-  const doPeriodo = `De ${formatarDataISO(periodo.data_de)} a ${formatarDataISO(periodo.data_ate)}.`;
+  const doPeriodo = `De ${formatarDataISO(periodo.data_de)} a ${formatarDataISO(periodo.data_ate)}. Segue o período e a unidade; os outros filtros, não.`;
   const porStatus = ORDEM_STATUS_OCORRENCIA.filter(
     (status): status is keyof typeof emAberto.por_status =>
       !STATUS_FINAIS_OCORRENCIA.includes(status) &&
@@ -188,7 +188,9 @@ function CartoesOcorrencias({
   )
     .map((status) => `${ROTULO_STATUS_OCORRENCIA[status]}: ${emAberto.por_status[status]}`)
     .join(" · ");
-  const maisRecorrente = indicadores.equipamentos_mais_recorrentes[0];
+  // Recorrente é o que se repete: com uma ocorrência só, não há destaque.
+  const topo = indicadores.equipamentos_mais_recorrentes[0];
+  const maisRecorrente = topo && topo.quantidade >= 2 ? topo : undefined;
   return (
     <div className="grid grid-cols-2 gap-3 px-4 pt-4 sm:grid-cols-4 sm:px-7">
       <CardIndicador
@@ -201,7 +203,7 @@ function CartoesOcorrencias({
         }
         cor={emAberto.total > 0 ? "atencao" : "neutro"}
         Icone={ClipboardList}
-        dica={`Hoje, de qualquer data.${porStatus ? ` ${porStatus}.` : ""}`}
+        dica={`Hoje, de qualquer data. Segue a unidade; os outros filtros, não.${porStatus ? ` ${porStatus}.` : ""}`}
       />
       <CardIndicador
         rotulo="Registradas"
@@ -225,11 +227,11 @@ function CartoesOcorrencias({
       />
       <CardIndicador
         rotulo="Mais recorrente"
-        valor={maisRecorrente?.quantidade ?? 0}
+        valor={maisRecorrente?.quantidade ?? "—"}
         legenda={
           maisRecorrente
             ? `${maisRecorrente.nome} · ${maisRecorrente.sala_nome}`
-            : "nenhum equipamento no período"
+            : "nenhum equipamento repetido"
         }
         cor={maisRecorrente ? "atencao" : "neutro"}
         Icone={Repeat}
@@ -313,7 +315,10 @@ export function PainelOcorrencias() {
 
   const { ocorrencias, carregandoPrimeiraVez, atualizando, mensagemErro, recarregar } =
     useOcorrencias(periodo);
-  const { indicadores } = useIndicadoresManutencao({ ...periodo, unidade: unidade ?? undefined });
+  const { indicadores, mensagemErro: erroIndicadores } = useIndicadoresManutencao({
+    ...periodo,
+    unidade: unidade ?? undefined,
+  });
   const todas = useMemo(() => ocorrencias ?? [], [ocorrencias]);
 
   const opcoesDeUnidade = useMemo(() => opcoesUnicas(todas, (o) => o.unidade), [todas]);
@@ -416,6 +421,11 @@ export function PainelOcorrencias() {
         </div>
       ) : (
         <>
+          {erroIndicadores && (
+            <p role="alert" className="px-4 pt-4 text-[12.5px] text-destructive sm:px-7">
+              Não foi possível carregar o resumo das ocorrências: {erroIndicadores}
+            </p>
+          )}
           {indicadores && (
             <CartoesOcorrencias
               indicadores={indicadores.ocorrencias}

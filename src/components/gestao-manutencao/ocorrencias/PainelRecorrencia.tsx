@@ -427,7 +427,7 @@ export function PainelRecorrencia() {
       <div
         aria-busy={atualizando || undefined}
         className={cn(
-          "grid gap-4 px-4 pb-6 transition-opacity sm:px-7 sm:pb-7 lg:grid-cols-[1fr_1fr_1.3fr]",
+          "grid gap-4 px-4 pb-6 transition-opacity sm:px-7 sm:pb-7 lg:grid-cols-[1fr_1fr_1.3fr] lg:grid-rows-[minmax(0,1fr)]",
           !ehMobile && "min-h-0 flex-1",
           atualizando && "opacity-60",
         )}
