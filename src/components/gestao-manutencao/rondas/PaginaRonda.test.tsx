@@ -54,6 +54,7 @@ function ronda(dados: Partial<RondaDetalhe> = {}): RondaDetalhe {
     fim: null,
     salas_total: 3,
     salas_finalizadas: 1,
+    salas_duracao_suspeita: null,
     pode_gerir: false,
     historico: [],
     salas: [

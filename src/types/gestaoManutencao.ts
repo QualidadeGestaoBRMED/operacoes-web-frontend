@@ -345,6 +345,11 @@ export interface Ronda {
   /** Nulos antes de a ronda começar: as salas só entram nela no início. */
   salas_total: number | null;
   salas_finalizadas: number | null;
+  /**
+   * Salas finalizadas com duração suspeita. Só para quem gere a unidade e
+   * depois de a ronda começar; nulo para os demais.
+   */
+  salas_duracao_suspeita: number | null;
   /** Quem gere a unidade: mostra Remarcar. */
   pode_gerir: boolean;
 }
@@ -506,4 +511,95 @@ export interface HistoricoDaOcorrencia {
     item_verificacao: string;
     respondida_em: string;
   }[];
+}
+
+/** Período dos indicadores e da recorrência: até 366 dias; padrão, os últimos 30. */
+export interface FiltroIndicadores {
+  data_de?: string;
+  data_ate?: string;
+  unidade?: number;
+}
+
+export interface RecorrenciaPorUnidade {
+  unidade: number;
+  nome: string;
+  quantidade: number;
+}
+
+export interface RecorrenciaPorSala {
+  sala: number;
+  nome: string;
+  unidade: number;
+  unidade_nome: string;
+  quantidade: number;
+}
+
+export interface RecorrenciaPorEquipamento {
+  equipamento: number;
+  /** Como a tela mostra o equipamento (identificação ou numeração). */
+  nome: string;
+  categoria: CategoriaEquipamento;
+  sala: number;
+  sala_nome: string;
+  unidade: number;
+  unidade_nome: string;
+  quantidade: number;
+}
+
+/** Aba Recorrência: da maior quantidade para a menor. */
+export interface RecorrenciaManutencao {
+  periodo: { data_de: string; data_ate: string };
+  por_unidade: RecorrenciaPorUnidade[];
+  por_sala: RecorrenciaPorSala[];
+  por_equipamento: RecorrenciaPorEquipamento[];
+}
+
+export interface IndicadoresDasRondas {
+  /** Programadas e manuais de dias já fechados. */
+  previstas: number;
+  realizadas: number;
+  realizadas_parcialmente: number;
+  nao_realizadas: number;
+  nao_programadas: number;
+  /** De 0 a 100; nulo sem ronda prevista. */
+  percentual_realizadas: number | null;
+  salas: {
+    total: number;
+    inspecionadas: number;
+    /** Não inspecionadas e interrompidas. */
+    nao_inspecionadas: number;
+    percentual_inspecionadas: number | null;
+    duracao_suspeita: number;
+    duracao_media_segundos: number | null;
+    duracao_media_por_tipo_sala: {
+      tipo_sala: number;
+      nome: string;
+      quantidade: number;
+      duracao_media_segundos: number | null;
+    }[];
+  };
+}
+
+export interface IndicadoresDasOcorrencias {
+  registradas: number;
+  fora_de_rota: number;
+  concluidas: number;
+  canceladas: number;
+  tempo_medio_ate_conclusao_segundos: number | null;
+  /** As em aberto hoje, sem o recorte do período. */
+  em_aberto: {
+    total: number;
+    tempo_medio_em_aberto_segundos: number | null;
+    por_status: Record<Exclude<StatusOcorrencia, "concluida" | "cancelada">, number>;
+    por_classificacao: Record<ClassificacaoOcorrencia, number>;
+    por_categoria: Record<CategoriaEquipamento | "sem_equipamento", number>;
+  };
+  equipamentos_mais_recorrentes: RecorrenciaPorEquipamento[];
+}
+
+export interface IndicadoresManutencao {
+  periodo: { data_de: string; data_ate: string };
+  /** Só para quem gere a unidade (ou alguma, sem o filtro); nulo para os demais. */
+  rondas: IndicadoresDasRondas | null;
+  ocorrencias: IndicadoresDasOcorrencias;
 }

@@ -2,6 +2,7 @@
 
 import useSWR, { useSWRConfig } from "swr";
 import { extrairMensagemErro } from "@/lib/erros";
+import { buscarIndicadores, buscarRecorrencia } from "@/lib/gestaoManutencao";
 import {
   atualizarOcorrencia,
   buscarHistoricoDaOcorrencia,
@@ -15,11 +16,59 @@ import {
   type FiltroOcorrencias,
   type NovaOcorrenciaPayload,
 } from "@/lib/ocorrenciasManutencao";
+import type { FiltroIndicadores } from "@/types/gestaoManutencao";
 
 const CHAVE_OCORRENCIAS = "gestao-manutencao-ocorrencias";
 
 function ehChaveDeOcorrencias(chave: unknown): boolean {
   return Array.isArray(chave) && chave[0] === CHAVE_OCORRENCIAS;
+}
+
+/**
+ * Os indicadores contam rondas e ocorrências: ficam sob a chave das
+ * ocorrências (as ações nelas já os atualizam), e as ações na ronda os
+ * atualizam por este teste.
+ */
+export function ehChaveDosIndicadores(chave: unknown): boolean {
+  return ehChaveDeOcorrencias(chave) && (chave as unknown[])[1] === "indicadores";
+}
+
+/** Cartões de Rondas e Ocorrências; `ativo` falso não busca. */
+export function useIndicadoresManutencao(filtro: FiltroIndicadores, ativo = true) {
+  const { data, error, isLoading } = useSWR(
+    ativo
+      ? [CHAVE_OCORRENCIAS, "indicadores", filtro.data_de ?? "", filtro.data_ate ?? "", filtro.unidade ?? ""]
+      : null,
+    () => buscarIndicadores(filtro),
+    { keepPreviousData: true },
+  );
+  return {
+    indicadores: data,
+    carregando: isLoading && !data,
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+  };
+}
+
+export function useRecorrencia(filtro: FiltroIndicadores & { categoria?: string }) {
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
+    [
+      CHAVE_OCORRENCIAS,
+      "recorrencia",
+      filtro.data_de ?? "",
+      filtro.data_ate ?? "",
+      filtro.unidade ?? "",
+      filtro.categoria ?? "",
+    ],
+    () => buscarRecorrencia(filtro),
+    { keepPreviousData: true },
+  );
+  return {
+    recorrencia: data,
+    carregandoPrimeiraVez: isLoading && !data,
+    atualizando: isValidating && !!data,
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+  };
 }
 
 export function useOcorrencias(filtro: FiltroOcorrencias) {

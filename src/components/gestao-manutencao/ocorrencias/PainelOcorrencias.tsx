@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Plus, X } from "lucide-react";
+import { CircleCheckBig, ClipboardList, Plus, Repeat, TriangleAlert, X } from "lucide-react";
+import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,13 +17,15 @@ import {
 import { useAlturaSemLinhaCortada } from "@/hooks/useAlturaSemLinhaCortada";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
-import { useOcorrencias } from "@/hooks/useOcorrenciasManutencao";
-import { ROTULO_CATEGORIA } from "@/lib/gestaoManutencao";
+import { useIndicadoresManutencao, useOcorrencias } from "@/hooks/useOcorrenciasManutencao";
+import { ROTULO_CATEGORIA, tempoLegivel } from "@/lib/gestaoManutencao";
+import { formatarDataISO } from "@/lib/gestaoRH";
 import {
   ORDEM_CLASSIFICACAO_OCORRENCIA,
   ORDEM_STATUS_OCORRENCIA,
   ordenarOcorrencias,
   ROTULO_CLASSIFICACAO_OCORRENCIA,
+  ROTA_RECORRENCIA,
   ROTULO_STATUS_OCORRENCIA,
   STATUS_FINAIS_OCORRENCIA,
   type CampoOrdenavelOcorrencias,
@@ -32,6 +35,7 @@ import { cn } from "@/lib/utils";
 import type {
   CategoriaEquipamento,
   ClassificacaoOcorrencia,
+  IndicadoresDasOcorrencias,
   Ocorrencia,
   OcorrenciaDetalhe,
   StatusOcorrencia,
@@ -147,6 +151,99 @@ function opcoesUnicas(
   return [...vistos].toSorted((a, b) => a[1].localeCompare(b[1]));
 }
 
+/** A Recorrência no período e na unidade dos cartões. */
+function rotaDaRecorrencia(
+  periodo: { data_de: string; data_ate: string },
+  unidade: number | null,
+): string {
+  const params = new URLSearchParams(periodo);
+  if (unidade !== null) params.set("unidade", String(unidade));
+  return `${ROTA_RECORRENCIA}?${params}`;
+}
+
+function plural(quantidade: number, singular: string, varios: string) {
+  return quantidade === 1 ? singular : varios;
+}
+
+/**
+ * Cartões de resumo (RF-018). Seguem o período e a unidade da tela (sem
+ * período, os últimos 30 dias); os outros filtros, não. As em aberto são as
+ * de hoje, de qualquer data.
+ */
+function CartoesOcorrencias({
+  indicadores,
+  periodo,
+  onRecorrencia,
+}: {
+  indicadores: IndicadoresDasOcorrencias;
+  periodo: { data_de: string; data_ate: string };
+  onRecorrencia: () => void;
+}) {
+  const { em_aberto: emAberto } = indicadores;
+  const doPeriodo = `De ${formatarDataISO(periodo.data_de)} a ${formatarDataISO(periodo.data_ate)}.`;
+  const porStatus = ORDEM_STATUS_OCORRENCIA.filter(
+    (status): status is keyof typeof emAberto.por_status =>
+      !STATUS_FINAIS_OCORRENCIA.includes(status) &&
+      emAberto.por_status[status as keyof typeof emAberto.por_status] > 0,
+  )
+    .map((status) => `${ROTULO_STATUS_OCORRENCIA[status]}: ${emAberto.por_status[status]}`)
+    .join(" · ");
+  const maisRecorrente = indicadores.equipamentos_mais_recorrentes[0];
+  return (
+    <div className="grid grid-cols-2 gap-3 px-4 pt-4 sm:grid-cols-4 sm:px-7">
+      <CardIndicador
+        rotulo="Em aberto"
+        valor={emAberto.total}
+        legenda={
+          emAberto.total > 0 && emAberto.tempo_medio_em_aberto_segundos !== null
+            ? `há ${tempoLegivel(emAberto.tempo_medio_em_aberto_segundos)} em média`
+            : "nenhuma em aberto"
+        }
+        cor={emAberto.total > 0 ? "atencao" : "neutro"}
+        Icone={ClipboardList}
+        dica={`Hoje, de qualquer data.${porStatus ? ` ${porStatus}.` : ""}`}
+      />
+      <CardIndicador
+        rotulo="Registradas"
+        valor={indicadores.registradas}
+        legenda={`${indicadores.fora_de_rota} fora de rota`}
+        cor={indicadores.registradas > 0 ? "andamento" : "neutro"}
+        Icone={TriangleAlert}
+        dica={`${doPeriodo} Fora de rota: as avulsas, abertas sem ronda.`}
+      />
+      <CardIndicador
+        rotulo="Concluídas"
+        valor={indicadores.concluidas}
+        legenda={
+          indicadores.tempo_medio_ate_conclusao_segundos !== null
+            ? `em ${tempoLegivel(indicadores.tempo_medio_ate_conclusao_segundos)} em média`
+            : "nenhuma no período"
+        }
+        cor="neutro"
+        Icone={CircleCheckBig}
+        dica={`${doPeriodo} Das registradas no período, as já concluídas. O tempo vai do registro à conclusão e não conta o Já corrigi.`}
+      />
+      <CardIndicador
+        rotulo="Mais recorrente"
+        valor={maisRecorrente?.quantidade ?? 0}
+        legenda={
+          maisRecorrente
+            ? `${maisRecorrente.nome} · ${maisRecorrente.sala_nome}`
+            : "nenhum equipamento no período"
+        }
+        cor={maisRecorrente ? "atencao" : "neutro"}
+        Icone={Repeat}
+        onClick={onRecorrencia}
+        dica={
+          maisRecorrente
+            ? `${doPeriodo} ${maisRecorrente.quantidade} ${plural(maisRecorrente.quantidade, "ocorrência", "ocorrências")} em ${maisRecorrente.nome} (${maisRecorrente.unidade_nome}). Abre a Recorrência.`
+            : `${doPeriodo} Abre a Recorrência.`
+        }
+      />
+    </div>
+  );
+}
+
 /**
  * Tela Ocorrências: lista com filtros simultâneos e ordenação por coluna.
  * Unidade, status e a ocorrência aberta vêm da URL, para os atalhos de
@@ -216,6 +313,7 @@ export function PainelOcorrencias() {
 
   const { ocorrencias, carregandoPrimeiraVez, atualizando, mensagemErro, recarregar } =
     useOcorrencias(periodo);
+  const { indicadores } = useIndicadoresManutencao({ ...periodo, unidade: unidade ?? undefined });
   const todas = useMemo(() => ocorrencias ?? [], [ocorrencias]);
 
   const opcoesDeUnidade = useMemo(() => opcoesUnicas(todas, (o) => o.unidade), [todas]);
@@ -318,6 +416,14 @@ export function PainelOcorrencias() {
         </div>
       ) : (
         <>
+          {indicadores && (
+            <CartoesOcorrencias
+              indicadores={indicadores.ocorrencias}
+              periodo={indicadores.periodo}
+              onRecorrencia={() => router.push(rotaDaRecorrencia(indicadores.periodo, unidade))}
+            />
+          )}
+
           {/* Sala e Categoria, de texto curto, mais estreitas: numa tela larga
               os oito filtros cabem na primeira linha e o botão fica embaixo, à
               direita. */}

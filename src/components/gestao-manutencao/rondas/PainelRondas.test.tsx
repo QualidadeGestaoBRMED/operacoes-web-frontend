@@ -56,6 +56,7 @@ function ronda(id: number, dados: Partial<Ronda> = {}): Ronda {
     fim: null,
     salas_total: null,
     salas_finalizadas: null,
+    salas_duracao_suspeita: null,
     pode_gerir: true,
     ...dados,
   };
