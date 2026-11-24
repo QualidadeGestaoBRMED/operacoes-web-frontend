@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Ocorrencia } from "@/types/gestaoManutencao";
+import type { IndicadoresDasOcorrencias, Ocorrencia } from "@/types/gestaoManutencao";
 import { PainelOcorrencias } from "./PainelOcorrencias";
 
 vi.mock("next/navigation", () => ({
@@ -15,6 +15,11 @@ vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn(() => false) }));
 vi.mock("@/lib/ocorrenciasManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/ocorrenciasManutencao")>()),
   listarOcorrencias: vi.fn(),
+}));
+vi.mock("@/lib/gestaoManutencao", async (original) => ({
+  ...(await original<typeof import("@/lib/gestaoManutencao")>()),
+  buscarIndicadores: vi.fn(),
+  listarUnidadesManutencao: vi.fn(),
 }));
 vi.mock("./DetalheOcorrencia", () => ({
   DetalheOcorrencia: ({
@@ -35,9 +40,63 @@ vi.mock("./DetalheOcorrencia", () => ({
 }));
 vi.mock("./ModalCancelarOcorrencia", () => ({ ModalCancelarOcorrencia: () => null }));
 
+import { buscarIndicadores, listarUnidadesManutencao } from "@/lib/gestaoManutencao";
 import { listarOcorrencias } from "@/lib/ocorrenciasManutencao";
 
 const replace = vi.fn();
+const push = vi.fn();
+
+function indicadoresDasOcorrencias(
+  dados: Partial<IndicadoresDasOcorrencias> = {},
+): IndicadoresDasOcorrencias {
+  return {
+    registradas: 10,
+    fora_de_rota: 2,
+    concluidas: 5,
+    canceladas: 1,
+    tempo_medio_ate_conclusao_segundos: 5 * 3600 + 120,
+    em_aberto: {
+      total: 4,
+      tempo_medio_em_aberto_segundos: 3 * 86_400 + 600,
+      por_status: {
+        aberta: 3,
+        em_execucao: 0,
+        aguardando_orcamento: 0,
+        aguardando_material: 0,
+        aguardando_terceiro: 1,
+        aguardando_validacao: 0,
+      },
+      por_classificacao: {
+        correcao_imediata: 3,
+        depende_orcamento: 0,
+        depende_material: 0,
+        depende_terceiro: 1,
+      },
+      por_categoria: { infraestrutura: 4, mobiliario: 0, outros: 0, sem_equipamento: 0 },
+    },
+    equipamentos_mais_recorrentes: [
+      {
+        equipamento: 5,
+        nome: "Ar-condicionado 1",
+        categoria: "infraestrutura",
+        sala: 10,
+        sala_nome: "Recepção",
+        unidade: 1,
+        unidade_nome: "Niterói",
+        quantidade: 3,
+      },
+    ],
+    ...dados,
+  };
+}
+
+function comIndicadores(dados: Partial<IndicadoresDasOcorrencias> = {}) {
+  vi.mocked(buscarIndicadores).mockResolvedValue({
+    periodo: { data_de: "2026-10-26", data_ate: "2026-11-24" },
+    rondas: null,
+    ocorrencias: indicadoresDasOcorrencias(dados),
+  });
+}
 
 function ocorrencia(id: number, dados: Partial<Ocorrencia> = {}): Ocorrencia {
   return {
@@ -78,7 +137,9 @@ function linhasDaTabela() {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(useRouter).mockReturnValue({ replace } as unknown as ReturnType<typeof useRouter>);
+  vi.mocked(useRouter).mockReturnValue({ replace, push } as unknown as ReturnType<typeof useRouter>);
+  vi.mocked(listarUnidadesManutencao).mockResolvedValue([]);
+  comIndicadores();
   vi.mocked(listarOcorrencias).mockResolvedValue([
     ocorrencia(1),
     ocorrencia(2, { status: "concluida", unidade: { id: 2, nome: "Santos" } }),
@@ -207,5 +268,73 @@ describe("PainelOcorrencias (STC-1043)", () => {
     );
 
     expect(screen.getByRole("combobox", { name: "Sala" })).toHaveTextContent("Todas as salas");
+  });
+});
+
+describe("Cartões de resumo (STC-1048)", () => {
+  function cartao(rotulo: string) {
+    return screen.getByText(rotulo, { selector: "div" }).closest(".rounded-xl") as HTMLElement;
+  }
+
+  it("em aberto, registradas, concluídas e o equipamento mais recorrente", async () => {
+    renderizar("unidade=1");
+
+    expect(await screen.findByText("há 3 dias em média")).toBeInTheDocument();
+    expect(cartao("Em aberto")).toHaveTextContent("4");
+    expect(cartao("Em aberto")).toHaveAttribute(
+      "title",
+      "Hoje, de qualquer data. Aberta: 3 · Aguardando terceiro: 1.",
+    );
+    expect(cartao("Registradas")).toHaveTextContent("10");
+    expect(cartao("Registradas")).toHaveTextContent("2 fora de rota");
+    expect(cartao("Concluídas")).toHaveTextContent("5");
+    expect(cartao("Concluídas")).toHaveTextContent("em 5 h em média");
+    expect(cartao("Mais recorrente")).toHaveTextContent("3");
+    expect(cartao("Mais recorrente")).toHaveTextContent("Ar-condicionado 1 · Recepção");
+    // Sem período escolhido, a API usa os últimos 30 dias; a unidade vem da tela.
+    expect(buscarIndicadores).toHaveBeenCalledWith({ unidade: 1 });
+  });
+
+  it("os cartões seguem o período escolhido", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText("há 3 dias em média");
+
+    await user.type(screen.getByLabelText("De"), "2026-11-01");
+    await user.type(screen.getByLabelText("Até"), "2026-11-20");
+
+    expect(buscarIndicadores).toHaveBeenLastCalledWith({
+      data_de: "2026-11-01",
+      data_ate: "2026-11-20",
+      unidade: undefined,
+    });
+  });
+
+  it("Mais recorrente abre a Recorrência no período e na unidade dos cartões", async () => {
+    const user = userEvent.setup();
+    renderizar("unidade=1");
+    await screen.findByText("há 3 dias em média");
+
+    await user.click(screen.getByRole("button", { name: /Mais recorrente/ }));
+
+    expect(push).toHaveBeenCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias/recorrencia?data_de=2026-10-26&data_ate=2026-11-24&unidade=1",
+    );
+  });
+
+  it("sem nada no período", async () => {
+    comIndicadores({
+      registradas: 0,
+      fora_de_rota: 0,
+      concluidas: 0,
+      tempo_medio_ate_conclusao_segundos: null,
+      em_aberto: { ...indicadoresDasOcorrencias().em_aberto, total: 0, tempo_medio_em_aberto_segundos: null },
+      equipamentos_mais_recorrentes: [],
+    });
+    renderizar();
+
+    expect(await screen.findByText("nenhuma em aberto")).toBeInTheDocument();
+    expect(screen.getByText("nenhuma no período")).toBeInTheDocument();
+    expect(screen.getByText("nenhum equipamento no período")).toBeInTheDocument();
   });
 });
