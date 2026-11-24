@@ -283,7 +283,7 @@ describe("Cartões de resumo (STC-1048)", () => {
     expect(cartao("Em aberto")).toHaveTextContent("4");
     expect(cartao("Em aberto")).toHaveAttribute(
       "title",
-      "Hoje, de qualquer data. Aberta: 3 · Aguardando terceiro: 1.",
+      "Hoje, de qualquer data. Segue a unidade; os outros filtros, não. Aberta: 3 · Aguardando terceiro: 1.",
     );
     expect(cartao("Registradas")).toHaveTextContent("10");
     expect(cartao("Registradas")).toHaveTextContent("2 fora de rota");
@@ -335,6 +335,29 @@ describe("Cartões de resumo (STC-1048)", () => {
 
     expect(await screen.findByText("nenhuma em aberto")).toBeInTheDocument();
     expect(screen.getByText("nenhuma no período")).toBeInTheDocument();
-    expect(screen.getByText("nenhum equipamento no período")).toBeInTheDocument();
+    expect(screen.getByText("nenhum equipamento repetido")).toBeInTheDocument();
+  });
+
+  it("equipamento com uma ocorrência só não é recorrente (análise de falhas)", async () => {
+    comIndicadores({
+      equipamentos_mais_recorrentes: [
+        { ...indicadoresDasOcorrencias().equipamentos_mais_recorrentes[0], quantidade: 1 },
+      ],
+    });
+    renderizar();
+
+    expect(await screen.findByText("nenhum equipamento repetido")).toBeInTheDocument();
+    expect(cartao("Mais recorrente")).toHaveTextContent("—");
+    expect(screen.queryByText("Ar-condicionado 1 · Recepção")).not.toBeInTheDocument();
+  });
+
+  it("na falha, avisa em vez de mostrar números (análise de falhas)", async () => {
+    vi.mocked(buscarIndicadores).mockRejectedValue(new Error("falhou"));
+    renderizar();
+
+    expect(await screen.findByText(/Não foi possível carregar o resumo das ocorrências/)).toBeInTheDocument();
+    expect(screen.queryByText("Mais recorrente")).not.toBeInTheDocument();
+    // A lista segue normal.
+    expect(await screen.findByText("Problema 1")).toBeInTheDocument();
   });
 });

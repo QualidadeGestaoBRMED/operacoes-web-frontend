@@ -437,6 +437,28 @@ describe("Indicadores e duração suspeita (STC-1048)", () => {
     expect(screen.getByText("1 ronda")).toBeInTheDocument();
   });
 
+  it("unidade escolhida que a pessoa não gere: sem Cumprimento e Salas, nada preso em carregando (análise de falhas)", async () => {
+    vi.mocked(buscarIndicadores).mockResolvedValue(indicadores(null));
+    renderizar([ronda(1, { unidade: 2, unidade_nome: "Macaé", pode_gerir: false })], "unidade=2", [
+      unidade(1, "Niterói"),
+      unidade(2, "Macaé", { pode_gerir: false }),
+    ]);
+
+    expect(await screen.findByRole("button", { name: /Duração suspeita/ })).toBeInTheDocument();
+    expect(screen.queryByText("Cumprimento")).not.toBeInTheDocument();
+    expect(screen.queryByText("Salas não inspecionadas")).not.toBeInTheDocument();
+    expect(screen.queryByText("carregando...")).not.toBeInTheDocument();
+    expect(buscarIndicadores).not.toHaveBeenCalled();
+  });
+
+  it("indicadores que falham avisam no cartão em vez de ficar carregando (análise de falhas)", async () => {
+    vi.mocked(buscarIndicadores).mockRejectedValue(new Error("falhou"));
+    renderizar([ronda(1)]);
+
+    expect(await screen.findAllByText("não foi possível carregar")).toHaveLength(2);
+    expect(screen.getByText("Cumprimento").closest("div.rounded-xl")).toHaveTextContent("—");
+  });
+
   it("quem só consulta (não gere unidade nenhuma) fica sem os cartões, a caixa e a busca dos indicadores", async () => {
     renderizar(
       [ronda(1, { situacao: "realizada", salas_total: 5, salas_finalizadas: 5, pode_gerir: false })],
