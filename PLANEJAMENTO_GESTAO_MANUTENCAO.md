@@ -424,6 +424,7 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
     - Conferido sem achado: 40 linhas por tabela rolam dentro da tabela, sem rolar a página.
   - **Code review (bot):** os cartões de Ocorrências ficam só para quem gere alguma unidade, como as abas e a Recorrência. O profissional e a Arquitetura chegam à página pelos links da sala e do e-mail e ficam só com a lista; antes, o "Mais recorrente" os levava à Recorrência, que os devolvia às Rondas, e a Arquitetura via os cartões zerados ao lado da lista cheia (os cartões seguem as unidades visíveis, e a leitura dela é de toda a rede). Desvio da SRS ("cartões de resumo" para todos os perfis), na linha da EFP: indicadores são do gestor.
   - **Code review (bot, 2ª rodada):** em Rondas, o cartão e a caixa de duração suspeita seguem a unidade escolhida, como Cumprimento e Salas: com uma unidade que a pessoa não gere, saem da tela (a API não manda a marca, e o cartão mostrava 0 e "nenhuma no período"), e um filtro já ligado deixa de valer.
+  - **Code review (bot, 3ª rodada):** os cartões de Ocorrências reservam o espaço com esqueleto enquanto carregam (os filtros e a lista não pulam) e o aviso de erro tem "Tentar novamente". Sem ação: o período da Recorrência é montado ao abrir a tela, como em Rondas e Ocorrências; depois da meia-noite com a tela aberta, recarregar resolve.
 
 ## Pacote P8 — Homologação e piloto (STC-1050) · 30/11 a 09/12
 
