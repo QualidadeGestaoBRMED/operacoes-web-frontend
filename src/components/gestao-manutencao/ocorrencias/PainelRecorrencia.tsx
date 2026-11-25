@@ -346,10 +346,16 @@ export function PainelRecorrencia() {
     dataDe !== periodoPadrao.de ||
     dataAte !== periodoPadrao.ate;
 
-  /** A lista de Ocorrências no período, com todos os status. */
+  /**
+   * A lista de Ocorrências no período e na categoria, com todos os status.
+   * `recorrencia=1` faz a lista avisar que mostra as canceladas, que aqui
+   * não contam.
+   */
   function rotaDaLista(filtros: Record<string, number>) {
     const params = new URLSearchParams({ ...periodo, status: "todos" });
+    if (categoria !== TODAS) params.set("categoria", categoria);
     for (const [nome, valor] of Object.entries(filtros)) params.set(nome, String(valor));
+    params.set("recorrencia", "1");
     return `${ROTA_OCORRENCIAS}?${params}`;
   }
 

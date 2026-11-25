@@ -283,7 +283,10 @@ export function PainelOcorrencias() {
     const daUrl = numeroDaUrl(searchParams.get("sala"));
     return daUrl === null ? TODOS : String(daUrl);
   });
-  const [categoria, setCategoria] = useState<CategoriaEquipamento | typeof TODOS>(TODOS);
+  const [categoria, setCategoria] = useState<CategoriaEquipamento | typeof TODOS>(() => {
+    const daUrl = searchParams.get("categoria");
+    return daUrl && daUrl in ROTULO_CATEGORIA ? (daUrl as CategoriaEquipamento) : TODOS;
+  });
   const [classificacao, setClassificacao] = useState<ClassificacaoOcorrencia | typeof TODOS>(
     TODOS,
   );
@@ -380,12 +383,27 @@ export function PainelOcorrencias() {
     [todas, equipamento],
   );
 
-  function mudarNaUrl(nome: string, valor: string | null) {
+  function mudarVariosNaUrl(mudancas: Record<string, string | null>) {
     const params = new URLSearchParams(searchParams.toString());
-    if (valor === null) params.delete(nome);
-    else params.set(nome, valor);
+    for (const [nome, valor] of Object.entries(mudancas)) {
+      if (valor === null) params.delete(nome);
+      else params.set(nome, valor);
+    }
     const busca = params.toString();
     router.replace(busca ? `${pathname}?${busca}` : pathname, { scroll: false });
+  }
+
+  function mudarNaUrl(nome: string, valor: string | null) {
+    mudarVariosNaUrl({ [nome]: valor });
+  }
+
+  /**
+   * Os filtros que a Recorrência manda na URL só abrem a tela: mudados aqui,
+   * saem da URL, senão voltariam ao recarregar ou ao voltar à página.
+   */
+  function tirarDaUrl(...nomes: string[]) {
+    if (!nomes.some((nome) => searchParams.has(nome))) return;
+    mudarVariosNaUrl(Object.fromEntries(nomes.map((nome) => [nome, null])));
   }
 
   function fecharDetalhe() {
@@ -395,8 +413,22 @@ export function PainelOcorrencias() {
 
   function filtrarUnidade(valor: string) {
     setSala(TODOS);
-    mudarNaUrl("unidade", valor === TODOS ? null : valor);
+    // A sala e o equipamento são da unidade: com outra unidade, não valem.
+    mudarVariosNaUrl({
+      unidade: valor === TODOS ? null : valor,
+      sala: null,
+      equipamento: null,
+    });
   }
+
+  function filtrarSala(valor: string) {
+    setSala(valor);
+    tirarDaUrl("sala", "equipamento");
+  }
+
+  // Chegando pela Recorrência, a lista abre em todos os status e mostra as
+  // canceladas, que a Recorrência não conta: o aviso explica a diferença.
+  const veioDaRecorrencia = searchParams.get("recorrencia") === "1" && status === TODOS;
 
   const temFiltrosAtivos =
     unidade !== null ||
@@ -441,9 +473,18 @@ export function PainelOcorrencias() {
     setClassificacao(TODOS);
     setResponsavel(TODOS);
     const params = new URLSearchParams(searchParams.toString());
-    params.delete("unidade");
-    params.delete("status");
-    params.delete("equipamento");
+    for (const nome of [
+      "unidade",
+      "status",
+      "data_de",
+      "data_ate",
+      "sala",
+      "categoria",
+      "equipamento",
+      "recorrencia",
+    ]) {
+      params.delete(nome);
+    }
     const busca = params.toString();
     router.replace(busca ? `${pathname}?${busca}` : pathname, { scroll: false });
   }
@@ -481,8 +522,26 @@ export function PainelOcorrencias() {
               os oito filtros cabem na primeira linha e o botão fica embaixo, à
               direita. */}
           <div className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-4 sm:px-7">
-            <CampoDeData id="ocorrencias-de" rotulo="De" valor={dataDe} onChange={setDataDe} invalido={Boolean(erroPeriodo)} />
-            <CampoDeData id="ocorrencias-ate" rotulo="Até" valor={dataAte} onChange={setDataAte} invalido={Boolean(erroPeriodo)} />
+            <CampoDeData
+              id="ocorrencias-de"
+              rotulo="De"
+              valor={dataDe}
+              onChange={(valor) => {
+                setDataDe(valor);
+                tirarDaUrl("data_de");
+              }}
+              invalido={Boolean(erroPeriodo)}
+            />
+            <CampoDeData
+              id="ocorrencias-ate"
+              rotulo="Até"
+              valor={dataAte}
+              onChange={(valor) => {
+                setDataAte(valor);
+                tirarDaUrl("data_ate");
+              }}
+              invalido={Boolean(erroPeriodo)}
+            />
             <Filtro
               rotulo="Unidade"
               valor={unidade === null ? TODOS : String(unidade)}
@@ -498,7 +557,7 @@ export function PainelOcorrencias() {
             <Filtro
               rotulo="Sala"
               valor={sala}
-              onChange={setSala}
+              onChange={filtrarSala}
               opcoes={opcoesDeSala}
               todos="Todas as salas"
               largura="sm:w-44"
@@ -506,7 +565,10 @@ export function PainelOcorrencias() {
             <Filtro
               rotulo="Categoria"
               valor={categoria}
-              onChange={setCategoria}
+              onChange={(valor) => {
+                setCategoria(valor);
+                tirarDaUrl("categoria");
+              }}
               opcoes={Object.entries(ROTULO_CATEGORIA)}
               todos="Todas as categorias"
               largura="sm:w-44"
@@ -514,7 +576,9 @@ export function PainelOcorrencias() {
             <Filtro
               rotulo="Status"
               valor={status}
-              onChange={(valor) => mudarNaUrl("status", valor === EM_ABERTO ? null : valor)}
+              onChange={(valor) =>
+                mudarVariosNaUrl({ status: valor === EM_ABERTO ? null : valor, recorrencia: null })
+              }
               opcoes={[
                 [EM_ABERTO, "Em aberto"],
                 ...ORDEM_STATUS_OCORRENCIA.map((valor): [string, string] => [
@@ -576,6 +640,11 @@ export function PainelOcorrencias() {
             {erroPeriodo && (
               <p role="alert" className="w-full text-[12.5px] text-destructive">
                 {erroPeriodo}
+              </p>
+            )}
+            {veioDaRecorrencia && (
+              <p className="w-full text-[12px] text-muted-foreground">
+                Inclui as canceladas, que a Recorrência não conta.
               </p>
             )}
           </div>
