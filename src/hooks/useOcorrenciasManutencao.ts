@@ -35,7 +35,7 @@ export function ehChaveDosIndicadores(chave: unknown): boolean {
 
 /** Cartões de Rondas e Ocorrências; `ativo` falso não busca. */
 export function useIndicadoresManutencao(filtro: FiltroIndicadores, ativo = true) {
-  const { data, error, isLoading } = useSWR(
+  const { data, error, isLoading, mutate } = useSWR(
     ativo
       ? [CHAVE_OCORRENCIAS, "indicadores", filtro.data_de ?? "", filtro.data_ate ?? "", filtro.unidade ?? ""]
       : null,
@@ -48,6 +48,7 @@ export function useIndicadoresManutencao(filtro: FiltroIndicadores, ativo = true
     indicadores: error ? undefined : data,
     carregando: isLoading && !data,
     mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
   };
 }
 

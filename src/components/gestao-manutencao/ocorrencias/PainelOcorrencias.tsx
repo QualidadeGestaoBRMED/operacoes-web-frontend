@@ -7,6 +7,7 @@ import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -350,7 +351,12 @@ export function PainelOcorrencias() {
   // links da sala e do e-mail e ficam só com a lista: para a Arquitetura, que
   // lê todas as unidades, os cartões das unidades visíveis viriam zerados.
   const veOsCartoes = !veSoOsProprios(useAlcanceNoModulo("gestao-manutencao"));
-  const { indicadores, mensagemErro: erroIndicadores } = useIndicadoresManutencao(
+  const {
+    indicadores,
+    carregando: carregandoIndicadores,
+    mensagemErro: erroIndicadores,
+    recarregar: recarregarIndicadores,
+  } = useIndicadoresManutencao(
     { ...periodo, unidade: unidade ?? undefined },
     veOsCartoes,
   );
@@ -507,9 +513,29 @@ export function PainelOcorrencias() {
       ) : (
         <>
           {erroIndicadores && (
-            <p role="alert" className="px-4 pt-4 text-[12.5px] text-destructive sm:px-7">
+            <div
+              role="alert"
+              className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive sm:mx-7"
+            >
               Não foi possível carregar o resumo das ocorrências: {erroIndicadores}
-            </p>
+              <Button type="button" variant="outline" size="sm" onClick={recarregarIndicadores}>
+                Tentar novamente
+              </Button>
+            </div>
+          )}
+          {/* O espaço dos cartões fica reservado enquanto carregam, para os
+              filtros e a lista não pularem quando eles chegam. */}
+          {veOsCartoes && carregandoIndicadores && (
+            <div
+              aria-busy
+              aria-label="Carregando o resumo das ocorrências"
+              className="grid grid-cols-2 gap-3 px-4 pt-4 sm:grid-cols-4 sm:px-7"
+            >
+              <Skeleton className="col-span-2 h-4 w-64 sm:col-span-4" />
+              {Array.from({ length: 4 }, (_, indice) => (
+                <Skeleton key={indice} className="h-[104px] rounded-xl" />
+              ))}
+            </div>
           )}
           {indicadores && (
             <CartoesOcorrencias
