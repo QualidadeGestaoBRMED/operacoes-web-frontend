@@ -390,6 +390,7 @@ Pedido da semanal de 11/11: a corretiva "muito fácil e didática", para o técn
 - **Registrar um problema** abre o formulário de nova ocorrência fora de rota com a unidade e a sala preenchidas (descrição, como resolver, fotos e "Já corrigi"). Quem lê o QR atua na unidade (a leitura de quem não vê é "sem permissão"), que é quem o backend deixa registrar fora de rota: sem mudança no backend.
 - **Tela inicial do técnico:** "Registrar um problema" acima das rondas, para o que não tem QR Code (corredor, área externa), nas unidades dele, com a sala opcional.
 - Na tela, nada de "corretiva", "preventiva" ou "avulsa": "Registrar um problema" e "Fazer a inspeção da sala".
+- **Análise de falhas:** a página da sala busca as salas da unidade: sem ronda hoje, a leitura do QR não diz se a sala está ativa, e a lista diz (sala desativada fica sem o botão e com o aviso certo, em vez de o registro falhar com "Sala desativada"). Com a lista já carregada e o nome da sala mandado junto, o formulário abre com a sala preenchida na hora (antes, o campo ficava vazio por um ou dois segundos).
 
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
