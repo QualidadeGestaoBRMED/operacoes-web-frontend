@@ -7,7 +7,7 @@ import { isAxiosError } from "axios";
 import { CheckCircle2, DoorOpen, Lock, Play, QrCode, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useLeituraDoQr } from "@/hooks/useGestaoManutencao";
+import { useLeituraDoQr, useSalasManutencao } from "@/hooks/useGestaoManutencao";
 import {
   enviarRespostasGuardadas,
   RespostasNaoEnviadas,
@@ -108,6 +108,9 @@ function BotaoRegistrarProblema({
 export function PaginaDaSala({ codigo }: { codigo: string }) {
   const router = useRouter();
   const { leitura, isLoading, erro, mensagemErro, recarregar } = useLeituraDoQr(codigo);
+  // As salas da unidade: dizem se esta está ativa (sem ronda hoje, a leitura
+  // não diz) e já deixam o formulário de "Registrar um problema" carregado.
+  const { salas } = useSalasManutencao(leitura?.sala?.unidade ?? null);
   const [agindo, setAgindo] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
   const [finalizada, setFinalizada] = useState(false);
@@ -181,9 +184,11 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
   }
 
   const { sala, ronda } = leitura;
-  // Sala desativada não recebe ocorrência; com ronda e sem inspeção da sala,
-  // a consulta só acontece por isso.
-  const salaDesativada = leitura.acao === "consultar" && ronda !== null && leitura.inspecao === null;
+  // Sala desativada não recebe ocorrência. Com ronda e sem inspeção da sala,
+  // a consulta só acontece por isso; sem ronda, a lista de salas diz.
+  const salaDesativada =
+    (leitura.acao === "consultar" && ronda !== null && leitura.inspecao === null) ||
+    salas?.find((opcao) => opcao.id === sala?.id)?.ativa === false;
   const podeRegistrar = sala !== null && !salaDesativada;
   const registrar = () => setRegistrando(true);
 
@@ -283,11 +288,11 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3">
             <p className="text-[14px] font-medium">
-              {!ronda
-                ? "Você não tem ronda de hoje nesta unidade."
-                : leitura.inspecao !== null
-                  ? "Esta sala já foi feita na ronda de hoje."
-                  : "Esta sala está desativada e não entra na ronda."}
+              {salaDesativada
+                ? "Esta sala está desativada e não entra na ronda."
+                : !ronda
+                  ? "Você não tem ronda de hoje nesta unidade."
+                  : "Esta sala já foi feita na ronda de hoje."}
             </p>
             {leitura.ultima_inspecao === null && (
               <p className="text-[13px] text-muted-foreground">
@@ -324,6 +329,7 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
                 tipo: "avulsa",
                 unidades: [{ id: sala.unidade, nome: sala.unidade_nome }],
                 sala: sala.id,
+                salaNome: sala.nome,
               }
             : null
         }

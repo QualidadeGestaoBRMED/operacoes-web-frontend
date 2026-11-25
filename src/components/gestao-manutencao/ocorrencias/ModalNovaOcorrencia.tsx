@@ -54,6 +54,8 @@ export type OrigemDaNovaOcorrencia =
       unidades: ReferenciaManutencao[];
       /** Da Inspeção da Sala em consulta: a sala já escolhida. */
       sala?: number;
+      /** Nome da sala escolhida, mostrado enquanto a lista de salas carrega. */
+      salaNome?: string;
     };
 
 /**
@@ -247,6 +249,9 @@ function Formulario({
                   </SelectTrigger>
                   <SelectContent position="popper" className="max-h-72">
                     <SelectItem value={NENHUM}>Sem sala</SelectItem>
+                    {!salas && origem.tipo === "avulsa" && origem.sala && origem.salaNome && (
+                      <SelectItem value={String(origem.sala)}>{origem.salaNome}</SelectItem>
+                    )}
                     {(salas ?? [])
                       .filter((opcao) => opcao.ativa)
                       .map((opcao) => (
