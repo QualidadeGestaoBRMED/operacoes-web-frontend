@@ -134,9 +134,14 @@ function unidade(id: number, nome: string, dados: Partial<UnidadeManutencao> = {
   };
 }
 
-function renderizar(rondas: Ronda[], busca = "", unidades = [unidade(1, "Niterói"), unidade(2, "Macaé")]) {
+function renderizar(
+  rondas: Ronda[],
+  busca = "",
+  unidades: UnidadeManutencao[] | null = [unidade(1, "Niterói"), unidade(2, "Macaé")],
+) {
   vi.mocked(listarRondas).mockResolvedValue(rondas);
-  vi.mocked(listarUnidadesManutencao).mockResolvedValue(unidades);
+  // null: o teste já deixou a resposta das unidades configurada.
+  if (unidades !== null) vi.mocked(listarUnidadesManutencao).mockResolvedValue(unidades);
   vi.mocked(useSearchParams).mockReturnValue(
     new URLSearchParams(busca) as unknown as ReturnType<typeof useSearchParams>,
   );
@@ -482,6 +487,40 @@ describe("Indicadores e duração suspeita (STC-1048)", () => {
 describe("Rondas do profissional", () => {
   beforeEach(() => {
     alcance.atual = "proprios";
+  });
+
+  it("Registrar um problema abre o formulário nas unidades dele, para o que não tem QR Code (STC-1152)", async () => {
+    renderizar([ronda(1)], "", [unidade(2, "Macaé"), unidade(1, "Niterói"), unidade(3, "Fechada", { ativa: false })]);
+
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Registrar um problema" }));
+
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText(/corredor, área externa/)).toBeInTheDocument();
+  });
+
+  it("unidades que não carregam: o motivo e Tentar novamente no lugar do botão (code review)", async () => {
+    vi.mocked(listarUnidadesManutencao)
+      .mockRejectedValueOnce(new Error("fora do ar"))
+      .mockResolvedValue([unidade(1, "Niterói")]);
+    renderizar([ronda(1)], "", null);
+
+    expect(
+      await screen.findByText("Não foi possível carregar as suas unidades para registrar um problema."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Tentar novamente" }));
+    expect(await screen.findByRole("button", { name: "Registrar um problema" })).toBeInTheDocument();
+  });
+
+  it("enquanto as unidades carregam: o espaço do botão, sem ele", async () => {
+    vi.mocked(listarUnidadesManutencao).mockReturnValue(new Promise(() => {}));
+    renderizar([ronda(1)], "", null);
+
+    expect(await screen.findByLabelText("Carregando as suas unidades")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
   });
 
   it("mostra as de hoje e as dos próximos dias em cartões, só a semana", async () => {

@@ -7,8 +7,9 @@ import { ModalNovaOcorrencia, type OrigemDaNovaOcorrencia } from "./ModalNovaOco
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 vi.mock("@/components/gestao-manutencao/CampoFotografia", () => ({ CampoFotografia: () => null }));
+const salasDaUnidade = vi.hoisted(() => ({ atual: [] as unknown[] | undefined }));
 vi.mock("@/hooks/useGestaoManutencao", () => ({
-  useSalasManutencao: () => ({ salas: [] }),
+  useSalasManutencao: () => ({ salas: salasDaUnidade.atual }),
   useEquipamentosDaSala: () => ({ equipamentos: [] }),
 }));
 vi.mock("@/hooks/useOcorrenciasManutencao", () => ({ useAcoesDaOcorrencia: vi.fn() }));
@@ -26,6 +27,7 @@ const daRonda: OrigemDaNovaOcorrencia = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  salasDaUnidade.atual = [];
   registrar.mockResolvedValue({});
   vi.mocked(useAcoesDaOcorrencia).mockReturnValue({
     registrar,
@@ -94,6 +96,23 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
       ocorrencia: 55,
     });
     expect(registrar).not.toHaveBeenCalled();
+  });
+
+  it("a sala escolhida aparece pelo nome enquanto a lista de salas carrega (STC-1152)", () => {
+    salasDaUnidade.atual = undefined;
+    render(
+      <ModalNovaOcorrencia
+        origem={{
+          tipo: "avulsa",
+          unidades: [{ id: 1, nome: "Niterói" }],
+          sala: 10,
+          salaNome: "Consultório 1",
+        }}
+        onFechar={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("combobox", { name: "Sala" })).toHaveTextContent("Consultório 1");
   });
 
   it("cada lista e cada foto têm o nome do rótulo que aparece na tela", () => {

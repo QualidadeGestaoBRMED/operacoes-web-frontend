@@ -382,6 +382,23 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
 - **Resumo no topo** da inspeção finalizada ou interrompida: "N itens · N conformes · N não conformes · N não se aplica · N sem resposta" (as duas últimas só quando houver; a soma fecha com o total). Cada Não conforme leva ao item (que fica destacado) e, quando a ocorrência aberta nasceu dele, a "Ver ocorrência".
 - **Ocorrência aberta no equipamento** (desta ronda ou de antes) aparece sob o nome dele, com link para a ocorrência.
 
+### Como ficou na STC-1152 (técnico registra um problema)
+
+Pedido da semanal de 11/11: a corretiva "muito fácil e didática", para o técnico registrar sozinho, e a pergunta "corretiva ou preventiva" ao ler o QR Code.
+
+- **Página da sala (QR Code):** fora da inspeção em andamento, a página pergunta "O que você vai fazer nesta sala?". Num dia de ronda, "Iniciar inspeção da sala" vem primeiro e "Registrar um problema" em segundo, com o aviso de que registrar não inicia a sala. Sem ronda hoje, "Registrar um problema" vem primeiro e "Fazer a inspeção da sala" (que começa a ronda não programada) em segundo. Na consulta (sala já feita hoje, ou quem não tem ronda), "Registrar um problema" fica acima de "Ver a última inspeção". Sala desativada e quem não vê a unidade não têm o botão.
+- **Registrar um problema** abre o formulário de nova ocorrência fora de rota com a unidade e a sala preenchidas (descrição, como resolver, fotos e "Já corrigi"). Quem lê o QR atua na unidade (a leitura de quem não vê é "sem permissão"), que é quem o backend deixa registrar fora de rota: sem mudança no backend.
+- **Tela inicial do técnico:** "Registrar um problema" acima das rondas, para o que não tem QR Code (corredor, área externa), nas unidades dele, com a sala opcional.
+- Na tela, nada de "corretiva", "preventiva" ou "avulsa": "Registrar um problema" e "Fazer a inspeção da sala".
+- **Análise de falhas:** a página da sala busca as salas da unidade: sem ronda hoje, a leitura do QR não diz se a sala está ativa, e a lista diz (sala desativada fica sem o botão e com o aviso certo, em vez de o registro falhar com "Sala desativada"). Com a lista já carregada e o nome da sala mandado junto, o formulário abre com a sala preenchida na hora (antes, o campo ficava vazio por um ou dois segundos).
+- **Code review:** enquanto a lista de salas não responde, a página não sabe se a sala está ativa. Antes, nesse intervalo, a sala desativada sem ronda mostrava "Você não tem ronda de hoje" e o "Registrar um problema", que levava à recusa "Sala desativada". Agora a página mostra um esqueleto no lugar da mensagem e do botão até a lista chegar. Se a lista falhar, a sala é tratada como ativa e o servidor recusa a desativada.
+- **Code review, segunda rodada:**
+  - **Unidades na tela inicial:** enquanto a lista de unidades carrega, o espaço do "Registrar um problema"; se ela falhar, o motivo e "Tentar novamente", em vez de o botão sumir sem explicação.
+  - **Botão que pula:** na página da sala, enquanto a lista de salas carrega, o lugar do "Registrar um problema" fica reservado, para "Fazer a inspeção da sala" não descer debaixo do dedo quando ele chega.
+  - **Sem ação:** `consultar` não chega a quem só vê a unidade (`atua_na_unidade` é `ve_unidade`, e a lista de unidades é a das visíveis, as mesmas em que a pessoa atua); `consultar` com ronda e sem inspeção da sala só acontece com a sala desativada (`resolver_qr`: `ronda_do_dia` só traz ronda em curso, e a sala ativa nesse caso dá `iniciar`); o item provisório da sala no formulário continua para a tela inicial e para a lista de salas que falha.
+  - **Conferido em 390 px** (Playwright, técnico de teste): tela inicial e página da sala sem ronda, sem rolagem lateral.
+- **Code review, terceira rodada:** a pergunta "O que você vai fazer nesta sala?" dá nome ao grupo dos dois botões (`role="group"` e `aria-labelledby`, como no `CampoFotografia`), para quem navega só pelos botões no leitor de tela.
+
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
 - **Parâmetros › Prestadores** (só Admin): cadastro, unidades atendidas, gerar ou redefinir senha (mostrada uma vez, para o Admin repassar ao coordenador).

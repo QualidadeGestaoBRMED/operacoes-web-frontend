@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
-import { CheckCircle2, DoorOpen, Lock, Play, QrCode } from "lucide-react";
+import { CheckCircle2, DoorOpen, Lock, Play, QrCode, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useLeituraDoQr } from "@/hooks/useGestaoManutencao";
+import { useLeituraDoQr, useSalasManutencao } from "@/hooks/useGestaoManutencao";
 import {
   enviarRespostasGuardadas,
   RespostasNaoEnviadas,
@@ -24,6 +24,7 @@ import {
   ROTA_RONDAS,
 } from "@/lib/gestaoManutencao";
 import type { LeituraDoQr } from "@/types/gestaoManutencao";
+import { ModalNovaOcorrencia } from "../ocorrencias/ModalNovaOcorrencia";
 
 function Moldura({ children }: { children: React.ReactNode }) {
   return (
@@ -69,19 +70,60 @@ function CabecalhoDaSala({ leitura }: { leitura: LeituraDoQr }) {
   );
 }
 
+/** Botão que abre o registro de um problema fora da ronda, nesta sala. */
+function BotaoRegistrarProblema({
+  principal,
+  onClick,
+}: {
+  principal: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant={principal ? "default" : "outline"}
+      className="h-12 w-full text-[15px]"
+      onClick={onClick}
+    >
+      <TriangleAlert aria-hidden />
+      Registrar um problema
+    </Button>
+  );
+}
+
 /**
  * Página aberta pela câmera do celular ao ler a etiqueta da sala
  * (STC-1038). Consulta o que a pessoa pode fazer na sala hoje e oferece só
  * isso: iniciar a inspeção (a hora é a do toque), voltar a ela, finalizá-la
  * (a leitura com tudo respondido), começar uma ronda não programada ou
  * consultar a última inspeção. Sem sessão, o login volta para cá.
+ *
+ * Fora da inspeção em andamento, a página também oferece "Registrar um
+ * problema" (STC-1152): a corretiva do dia a dia (torneira estourada, porta
+ * emperrada) vai direto ao formulário, com a unidade e a sala preenchidas,
+ * sem passar pelo checklist da sala. Quem chega aqui atua na unidade (a
+ * leitura de quem não vê a unidade é "sem permissão"), e é quem pode
+ * registrar fora de rota.
  */
+/** O lugar de "Registrar um problema" enquanto a lista de salas carrega:
+ * o botão chega depois sem empurrar o outro para baixo do dedo. */
+function EspacoDoBotao() {
+  return <Skeleton aria-label="Carregando a sala" className="h-12 w-full rounded-md" />;
+}
+
 export function PaginaDaSala({ codigo }: { codigo: string }) {
   const router = useRouter();
   const { leitura, isLoading, erro, mensagemErro, recarregar } = useLeituraDoQr(codigo);
+  // As salas da unidade: dizem se esta está ativa (sem ronda hoje, a leitura
+  // não diz) e já deixam o formulário de "Registrar um problema" carregado.
+  const { salas, isLoading: carregandoSalas } = useSalasManutencao(leitura?.sala?.unidade ?? null);
   const [agindo, setAgindo] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
   const [finalizada, setFinalizada] = useState(false);
+  const [registrando, setRegistrando] = useState(false);
+  // A pergunta dá nome ao grupo dos botões: quem navega só pelos botões no
+  // leitor de tela ouve que são respostas a ela.
+  const idDaPergunta = useId();
 
   // Sala Em inspeção com itens por responder: a leitura leva de volta a ela.
   useEffect(() => {
@@ -151,6 +193,19 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
   }
 
   const { sala, ronda } = leitura;
+  // Sala desativada não recebe ocorrência. Com ronda e sem inspeção da sala,
+  // a consulta só acontece por isso; sem ronda, a lista de salas diz.
+  const desativadaPelaRonda =
+    leitura.acao === "consultar" && ronda !== null && leitura.inspecao === null;
+  const salaDesativada =
+    desativadaPelaRonda || salas?.find((opcao) => opcao.id === sala?.id)?.ativa === false;
+  // Enquanto a lista de salas não responde, não se sabe se a sala está
+  // ativa: nem a mensagem nem "Registrar um problema" aparecem, para ninguém
+  // abrir o formulário de uma sala desativada. Se a lista falhar, a sala é
+  // tratada como ativa e o servidor recusa a desativada com a mensagem dele.
+  const situacaoPendente = sala !== null && !desativadaPelaRonda && carregandoSalas;
+  const podeRegistrar = sala !== null && !salaDesativada && !situacaoPendente;
+  const registrar = () => setRegistrando(true);
 
   return (
     <Moldura>
@@ -167,28 +222,49 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
           )}
         </div>
       ) : leitura.acao === "iniciar" && ronda && sala ? (
-        <Button
-          type="button"
-          className="h-12 w-full text-[15px]"
-          disabled={agindo}
-          onClick={() =>
-            void agir(async () => {
-              const inspecao = await iniciarInspecao({ ronda: ronda.id, codigo });
-              router.replace(rotaDaInspecao(inspecao.id));
-            })
-          }
-        >
-          <Play aria-hidden />
-          Iniciar inspeção da sala
-        </Button>
-      ) : leitura.acao === "iniciar_ronda_nao_programada" && sala ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-[13px] text-muted-foreground">
-            Você não tem ronda de hoje nesta unidade. Pode começar uma ronda não programada por esta
-            sala.
+        // Dia de ronda: a inspeção é o caminho principal, e um problema
+        // pontual pode ser registrado sem fazer o checklist da sala.
+        <div role="group" aria-labelledby={idDaPergunta} className="flex flex-col gap-2.5">
+          <p id={idDaPergunta} className="text-[14px] font-medium">
+            O que você vai fazer nesta sala?
           </p>
           <Button
             type="button"
+            className="h-12 w-full text-[15px]"
+            disabled={agindo}
+            onClick={() =>
+              void agir(async () => {
+                const inspecao = await iniciarInspecao({ ronda: ronda.id, codigo });
+                router.replace(rotaDaInspecao(inspecao.id));
+              })
+            }
+          >
+            <Play aria-hidden />
+            Iniciar inspeção da sala
+          </Button>
+          {situacaoPendente ? (
+            <EspacoDoBotao />
+          ) : (
+            podeRegistrar && <BotaoRegistrarProblema principal={false} onClick={registrar} />
+          )}
+          <p className="text-[12.5px] text-muted-foreground">
+            Registrar um problema não inicia a inspeção: a sala continua na ronda.
+          </p>
+        </div>
+      ) : leitura.acao === "iniciar_ronda_nao_programada" && sala ? (
+        // Sem ronda hoje: o mais comum é o problema do dia a dia.
+        <div role="group" aria-labelledby={idDaPergunta} className="flex flex-col gap-2.5">
+          <p id={idDaPergunta} className="text-[14px] font-medium">
+            O que você vai fazer nesta sala?
+          </p>
+          {situacaoPendente ? (
+            <EspacoDoBotao />
+          ) : (
+            podeRegistrar && <BotaoRegistrarProblema principal onClick={registrar} />
+          )}
+          <Button
+            type="button"
+            variant="outline"
             className="h-12 w-full text-[15px]"
             disabled={agindo}
             onClick={() =>
@@ -200,8 +276,11 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
             }
           >
             <Play aria-hidden />
-            Iniciar ronda não programada
+            Fazer a inspeção da sala
           </Button>
+          <p className="text-[12.5px] text-muted-foreground">
+            Você não tem ronda hoje nesta unidade: a inspeção começa uma ronda não programada.
+          </p>
         </div>
       ) : leitura.acao === "finalizar" && leitura.inspecao !== null ? (
         <div className="flex flex-col gap-2">
@@ -234,22 +313,31 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
         // não parecer erro: sem ronda de hoje dela, sala já feita na ronda,
         // ou sala desativada.
         <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3">
-            <p className="text-[14px] font-medium">
-              {!ronda
-                ? "Você não tem ronda de hoje nesta unidade."
-                : leitura.inspecao !== null
-                  ? "Esta sala já foi feita na ronda de hoje."
-                  : "Esta sala está desativada e não entra na ronda."}
-            </p>
-            {leitura.ultima_inspecao === null && (
-              <p className="text-[13px] text-muted-foreground">
-                Ela ainda não tem inspeção finalizada.
+          {situacaoPendente ? (
+            <Skeleton aria-busy="true" className="h-14 w-full rounded-lg" />
+          ) : (
+            <div className="flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3">
+              <p className="text-[14px] font-medium">
+                {salaDesativada
+                  ? "Esta sala está desativada e não entra na ronda."
+                  : !ronda
+                    ? "Você não tem ronda de hoje nesta unidade."
+                    : "Esta sala já foi feita na ronda de hoje."}
               </p>
-            )}
-          </div>
+              {leitura.ultima_inspecao === null && (
+                <p className="text-[13px] text-muted-foreground">
+                  Ela ainda não tem inspeção finalizada.
+                </p>
+              )}
+            </div>
+          )}
+          {situacaoPendente ? (
+            <EspacoDoBotao />
+          ) : (
+            podeRegistrar && <BotaoRegistrarProblema principal onClick={registrar} />
+          )}
           {leitura.ultima_inspecao !== null && (
-            <Button asChild className="h-11 w-full">
+            <Button asChild variant={podeRegistrar ? "outline" : "default"} className="h-11 w-full">
               <Link href={rotaDaInspecao(leitura.ultima_inspecao)}>Ver a última inspeção</Link>
             </Button>
           )}
@@ -268,6 +356,20 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
           {falha}
         </p>
       )}
+
+      <ModalNovaOcorrencia
+        origem={
+          registrando && sala
+            ? {
+                tipo: "avulsa",
+                unidades: [{ id: sala.unidade, nome: sala.unidade_nome }],
+                sala: sala.id,
+                salaNome: sala.nome,
+              }
+            : null
+        }
+        onFechar={() => setRegistrando(false)}
+      />
     </Moldura>
   );
 }
