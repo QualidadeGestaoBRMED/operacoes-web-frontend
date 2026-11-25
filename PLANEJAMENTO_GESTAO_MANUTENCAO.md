@@ -382,6 +382,15 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
 - **Resumo no topo** da inspeção finalizada ou interrompida: "N itens · N conformes · N não conformes · N não se aplica · N sem resposta" (as duas últimas só quando houver; a soma fecha com o total). Cada Não conforme leva ao item (que fica destacado) e, quando a ocorrência aberta nasceu dele, a "Ver ocorrência".
 - **Ocorrência aberta no equipamento** (desta ronda ou de antes) aparece sob o nome dele, com link para a ocorrência.
 
+### Como ficou na STC-1152 (técnico registra um problema)
+
+Pedido da semanal de 11/11: a corretiva "muito fácil e didática", para o técnico registrar sozinho, e a pergunta "corretiva ou preventiva" ao ler o QR Code.
+
+- **Página da sala (QR Code):** fora da inspeção em andamento, a página pergunta "O que você vai fazer nesta sala?". Num dia de ronda, "Iniciar inspeção da sala" vem primeiro e "Registrar um problema" em segundo, com o aviso de que registrar não inicia a sala. Sem ronda hoje, "Registrar um problema" vem primeiro e "Fazer a inspeção da sala" (que começa a ronda não programada) em segundo. Na consulta (sala já feita hoje, ou quem não tem ronda), "Registrar um problema" fica acima de "Ver a última inspeção". Sala desativada e quem não vê a unidade não têm o botão.
+- **Registrar um problema** abre o formulário de nova ocorrência fora de rota com a unidade e a sala preenchidas (descrição, como resolver, fotos e "Já corrigi"). Quem lê o QR atua na unidade (a leitura de quem não vê é "sem permissão"), que é quem o backend deixa registrar fora de rota: sem mudança no backend.
+- **Tela inicial do técnico:** "Registrar um problema" acima das rondas, para o que não tem QR Code (corredor, área externa), nas unidades dele, com a sala opcional.
+- Na tela, nada de "corretiva", "preventiva" ou "avulsa": "Registrar um problema" e "Fazer a inspeção da sala".
+
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
 - **Parâmetros › Prestadores** (só Admin): cadastro, unidades atendidas, gerar ou redefinir senha (mostrada uma vez, para o Admin repassar ao coordenador).
