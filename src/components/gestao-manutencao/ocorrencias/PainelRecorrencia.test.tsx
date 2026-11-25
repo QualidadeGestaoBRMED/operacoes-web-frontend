@@ -21,6 +21,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
 import { buscarRecorrencia, listarUnidadesManutencao } from "@/lib/gestaoManutencao";
 
 const replace = vi.fn();
+const push = vi.fn();
 
 const RECORRENCIA: RecorrenciaManutencao = {
   periodo: { data_de: "2026-10-26", data_ate: "2026-11-24" },
@@ -79,7 +80,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 10, 24, 10, 0));
-  vi.mocked(useRouter).mockReturnValue({ replace } as unknown as ReturnType<typeof useRouter>);
+  vi.mocked(useRouter).mockReturnValue({ replace, push } as unknown as ReturnType<typeof useRouter>);
   vi.mocked(listarUnidadesManutencao).mockResolvedValue([]);
   vi.mocked(buscarRecorrencia).mockResolvedValue(RECORRENCIA);
 });
@@ -165,8 +166,42 @@ describe("PainelRecorrencia (STC-1048)", () => {
     await user.clear(ate);
     await user.type(ate, "2026-10-01");
 
-    expect(screen.getByRole("alert")).toHaveTextContent("A data final vem depois da inicial.");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "A data final vem depois da inicial. Os números abaixo são do último período válido.",
+    );
     expect(buscarRecorrencia).toHaveBeenCalledTimes(chamadas);
+  });
+
+  it("cada linha leva à lista de Ocorrências filtrada por ela, no período e em todos os status (UX)", async () => {
+    renderizar();
+    await screen.findByText("Ar-condicionado 1");
+    const lista = "/modulos/gestao-manutencao/ocorrencias?data_de=2026-10-26&data_ate=2026-11-24&status=todos";
+
+    expect(screen.getByRole("link", { name: "Niterói" })).toHaveAttribute(
+      "href",
+      `${lista}&unidade=1`,
+    );
+    expect(screen.getByRole("link", { name: /^Recepção/ })).toHaveAttribute(
+      "href",
+      `${lista}&unidade=1&sala=10`,
+    );
+    expect(screen.getByRole("link", { name: /Ar-condicionado 1/ })).toHaveAttribute(
+      "href",
+      `${lista}&unidade=1&sala=10&equipamento=5`,
+    );
+  });
+
+  it("clicar fora do nome, na quantidade, também abre a lista (UX)", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText("Ar-condicionado 1");
+
+    const linha = screen.getByRole("link", { name: /Ar-condicionado 1/ }).closest("tr") as HTMLElement;
+    await user.click(within(linha).getByText("3"));
+
+    expect(push).toHaveBeenCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias?data_de=2026-10-26&data_ate=2026-11-24&status=todos&unidade=1&sala=10&equipamento=5",
+    );
   });
 
   it("sem ocorrência no período, cada agrupamento avisa", async () => {

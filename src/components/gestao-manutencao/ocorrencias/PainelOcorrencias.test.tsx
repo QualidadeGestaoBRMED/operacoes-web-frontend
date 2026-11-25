@@ -338,6 +338,32 @@ describe("Cartões de resumo (STC-1048)", () => {
     expect(screen.getByText("nenhum equipamento repetido")).toBeInTheDocument();
   });
 
+  it("só Já corrigi entre as concluídas: a legenda diz que foram corrigidas na hora (UX)", async () => {
+    comIndicadores({ concluidas: 2, tempo_medio_ate_conclusao_segundos: null });
+    renderizar();
+
+    expect(await screen.findByText("todas corrigidas na hora")).toBeInTheDocument();
+    expect(cartao("Concluídas")).toHaveTextContent("2");
+    expect(screen.queryByText("nenhuma no período")).not.toBeInTheDocument();
+  });
+
+  it("o período e a unidade dos cartões ficam escritos acima deles (UX)", async () => {
+    vi.mocked(listarUnidadesManutencao).mockResolvedValue([
+      { id: 1, nome: "Niterói" },
+    ] as unknown as Awaited<ReturnType<typeof listarUnidadesManutencao>>);
+    renderizar("unidade=1");
+
+    expect(await screen.findByText(/Resumo de 26\/10\/2026 a 24\/11\/2026 · Niterói/)).toBeInTheDocument();
+  });
+
+  it("sem unidade filtrada, o resumo é de todas as unidades (UX)", async () => {
+    renderizar();
+
+    expect(
+      await screen.findByText(/Resumo de 26\/10\/2026 a 24\/11\/2026 · todas as unidades/),
+    ).toBeInTheDocument();
+  });
+
   it("equipamento com uma ocorrência só não é recorrente (análise de falhas)", async () => {
     comIndicadores({
       equipamentos_mais_recorrentes: [
@@ -359,5 +385,48 @@ describe("Cartões de resumo (STC-1048)", () => {
     expect(screen.queryByText("Mais recorrente")).not.toBeInTheDocument();
     // A lista segue normal.
     expect(await screen.findByText("Problema 1")).toBeInTheDocument();
+  });
+});
+
+describe("Atalho da Recorrência (STC-1048, UX)", () => {
+  beforeEach(() => {
+    vi.mocked(listarOcorrencias).mockResolvedValue([
+      ocorrencia(1),
+      ocorrencia(3, { status: "concluida" }),
+      ocorrencia(4, {
+        equipamento: { id: 6, nome: "Maca", identificacao: "", categoria: "mobiliario" },
+      }),
+      ocorrencia(5, { sala: { id: 11, nome: "Consultório 2" } }),
+    ]);
+  });
+
+  it("abre com o período, a sala e o equipamento da URL, em todos os status", async () => {
+    renderizar(
+      "unidade=1&sala=10&equipamento=5&status=todos&data_de=2026-11-01&data_ate=2026-11-20",
+    );
+
+    expect(await screen.findByText("Problema 1")).toBeInTheDocument();
+    expect(screen.getByText("Problema 3")).toBeInTheDocument();
+    expect(screen.queryByText("Problema 4")).not.toBeInTheDocument();
+    expect(screen.queryByText("Problema 5")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("De")).toHaveValue("2026-11-01");
+    expect(screen.getByLabelText("Até")).toHaveValue("2026-11-20");
+    expect(listarOcorrencias).toHaveBeenCalledWith(
+      expect.objectContaining({ data_de: "2026-11-01", data_ate: "2026-11-20" }),
+    );
+  });
+
+  it("o filtro do equipamento aparece e sai pela URL", async () => {
+    const user = userEvent.setup();
+    renderizar("unidade=1&equipamento=5&status=todos");
+
+    await user.click(
+      await screen.findByRole("button", { name: "Tirar o filtro do equipamento Ar-condicionado" }),
+    );
+
+    expect(replace).toHaveBeenLastCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias?unidade=1&status=todos",
+      { scroll: false },
+    );
   });
 });
