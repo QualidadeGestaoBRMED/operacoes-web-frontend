@@ -1548,3 +1548,11 @@ Os quatro usam o avatar compartilhado `AvatarUsuario` (STC-746): foto quando exi
   - **Cache:** o módulo entra na chave do SWR; a lista inteira das outras telas e a da Legalização não se misturam.
 - **Conferido no localhost** (backend da STC-1079, Admin Operações Especiais): o Mapa de Operações Especiais mostra só as sete aeroclínicas ("Sem pendência: 7 de 7 unidades").
 - **Testes:** `lib/plataforma.test.ts` (novo, 3: sem parâmetros, só a rede, rede e módulo). Depois do merge, a suíte completa (rodada na STC-1032) achou 5 testes do `KanbanFiltros` que conferiam `listarUnidades("opex")`: o hook passou a mandar o módulo como segundo argumento, vazio fora da Legalização. A requisição é a mesma; os testes foram corrigidos na branch da STC-1032. Os testes que conferem a rede pedida no Mapa, nos filtros e no Catálogo passaram a conferir também o módulo. Legalização, Administração da Legalização, hooks e lib: 1032 passando. ESLint e tsc sem erros.
+
+### 7.62 STC-1156 — Gestão de Demandas no celular: arrastar para o lado levava a página para fora da tela
+
+- **Sintoma (produção, Android):** no Kanban, arrastar para o lado deslizava a página inteira (cabeçalho, cartões de resumo, barra de navegação) e deixava uma faixa vazia à direita.
+- **Causa:** cada coluna tem um aviso para leitor de tela (`aria-live`, `sr-only`, que é `absolute`). Sem ancestral posicionado dentro do quadro, ele se posicionava pelo `body`, e o da última coluna (Lixeira) ficava a 1054 px em 390 px de tela. O quadro rola as colunas por dentro (`overflow-x-auto`), mas esses avisos escapavam do corte dele: o `body` passava a ter 1054 px de largura. Ele é `overflow: hidden`, mas o navegador ainda o rola (foco, arrastar), e o app inteiro deslizava.
+- **Correção:** `relative` na coluna (o aviso fica dentro dela) e no quadro (o que for `absolute` lá dentro rola com ele).
+- **Conferido no localhost em 390 px:** a largura do `body` no Gestão de Demandas voltou de 1054 para 390 px, também durante um arrastar de card simulado. Varredura nas outras telas principais (Legalização, Matriz, Gestão RH, Gestão de Manutenção, Unidades, Ocorrências e Administração): todas já com 390 px.
+- **Testes:** `KanbanColumn.test.tsx` confere que o ancestral posicionado do aviso é a própria coluna. Kanban: 60 passando. ESLint e tsc sem erros.
