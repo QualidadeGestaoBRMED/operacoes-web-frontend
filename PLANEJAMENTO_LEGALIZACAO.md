@@ -583,5 +583,5 @@ Requisito já confirmado, não uma ideia nova (RN22, `Requisitos Funcionais.md`/
 ### Avisar no vencimento o setor de apoio e a Legalização (STC-1143)
 
 - No formulário do tipo de documento (Catálogo), logo abaixo de "Setor de apoio", a caixa "Avisar no vencimento também o setor de apoio e o setor Legalização" (`avisar_setor_apoio_e_legalizacao`, STC-1142). Tipo novo nasce marcado; tipo existente mostra o valor salvo (a migração do backend deixou desligado onde o setor de apoio não é a Arquitetura).
-- A ajuda diz quem recebe hoje (só os responsáveis), quem passa a receber (o setor de apoio e, nos tipos em que a área responsável é a Legalização, o setor Legalização) e que o setor de apoio passa a ver e comentar os documentos do tipo em todas as unidades. Nos tipos da área Coordenação da Unidade, a caixa só acrescenta o setor de apoio.
+- A ajuda diz quem recebe sem a opção (só os responsáveis), quem recebe com ela (o setor de apoio e, nos tipos em que a área responsável é a Legalização, o setor Legalização) e que o setor de apoio passa a ver e comentar os documentos do tipo em todas as unidades. Nos tipos da área Coordenação da Unidade, a caixa só acrescenta o setor de apoio.
 - A mudança aparece no histórico do tipo ("Avisar o setor de apoio e o setor Legalização").
