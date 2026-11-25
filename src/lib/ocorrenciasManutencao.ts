@@ -12,6 +12,7 @@ import type {
 const OCORRENCIAS_URL = "/modulos/gestao-manutencao/ocorrencias/";
 
 export const ROTA_OCORRENCIAS = "/modulos/gestao-manutencao/ocorrencias";
+export const ROTA_RECORRENCIA = `${ROTA_OCORRENCIAS}/recorrencia`;
 
 /** Mesmo link do card da corretiva no Gestor de Demandas (backend, cards.py). */
 export function rotaDaOcorrencia(id: number): string {

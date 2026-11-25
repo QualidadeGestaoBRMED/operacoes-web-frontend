@@ -40,6 +40,16 @@ describe("AbasInspecoes", () => {
     );
   });
 
+  it("na Recorrência, só a aba Recorrência marcada, embora a rota fique dentro de Ocorrências (STC-1048)", async () => {
+    vi.mocked(usePathname).mockReturnValue("/modulos/gestao-manutencao/ocorrencias/recorrencia");
+    render(<AbasInspecoes />);
+
+    expect(screen.getByRole("tab", { name: "Recorrência" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Ocorrências" })).toHaveAttribute("aria-selected", "false");
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Ocorrências" }));
+    expect(push).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias");
+  });
+
   it("o profissional, que não gere nenhuma unidade, fica sem abas", () => {
     alcance.atual = "proprios";
     render(<AbasInspecoes />);

@@ -2,6 +2,7 @@
 
 import useSWR, { useSWRConfig } from "swr";
 import { extrairMensagemErro } from "@/lib/erros";
+import { buscarIndicadores, buscarRecorrencia } from "@/lib/gestaoManutencao";
 import {
   atualizarOcorrencia,
   buscarHistoricoDaOcorrencia,
@@ -15,11 +16,68 @@ import {
   type FiltroOcorrencias,
   type NovaOcorrenciaPayload,
 } from "@/lib/ocorrenciasManutencao";
+import type { FiltroIndicadores } from "@/types/gestaoManutencao";
 
 const CHAVE_OCORRENCIAS = "gestao-manutencao-ocorrencias";
 
 function ehChaveDeOcorrencias(chave: unknown): boolean {
   return Array.isArray(chave) && chave[0] === CHAVE_OCORRENCIAS;
+}
+
+/**
+ * Os indicadores contam rondas e ocorrências: ficam sob a chave das
+ * ocorrências (as ações nelas já os atualizam), e as ações na ronda os
+ * atualizam por este teste.
+ */
+export function ehChaveDosIndicadores(chave: unknown): boolean {
+  return ehChaveDeOcorrencias(chave) && (chave as unknown[])[1] === "indicadores";
+}
+
+/** Cartões de Rondas e Ocorrências; `ativo` falso não busca. */
+export function useIndicadoresManutencao(filtro: FiltroIndicadores, ativo = true) {
+  const { data, error, isLoading, mutate } = useSWR(
+    ativo
+      ? [CHAVE_OCORRENCIAS, "indicadores", filtro.data_de ?? "", filtro.data_ate ?? "", filtro.unidade ?? ""]
+      : null,
+    () => buscarIndicadores(filtro),
+    { keepPreviousData: true },
+  );
+  // Nada de números de outra busca: com keepPreviousData, `data` ainda é a
+  // anterior (outro período ou unidade) na falha e enquanto a busca do filtro
+  // novo não volta (`isLoading`, sem dado em cache para a chave nova). A tela
+  // mostra o carregando nos dois momentos, sem rotular números velhos com o
+  // filtro novo. A revalidação da mesma busca (foco na aba) não pisca.
+  return {
+    indicadores: error || isLoading ? undefined : data,
+    carregando: isLoading,
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+  };
+}
+
+export function useRecorrencia(filtro: FiltroIndicadores & { categoria?: string }) {
+  const { data, error, isLoading, isValidating, mutate } = useSWR(
+    [
+      CHAVE_OCORRENCIAS,
+      "recorrencia",
+      filtro.data_de ?? "",
+      filtro.data_ate ?? "",
+      filtro.unidade ?? "",
+      filtro.categoria ?? "",
+    ],
+    () => buscarRecorrencia(filtro),
+    { keepPreviousData: true },
+  );
+  // Na falha, nada da busca anterior: com keepPreviousData, `data` ainda
+  // seria a de outro filtro, e as linhas já abririam a lista no filtro novo.
+  const recorrencia = error ? undefined : data;
+  return {
+    recorrencia,
+    carregandoPrimeiraVez: isLoading && !data,
+    atualizando: isValidating && !!recorrencia,
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+  };
 }
 
 export function useOcorrencias(filtro: FiltroOcorrencias) {

@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { CalendarClock, CalendarX, CircleDashed, Plus, X } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX, CircleDashed, DoorOpen, Plus, Timer, X } from "lucide-react";
 import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -23,10 +24,12 @@ import {
   useUnidadesManutencao,
 } from "@/hooks/useGestaoManutencao";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useIndicadoresManutencao } from "@/hooks/useOcorrenciasManutencao";
 import { useAlcanceNoModulo } from "@/hooks/useModulosNavegacao";
 import {
   ORDEM_SITUACAO_RONDA,
   ordenarRondas,
+  percentualLegivel,
   ROTULO_SITUACAO_RONDA,
   somarDias,
   type CampoOrdenavelRondas,
@@ -129,6 +132,7 @@ function RondasDeQuemGere() {
   const [responsavel, setResponsavel] = useState<string>(TODOS);
   // Recorte do cartão Hoje; os outros cartões usam o filtro de situação.
   const [soHoje, setSoHoje] = useState(false);
+  const [soDuracaoSuspeita, setSoDuracaoSuspeita] = useState(false);
   const [ordenacao, setOrdenacao] = useState<Ordenacao<CampoOrdenavelRondas> | null>(null);
   const [novaAberta, setNovaAberta] = useState(false);
   const [remarcando, setRemarcando] = useState<Ronda | null>(null);
@@ -153,6 +157,37 @@ function RondasDeQuemGere() {
     useRondas(periodo);
   const { unidades, mensagemErro: erroUnidades } = useUnidadesManutencao();
   const unidadeFiltrada = numeroDaUrl(searchParams.get("unidade"));
+  // Cumprimento, salas e duração suspeita são de quem gere a unidade: a API
+  // não manda a marca aos demais, e a tela não mostra cartão nem filtro.
+  const gereAlguma = (unidades ?? []).some((unidade) => unidade.pode_gerir);
+  // Com uma unidade escolhida, a API só manda os números das rondas se a
+  // pessoa gere essa unidade: sem isso, Cumprimento e Salas saem da tela.
+  const gereAUnidadeFiltrada =
+    unidadeFiltrada === null
+      ? gereAlguma
+      : (unidades ?? []).some((unidade) => unidade.id === unidadeFiltrada && unidade.pode_gerir);
+  const {
+    indicadores,
+    carregando: carregandoIndicadores,
+    mensagemErro: erroIndicadores,
+  } = useIndicadoresManutencao(
+    { ...periodo, unidade: unidadeFiltrada ?? undefined },
+    gereAUnidadeFiltrada,
+  );
+  const indicadoresDasRondas = indicadores?.rondas ?? null;
+  const mostraCumprimento =
+    gereAUnidadeFiltrada && !(indicadores && indicadores.rondas === null);
+  const legendaSemIndicadores = erroIndicadores
+    ? "não foi possível carregar"
+    : carregandoIndicadores
+      ? "carregando..."
+      : null;
+  // A marca de duração suspeita também só vem para a unidade que a pessoa
+  // gere: com outra unidade escolhida, o cartão e a caixa saem (um 0 diria
+  // que não houve nada), e um filtro já ligado deixa de valer.
+  const veDuracaoSuspeita = gereAUnidadeFiltrada;
+  const filtrandoDuracaoSuspeita = soDuracaoSuspeita && veDuracaoSuspeita;
+  const quantosCartoes = 3 + (veDuracaoSuspeita ? 1 : 0) + (mostraCumprimento ? 2 : 0);
 
   const opcoesDeUnidade = useMemo(
     () => (unidades ?? []).toSorted((a, b) => a.nome.localeCompare(b.nome)),
@@ -210,15 +245,25 @@ function RondasDeQuemGere() {
   const parciais = daUnidadeEResponsavel.filter(
     (ronda) => ronda.situacao === "realizada_parcialmente",
   ).length;
+  // Da lista, e não dos indicadores: o cartão filtra a lista, e o número tem
+  // de bater com as linhas (responsável e ronda em andamento inclusive).
+  const comDuracaoSuspeita = daUnidadeEResponsavel.filter(
+    (ronda) => (ronda.salas_duracao_suspeita ?? 0) > 0,
+  );
+  const salasComDuracaoSuspeita = comDuracaoSuspeita.reduce(
+    (soma, ronda) => soma + (ronda.salas_duracao_suspeita ?? 0),
+    0,
+  );
 
   const linhas = useMemo(() => {
     const filtradas = daUnidadeEResponsavel.filter(
       (ronda) =>
         (situacao === TODAS || ronda.situacao === situacao) &&
-        (!soHoje || ronda.data_prevista === hoje),
+        (!soHoje || ronda.data_prevista === hoje) &&
+        (!filtrandoDuracaoSuspeita || (ronda.salas_duracao_suspeita ?? 0) > 0),
     );
     return ordenarRondas(filtradas, ordenacao);
-  }, [daUnidadeEResponsavel, situacao, soHoje, hoje, ordenacao]);
+  }, [daUnidadeEResponsavel, situacao, soHoje, filtrandoDuracaoSuspeita, hoje, ordenacao]);
 
   // Clicar no cartão já selecionado volta para todas.
   function filtrarSituacaoPeloCartao(alvo: SituacaoRonda) {
@@ -234,6 +279,7 @@ function RondasDeQuemGere() {
     responsavel !== TODOS ||
     situacao !== TODAS ||
     soHoje ||
+    filtrandoDuracaoSuspeita ||
     dataDe !== periodoPadrao.data_de ||
     dataAte !== periodoPadrao.data_ate;
 
@@ -243,6 +289,7 @@ function RondasDeQuemGere() {
     setResponsavel(TODOS);
     setSituacao(TODAS);
     setSoHoje(false);
+    setSoDuracaoSuspeita(false);
     if (unidadeFiltrada !== null) filtrarUnidade(TODAS);
   }
 
@@ -275,9 +322,21 @@ function RondasDeQuemGere() {
       ) : (
         <>
           {rondas && (
-            <div className="grid grid-cols-2 gap-3 px-4 pt-4 sm:grid-cols-3 sm:px-7">
+            // Seis cartões numa linha só a partir de 2xl, com o rótulo em duas
+            // linhas, como no Absenteísmo: abaixo disso o rótulo não cabe, e
+            // a grade fica em duas linhas de cartões compactos, de rótulo numa
+            // linha só, para não empurrar a lista para baixo.
+            <div
+              className={cn(
+                "grid grid-cols-2 gap-3 px-4 pt-4 sm:px-7",
+                quantosCartoes === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3",
+                quantosCartoes === 6 && "2xl:grid-cols-6",
+              )}
+            >
               <CardIndicador
                 rotulo="Rondas de hoje"
+                rotuloEmDuasLinhas={quantosCartoes === 6 ? "2xl" : quantosCartoes > 3}
+                compacto
                 valor={deHoje.length}
                 legenda={
                   deHoje.length > 0
@@ -291,6 +350,8 @@ function RondasDeQuemGere() {
               />
               <CardIndicador
                 rotulo="Não realizadas"
+                rotuloEmDuasLinhas={quantosCartoes === 6 ? "2xl" : quantosCartoes > 3}
+                compacto
                 valor={naoRealizadas}
                 legenda={naoRealizadas > 0 ? "só voltam a valer se remarcadas" : "nenhuma no período"}
                 cor={naoRealizadas > 0 ? "vencido" : "neutro"}
@@ -301,6 +362,8 @@ function RondasDeQuemGere() {
               />
               <CardIndicador
                 rotulo="Realizadas parcialmente"
+                rotuloEmDuasLinhas={quantosCartoes === 6 ? "2xl" : quantosCartoes > 3}
+                compacto
                 valor={parciais}
                 legenda={parciais > 0 ? "com sala que ficou para trás" : "nenhuma no período"}
                 cor={parciais > 0 ? "atencao" : "neutro"}
@@ -309,6 +372,64 @@ function RondasDeQuemGere() {
                 selecionado={situacao === "realizada_parcialmente"}
                 dica="Rondas encerradas com sala Não inspecionada ou Interrompida"
               />
+              {mostraCumprimento && (
+                <>
+                  <CardIndicador
+                    rotulo="Cumprimento"
+                    rotuloEmDuasLinhas={quantosCartoes === 6 ? "2xl" : quantosCartoes > 3}
+                    compacto
+                    valor={
+                      indicadoresDasRondas?.percentual_realizadas == null
+                        ? "—"
+                        : percentualLegivel(indicadoresDasRondas.percentual_realizadas)
+                    }
+                    legenda={
+                      !indicadoresDasRondas
+                        ? legendaSemIndicadores
+                        : indicadoresDasRondas.previstas > 0
+                          ? `${indicadoresDasRondas.realizadas} de ${indicadoresDasRondas.previstas} previstas realizadas`
+                          : "nenhuma prevista encerrada"
+                    }
+                    cor={indicadoresDasRondas?.percentual_realizadas == null ? "neutro" : "andamento"}
+                    Icone={CalendarCheck}
+                    dica="Rondas programadas e manuais já encerradas no período que foram realizadas por completo. Conta todos os responsáveis."
+                  />
+                  <CardIndicador
+                    rotulo="Salas não inspecionadas"
+                    rotuloEmDuasLinhas={quantosCartoes === 6 ? "2xl" : quantosCartoes > 3}
+                    compacto
+                    valor={indicadoresDasRondas?.salas.nao_inspecionadas ?? "—"}
+                    legenda={
+                      !indicadoresDasRondas
+                        ? legendaSemIndicadores
+                        : indicadoresDasRondas.salas.percentual_inspecionadas === null
+                          ? "nenhuma sala em ronda encerrada"
+                          : `${percentualLegivel(indicadoresDasRondas.salas.percentual_inspecionadas)} inspecionadas`
+                    }
+                    cor={(indicadoresDasRondas?.salas.nao_inspecionadas ?? 0) > 0 ? "atencao" : "neutro"}
+                    Icone={DoorOpen}
+                    dica="Salas das rondas programadas e manuais já encerradas no período que ficaram Não inspecionadas ou Interrompidas. Conta todos os responsáveis."
+                  />
+                </>
+              )}
+              {veDuracaoSuspeita && (
+                <CardIndicador
+                  rotulo="Duração suspeita"
+                  rotuloEmDuasLinhas={quantosCartoes === 6 ? "2xl" : quantosCartoes > 3}
+                  compacto
+                  valor={salasComDuracaoSuspeita}
+                  legenda={
+                    comDuracaoSuspeita.length > 0
+                      ? `${salasComDuracaoSuspeita === 1 ? "sala" : "salas"} em ${comDuracaoSuspeita.length} ${comDuracaoSuspeita.length === 1 ? "ronda" : "rondas"}`
+                      : "nenhuma no período"
+                  }
+                  cor={salasComDuracaoSuspeita > 0 ? "atencao" : "neutro"}
+                  Icone={Timer}
+                  onClick={() => setSoDuracaoSuspeita((atual) => !atual)}
+                  selecionado={filtrandoDuracaoSuspeita}
+                  dica="Salas finalizadas em menos tempo que o mínimo dos Parâmetros de Manutenção"
+                />
+              )}
             </div>
           )}
 
@@ -373,6 +494,15 @@ function RondasDeQuemGere() {
                 ))}
               </SelectContent>
             </Select>
+            {veDuracaoSuspeita && (
+              <label className="flex h-8 items-center gap-2 rounded-md border border-input px-3 text-[13px] shadow-xs">
+                <Checkbox
+                  checked={filtrandoDuracaoSuspeita}
+                  onCheckedChange={(valor) => setSoDuracaoSuspeita(valor === true)}
+                />
+                Só com duração suspeita
+              </label>
+            )}
             {temFiltrosAtivos && (
               <button
                 type="button"
@@ -438,6 +568,7 @@ function RondasDeQuemGere() {
           (unidadeFiltrada === null || unidade === unidadeFiltrada) &&
           (situacao === TODAS || situacao === "prevista") &&
           (!soHoje || data === hoje) &&
+          !filtrandoDuracaoSuspeita &&
           (responsavel === TODOS || responsavel === responsavelDaNova)
         }
       />

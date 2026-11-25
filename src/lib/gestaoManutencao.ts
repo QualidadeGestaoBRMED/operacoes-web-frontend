@@ -16,13 +16,16 @@ import type {
   CategoriaEquipamento,
   Equipamento,
   EquipamentoNovo,
+  FiltroIndicadores,
   FiltroRondas,
+  IndicadoresManutencao,
   ModeloAtendimento,
   NovaRondaPayload,
   NovaSalaPayload,
   OrigemRonda,
   PerfilManutencao,
   PerfilManutencaoPayload,
+  RecorrenciaManutencao,
   RemarcarRondaPayload,
   Ronda,
   RondaDetalhe,
@@ -441,6 +444,24 @@ export async function listarRondasDoDia(unidade: number, data: string): Promise<
   return rondas;
 }
 
+/** Cartões de Rondas e Ocorrências (RF-018), das unidades que a pessoa vê. */
+export async function buscarIndicadores(filtro: FiltroIndicadores): Promise<IndicadoresManutencao> {
+  const { data } = await api.get<IndicadoresManutencao>(`${MODULO_URL}indicadores/`, {
+    params: filtro,
+  });
+  return data;
+}
+
+/** Aba Recorrência (RF-016); `categoria` aceita uma ou mais, separadas por vírgula. */
+export async function buscarRecorrencia(
+  filtro: FiltroIndicadores & { categoria?: string },
+): Promise<RecorrenciaManutencao> {
+  const { data } = await api.get<RecorrenciaManutencao>(`${MODULO_URL}recorrencia/`, {
+    params: filtro,
+  });
+  return data;
+}
+
 export async function buscarRonda(id: number): Promise<RondaDetalhe> {
   const { data } = await api.get<RondaDetalhe>(`${RONDAS_URL}${id}/`);
   return data;
@@ -688,6 +709,21 @@ export function duracaoLegivel(segundos: number): string {
   if (minutos < 60) return `${minutos} min`;
   const horas = Math.floor(minutos / 60);
   return `${horas} h ${String(minutos % 60).padStart(2, "0")} min`;
+}
+
+/**
+ * Tempo de uma ocorrência (em aberto, até a conclusão): minutos e horas como
+ * `duracaoLegivel`; de 2 dias em diante, só os dias ("3 dias").
+ */
+export function tempoLegivel(segundos: number): string {
+  const horas = Math.floor(segundos / 3600);
+  if (horas < 48) return horas < 1 ? duracaoLegivel(segundos) : `${horas} h`;
+  return `${Math.floor(horas / 24)} dias`;
+}
+
+/** Percentual dos indicadores (0 a 100, uma casa): "87,5%". */
+export function percentualLegivel(valor: number): string {
+  return `${valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 }
 
 const FORMATO_DA_DATA_CURTA = new Intl.DateTimeFormat("pt-BR", {

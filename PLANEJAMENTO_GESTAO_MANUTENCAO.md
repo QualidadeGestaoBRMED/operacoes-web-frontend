@@ -31,10 +31,10 @@
 | STC-1114 Chamadas repetidas da sessão e das notificações a cada página | Melhoria | A fazer (backlog) |
 | STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | ✅ Mergeada (PR #176) |
 | STC-1039 Fotografia no celular e aba Controles da ronda | P4 | ✅ Mergeada (PR #179) |
-| STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | A fazer (25/11) |
-| STC-1119 Consulta da Inspeção da Sala compacta, com resumo das não conformidades | Melhoria | Backlog (depois do P5) |
+| STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | ✅ Mergeada (PR #184) |
+| STC-1119 Consulta da Inspeção da Sala compacta, com resumo das não conformidades | Melhoria | ✅ Mergeada (PR #186) |
 | STC-1045 Aba Prestadores e login do prestador pelo QR Code | P6 | A fazer (26/11) |
-| STC-1048 Cartões de indicadores, filtro de duração suspeita e aba Recorrência | P7 | A fazer (27/11) |
+| STC-1048 Cartões de indicadores, filtro de duração suspeita e aba Recorrência | P7 | ✅ Concluída na branch (depende do merge das STC-1046 e STC-1148 no backend) |
 
 ---
 
@@ -392,6 +392,42 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
 
 - Cartões em Rondas para quem gere (cumprimento, salas não inspecionadas, duração suspeita) e cartões de resumo em Ocorrências.
 - Filtro próprio de duração suspeita; aba Recorrência por unidade, sala e equipamento, ordenada pela quantidade.
+
+### Como ficou na STC-1048
+
+- **Rotas do backend:** `indicadores/` (STC-1046) para os cartões e `recorrencia/` (STC-1046) para a aba; a contagem `salas_duracao_suspeita` em cada ronda da lista vem da STC-1148. As duas buscas ficam sob a chave SWR das ocorrências: as ações na ocorrência e na ronda atualizam os cartões.
+- **Rondas, para quem gere alguma unidade** (`pode_gerir` em alguma unidade da lista de unidades), três cartões depois dos que já existiam:
+  - **Cumprimento:** percentual das rondas programadas e manuais já encerradas no período que foram realizadas por completo, com "N de N previstas realizadas". Vem dos indicadores, com o período e a unidade da tela; não segue o filtro de responsável (a rota não tem esse filtro), e a dica diz isso.
+  - **Salas não inspecionadas:** não inspecionadas e interrompidas das rondas previstas encerradas, com o percentual de inspecionadas. Mesma origem e mesmo recorte do Cumprimento.
+  - **Duração suspeita:** soma das salas marcadas nas rondas da lista, contada na própria lista para bater com as linhas filtradas (responsável e ronda em andamento inclusive). Clicar filtra, como os outros cartões.
+  - Com seis cartões, a grade vai a seis colunas a partir de `xl`; quem não gere fica com os três de antes.
+- **Filtro "Só com duração suspeita"** (caixa ao lado dos filtros, mesmo desenho do "Incluir desligados" do Absenteísmo), ligado ao mesmo estado do cartão; entra no "Limpar filtros". O filtro é feito na tela, como os outros da lista; o `?duracao_suspeita=true` da API fica disponível.
+- **Marca na linha:** "N com duração suspeita" embaixo da contagem de salas, em âmbar. A API manda a contagem nula a quem não gere a unidade, então a marca, o cartão e a caixa não aparecem para o profissional nem para o prestador (testes por perfil).
+- **Ocorrências, para todos os perfis:** cartões Em aberto (hoje, de qualquer data, com o tempo médio em aberto e a divisão por status na dica), Registradas (com as fora de rota), Concluídas (das registradas no período, com o tempo médio até a conclusão, sem o Já corrigi) e Mais recorrente (o equipamento com mais ocorrências). Seguem o período e a unidade da tela; sem período, os últimos 30 dias da API. Mais recorrente abre a Recorrência no mesmo período e unidade.
+- **Análise de falhas:**
+  - Com uma unidade escolhida que a pessoa não gere, a API não manda os números das rondas: Cumprimento e Salas não inspecionadas saem da tela (antes ficavam em "carregando..."). Na falha da busca, os dois mostram "não foi possível carregar".
+  - Seis cartões numa linha só a partir de `2xl`, com o rótulo em duas linhas, como no Absenteísmo; com quatro (gere alguma unidade, mas não a escolhida), quatro por linha.
+  - Na falha dos indicadores, nada de números da busca anterior: Rondas avisa no cartão e Ocorrências avisa no lugar dos cartões.
+  - Mais recorrente só com 2 ocorrências ou mais no mesmo equipamento; abaixo disso, "nenhum equipamento repetido".
+  - A dica de cada cartão de Ocorrências diz que ele segue o período e a unidade, e não os outros filtros.
+- **Aba Recorrência:** terceira aba de Inspeções (`/ocorrencias/recorrencia`), com período (padrão, os últimos 30 dias; até 366), unidade (na URL) e categoria. Três tabelas, por unidade, por sala e por equipamento, na ordem da quantidade que vem da API; o cabeçalho reordena e o terceiro clique volta a essa ordem. Só consulta, sem alerta. O período da URL só abre a aba (vindo do cartão); trocar a unidade ou limpar os filtros o tira da URL.
+- **Revisão de UX (Playwright no servidor local, 1920, 1366, 1024 e 390 px):**
+  - Recorrência: a coluna de números tem largura fixa, que cabe "Ocorrências" com a seta (antes cortava em 1366 e no celular, e a tabela rolava de lado depois de ordenar). As tabelas crescem com as linhas e só rolam quando passam da altura da tela. Com período inválido, as tabelas ficam esmaecidas e o aviso diz que os números são do último período válido. A categoria cabe inteira.
+  - Recorrência: cada linha abre Ocorrências no mesmo período, em todos os status, filtrada pela unidade, pela sala ou pelo equipamento (o nome é link, para o teclado). Ocorrências lê `data_de`, `data_ate`, `sala` e `equipamento` da URL; o equipamento não tem seletor e aparece como filtro removível.
+  - Ocorrências: uma linha acima dos cartões diz o período e a unidade deles ("Resumo de 27/10/2026 a 25/11/2026 · todas as unidades"), porque o período da lista é outro. Concluídas só com "Já corrigi" diz "todas corrigidas na hora" (antes, "nenhuma no período" ao lado do número).
+  - Rondas: cartões compactos (`compacto` no `CardIndicador`) e rótulo em duas linhas só a partir de `2xl` (`rotuloEmDuasLinhas="2xl"`); em 1366×768 a lista mostra uma ronda a mais sem rolar.
+  - Recorrência só para quem gere alguma unidade (`SoParaQuemGere`), como a aba: o profissional e a Arquitetura voltam às próprias rondas. Segue a EFP (Etapa 7, análise de recorrência é do Gestor); a SRS fala em "todos os perfis" e precisa de ajuste.
+  - **Análise de falhas da revisão de UX:**
+    - Os filtros que a Recorrência manda (período, sala, categoria, equipamento) só abrem a lista: mudados na tela ou com "Limpar filtros", saem da URL, para não voltarem ao recarregar ou ao voltar à página.
+    - Trocar a unidade ou a sala tira o filtro do equipamento (antes, a lista ficava vazia com o equipamento de outra unidade).
+    - O atalho leva a categoria escolhida, e a lista avisa "Inclui as canceladas, que a Recorrência não conta" enquanto estiver em todos os status, para o número da Recorrência e o da lista não parecerem divergentes.
+    - Conferido sem achado: 40 linhas por tabela rolam dentro da tabela, sem rolar a página.
+  - **Code review (bot):** os cartões de Ocorrências ficam só para quem gere alguma unidade, como as abas e a Recorrência. O profissional e a Arquitetura chegam à página pelos links da sala e do e-mail e ficam só com a lista; antes, o "Mais recorrente" os levava à Recorrência, que os devolvia às Rondas, e a Arquitetura via os cartões zerados ao lado da lista cheia (os cartões seguem as unidades visíveis, e a leitura dela é de toda a rede). Desvio da SRS ("cartões de resumo" para todos os perfis), na linha da EFP: indicadores são do gestor.
+  - **Code review (bot, 2ª rodada):** em Rondas, o cartão e a caixa de duração suspeita seguem a unidade escolhida, como Cumprimento e Salas: com uma unidade que a pessoa não gere, saem da tela (a API não manda a marca, e o cartão mostrava 0 e "nenhuma no período"), e um filtro já ligado deixa de valer.
+  - **Code review (bot, 3ª rodada):** os cartões de Ocorrências reservam o espaço com esqueleto enquanto carregam (os filtros e a lista não pulam) e o aviso de erro tem "Tentar novamente". Sem ação: o período da Recorrência é montado ao abrir a tela, como em Rondas e Ocorrências; depois da meia-noite com a tela aberta, recarregar resolve.
+  - **Code review (bot, 4ª rodada):** a categoria da URL de Ocorrências só vale se for uma categoria de verdade (`Object.hasOwn`; `in` aceitava "toString"). Na Recorrência, a falha da primeira busca mostra o aviso no lugar das tabelas e mantém os filtros na tela, para corrigir o que causou o erro (uma data inválida vinda da URL dá 400 no backend).
+  - **Code review (bot, 5ª rodada):** ao trocar a unidade ou o período, os indicadores da busca anterior não aparecem enquanto a nova não volta (`useIndicadoresManutencao` devolve `carregando` em vez dos números velhos): Ocorrências mostra o esqueleto e Rondas "carregando..." em Cumprimento e Salas, sem rotular números da unidade anterior com o nome da nova. O esqueleto tem `role="status"` com texto para leitor de tela.
+  - **Code review (bot, 6ª rodada):** na Recorrência, a falha depois de trocar um filtro também cai no aviso no lugar das tabelas (`useRecorrencia` não devolve a busca anterior na falha), sem números de outro filtro; o aviso "Não foi possível atualizar" deixou de existir. Sem ação: o salto de 3 para até 6 cartões em Rondas enquanto a lista de unidades não chega (sem ela, não se sabe se a pessoa gere alguma).
 
 ## Pacote P8 — Homologação e piloto (STC-1050) · 30/11 a 09/12
 

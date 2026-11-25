@@ -6,8 +6,9 @@ import { useAlcanceNoModulo, veSoOsProprios } from "@/hooks/useModulosNavegacao"
 import { ROTA_RONDAS } from "@/lib/gestaoManutencao";
 
 /**
- * Telas de quem gere a manutenção de alguma unidade (Unidades). O
- * profissional, que não gere nenhuma, vai para as próprias rondas.
+ * Telas de quem gere a manutenção de alguma unidade (Unidades e a aba
+ * Recorrência). O profissional e a Arquitetura, que não gerem nenhuma, vão
+ * para as próprias rondas.
  */
 export function SoParaQuemGere({ children }: { children: React.ReactNode }) {
   const router = useRouter();

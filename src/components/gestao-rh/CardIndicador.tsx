@@ -50,9 +50,12 @@ interface CardIndicadorProps {
   /**
    * Reserva duas linhas para o rótulo, quebrando em vez de cortar: na grade
    * de 5 colunas um rótulo longo não cabe, e a altura igual mantém os
-   * números alinhados entre os cards.
+   * números alinhados entre os cards. "2xl": só a partir de 1536 px, quando
+   * a grade fica larga; abaixo disso, uma linha.
    */
-  rotuloEmDuasLinhas?: boolean;
+  rotuloEmDuasLinhas?: boolean | "2xl";
+  /** Menos espaço interno e número menor, para a grade não empurrar a lista. */
+  compacto?: boolean;
   /** Dica do navegador ao passar o mouse no card. */
   dica?: string;
   /** Classes de posição na grade (ex.: ocupar 2 colunas). */
@@ -68,6 +71,7 @@ export function CardIndicador({
   onClick,
   selecionado,
   rotuloEmDuasLinhas = false,
+  compacto = false,
   dica,
   className,
 }: CardIndicadorProps) {
@@ -78,7 +82,8 @@ export function CardIndicador({
       {...(onClick && selecionado !== undefined && { "aria-pressed": selecionado })}
       title={dica}
       className={cn(
-        "flex min-w-0 items-start justify-between gap-2 rounded-xl border border-border p-4 text-left shadow-sm",
+        "flex min-w-0 items-start justify-between gap-2 rounded-xl border border-border text-left shadow-sm",
+        compacto ? "px-4 py-3" : "p-4",
         COR_FUNDO_CARD[cor],
         onClick &&
           "cursor-pointer transition-shadow hover:shadow-md focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
@@ -90,7 +95,10 @@ export function CardIndicador({
         <div
           className={cn(
             "text-[11px] font-semibold tracking-wide text-muted-foreground uppercase",
-            rotuloEmDuasLinhas ? "line-clamp-2 min-h-[2lh]" : "sm:truncate",
+            rotuloEmDuasLinhas === true && "line-clamp-2 min-h-[2lh]",
+            rotuloEmDuasLinhas === "2xl" &&
+              "sm:truncate 2xl:line-clamp-2 2xl:min-h-[2lh] 2xl:whitespace-normal",
+            rotuloEmDuasLinhas === false && "sm:truncate",
           )}
         >
           {rotulo}
@@ -99,7 +107,11 @@ export function CardIndicador({
             da rede) cabe em meia linha a 360 px. Se ainda não couber, corta
             em vez de sair do card. */}
         <div
-          className={cn("mt-1 truncate text-xl font-bold tabular-nums sm:text-2xl", COR_TEXTO[cor])}
+          className={cn(
+            "mt-1 truncate font-bold tabular-nums",
+            compacto ? "text-xl" : "text-xl sm:text-2xl",
+            COR_TEXTO[cor],
+          )}
           title={String(valor)}
         >
           {valor}

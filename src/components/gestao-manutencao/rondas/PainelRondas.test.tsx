@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Ronda, UnidadeManutencao } from "@/types/gestaoManutencao";
+import type { IndicadoresManutencao, Ronda, UnidadeManutencao } from "@/types/gestaoManutencao";
 import { PainelRondas } from "./PainelRondas";
 
 vi.mock("next/navigation", () => ({
@@ -22,6 +22,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/gestaoManutencao")>()),
   listarRondas: vi.fn(),
   listarUnidadesManutencao: vi.fn(),
+  buscarIndicadores: vi.fn(),
 }));
 vi.mock("./ModalNovaRonda", () => ({
   ModalNovaRonda: ({ aberto, unidadeInicial }: { aberto: boolean; unidadeInicial: number | null }) =>
@@ -36,7 +37,7 @@ vi.mock("./ModalEncerrarRonda", () => ({
     ronda ? <div data-testid="encerrar">{ronda.id}</div> : null,
 }));
 
-import { listarRondas, listarUnidadesManutencao } from "@/lib/gestaoManutencao";
+import { buscarIndicadores, listarRondas, listarUnidadesManutencao } from "@/lib/gestaoManutencao";
 
 const replace = vi.fn();
 const push = vi.fn();
@@ -56,10 +57,63 @@ function ronda(id: number, dados: Partial<Ronda> = {}): Ronda {
     fim: null,
     salas_total: null,
     salas_finalizadas: null,
+    salas_duracao_suspeita: null,
     pode_gerir: true,
     ...dados,
   };
 }
+
+function indicadores(rondas: IndicadoresManutencao["rondas"]): IndicadoresManutencao {
+  return {
+    periodo: { data_de: "2026-11-06", data_ate: "2026-11-20" },
+    rondas,
+    ocorrencias: {
+      registradas: 0,
+      fora_de_rota: 0,
+      concluidas: 0,
+      canceladas: 0,
+      tempo_medio_ate_conclusao_segundos: null,
+      em_aberto: {
+        total: 0,
+        tempo_medio_em_aberto_segundos: null,
+        por_status: {
+          aberta: 0,
+          em_execucao: 0,
+          aguardando_orcamento: 0,
+          aguardando_material: 0,
+          aguardando_terceiro: 0,
+          aguardando_validacao: 0,
+        },
+        por_classificacao: {
+          correcao_imediata: 0,
+          depende_orcamento: 0,
+          depende_material: 0,
+          depende_terceiro: 0,
+        },
+        por_categoria: { infraestrutura: 0, mobiliario: 0, outros: 0, sem_equipamento: 0 },
+      },
+      equipamentos_mais_recorrentes: [],
+    },
+  };
+}
+
+const DAS_RONDAS: IndicadoresManutencao["rondas"] = {
+  previstas: 8,
+  realizadas: 7,
+  realizadas_parcialmente: 1,
+  nao_realizadas: 0,
+  nao_programadas: 0,
+  percentual_realizadas: 87.5,
+  salas: {
+    total: 40,
+    inspecionadas: 37,
+    nao_inspecionadas: 3,
+    percentual_inspecionadas: 92.5,
+    duracao_suspeita: 2,
+    duracao_media_segundos: 300,
+    duracao_media_por_tipo_sala: [],
+  },
+};
 
 function unidade(id: number, nome: string, dados: Partial<UnidadeManutencao> = {}): UnidadeManutencao {
   return {
@@ -100,6 +154,8 @@ beforeEach(() => {
   alcance.atual = "completo";
   replace.mockReset();
   vi.mocked(listarRondas).mockReset();
+  vi.mocked(buscarIndicadores).mockReset();
+  vi.mocked(buscarIndicadores).mockResolvedValue(indicadores(DAS_RONDAS));
   push.mockReset();
   vi.mocked(useRouter).mockReturnValue({ replace, push } as unknown as ReturnType<typeof useRouter>);
 });
@@ -311,6 +367,118 @@ describe("Rondas de quem gere", () => {
   });
 });
 
+describe("Indicadores e duração suspeita (STC-1048)", () => {
+  it("cumprimento e salas vêm dos indicadores, do período e da unidade da tela", async () => {
+    renderizar([ronda(1)], "unidade=2");
+
+    const cumprimento = await screen.findByText("87,5%");
+    expect(cumprimento.closest("div.rounded-xl")).toHaveTextContent("7 de 8 previstas realizadas");
+    const salas = screen.getByText("Salas não inspecionadas").closest("div.rounded-xl")!;
+    expect(salas).toHaveTextContent("3");
+    expect(salas).toHaveTextContent("92,5% inspecionadas");
+    expect(buscarIndicadores).toHaveBeenCalledWith({
+      data_de: "2026-11-06",
+      data_ate: "2026-11-20",
+      unidade: 2,
+    });
+  });
+
+  it("sem ronda prevista encerrada, o cumprimento fica sem número", async () => {
+    vi.mocked(buscarIndicadores).mockResolvedValue(
+      indicadores({
+        ...DAS_RONDAS!,
+        previstas: 0,
+        realizadas: 0,
+        percentual_realizadas: null,
+        salas: { ...DAS_RONDAS!.salas, total: 0, inspecionadas: 0, nao_inspecionadas: 0, percentual_inspecionadas: null },
+      }),
+    );
+    renderizar([ronda(1)]);
+
+    expect(await screen.findByText("nenhuma prevista encerrada")).toBeInTheDocument();
+    expect(screen.getByText("nenhuma sala em ronda encerrada")).toBeInTheDocument();
+  });
+
+  it("a duração suspeita conta as salas das rondas da lista e marca a linha", async () => {
+    renderizar([
+      ronda(1, { data_prevista: "2026-11-12", situacao: "realizada", salas_total: 5, salas_finalizadas: 5, salas_duracao_suspeita: 2 }),
+      ronda(2, { data_prevista: "2026-11-13", situacao: "em_andamento", salas_total: 4, salas_finalizadas: 1, salas_duracao_suspeita: 1 }),
+      ronda(3, { data_prevista: "2026-11-11", situacao: "realizada", salas_total: 3, salas_finalizadas: 3, salas_duracao_suspeita: 0 }),
+    ]);
+
+    const cartao = await screen.findByRole("button", { name: /Duração suspeita/ });
+    expect(cartao).toHaveTextContent("3");
+    expect(cartao).toHaveTextContent("salas em 2 rondas");
+    expect(within(screen.getByText("12/11/2026").closest("tr")!).getByText("2 com duração suspeita")).toBeInTheDocument();
+    expect(within(screen.getByText("11/11/2026").closest("tr")!).queryByText(/duração suspeita/)).not.toBeInTheDocument();
+  });
+
+  it("o cartão e a caixa filtram as rondas com duração suspeita; Limpar filtros desliga", async () => {
+    const user = userEvent.setup();
+    renderizar([
+      ronda(1, { data_prevista: "2026-11-12", situacao: "realizada", salas_total: 5, salas_finalizadas: 5, salas_duracao_suspeita: 2 }),
+      ronda(2, { data_prevista: "2026-11-11", situacao: "realizada", salas_total: 3, salas_finalizadas: 3, salas_duracao_suspeita: 0 }),
+    ]);
+    const cartao = await screen.findByRole("button", { name: /Duração suspeita/ });
+    const caixa = screen.getByRole("checkbox", { name: "Só com duração suspeita" });
+
+    await user.click(cartao);
+    expect(cartao).toHaveAttribute("aria-pressed", "true");
+    expect(caixa).toBeChecked();
+    expect(screen.getByText("1 ronda")).toBeInTheDocument();
+    expect(screen.queryByText("11/11/2026")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    expect(caixa).not.toBeChecked();
+    expect(screen.getByText("2 rondas")).toBeInTheDocument();
+
+    await user.click(caixa);
+    expect(cartao).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("1 ronda")).toBeInTheDocument();
+  });
+
+  it("unidade escolhida que a pessoa não gere: sem Cumprimento, Salas e Duração suspeita, nada preso em carregando (análise de falhas e code review)", async () => {
+    vi.mocked(buscarIndicadores).mockResolvedValue(indicadores(null));
+    renderizar([ronda(1, { unidade: 2, unidade_nome: "Macaé", pode_gerir: false })], "unidade=2", [
+      unidade(1, "Niterói"),
+      unidade(2, "Macaé", { pode_gerir: false }),
+    ]);
+
+    expect(await screen.findByRole("button", { name: /Rondas de hoje/ })).toBeInTheDocument();
+    // A API não manda a marca para a unidade que a pessoa não gere: um 0
+    // diria que não houve nada.
+    expect(screen.queryByRole("button", { name: /Duração suspeita/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Só com duração suspeita")).not.toBeInTheDocument();
+    expect(screen.queryByText("Cumprimento")).not.toBeInTheDocument();
+    expect(screen.queryByText("Salas não inspecionadas")).not.toBeInTheDocument();
+    expect(screen.queryByText("carregando...")).not.toBeInTheDocument();
+    expect(buscarIndicadores).not.toHaveBeenCalled();
+  });
+
+  it("indicadores que falham avisam no cartão em vez de ficar carregando (análise de falhas)", async () => {
+    vi.mocked(buscarIndicadores).mockRejectedValue(new Error("falhou"));
+    renderizar([ronda(1)]);
+
+    expect(await screen.findAllByText("não foi possível carregar")).toHaveLength(2);
+    expect(screen.getByText("Cumprimento").closest("div.rounded-xl")).toHaveTextContent("—");
+  });
+
+  it("quem só consulta (não gere unidade nenhuma) fica sem os cartões, a caixa e a busca dos indicadores", async () => {
+    renderizar(
+      [ronda(1, { situacao: "realizada", salas_total: 5, salas_finalizadas: 5, pode_gerir: false })],
+      "",
+      [unidade(1, "Niterói", { pode_gerir: false })],
+    );
+
+    expect(await screen.findByText("16/11/2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Não realizadas/ })).toBeInTheDocument();
+    expect(screen.queryByText("Cumprimento")).not.toBeInTheDocument();
+    expect(screen.queryByText(/duração suspeita/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(buscarIndicadores).not.toHaveBeenCalled();
+  });
+});
+
 describe("Rondas do profissional", () => {
   beforeEach(() => {
     alcance.atual = "proprios";
@@ -337,6 +505,18 @@ describe("Rondas do profissional", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Encerrar ronda" }));
     expect(screen.getByTestId("encerrar")).toHaveTextContent("1");
+  });
+
+  it("não vê duração suspeita: nem cartão, nem filtro, nem busca dos indicadores (STC-1048)", async () => {
+    // A API manda a contagem nula ao profissional.
+    renderizar([
+      ronda(1, { data_prevista: "2026-11-13", situacao: "em_andamento", salas_total: 4, salas_finalizadas: 1 }),
+    ]);
+
+    expect(await screen.findByRole("heading", { name: "Hoje" })).toBeInTheDocument();
+    expect(screen.queryByText(/duração suspeita/i)).not.toBeInTheDocument();
+    expect(screen.queryByText("Cumprimento")).not.toBeInTheDocument();
+    expect(buscarIndicadores).not.toHaveBeenCalled();
   });
 
   it("sem ronda hoje, avisa e mostra as próximas", async () => {

@@ -40,10 +40,10 @@ interface Coluna {
 
 const COLUNAS: Coluna[] = [
   { rotulo: "Data", largura: "w-[16%]", campo: "data" },
-  { rotulo: "Unidade", largura: "w-[26%]", campo: "unidade" },
+  { rotulo: "Unidade", largura: "w-[23%]", campo: "unidade" },
   { rotulo: "Responsável", largura: "w-[22%]", campo: "responsavel" },
   { rotulo: "Situação", largura: "w-[18%]", campo: "situacao" },
-  { rotulo: "Salas", largura: "w-[12%]", campo: "salas" },
+  { rotulo: "Salas", largura: "w-[15%]", campo: "salas" },
   { rotulo: "", largura: "w-[6%]", campo: null },
 ];
 
@@ -313,6 +313,15 @@ export function TabelaRondas({
                       {ronda.salas_total
                         ? `${ronda.salas_finalizadas ?? 0} de ${ronda.salas_total}`
                         : SEM_VALOR}
+                      {/* Só quem gere a unidade recebe a contagem (nula para os demais). */}
+                      {(ronda.salas_duracao_suspeita ?? 0) > 0 && (
+                        <span
+                          className="mt-0.5 block text-[11.5px] font-medium text-amber-800"
+                          title="Salas finalizadas em menos tempo que o mínimo dos Parâmetros de Manutenção"
+                        >
+                          {ronda.salas_duracao_suspeita} com duração suspeita
+                        </span>
+                      )}
                     </td>
                     {/* As ações abrem modais: não abrem a ronda junto. */}
                     <td className="px-2 py-2.5 text-right" onClick={(evento) => evento.stopPropagation()}>

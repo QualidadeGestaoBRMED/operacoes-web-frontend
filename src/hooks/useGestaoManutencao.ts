@@ -40,6 +40,7 @@ import {
   salvarPerfilManutencao,
 } from "@/lib/gestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
+import { ehChaveDosIndicadores } from "./useOcorrenciasManutencao";
 import type {
   Equipamento,
   EquipamentoNovo,
@@ -497,6 +498,7 @@ export function useAcoesDaRonda() {
 
   function recarregarListas() {
     void mutate((chave) => Array.isArray(chave) && chave[0] === CHAVE_RONDAS);
+    void mutate(ehChaveDosIndicadores);
     void mutate(CHAVE_UNIDADES);
   }
 

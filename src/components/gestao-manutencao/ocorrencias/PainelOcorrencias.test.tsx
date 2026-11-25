@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Ocorrencia } from "@/types/gestaoManutencao";
+import type { IndicadoresDasOcorrencias, Ocorrencia } from "@/types/gestaoManutencao";
 import { PainelOcorrencias } from "./PainelOcorrencias";
 
 vi.mock("next/navigation", () => ({
@@ -12,9 +12,19 @@ vi.mock("next/navigation", () => ({
   useSearchParams: vi.fn(),
 }));
 vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn(() => false) }));
+const alcance = vi.hoisted(() => ({ atual: "completo" }));
+vi.mock("@/hooks/useModulosNavegacao", () => ({
+  useAlcanceNoModulo: () => alcance.atual,
+  veSoOsProprios: (valor: string) => valor !== "completo",
+}));
 vi.mock("@/lib/ocorrenciasManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/ocorrenciasManutencao")>()),
   listarOcorrencias: vi.fn(),
+}));
+vi.mock("@/lib/gestaoManutencao", async (original) => ({
+  ...(await original<typeof import("@/lib/gestaoManutencao")>()),
+  buscarIndicadores: vi.fn(),
+  listarUnidadesManutencao: vi.fn(),
 }));
 vi.mock("./DetalheOcorrencia", () => ({
   DetalheOcorrencia: ({
@@ -35,9 +45,63 @@ vi.mock("./DetalheOcorrencia", () => ({
 }));
 vi.mock("./ModalCancelarOcorrencia", () => ({ ModalCancelarOcorrencia: () => null }));
 
+import { buscarIndicadores, listarUnidadesManutencao } from "@/lib/gestaoManutencao";
 import { listarOcorrencias } from "@/lib/ocorrenciasManutencao";
 
 const replace = vi.fn();
+const push = vi.fn();
+
+function indicadoresDasOcorrencias(
+  dados: Partial<IndicadoresDasOcorrencias> = {},
+): IndicadoresDasOcorrencias {
+  return {
+    registradas: 10,
+    fora_de_rota: 2,
+    concluidas: 5,
+    canceladas: 1,
+    tempo_medio_ate_conclusao_segundos: 5 * 3600 + 120,
+    em_aberto: {
+      total: 4,
+      tempo_medio_em_aberto_segundos: 3 * 86_400 + 600,
+      por_status: {
+        aberta: 3,
+        em_execucao: 0,
+        aguardando_orcamento: 0,
+        aguardando_material: 0,
+        aguardando_terceiro: 1,
+        aguardando_validacao: 0,
+      },
+      por_classificacao: {
+        correcao_imediata: 3,
+        depende_orcamento: 0,
+        depende_material: 0,
+        depende_terceiro: 1,
+      },
+      por_categoria: { infraestrutura: 4, mobiliario: 0, outros: 0, sem_equipamento: 0 },
+    },
+    equipamentos_mais_recorrentes: [
+      {
+        equipamento: 5,
+        nome: "Ar-condicionado 1",
+        categoria: "infraestrutura",
+        sala: 10,
+        sala_nome: "Recepção",
+        unidade: 1,
+        unidade_nome: "Niterói",
+        quantidade: 3,
+      },
+    ],
+    ...dados,
+  };
+}
+
+function comIndicadores(dados: Partial<IndicadoresDasOcorrencias> = {}) {
+  vi.mocked(buscarIndicadores).mockResolvedValue({
+    periodo: { data_de: "2026-10-26", data_ate: "2026-11-24" },
+    rondas: null,
+    ocorrencias: indicadoresDasOcorrencias(dados),
+  });
+}
 
 function ocorrencia(id: number, dados: Partial<Ocorrencia> = {}): Ocorrencia {
   return {
@@ -78,7 +142,10 @@ function linhasDaTabela() {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(useRouter).mockReturnValue({ replace } as unknown as ReturnType<typeof useRouter>);
+  alcance.atual = "completo";
+  vi.mocked(useRouter).mockReturnValue({ replace, push } as unknown as ReturnType<typeof useRouter>);
+  vi.mocked(listarUnidadesManutencao).mockResolvedValue([]);
+  comIndicadores();
   vi.mocked(listarOcorrencias).mockResolvedValue([
     ocorrencia(1),
     ocorrencia(2, { status: "concluida", unidade: { id: 2, nome: "Santos" } }),
@@ -207,5 +274,287 @@ describe("PainelOcorrencias (STC-1043)", () => {
     );
 
     expect(screen.getByRole("combobox", { name: "Sala" })).toHaveTextContent("Todas as salas");
+  });
+});
+
+describe("Cartões de resumo (STC-1048)", () => {
+  function cartao(rotulo: string) {
+    return screen.getByText(rotulo, { selector: "div" }).closest(".rounded-xl") as HTMLElement;
+  }
+
+  it("em aberto, registradas, concluídas e o equipamento mais recorrente", async () => {
+    renderizar("unidade=1");
+
+    expect(await screen.findByText("há 3 dias em média")).toBeInTheDocument();
+    expect(cartao("Em aberto")).toHaveTextContent("4");
+    expect(cartao("Em aberto")).toHaveAttribute(
+      "title",
+      "Hoje, de qualquer data. Segue a unidade; os outros filtros, não. Aberta: 3 · Aguardando terceiro: 1.",
+    );
+    expect(cartao("Registradas")).toHaveTextContent("10");
+    expect(cartao("Registradas")).toHaveTextContent("2 fora de rota");
+    expect(cartao("Concluídas")).toHaveTextContent("5");
+    expect(cartao("Concluídas")).toHaveTextContent("em 5 h em média");
+    expect(cartao("Mais recorrente")).toHaveTextContent("3");
+    expect(cartao("Mais recorrente")).toHaveTextContent("Ar-condicionado 1 · Recepção");
+    // Sem período escolhido, a API usa os últimos 30 dias; a unidade vem da tela.
+    expect(buscarIndicadores).toHaveBeenCalledWith({ unidade: 1 });
+  });
+
+  it("os cartões seguem o período escolhido", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText("há 3 dias em média");
+
+    await user.type(screen.getByLabelText("De"), "2026-11-01");
+    await user.type(screen.getByLabelText("Até"), "2026-11-20");
+
+    expect(buscarIndicadores).toHaveBeenLastCalledWith({
+      data_de: "2026-11-01",
+      data_ate: "2026-11-20",
+      unidade: undefined,
+    });
+  });
+
+  it("Mais recorrente abre a Recorrência no período e na unidade dos cartões", async () => {
+    const user = userEvent.setup();
+    renderizar("unidade=1");
+    await screen.findByText("há 3 dias em média");
+
+    await user.click(screen.getByRole("button", { name: /Mais recorrente/ }));
+
+    expect(push).toHaveBeenCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias/recorrencia?data_de=2026-10-26&data_ate=2026-11-24&unidade=1",
+    );
+  });
+
+  it("sem nada no período", async () => {
+    comIndicadores({
+      registradas: 0,
+      fora_de_rota: 0,
+      concluidas: 0,
+      tempo_medio_ate_conclusao_segundos: null,
+      em_aberto: { ...indicadoresDasOcorrencias().em_aberto, total: 0, tempo_medio_em_aberto_segundos: null },
+      equipamentos_mais_recorrentes: [],
+    });
+    renderizar();
+
+    expect(await screen.findByText("nenhuma em aberto")).toBeInTheDocument();
+    expect(screen.getByText("nenhuma no período")).toBeInTheDocument();
+    expect(screen.getByText("nenhum equipamento repetido")).toBeInTheDocument();
+  });
+
+  it("só Já corrigi entre as concluídas: a legenda diz que foram corrigidas na hora (UX)", async () => {
+    comIndicadores({ concluidas: 2, tempo_medio_ate_conclusao_segundos: null });
+    renderizar();
+
+    expect(await screen.findByText("todas corrigidas na hora")).toBeInTheDocument();
+    expect(cartao("Concluídas")).toHaveTextContent("2");
+    expect(screen.queryByText("nenhuma no período")).not.toBeInTheDocument();
+  });
+
+  it("o período e a unidade dos cartões ficam escritos acima deles (UX)", async () => {
+    vi.mocked(listarUnidadesManutencao).mockResolvedValue([
+      { id: 1, nome: "Niterói" },
+    ] as unknown as Awaited<ReturnType<typeof listarUnidadesManutencao>>);
+    renderizar("unidade=1");
+
+    expect(await screen.findByText(/Resumo de 26\/10\/2026 a 24\/11\/2026 · Niterói/)).toBeInTheDocument();
+  });
+
+  it("sem unidade filtrada, o resumo é de todas as unidades (UX)", async () => {
+    renderizar();
+
+    expect(
+      await screen.findByText(/Resumo de 26\/10\/2026 a 24\/11\/2026 · todas as unidades/),
+    ).toBeInTheDocument();
+  });
+
+  it("quem não gere nenhuma unidade fica só com a lista, sem cartões nem busca dos indicadores (code review)", async () => {
+    alcance.atual = "proprios";
+    renderizar();
+
+    expect(await screen.findByText("Problema 1")).toBeInTheDocument();
+    expect(screen.queryByText("Mais recorrente")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Resumo de/)).not.toBeInTheDocument();
+    expect(buscarIndicadores).not.toHaveBeenCalled();
+  });
+
+  it("equipamento com uma ocorrência só não é recorrente (análise de falhas)", async () => {
+    comIndicadores({
+      equipamentos_mais_recorrentes: [
+        { ...indicadoresDasOcorrencias().equipamentos_mais_recorrentes[0], quantidade: 1 },
+      ],
+    });
+    renderizar();
+
+    expect(await screen.findByText("nenhum equipamento repetido")).toBeInTheDocument();
+    expect(cartao("Mais recorrente")).toHaveTextContent("—");
+    expect(screen.queryByText("Ar-condicionado 1 · Recepção")).not.toBeInTheDocument();
+  });
+
+  it("enquanto carregam, os cartões reservam o espaço (code review)", async () => {
+    vi.mocked(buscarIndicadores).mockReturnValue(new Promise(() => {}));
+    renderizar();
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Carregando o resumo das ocorrências");
+    expect(screen.queryByText("Mais recorrente")).not.toBeInTheDocument();
+  });
+
+  it("trocando a unidade, os números da anterior não ficam com o nome da nova (code review)", async () => {
+    vi.mocked(listarUnidadesManutencao).mockResolvedValue([
+      { id: 1, nome: "Niterói" },
+      { id: 2, nome: "Macaé" },
+    ] as unknown as Awaited<ReturnType<typeof listarUnidadesManutencao>>);
+    vi.mocked(useSearchParams).mockReturnValue(
+      new URLSearchParams("unidade=1") as unknown as ReturnType<typeof useSearchParams>,
+    );
+    // Elemento novo a cada render: o mesmo objeto faria o React pular o render.
+    const arvore = () => (
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <PainelOcorrencias />
+      </SWRConfig>
+    );
+    const { rerender } = render(arvore());
+    expect(await screen.findByText(/Resumo de .* · Niterói/)).toBeInTheDocument();
+
+    vi.mocked(buscarIndicadores).mockReturnValue(new Promise(() => {}));
+    vi.mocked(useSearchParams).mockReturnValue(
+      new URLSearchParams("unidade=2") as unknown as ReturnType<typeof useSearchParams>,
+    );
+    rerender(arvore());
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Carregando o resumo das ocorrências");
+    expect(screen.queryByText(/Resumo de .* · Macaé/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Mais recorrente")).not.toBeInTheDocument();
+  });
+
+  it("na falha, Tentar novamente busca o resumo de novo (code review)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(buscarIndicadores).mockRejectedValueOnce(new Error("falhou"));
+    renderizar();
+
+    await screen.findByText(/Não foi possível carregar o resumo das ocorrências/);
+    comIndicadores();
+    await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
+
+    expect(await screen.findByText("Mais recorrente")).toBeInTheDocument();
+  });
+
+  it("na falha, avisa em vez de mostrar números (análise de falhas)", async () => {
+    vi.mocked(buscarIndicadores).mockRejectedValue(new Error("falhou"));
+    renderizar();
+
+    expect(await screen.findByText(/Não foi possível carregar o resumo das ocorrências/)).toBeInTheDocument();
+    expect(screen.queryByText("Mais recorrente")).not.toBeInTheDocument();
+    // A lista segue normal.
+    expect(await screen.findByText("Problema 1")).toBeInTheDocument();
+  });
+});
+
+describe("Atalho da Recorrência (STC-1048, UX)", () => {
+  beforeEach(() => {
+    vi.mocked(listarOcorrencias).mockResolvedValue([
+      ocorrencia(1),
+      ocorrencia(3, { status: "concluida" }),
+      ocorrencia(4, {
+        equipamento: { id: 6, nome: "Maca", identificacao: "", categoria: "mobiliario" },
+      }),
+      ocorrencia(5, { sala: { id: 11, nome: "Consultório 2" } }),
+    ]);
+  });
+
+  it("abre com o período, a sala e o equipamento da URL, em todos os status", async () => {
+    renderizar(
+      "unidade=1&sala=10&equipamento=5&status=todos&data_de=2026-11-01&data_ate=2026-11-20",
+    );
+
+    expect(await screen.findByText("Problema 1")).toBeInTheDocument();
+    expect(screen.getByText("Problema 3")).toBeInTheDocument();
+    expect(screen.queryByText("Problema 4")).not.toBeInTheDocument();
+    expect(screen.queryByText("Problema 5")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("De")).toHaveValue("2026-11-01");
+    expect(screen.getByLabelText("Até")).toHaveValue("2026-11-20");
+    expect(listarOcorrencias).toHaveBeenCalledWith(
+      expect.objectContaining({ data_de: "2026-11-01", data_ate: "2026-11-20" }),
+    );
+  });
+
+  it("o filtro do equipamento aparece e sai pela URL", async () => {
+    const user = userEvent.setup();
+    renderizar("unidade=1&equipamento=5&status=todos");
+
+    await user.click(
+      await screen.findByRole("button", { name: "Tirar o filtro do equipamento Ar-condicionado" }),
+    );
+
+    expect(replace).toHaveBeenLastCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias?unidade=1&status=todos",
+      { scroll: false },
+    );
+  });
+
+  it("chegando pela Recorrência, avisa que a lista mostra as canceladas e abre na categoria", async () => {
+    vi.mocked(listarOcorrencias).mockResolvedValue([
+      ocorrencia(1),
+      ocorrencia(6, {
+        equipamento: { id: 6, nome: "Maca", identificacao: "", categoria: "mobiliario" },
+      }),
+    ]);
+    renderizar("unidade=1&status=todos&categoria=infraestrutura&recorrencia=1");
+
+    expect(await screen.findByText("Problema 1")).toBeInTheDocument();
+    expect(screen.queryByText("Problema 6")).not.toBeInTheDocument();
+    expect(screen.getByText("Inclui as canceladas, que a Recorrência não conta.")).toBeInTheDocument();
+  });
+
+  it("categoria inválida na URL é ignorada, inclusive nomes herdados de objeto (code review)", async () => {
+    renderizar("categoria=toString&status=todos");
+
+    expect(await screen.findByText("Problema 1")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Categoria" })).toHaveTextContent("Todas as categorias");
+  });
+
+  it("trocar a sala tira a sala e o equipamento da URL (análise de falhas)", async () => {
+    const user = userEvent.setup();
+    renderizar("unidade=1&sala=10&equipamento=5&status=todos&data_de=2026-11-01");
+    await screen.findByText("Problema 1");
+
+    await user.click(screen.getByRole("combobox", { name: "Sala" }));
+    await user.click(await screen.findByRole("option", { name: "Todas as salas" }));
+
+    expect(replace).toHaveBeenLastCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias?unidade=1&status=todos&data_de=2026-11-01",
+      { scroll: false },
+    );
+  });
+
+  it("trocar a unidade tira a sala e o equipamento da URL (análise de falhas)", async () => {
+    const user = userEvent.setup();
+    renderizar("unidade=1&sala=10&equipamento=5&status=todos");
+    await screen.findByText("Problema 1");
+
+    await user.click(screen.getByRole("combobox", { name: "Unidade" }));
+    await user.click(await screen.findByRole("option", { name: "Todas as unidades" }));
+
+    expect(replace).toHaveBeenLastCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias?status=todos",
+      { scroll: false },
+    );
+  });
+
+  it("Limpar filtros tira da URL também o que a Recorrência mandou (análise de falhas)", async () => {
+    const user = userEvent.setup();
+    renderizar(
+      "unidade=1&sala=10&equipamento=5&status=todos&categoria=infraestrutura&data_de=2026-11-01&data_ate=2026-11-20&recorrencia=1",
+    );
+    await screen.findByText("Problema 1");
+
+    await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
+
+    expect(replace).toHaveBeenLastCalledWith("/modulos/gestao-manutencao/ocorrencias", {
+      scroll: false,
+    });
+    expect(screen.getByLabelText("De")).toHaveValue("");
   });
 });

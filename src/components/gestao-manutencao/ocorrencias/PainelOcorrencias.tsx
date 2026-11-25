@@ -2,10 +2,12 @@
 
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Plus, X } from "lucide-react";
+import { CircleCheckBig, ClipboardList, Plus, Repeat, TriangleAlert, X } from "lucide-react";
+import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -15,14 +17,17 @@ import {
 } from "@/components/ui/select";
 import { useAlturaSemLinhaCortada } from "@/hooks/useAlturaSemLinhaCortada";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useAlcanceNoModulo, veSoOsProprios } from "@/hooks/useModulosNavegacao";
 import { useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
-import { useOcorrencias } from "@/hooks/useOcorrenciasManutencao";
-import { ROTULO_CATEGORIA } from "@/lib/gestaoManutencao";
+import { useIndicadoresManutencao, useOcorrencias } from "@/hooks/useOcorrenciasManutencao";
+import { ROTULO_CATEGORIA, tempoLegivel } from "@/lib/gestaoManutencao";
+import { formatarDataISO } from "@/lib/gestaoRH";
 import {
   ORDEM_CLASSIFICACAO_OCORRENCIA,
   ORDEM_STATUS_OCORRENCIA,
   ordenarOcorrencias,
   ROTULO_CLASSIFICACAO_OCORRENCIA,
+  ROTA_RECORRENCIA,
   ROTULO_STATUS_OCORRENCIA,
   STATUS_FINAIS_OCORRENCIA,
   type CampoOrdenavelOcorrencias,
@@ -32,6 +37,7 @@ import { cn } from "@/lib/utils";
 import type {
   CategoriaEquipamento,
   ClassificacaoOcorrencia,
+  IndicadoresDasOcorrencias,
   Ocorrencia,
   OcorrenciaDetalhe,
   StatusOcorrencia,
@@ -52,6 +58,10 @@ type FiltroStatus = StatusOcorrencia | typeof EM_ABERTO | typeof TODOS;
 function numeroDaUrl(valor: string | null): number | null {
   if (!valor || !/^\d+$/.test(valor)) return null;
   return Number(valor);
+}
+
+function dataDaUrl(valor: string | null): string {
+  return valor && /^\d{4}-\d{2}-\d{2}$/.test(valor) ? valor : "";
 }
 
 /** Sem status na URL, abre nas Em aberto: o que ainda pede ação. */
@@ -147,20 +157,139 @@ function opcoesUnicas(
   return [...vistos].toSorted((a, b) => a[1].localeCompare(b[1]));
 }
 
+/** A Recorrência no período e na unidade dos cartões. */
+function rotaDaRecorrencia(
+  periodo: { data_de: string; data_ate: string },
+  unidade: number | null,
+): string {
+  const params = new URLSearchParams(periodo);
+  if (unidade !== null) params.set("unidade", String(unidade));
+  return `${ROTA_RECORRENCIA}?${params}`;
+}
+
+function plural(quantidade: number, singular: string, varios: string) {
+  return quantidade === 1 ? singular : varios;
+}
+
+/**
+ * Cartões de resumo (RF-018). Seguem o período e a unidade da tela (sem
+ * período, os últimos 30 dias); os outros filtros, não. As em aberto são as
+ * de hoje, de qualquer data.
+ */
+function CartoesOcorrencias({
+  indicadores,
+  periodo,
+  nomeDaUnidade,
+  onRecorrencia,
+}: {
+  indicadores: IndicadoresDasOcorrencias;
+  periodo: { data_de: string; data_ate: string };
+  /** Unidade filtrada; sem filtro, todas. */
+  nomeDaUnidade: string | null;
+  onRecorrencia: () => void;
+}) {
+  const { em_aberto: emAberto } = indicadores;
+  const doPeriodo = `De ${formatarDataISO(periodo.data_de)} a ${formatarDataISO(periodo.data_ate)}. Segue o período e a unidade; os outros filtros, não.`;
+  const porStatus = ORDEM_STATUS_OCORRENCIA.filter(
+    (status): status is keyof typeof emAberto.por_status =>
+      !STATUS_FINAIS_OCORRENCIA.includes(status) &&
+      emAberto.por_status[status as keyof typeof emAberto.por_status] > 0,
+  )
+    .map((status) => `${ROTULO_STATUS_OCORRENCIA[status]}: ${emAberto.por_status[status]}`)
+    .join(" · ");
+  // Recorrente é o que se repete: com uma ocorrência só, não há destaque.
+  const topo = indicadores.equipamentos_mais_recorrentes[0];
+  const maisRecorrente = topo && topo.quantidade >= 2 ? topo : undefined;
+  return (
+    <div className="grid grid-cols-2 gap-3 px-4 pt-4 sm:grid-cols-4 sm:px-7">
+      {/* O período dos cartões não é o da lista (sem datas, a lista traz as
+          em aberto e as encerradas dos últimos 90 dias): fica escrito aqui,
+          sem depender da dica. */}
+      <p className="col-span-2 -mb-1 text-[12px] text-muted-foreground sm:col-span-4">
+        Resumo de {formatarDataISO(periodo.data_de)} a {formatarDataISO(periodo.data_ate)}
+        {" · "}
+        {nomeDaUnidade ?? "todas as unidades"}
+      </p>
+      <CardIndicador
+        rotulo="Em aberto"
+        valor={emAberto.total}
+        legenda={
+          emAberto.total > 0 && emAberto.tempo_medio_em_aberto_segundos !== null
+            ? `há ${tempoLegivel(emAberto.tempo_medio_em_aberto_segundos)} em média`
+            : "nenhuma em aberto"
+        }
+        cor={emAberto.total > 0 ? "atencao" : "neutro"}
+        Icone={ClipboardList}
+        dica={`Hoje, de qualquer data. Segue a unidade; os outros filtros, não.${porStatus ? ` ${porStatus}.` : ""}`}
+      />
+      <CardIndicador
+        rotulo="Registradas"
+        valor={indicadores.registradas}
+        legenda={`${indicadores.fora_de_rota} fora de rota`}
+        cor={indicadores.registradas > 0 ? "andamento" : "neutro"}
+        Icone={TriangleAlert}
+        dica={`${doPeriodo} Fora de rota: as avulsas, abertas sem ronda.`}
+      />
+      <CardIndicador
+        rotulo="Concluídas"
+        valor={indicadores.concluidas}
+        legenda={
+          indicadores.concluidas === 0
+            ? "nenhuma no período"
+            : indicadores.tempo_medio_ate_conclusao_segundos !== null
+              ? `em ${tempoLegivel(indicadores.tempo_medio_ate_conclusao_segundos)} em média`
+              : // Só "Já corrigi", que fica fora do tempo médio.
+                "todas corrigidas na hora"
+        }
+        cor="neutro"
+        Icone={CircleCheckBig}
+        dica={`${doPeriodo} Das registradas no período, as já concluídas. O tempo vai do registro à conclusão e não conta o Já corrigi.`}
+      />
+      <CardIndicador
+        rotulo="Mais recorrente"
+        valor={maisRecorrente?.quantidade ?? "—"}
+        legenda={
+          maisRecorrente
+            ? `${maisRecorrente.nome} · ${maisRecorrente.sala_nome}`
+            : "nenhum equipamento repetido"
+        }
+        cor={maisRecorrente ? "atencao" : "neutro"}
+        Icone={Repeat}
+        onClick={onRecorrencia}
+        dica={
+          maisRecorrente
+            ? `${doPeriodo} ${maisRecorrente.quantidade} ${plural(maisRecorrente.quantidade, "ocorrência", "ocorrências")} em ${maisRecorrente.nome} (${maisRecorrente.unidade_nome}). Abre a Recorrência.`
+            : `${doPeriodo} Abre a Recorrência.`
+        }
+      />
+    </div>
+  );
+}
+
 /**
  * Tela Ocorrências: lista com filtros simultâneos e ordenação por coluna.
  * Unidade, status e a ocorrência aberta vêm da URL, para os atalhos de
- * outras telas (Unidades, card do Gestor de Demandas) abrirem já filtrados.
+ * outras telas (Unidades, card do Gestor de Demandas) abrirem já filtrados;
+ * a Recorrência manda também o período, a sala e o equipamento.
  */
 export function PainelOcorrencias() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
 
-  const [dataDe, setDataDe] = useState("");
-  const [dataAte, setDataAte] = useState("");
-  const [sala, setSala] = useState<string>(TODOS);
-  const [categoria, setCategoria] = useState<CategoriaEquipamento | typeof TODOS>(TODOS);
+  // A Recorrência abre a lista com o período e a sala na URL; depois disso,
+  // os campos são da tela.
+  const [dataDe, setDataDe] = useState(() => dataDaUrl(searchParams.get("data_de")));
+  const [dataAte, setDataAte] = useState(() => dataDaUrl(searchParams.get("data_ate")));
+  const [sala, setSala] = useState<string>(() => {
+    const daUrl = numeroDaUrl(searchParams.get("sala"));
+    return daUrl === null ? TODOS : String(daUrl);
+  });
+  const [categoria, setCategoria] = useState<CategoriaEquipamento | typeof TODOS>(() => {
+    const daUrl = searchParams.get("categoria");
+    // Só as categorias de verdade: `in` aceitaria "toString" e "constructor".
+    return daUrl && Object.hasOwn(ROTULO_CATEGORIA, daUrl) ? (daUrl as CategoriaEquipamento) : TODOS;
+  });
   const [classificacao, setClassificacao] = useState<ClassificacaoOcorrencia | typeof TODOS>(
     TODOS,
   );
@@ -190,6 +319,8 @@ export function PainelOcorrencias() {
     setSala(TODOS);
   }
   const status = statusDaUrl(searchParams.get("status"));
+  // Equipamento: só pelo atalho da Recorrência, sem seletor próprio.
+  const equipamento = numeroDaUrl(searchParams.get("equipamento"));
   const ocorrenciaNaUrl = numeroDaUrl(searchParams.get("ocorrencia"));
   // A URL muda depois de um instante (router.replace): o detalhe fecha na
   // hora do clique, sem ficar aberto atrás do cancelamento até a URL mudar.
@@ -216,6 +347,20 @@ export function PainelOcorrencias() {
 
   const { ocorrencias, carregandoPrimeiraVez, atualizando, mensagemErro, recarregar } =
     useOcorrencias(periodo);
+  // Os cartões são de quem gere alguma unidade, como as abas e a
+  // Recorrência (EFP, Etapa 7). O profissional e a Arquitetura chegam pelos
+  // links da sala e do e-mail e ficam só com a lista: para a Arquitetura, que
+  // lê todas as unidades, os cartões das unidades visíveis viriam zerados.
+  const veOsCartoes = !veSoOsProprios(useAlcanceNoModulo("gestao-manutencao"));
+  const {
+    indicadores,
+    carregando: carregandoIndicadores,
+    mensagemErro: erroIndicadores,
+    recarregar: recarregarIndicadores,
+  } = useIndicadoresManutencao(
+    { ...periodo, unidade: unidade ?? undefined },
+    veOsCartoes,
+  );
   const todas = useMemo(() => ocorrencias ?? [], [ocorrencias]);
 
   const opcoesDeUnidade = useMemo(() => opcoesUnicas(todas, (o) => o.unidade), [todas]);
@@ -233,6 +378,7 @@ export function PainelOcorrencias() {
     const filtradas = daUnidade.filter(
       (o) =>
         (sala === TODOS || String(o.sala?.id) === sala) &&
+        (equipamento === null || o.equipamento?.id === equipamento) &&
         (categoria === TODOS || o.equipamento?.categoria === categoria) &&
         (classificacao === TODOS || o.classificacao_tratativa === classificacao) &&
         (responsavel === TODOS || String(o.responsavel?.id) === responsavel) &&
@@ -240,14 +386,37 @@ export function PainelOcorrencias() {
           (status === EM_ABERTO ? !STATUS_FINAIS_OCORRENCIA.includes(o.status) : o.status === status)),
     );
     return ordenarOcorrencias(filtradas, ordenacao);
-  }, [daUnidade, sala, categoria, classificacao, responsavel, status, ordenacao]);
+  }, [daUnidade, sala, equipamento, categoria, classificacao, responsavel, status, ordenacao]);
+  const nomeDoEquipamento = useMemo(
+    () =>
+      equipamento === null
+        ? null
+        : (todas.find((o) => o.equipamento?.id === equipamento)?.equipamento?.nome ??
+          "equipamento escolhido"),
+    [todas, equipamento],
+  );
 
-  function mudarNaUrl(nome: string, valor: string | null) {
+  function mudarVariosNaUrl(mudancas: Record<string, string | null>) {
     const params = new URLSearchParams(searchParams.toString());
-    if (valor === null) params.delete(nome);
-    else params.set(nome, valor);
+    for (const [nome, valor] of Object.entries(mudancas)) {
+      if (valor === null) params.delete(nome);
+      else params.set(nome, valor);
+    }
     const busca = params.toString();
     router.replace(busca ? `${pathname}?${busca}` : pathname, { scroll: false });
+  }
+
+  function mudarNaUrl(nome: string, valor: string | null) {
+    mudarVariosNaUrl({ [nome]: valor });
+  }
+
+  /**
+   * Os filtros que a Recorrência manda na URL só abrem a tela: mudados aqui,
+   * saem da URL, senão voltariam ao recarregar ou ao voltar à página.
+   */
+  function tirarDaUrl(...nomes: string[]) {
+    if (!nomes.some((nome) => searchParams.has(nome))) return;
+    mudarVariosNaUrl(Object.fromEntries(nomes.map((nome) => [nome, null])));
   }
 
   function fecharDetalhe() {
@@ -257,13 +426,28 @@ export function PainelOcorrencias() {
 
   function filtrarUnidade(valor: string) {
     setSala(TODOS);
-    mudarNaUrl("unidade", valor === TODOS ? null : valor);
+    // A sala e o equipamento são da unidade: com outra unidade, não valem.
+    mudarVariosNaUrl({
+      unidade: valor === TODOS ? null : valor,
+      sala: null,
+      equipamento: null,
+    });
   }
+
+  function filtrarSala(valor: string) {
+    setSala(valor);
+    tirarDaUrl("sala", "equipamento");
+  }
+
+  // Chegando pela Recorrência, a lista abre em todos os status e mostra as
+  // canceladas, que a Recorrência não conta: o aviso explica a diferença.
+  const veioDaRecorrencia = searchParams.get("recorrencia") === "1" && status === TODOS;
 
   const temFiltrosAtivos =
     unidade !== null ||
     status !== EM_ABERTO ||
     sala !== TODOS ||
+    equipamento !== null ||
     categoria !== TODOS ||
     classificacao !== TODOS ||
     responsavel !== TODOS ||
@@ -276,6 +460,7 @@ export function PainelOcorrencias() {
   const filtrando =
     unidade !== null ||
     sala !== TODOS ||
+    equipamento !== null ||
     categoria !== TODOS ||
     classificacao !== TODOS ||
     responsavel !== TODOS ||
@@ -301,8 +486,18 @@ export function PainelOcorrencias() {
     setClassificacao(TODOS);
     setResponsavel(TODOS);
     const params = new URLSearchParams(searchParams.toString());
-    params.delete("unidade");
-    params.delete("status");
+    for (const nome of [
+      "unidade",
+      "status",
+      "data_de",
+      "data_ate",
+      "sala",
+      "categoria",
+      "equipamento",
+      "recorrencia",
+    ]) {
+      params.delete(nome);
+    }
     const busca = params.toString();
     router.replace(busca ? `${pathname}?${busca}` : pathname, { scroll: false });
   }
@@ -318,12 +513,69 @@ export function PainelOcorrencias() {
         </div>
       ) : (
         <>
+          {erroIndicadores && (
+            <div
+              role="alert"
+              className="mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive sm:mx-7"
+            >
+              Não foi possível carregar o resumo das ocorrências: {erroIndicadores}
+              <Button type="button" variant="outline" size="sm" onClick={recarregarIndicadores}>
+                Tentar novamente
+              </Button>
+            </div>
+          )}
+          {/* O espaço dos cartões fica reservado enquanto carregam, para os
+              filtros e a lista não pularem quando eles chegam. */}
+          {veOsCartoes && carregandoIndicadores && (
+            <div
+              role="status"
+              aria-busy
+              className="grid grid-cols-2 gap-3 px-4 pt-4 sm:grid-cols-4 sm:px-7"
+            >
+              <span className="sr-only">Carregando o resumo das ocorrências</span>
+              <Skeleton className="col-span-2 h-4 w-64 sm:col-span-4" />
+              {Array.from({ length: 4 }, (_, indice) => (
+                <Skeleton key={indice} className="h-[104px] rounded-xl" />
+              ))}
+            </div>
+          )}
+          {indicadores && (
+            <CartoesOcorrencias
+              indicadores={indicadores.ocorrencias}
+              periodo={indicadores.periodo}
+              nomeDaUnidade={
+                unidade === null
+                  ? null
+                  : (unidades?.find((opcao) => opcao.id === unidade)?.nome ?? "unidade escolhida")
+              }
+              onRecorrencia={() => router.push(rotaDaRecorrencia(indicadores.periodo, unidade))}
+            />
+          )}
+
           {/* Sala e Categoria, de texto curto, mais estreitas: numa tela larga
               os oito filtros cabem na primeira linha e o botão fica embaixo, à
               direita. */}
           <div className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-4 sm:px-7">
-            <CampoDeData id="ocorrencias-de" rotulo="De" valor={dataDe} onChange={setDataDe} invalido={Boolean(erroPeriodo)} />
-            <CampoDeData id="ocorrencias-ate" rotulo="Até" valor={dataAte} onChange={setDataAte} invalido={Boolean(erroPeriodo)} />
+            <CampoDeData
+              id="ocorrencias-de"
+              rotulo="De"
+              valor={dataDe}
+              onChange={(valor) => {
+                setDataDe(valor);
+                tirarDaUrl("data_de");
+              }}
+              invalido={Boolean(erroPeriodo)}
+            />
+            <CampoDeData
+              id="ocorrencias-ate"
+              rotulo="Até"
+              valor={dataAte}
+              onChange={(valor) => {
+                setDataAte(valor);
+                tirarDaUrl("data_ate");
+              }}
+              invalido={Boolean(erroPeriodo)}
+            />
             <Filtro
               rotulo="Unidade"
               valor={unidade === null ? TODOS : String(unidade)}
@@ -339,7 +591,7 @@ export function PainelOcorrencias() {
             <Filtro
               rotulo="Sala"
               valor={sala}
-              onChange={setSala}
+              onChange={filtrarSala}
               opcoes={opcoesDeSala}
               todos="Todas as salas"
               largura="sm:w-44"
@@ -347,7 +599,10 @@ export function PainelOcorrencias() {
             <Filtro
               rotulo="Categoria"
               valor={categoria}
-              onChange={setCategoria}
+              onChange={(valor) => {
+                setCategoria(valor);
+                tirarDaUrl("categoria");
+              }}
               opcoes={Object.entries(ROTULO_CATEGORIA)}
               todos="Todas as categorias"
               largura="sm:w-44"
@@ -355,7 +610,9 @@ export function PainelOcorrencias() {
             <Filtro
               rotulo="Status"
               valor={status}
-              onChange={(valor) => mudarNaUrl("status", valor === EM_ABERTO ? null : valor)}
+              onChange={(valor) =>
+                mudarVariosNaUrl({ status: valor === EM_ABERTO ? null : valor, recorrencia: null })
+              }
               opcoes={[
                 [EM_ABERTO, "Em aberto"],
                 ...ORDEM_STATUS_OCORRENCIA.map((valor): [string, string] => [
@@ -382,6 +639,17 @@ export function PainelOcorrencias() {
               opcoes={opcoesDeResponsavel}
               todos="Todos os responsáveis"
             />
+            {equipamento !== null && (
+              <button
+                type="button"
+                onClick={() => mudarNaUrl("equipamento", null)}
+                aria-label={`Tirar o filtro do equipamento ${nomeDoEquipamento}`}
+                className="flex h-8 max-w-full items-center gap-1.5 rounded-md border border-input bg-muted px-3 text-xs font-medium shadow-xs"
+              >
+                <span className="truncate">Equipamento: {nomeDoEquipamento}</span>
+                <X aria-hidden className="size-3.5 shrink-0" />
+              </button>
+            )}
             {temFiltrosAtivos && (
               <button
                 type="button"
@@ -406,6 +674,11 @@ export function PainelOcorrencias() {
             {erroPeriodo && (
               <p role="alert" className="w-full text-[12.5px] text-destructive">
                 {erroPeriodo}
+              </p>
+            )}
+            {veioDaRecorrencia && (
+              <p className="w-full text-[12px] text-muted-foreground">
+                Inclui as canceladas, que a Recorrência não conta.
               </p>
             )}
           </div>
