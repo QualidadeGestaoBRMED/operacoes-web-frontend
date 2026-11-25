@@ -397,6 +397,7 @@ Pedido da semanal de 11/11: a corretiva "muito fácil e didática", para o técn
   - **Botão que pula:** na página da sala, enquanto a lista de salas carrega, o lugar do "Registrar um problema" fica reservado, para "Fazer a inspeção da sala" não descer debaixo do dedo quando ele chega.
   - **Sem ação:** `consultar` não chega a quem só vê a unidade (`atua_na_unidade` é `ve_unidade`, e a lista de unidades é a das visíveis, as mesmas em que a pessoa atua); `consultar` com ronda e sem inspeção da sala só acontece com a sala desativada (`resolver_qr`: `ronda_do_dia` só traz ronda em curso, e a sala ativa nesse caso dá `iniciar`); o item provisório da sala no formulário continua para a tela inicial e para a lista de salas que falha.
   - **Conferido em 390 px** (Playwright, técnico de teste): tela inicial e página da sala sem ronda, sem rolagem lateral.
+- **Code review, terceira rodada:** a pergunta "O que você vai fazer nesta sala?" dá nome ao grupo dos dois botões (`role="group"` e `aria-labelledby`, como no `CampoFotografia`), para quem navega só pelos botões no leitor de tela.
 
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
