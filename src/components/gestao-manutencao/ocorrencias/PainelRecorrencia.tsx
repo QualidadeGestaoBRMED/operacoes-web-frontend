@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Repeat, X } from "lucide-react";
 import { CabecalhoOrdenavel } from "@/components/CabecalhoOrdenavel";
@@ -18,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useHojeDasRondas, useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useRecorrencia } from "@/hooks/useOcorrenciasManutencao";
+import { ROTA_OCORRENCIAS } from "@/lib/ocorrenciasManutencao";
 import { ROTULO_CATEGORIA, somarDias } from "@/lib/gestaoManutencao";
 import { ordenarPor, proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
@@ -89,6 +91,8 @@ function CampoDeData({
 interface ColunaDaRecorrencia<T, Campo extends string> {
   campo: Campo;
   rotulo: string;
+  /** Vazia: a coluna fica com o que sobra. A de números tem largura fixa,
+   * que cabe "Ocorrências" com a seta de ordenação. */
   largura: string;
   chave: (item: T) => string | number;
   celula: (item: T) => React.ReactNode;
@@ -96,13 +100,16 @@ interface ColunaDaRecorrencia<T, Campo extends string> {
 
 /**
  * Um agrupamento da recorrência. Vem da API da maior quantidade para a
- * menor; o cabeçalho reordena, e o terceiro clique volta a essa ordem.
+ * menor; o cabeçalho reordena, e o terceiro clique volta a essa ordem. A
+ * linha abre a lista de Ocorrências filtrada por ela. A tabela cresce com as
+ * linhas e só rola quando passa da altura da tela.
  */
 function TabelaDaRecorrencia<T, Campo extends string>({
   titulo,
   itens,
   colunas,
   idDe,
+  rotaDe,
   carregando,
   rolagemNaPagina,
 }: {
@@ -110,9 +117,11 @@ function TabelaDaRecorrencia<T, Campo extends string>({
   itens: T[];
   colunas: ColunaDaRecorrencia<T, Campo>[];
   idDe: (item: T) => number;
+  rotaDe: (item: T) => string;
   carregando: boolean;
   rolagemNaPagina: boolean;
 }) {
+  const router = useRouter();
   const [ordenacao, setOrdenacao] = useState<Ordenacao<Campo> | null>(null);
   const linhas = useMemo(
     () =>
@@ -135,7 +144,7 @@ function TabelaDaRecorrencia<T, Campo extends string>({
       <div
         className={cn(
           "flex flex-col overflow-hidden rounded-lg border border-border bg-card",
-          !rolagemNaPagina && "min-h-0 flex-1",
+          !rolagemNaPagina && "min-h-0",
         )}
       >
         <div className={cn("scrollbar-discreta min-h-0 min-w-0", !rolagemNaPagina && "overflow-auto")}>
@@ -178,11 +187,24 @@ function TabelaDaRecorrencia<T, Campo extends string>({
                 linhas.map((item) => (
                   <tr
                     key={idDe(item)}
-                    className="[&>td]:border-b [&>td]:border-border last:[&>td]:border-b-0"
+                    onClick={() => router.push(rotaDe(item))}
+                    className="cursor-pointer transition-colors hover:bg-secondary/5 [&>td]:border-b [&>td]:border-border last:[&>td]:border-b-0"
                   >
-                    {colunas.map((coluna) => (
+                    {colunas.map((coluna, indice) => (
                       <td key={coluna.campo} className="px-3 py-2.5 align-top">
-                        {coluna.celula(item)}
+                        {/* O link no nome leva o teclado e o leitor de tela;
+                            o clique no resto da linha faz o mesmo. */}
+                        {indice === 0 ? (
+                          <Link
+                            href={rotaDe(item)}
+                            onClick={(evento) => evento.stopPropagation()}
+                            className="block min-w-0 rounded focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+                          >
+                            {coluna.celula(item)}
+                          </Link>
+                        ) : (
+                          coluna.celula(item)
+                        )}
                       </td>
                     ))}
                   </tr>
@@ -219,14 +241,14 @@ const COLUNAS_UNIDADE: ColunaDaRecorrencia<RecorrenciaPorUnidade, "nome" | "quan
   {
     campo: "nome",
     rotulo: "Unidade",
-    largura: "w-[72%]",
+    largura: "",
     chave: (item) => item.nome,
     celula: (item) => <Nome nome={item.nome} />,
   },
   {
     campo: "quantidade",
     rotulo: "Ocorrências",
-    largura: "w-[28%]",
+    largura: "w-40",
     chave: (item) => item.quantidade,
     celula: (item) => <Quantidade valor={item.quantidade} />,
   },
@@ -236,14 +258,14 @@ const COLUNAS_SALA: ColunaDaRecorrencia<RecorrenciaPorSala, "nome" | "quantidade
   {
     campo: "nome",
     rotulo: "Sala",
-    largura: "w-[72%]",
+    largura: "",
     chave: (item) => item.nome,
     celula: (item) => <Nome nome={item.nome} detalhe={item.unidade_nome} />,
   },
   {
     campo: "quantidade",
     rotulo: "Ocorrências",
-    largura: "w-[28%]",
+    largura: "w-40",
     chave: (item) => item.quantidade,
     celula: (item) => <Quantidade valor={item.quantidade} />,
   },
@@ -256,7 +278,7 @@ const COLUNAS_EQUIPAMENTO: ColunaDaRecorrencia<
   {
     campo: "nome",
     rotulo: "Equipamento",
-    largura: "w-[72%]",
+    largura: "",
     chave: (item) => item.nome,
     celula: (item) => (
       <Nome nome={item.nome} detalhe={`${item.sala_nome} · ${item.unidade_nome}`} />
@@ -265,7 +287,7 @@ const COLUNAS_EQUIPAMENTO: ColunaDaRecorrencia<
   {
     campo: "quantidade",
     rotulo: "Ocorrências",
-    largura: "w-[28%]",
+    largura: "w-40",
     chave: (item) => item.quantidade,
     celula: (item) => <Quantidade valor={item.quantidade} />,
   },
@@ -324,6 +346,13 @@ export function PainelRecorrencia() {
     dataDe !== periodoPadrao.de ||
     dataAte !== periodoPadrao.ate;
 
+  /** A lista de Ocorrências no período, com todos os status. */
+  function rotaDaLista(filtros: Record<string, number>) {
+    const params = new URLSearchParams({ ...periodo, status: "todos" });
+    for (const [nome, valor] of Object.entries(filtros)) params.set(nome, String(valor));
+    return `${ROTA_OCORRENCIAS}?${params}`;
+  }
+
   function filtrarUnidade(valor: string) {
     const params = new URLSearchParams(searchParams.toString());
     // O período da URL só abre a tela: dali em diante vale o dos campos.
@@ -379,7 +408,7 @@ export function PainelRecorrencia() {
           value={categoria}
           onValueChange={(valor) => setCategoria(valor as CategoriaEquipamento | typeof TODAS)}
         >
-          <SelectTrigger size="sm" className="h-8 w-[calc(50%-6px)] sm:w-44" aria-label="Categoria">
+          <SelectTrigger size="sm" className="h-8 w-full sm:w-52" aria-label="Categoria">
             <SelectValue />
           </SelectTrigger>
           <SelectContent position="popper">
@@ -404,10 +433,11 @@ export function PainelRecorrencia() {
         <p className="w-full text-[12px] text-muted-foreground">
           Ocorrências registradas no período, sem as canceladas e sem as constatações ligadas a
           uma ocorrência que já estava aberta. Com a categoria escolhida, só as de equipamento.
+          Clique numa linha para ver as ocorrências dela.
         </p>
         {erroPeriodo && (
           <p role="alert" className="w-full text-[12.5px] text-destructive">
-            {erroPeriodo}
+            {erroPeriodo} Os números abaixo são do último período válido.
           </p>
         )}
       </div>
@@ -429,7 +459,7 @@ export function PainelRecorrencia() {
         className={cn(
           "grid gap-4 px-4 pb-6 transition-opacity sm:px-7 sm:pb-7 lg:grid-cols-[1fr_1fr_1.3fr] lg:grid-rows-[minmax(0,1fr)]",
           !ehMobile && "min-h-0 flex-1",
-          atualizando && "opacity-60",
+          (atualizando || erroPeriodo) && "opacity-60",
         )}
       >
         <TabelaDaRecorrencia
@@ -437,6 +467,7 @@ export function PainelRecorrencia() {
           itens={recorrencia?.por_unidade ?? []}
           colunas={COLUNAS_UNIDADE}
           idDe={(item) => item.unidade}
+          rotaDe={(item) => rotaDaLista({ unidade: item.unidade })}
           carregando={carregando}
           rolagemNaPagina={ehMobile}
         />
@@ -445,6 +476,7 @@ export function PainelRecorrencia() {
           itens={recorrencia?.por_sala ?? []}
           colunas={COLUNAS_SALA}
           idDe={(item) => item.sala}
+          rotaDe={(item) => rotaDaLista({ unidade: item.unidade, sala: item.sala })}
           carregando={carregando}
           rolagemNaPagina={ehMobile}
         />
@@ -453,6 +485,9 @@ export function PainelRecorrencia() {
           itens={recorrencia?.por_equipamento ?? []}
           colunas={COLUNAS_EQUIPAMENTO}
           idDe={(item) => item.equipamento}
+          rotaDe={(item) =>
+            rotaDaLista({ unidade: item.unidade, sala: item.sala, equipamento: item.equipamento })
+          }
           carregando={carregando}
           rolagemNaPagina={ehMobile}
         />

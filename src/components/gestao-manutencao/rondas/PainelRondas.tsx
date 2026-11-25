@@ -318,7 +318,9 @@ function RondasDeQuemGere() {
         <>
           {rondas && (
             // Seis cartões numa linha só a partir de 2xl, com o rótulo em duas
-            // linhas, como no Absenteísmo: abaixo disso o rótulo não cabe.
+            // linhas, como no Absenteísmo: abaixo disso o rótulo não cabe, e
+            // a grade fica em duas linhas de cartões compactos, de rótulo numa
+            // linha só, para não empurrar a lista para baixo.
             <div
               className={cn(
                 "grid grid-cols-2 gap-3 px-4 pt-4 sm:px-7",
@@ -328,7 +330,8 @@ function RondasDeQuemGere() {
             >
               <CardIndicador
                 rotulo="Rondas de hoje"
-                rotuloEmDuasLinhas={quantosCartoes > 3}
+                rotuloEmDuasLinhas={quantosCartoes === 6 ? "2xl" : quantosCartoes > 3}
+                compacto
                 valor={deHoje.length}
                 legenda={
                   deHoje.length > 0
@@ -342,7 +345,8 @@ function RondasDeQuemGere() {
               />
               <CardIndicador
                 rotulo="Não realizadas"
-                rotuloEmDuasLinhas={quantosCartoes > 3}
+                rotuloEmDuasLinhas={quantosCartoes === 6 ? "2xl" : quantosCartoes > 3}
+                compacto
                 valor={naoRealizadas}
                 legenda={naoRealizadas > 0 ? "só voltam a valer se remarcadas" : "nenhuma no período"}
                 cor={naoRealizadas > 0 ? "vencido" : "neutro"}
@@ -353,7 +357,8 @@ function RondasDeQuemGere() {
               />
               <CardIndicador
                 rotulo="Realizadas parcialmente"
-                rotuloEmDuasLinhas={quantosCartoes > 3}
+                rotuloEmDuasLinhas={quantosCartoes === 6 ? "2xl" : quantosCartoes > 3}
+                compacto
                 valor={parciais}
                 legenda={parciais > 0 ? "com sala que ficou para trás" : "nenhuma no período"}
                 cor={parciais > 0 ? "atencao" : "neutro"}
@@ -366,7 +371,8 @@ function RondasDeQuemGere() {
                 <>
                   <CardIndicador
                     rotulo="Cumprimento"
-                    rotuloEmDuasLinhas={quantosCartoes > 3}
+                    rotuloEmDuasLinhas={quantosCartoes === 6 ? "2xl" : quantosCartoes > 3}
+                    compacto
                     valor={
                       indicadoresDasRondas?.percentual_realizadas == null
                         ? "—"
@@ -385,7 +391,8 @@ function RondasDeQuemGere() {
                   />
                   <CardIndicador
                     rotulo="Salas não inspecionadas"
-                    rotuloEmDuasLinhas={quantosCartoes > 3}
+                    rotuloEmDuasLinhas={quantosCartoes === 6 ? "2xl" : quantosCartoes > 3}
+                    compacto
                     valor={indicadoresDasRondas?.salas.nao_inspecionadas ?? "—"}
                     legenda={
                       !indicadoresDasRondas
@@ -403,7 +410,8 @@ function RondasDeQuemGere() {
               {gereAlguma && (
                 <CardIndicador
                   rotulo="Duração suspeita"
-                  rotuloEmDuasLinhas={quantosCartoes > 3}
+                  rotuloEmDuasLinhas={quantosCartoes === 6 ? "2xl" : quantosCartoes > 3}
+                  compacto
                   valor={salasComDuracaoSuspeita}
                   legenda={
                     comDuracaoSuspeita.length > 0
