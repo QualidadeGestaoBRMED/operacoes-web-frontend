@@ -144,6 +144,16 @@ describe("KanbanColumn com carregamento por fase (STC-931)", () => {
     expect(aviso).toHaveTextContent("Carregando mais...");
   });
 
+  it("o aviso fica preso na coluna, sem alargar a página no celular (STC-1156)", () => {
+    renderColuna({ total: 3 });
+    // O sr-only é absolute: o ancestral posicionado mais próximo tem de ser a
+    // própria coluna, senão ele se posiciona pelo body e a página ganha
+    // rolagem lateral.
+    expect(screen.getByTestId("aviso-concluido").closest(".relative")).toBe(
+      screen.getByTestId("concluido"),
+    );
+  });
+
   it("depois de mais de uma página, o fim da fase mostra Fim da lista", () => {
     renderColuna({ total: 31, temMais: false, chegouAoFim: true });
 

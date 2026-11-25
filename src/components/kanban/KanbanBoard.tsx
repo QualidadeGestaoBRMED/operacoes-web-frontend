@@ -528,10 +528,12 @@ export function KanbanBoard() {
               nunca cortar conteúdo fora do alcance do scroll. opacity: troca
               de filtro mantém os cards antigos (keepPreviousData no hook)
               em vez de colapsar pra "Carregando demandas..." -- só esmaece
-              um pouco enquanto a resposta nova não chega. */}
+              um pouco enquanto a resposta nova não chega. relative: o que for
+              absolute aqui dentro rola com o quadro, sem alargar a página
+              (STC-1156). */}
           <div
             className={cn(
-              "flex min-h-0 flex-1 [justify-content:safe_center] gap-4 overflow-x-auto p-5 transition-opacity",
+              "relative flex min-h-0 flex-1 [justify-content:safe_center] gap-4 overflow-x-auto p-5 transition-opacity",
               trocandoFiltro && "opacity-60",
             )}
           >
