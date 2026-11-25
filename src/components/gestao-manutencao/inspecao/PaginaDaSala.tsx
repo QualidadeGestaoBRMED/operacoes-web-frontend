@@ -105,6 +105,12 @@ function BotaoRegistrarProblema({
  * leitura de quem não vê a unidade é "sem permissão"), e é quem pode
  * registrar fora de rota.
  */
+/** O lugar de "Registrar um problema" enquanto a lista de salas carrega:
+ * o botão chega depois sem empurrar o outro para baixo do dedo. */
+function EspacoDoBotao() {
+  return <Skeleton aria-label="Carregando a sala" className="h-12 w-full rounded-md" />;
+}
+
 export function PaginaDaSala({ codigo }: { codigo: string }) {
   const router = useRouter();
   const { leitura, isLoading, erro, mensagemErro, recarregar } = useLeituraDoQr(codigo);
@@ -231,7 +237,11 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
             <Play aria-hidden />
             Iniciar inspeção da sala
           </Button>
-          {podeRegistrar && <BotaoRegistrarProblema principal={false} onClick={registrar} />}
+          {situacaoPendente ? (
+            <EspacoDoBotao />
+          ) : (
+            podeRegistrar && <BotaoRegistrarProblema principal={false} onClick={registrar} />
+          )}
           <p className="text-[12.5px] text-muted-foreground">
             Registrar um problema não inicia a inspeção: a sala continua na ronda.
           </p>
@@ -240,7 +250,11 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
         // Sem ronda hoje: o mais comum é o problema do dia a dia.
         <div className="flex flex-col gap-2.5">
           <p className="text-[14px] font-medium">O que você vai fazer nesta sala?</p>
-          {podeRegistrar && <BotaoRegistrarProblema principal onClick={registrar} />}
+          {situacaoPendente ? (
+            <EspacoDoBotao />
+          ) : (
+            podeRegistrar && <BotaoRegistrarProblema principal onClick={registrar} />
+          )}
           <Button
             type="button"
             variant="outline"
@@ -293,10 +307,7 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
         // ou sala desativada.
         <div className="flex flex-col gap-3">
           {situacaoPendente ? (
-            <div aria-busy="true" aria-label="Carregando a sala" className="flex flex-col gap-3">
-              <Skeleton className="h-14 w-full rounded-lg" />
-              <Skeleton className="h-11 w-full rounded-md" />
-            </div>
+            <Skeleton aria-busy="true" className="h-14 w-full rounded-lg" />
           ) : (
             <div className="flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3">
               <p className="text-[14px] font-medium">
@@ -313,7 +324,11 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
               )}
             </div>
           )}
-          {podeRegistrar && <BotaoRegistrarProblema principal onClick={registrar} />}
+          {situacaoPendente ? (
+            <EspacoDoBotao />
+          ) : (
+            podeRegistrar && <BotaoRegistrarProblema principal onClick={registrar} />
+          )}
           {leitura.ultima_inspecao !== null && (
             <Button asChild variant={podeRegistrar ? "outline" : "default"} className="h-11 w-full">
               <Link href={rotaDaInspecao(leitura.ultima_inspecao)}>Ver a última inspeção</Link>
