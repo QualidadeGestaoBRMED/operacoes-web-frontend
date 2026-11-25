@@ -311,6 +311,27 @@ describe("PaginaDaSala", () => {
       expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
     });
 
+    it("enquanto a lista de salas não responde: nem a mensagem nem o botão (code review)", async () => {
+      let responder!: (salas: unknown) => void;
+      vi.mocked(listarSalas).mockReturnValue(
+        new Promise((resolver) => {
+          responder = resolver;
+        }) as never,
+      );
+      vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "consultar", ronda: null }));
+      renderizar();
+
+      expect(await screen.findByLabelText("Carregando a sala")).toBeInTheDocument();
+      expect(screen.queryByText("Você não tem ronda de hoje nesta unidade.")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
+
+      responder([{ id: 5, nome: "Consultório 1", ativa: false }]);
+      expect(
+        await screen.findByText("Esta sala está desativada e não entra na ronda."),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
+    });
+
     it("sala desativada e sem permissão: sem registrar", async () => {
       vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "consultar", inspecao: null }));
       const { unmount } = renderizar();
