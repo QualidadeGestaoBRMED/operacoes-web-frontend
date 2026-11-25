@@ -411,6 +411,11 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
   - Mais recorrente só com 2 ocorrências ou mais no mesmo equipamento; abaixo disso, "nenhum equipamento repetido".
   - A dica de cada cartão de Ocorrências diz que ele segue o período e a unidade, e não os outros filtros.
 - **Aba Recorrência:** terceira aba de Inspeções (`/ocorrencias/recorrencia`), com período (padrão, os últimos 30 dias; até 366), unidade (na URL) e categoria. Três tabelas, por unidade, por sala e por equipamento, na ordem da quantidade que vem da API; o cabeçalho reordena e o terceiro clique volta a essa ordem. Só consulta, sem alerta. O período da URL só abre a aba (vindo do cartão); trocar a unidade ou limpar os filtros o tira da URL.
+- **Revisão de UX (Playwright no servidor local, 1920, 1366, 1024 e 390 px):**
+  - Recorrência: a coluna de números tem largura fixa, que cabe "Ocorrências" com a seta (antes cortava em 1366 e no celular, e a tabela rolava de lado depois de ordenar). As tabelas crescem com as linhas e só rolam quando passam da altura da tela. Com período inválido, as tabelas ficam esmaecidas e o aviso diz que os números são do último período válido. A categoria cabe inteira.
+  - Recorrência: cada linha abre Ocorrências no mesmo período, em todos os status, filtrada pela unidade, pela sala ou pelo equipamento (o nome é link, para o teclado). Ocorrências lê `data_de`, `data_ate`, `sala` e `equipamento` da URL; o equipamento não tem seletor e aparece como filtro removível.
+  - Ocorrências: uma linha acima dos cartões diz o período e a unidade deles ("Resumo de 27/10/2026 a 25/11/2026 · todas as unidades"), porque o período da lista é outro. Concluídas só com "Já corrigi" diz "todas corrigidas na hora" (antes, "nenhuma no período" ao lado do número).
+  - Rondas: cartões compactos (`compacto` no `CardIndicador`) e rótulo em duas linhas só a partir de `2xl` (`rotuloEmDuasLinhas="2xl"`); em 1366×768 a lista mostra uma ronda a mais sem rolar.
 
 ## Pacote P8 — Homologação e piloto (STC-1050) · 30/11 a 09/12
 
