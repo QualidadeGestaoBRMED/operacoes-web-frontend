@@ -110,7 +110,7 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
   const { leitura, isLoading, erro, mensagemErro, recarregar } = useLeituraDoQr(codigo);
   // As salas da unidade: dizem se esta está ativa (sem ronda hoje, a leitura
   // não diz) e já deixam o formulário de "Registrar um problema" carregado.
-  const { salas } = useSalasManutencao(leitura?.sala?.unidade ?? null);
+  const { salas, isLoading: carregandoSalas } = useSalasManutencao(leitura?.sala?.unidade ?? null);
   const [agindo, setAgindo] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
   const [finalizada, setFinalizada] = useState(false);
@@ -186,10 +186,16 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
   const { sala, ronda } = leitura;
   // Sala desativada não recebe ocorrência. Com ronda e sem inspeção da sala,
   // a consulta só acontece por isso; sem ronda, a lista de salas diz.
+  const desativadaPelaRonda =
+    leitura.acao === "consultar" && ronda !== null && leitura.inspecao === null;
   const salaDesativada =
-    (leitura.acao === "consultar" && ronda !== null && leitura.inspecao === null) ||
-    salas?.find((opcao) => opcao.id === sala?.id)?.ativa === false;
-  const podeRegistrar = sala !== null && !salaDesativada;
+    desativadaPelaRonda || salas?.find((opcao) => opcao.id === sala?.id)?.ativa === false;
+  // Enquanto a lista de salas não responde, não se sabe se a sala está
+  // ativa: nem a mensagem nem "Registrar um problema" aparecem, para ninguém
+  // abrir o formulário de uma sala desativada. Se a lista falhar, a sala é
+  // tratada como ativa e o servidor recusa a desativada com a mensagem dele.
+  const situacaoPendente = sala !== null && !desativadaPelaRonda && carregandoSalas;
+  const podeRegistrar = sala !== null && !salaDesativada && !situacaoPendente;
   const registrar = () => setRegistrando(true);
 
   return (
@@ -225,7 +231,7 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
             <Play aria-hidden />
             Iniciar inspeção da sala
           </Button>
-          <BotaoRegistrarProblema principal={false} onClick={registrar} />
+          {podeRegistrar && <BotaoRegistrarProblema principal={false} onClick={registrar} />}
           <p className="text-[12.5px] text-muted-foreground">
             Registrar um problema não inicia a inspeção: a sala continua na ronda.
           </p>
@@ -234,7 +240,7 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
         // Sem ronda hoje: o mais comum é o problema do dia a dia.
         <div className="flex flex-col gap-2.5">
           <p className="text-[14px] font-medium">O que você vai fazer nesta sala?</p>
-          <BotaoRegistrarProblema principal onClick={registrar} />
+          {podeRegistrar && <BotaoRegistrarProblema principal onClick={registrar} />}
           <Button
             type="button"
             variant="outline"
@@ -286,20 +292,27 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
         // não parecer erro: sem ronda de hoje dela, sala já feita na ronda,
         // ou sala desativada.
         <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3">
-            <p className="text-[14px] font-medium">
-              {salaDesativada
-                ? "Esta sala está desativada e não entra na ronda."
-                : !ronda
-                  ? "Você não tem ronda de hoje nesta unidade."
-                  : "Esta sala já foi feita na ronda de hoje."}
-            </p>
-            {leitura.ultima_inspecao === null && (
-              <p className="text-[13px] text-muted-foreground">
-                Ela ainda não tem inspeção finalizada.
+          {situacaoPendente ? (
+            <div aria-busy="true" aria-label="Carregando a sala" className="flex flex-col gap-3">
+              <Skeleton className="h-14 w-full rounded-lg" />
+              <Skeleton className="h-11 w-full rounded-md" />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-1 rounded-lg border border-border bg-card px-4 py-3">
+              <p className="text-[14px] font-medium">
+                {salaDesativada
+                  ? "Esta sala está desativada e não entra na ronda."
+                  : !ronda
+                    ? "Você não tem ronda de hoje nesta unidade."
+                    : "Esta sala já foi feita na ronda de hoje."}
               </p>
-            )}
-          </div>
+              {leitura.ultima_inspecao === null && (
+                <p className="text-[13px] text-muted-foreground">
+                  Ela ainda não tem inspeção finalizada.
+                </p>
+              )}
+            </div>
+          )}
           {podeRegistrar && <BotaoRegistrarProblema principal onClick={registrar} />}
           {leitura.ultima_inspecao !== null && (
             <Button asChild variant={podeRegistrar ? "outline" : "default"} className="h-11 w-full">
