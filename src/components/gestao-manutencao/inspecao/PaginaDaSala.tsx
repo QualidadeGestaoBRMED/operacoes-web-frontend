@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
@@ -121,6 +121,9 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
   const [falha, setFalha] = useState<string | null>(null);
   const [finalizada, setFinalizada] = useState(false);
   const [registrando, setRegistrando] = useState(false);
+  // A pergunta dá nome ao grupo dos botões: quem navega só pelos botões no
+  // leitor de tela ouve que são respostas a ela.
+  const idDaPergunta = useId();
 
   // Sala Em inspeção com itens por responder: a leitura leva de volta a ela.
   useEffect(() => {
@@ -221,8 +224,10 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
       ) : leitura.acao === "iniciar" && ronda && sala ? (
         // Dia de ronda: a inspeção é o caminho principal, e um problema
         // pontual pode ser registrado sem fazer o checklist da sala.
-        <div className="flex flex-col gap-2.5">
-          <p className="text-[14px] font-medium">O que você vai fazer nesta sala?</p>
+        <div role="group" aria-labelledby={idDaPergunta} className="flex flex-col gap-2.5">
+          <p id={idDaPergunta} className="text-[14px] font-medium">
+            O que você vai fazer nesta sala?
+          </p>
           <Button
             type="button"
             className="h-12 w-full text-[15px]"
@@ -248,8 +253,10 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
         </div>
       ) : leitura.acao === "iniciar_ronda_nao_programada" && sala ? (
         // Sem ronda hoje: o mais comum é o problema do dia a dia.
-        <div className="flex flex-col gap-2.5">
-          <p className="text-[14px] font-medium">O que você vai fazer nesta sala?</p>
+        <div role="group" aria-labelledby={idDaPergunta} className="flex flex-col gap-2.5">
+          <p id={idDaPergunta} className="text-[14px] font-medium">
+            O que você vai fazer nesta sala?
+          </p>
           {situacaoPendente ? (
             <EspacoDoBotao />
           ) : (
