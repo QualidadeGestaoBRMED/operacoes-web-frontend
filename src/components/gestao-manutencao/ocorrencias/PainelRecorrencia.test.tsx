@@ -230,6 +230,20 @@ describe("PainelRecorrencia (STC-1048)", () => {
     expect(await screen.findAllByText("Nenhuma ocorrência no período.")).toHaveLength(3);
   });
 
+  it("falha depois de trocar um filtro não deixa os números do filtro anterior (code review)", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText("Ar-condicionado 1");
+    vi.mocked(buscarRecorrencia).mockRejectedValue(new Error("falhou"));
+
+    await user.click(screen.getByRole("combobox", { name: "Categoria" }));
+    await user.click(await screen.findByRole("option", { name: "Infraestrutura" }));
+
+    expect(await screen.findByText(/Não foi possível carregar a recorrência/)).toBeInTheDocument();
+    expect(screen.queryByText("Ar-condicionado 1")).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Categoria" })).toBeInTheDocument();
+  });
+
   it("erro ao carregar oferece tentar de novo", async () => {
     vi.mocked(buscarRecorrencia).mockRejectedValue(new Error("falhou"));
     renderizar();
