@@ -20,6 +20,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   finalizarInspecao: vi.fn(),
   criarRondaNaoProgramada: vi.fn(),
   responderItem: vi.fn(),
+  listarSalas: vi.fn(),
 }));
 
 import {
@@ -27,6 +28,7 @@ import {
   finalizarInspecao,
   iniciarInspecao,
   lerQrDaSala,
+  listarSalas,
   responderItem,
 } from "@/lib/gestaoManutencao";
 
@@ -56,6 +58,7 @@ beforeEach(() => {
   window.localStorage.clear();
   vi.mocked(responderItem).mockReset();
   vi.mocked(finalizarInspecao).mockReset();
+  vi.mocked(listarSalas).mockResolvedValue([{ id: 5, nome: "Consultório 1", ativa: true }] as never);
 });
 
 describe("PaginaDaSala", () => {
@@ -254,6 +257,7 @@ describe("PaginaDaSala", () => {
       tipo: "avulsa",
       unidades: [{ id: 1, nome: "Niterói" }],
       sala: 5,
+      salaNome: "Consultório 1",
     });
 
     it("sem ronda hoje: registrar o problema vem primeiro e abre o formulário com a sala, sem ronda", async () => {
@@ -294,6 +298,17 @@ describe("PaginaDaSala", () => {
 
       expect(await screen.findByText("Esta sala já foi feita na ronda de hoje.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Registrar um problema" })).toBeInTheDocument();
+    });
+
+    it("sem ronda hoje e sala desativada (pela lista de salas): sem registrar (análise de falhas)", async () => {
+      vi.mocked(listarSalas).mockResolvedValue([{ id: 5, nome: "Consultório 1", ativa: false }] as never);
+      vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "consultar", ronda: null }));
+      renderizar();
+
+      expect(
+        await screen.findByText("Esta sala está desativada e não entra na ronda."),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
     });
 
     it("sala desativada e sem permissão: sem registrar", async () => {
