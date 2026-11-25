@@ -1555,4 +1555,10 @@ Os quatro usam o avatar compartilhado `AvatarUsuario` (STC-746): foto quando exi
 - **Causa:** cada coluna tem um aviso para leitor de tela (`aria-live`, `sr-only`, que é `absolute`). Sem ancestral posicionado dentro do quadro, ele se posicionava pelo `body`, e o da última coluna (Lixeira) ficava a 1054 px em 390 px de tela. O quadro rola as colunas por dentro (`overflow-x-auto`), mas esses avisos escapavam do corte dele: o `body` passava a ter 1054 px de largura. Ele é `overflow: hidden`, mas o navegador ainda o rola (foco, arrastar), e o app inteiro deslizava.
 - **Correção:** `relative` na coluna (o aviso fica dentro dela) e no quadro (o que for `absolute` lá dentro rola com ele).
 - **Conferido no localhost em 390 px:** a largura do `body` no Gestão de Demandas voltou de 1054 para 390 px, também durante um arrastar de card simulado. Varredura nas outras telas principais (Legalização, Matriz, Gestão RH, Gestão de Manutenção, Unidades, Ocorrências e Administração): todas já com 390 px.
+- **Análise de falhas** (sem mudança de código):
+  - O `DragOverlay` fica fora do quadro e é `fixed`: o `relative` não muda onde o card arrastado aparece. Os outros `absolute` do Kanban (busca e contador dos filtros) estão fora das colunas.
+  - `relative` sem `z-index` não cria contexto de empilhamento: menus e o anel da coluna em foco de drop continuam iguais, e no computador nada muda de lugar.
+  - O auto-scroll do dnd-kit rola o elemento de rolagem do documento; com a página na largura da tela, não há o que rolar para o lado.
+  - Varredura em 390 px (gestor e técnico): Gestão de Demandas nas abas Unidades e OPEX, Biblioteca, Mapa, Férias, Horas extras, Recorrência e Hub, todas sem contêiner com conteúdo escondido além da largura.
+  - **Sem ação:** o gesto lateral começando em cima de um card arrasta o card (decisão da STC-186, `touch-pan-y`); para rolar as colunas, arrasta-se fora dos cards.
 - **Testes:** `KanbanColumn.test.tsx` confere que o ancestral posicionado do aviso é a própria coluna. Kanban: 60 passando. ESLint e tsc sem erros.
