@@ -426,6 +426,7 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
   - **Code review (bot, 2ª rodada):** em Rondas, o cartão e a caixa de duração suspeita seguem a unidade escolhida, como Cumprimento e Salas: com uma unidade que a pessoa não gere, saem da tela (a API não manda a marca, e o cartão mostrava 0 e "nenhuma no período"), e um filtro já ligado deixa de valer.
   - **Code review (bot, 3ª rodada):** os cartões de Ocorrências reservam o espaço com esqueleto enquanto carregam (os filtros e a lista não pulam) e o aviso de erro tem "Tentar novamente". Sem ação: o período da Recorrência é montado ao abrir a tela, como em Rondas e Ocorrências; depois da meia-noite com a tela aberta, recarregar resolve.
   - **Code review (bot, 4ª rodada):** a categoria da URL de Ocorrências só vale se for uma categoria de verdade (`Object.hasOwn`; `in` aceitava "toString"). Na Recorrência, a falha da primeira busca mostra o aviso no lugar das tabelas e mantém os filtros na tela, para corrigir o que causou o erro (uma data inválida vinda da URL dá 400 no backend).
+  - **Code review (bot, 5ª rodada):** ao trocar a unidade ou o período, os indicadores da busca anterior não aparecem enquanto a nova não volta (`useIndicadoresManutencao` devolve `carregando` em vez dos números velhos): Ocorrências mostra o esqueleto e Rondas "carregando..." em Cumprimento e Salas, sem rotular números da unidade anterior com o nome da nova. O esqueleto tem `role="status"` com texto para leitor de tela.
 
 ## Pacote P8 — Homologação e piloto (STC-1050) · 30/11 a 09/12
 
