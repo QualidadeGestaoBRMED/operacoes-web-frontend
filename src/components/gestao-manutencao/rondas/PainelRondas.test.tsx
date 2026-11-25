@@ -484,6 +484,17 @@ describe("Rondas do profissional", () => {
     alcance.atual = "proprios";
   });
 
+  it("Registrar um problema abre o formulário nas unidades dele, para o que não tem QR Code (STC-1152)", async () => {
+    renderizar([ronda(1)], "", [unidade(2, "Macaé"), unidade(1, "Niterói"), unidade(3, "Fechada", { ativa: false })]);
+
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Registrar um problema" }));
+
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText(/corredor, área externa/)).toBeInTheDocument();
+  });
+
   it("mostra as de hoje e as dos próximos dias em cartões, só a semana", async () => {
     renderizar([
       ronda(1, { data_prevista: "2026-11-13", situacao: "em_andamento", salas_total: 4, salas_finalizadas: 1 }),

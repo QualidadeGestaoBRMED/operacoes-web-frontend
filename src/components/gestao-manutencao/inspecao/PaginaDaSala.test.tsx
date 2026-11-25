@@ -8,6 +8,11 @@ import { PaginaDaSala } from "./PaginaDaSala";
 
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace, push: vi.fn() }) }));
+// O formulário de nova ocorrência tem os próprios testes: aqui só a origem.
+vi.mock("../ocorrencias/ModalNovaOcorrencia", () => ({
+  ModalNovaOcorrencia: ({ origem }: { origem: unknown }) =>
+    origem === null ? null : <div data-testid="nova-ocorrencia">{JSON.stringify(origem)}</div>,
+}));
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/gestaoManutencao")>()),
   lerQrDaSala: vi.fn(),
@@ -155,7 +160,7 @@ describe("PaginaDaSala", () => {
     renderizar();
     await userEvent
       .setup()
-      .click(await screen.findByRole("button", { name: "Iniciar ronda não programada" }));
+      .click(await screen.findByRole("button", { name: "Fazer a inspeção da sala" }));
     expect(criarRondaNaoProgramada).toHaveBeenCalledWith(1);
     expect(iniciarInspecao).toHaveBeenCalledWith({ ronda: 8, codigo: "abc-123_X" });
     expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/inspecoes/71");
@@ -242,5 +247,70 @@ describe("PaginaDaSala", () => {
     );
     renderizar();
     expect(await screen.findByRole("heading", { name: "QR Code não reconhecido" })).toBeInTheDocument();
+  });
+
+  describe("Registrar um problema (STC-1152)", () => {
+    const ORIGEM_DA_SALA = JSON.stringify({
+      tipo: "avulsa",
+      unidades: [{ id: 1, nome: "Niterói" }],
+      sala: 5,
+    });
+
+    it("sem ronda hoje: registrar o problema vem primeiro e abre o formulário com a sala, sem ronda", async () => {
+      vi.mocked(lerQrDaSala).mockResolvedValue(
+        leitura({ acao: "iniciar_ronda_nao_programada", ronda: null }),
+      );
+      vi.mocked(criarRondaNaoProgramada).mockReset();
+      renderizar();
+
+      expect(await screen.findByText("O que você vai fazer nesta sala?")).toBeInTheDocument();
+      const botoes = screen.getAllByRole("button").map((botao) => botao.textContent);
+      expect(botoes.indexOf("Registrar um problema")).toBeLessThan(
+        botoes.indexOf("Fazer a inspeção da sala"),
+      );
+      await userEvent.setup().click(screen.getByRole("button", { name: "Registrar um problema" }));
+
+      expect(screen.getByTestId("nova-ocorrencia")).toHaveTextContent(ORIGEM_DA_SALA);
+      expect(criarRondaNaoProgramada).not.toHaveBeenCalled();
+    });
+
+    it("dia de ronda: a inspeção vem primeiro, e registrar o problema não inicia a sala", async () => {
+      vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "iniciar" }));
+      vi.mocked(iniciarInspecao).mockReset();
+      renderizar();
+
+      await userEvent
+        .setup()
+        .click(await screen.findByRole("button", { name: "Registrar um problema" }));
+
+      expect(screen.getByRole("button", { name: "Iniciar inspeção da sala" })).toBeInTheDocument();
+      expect(screen.getByTestId("nova-ocorrencia")).toHaveTextContent(ORIGEM_DA_SALA);
+      expect(iniciarInspecao).not.toHaveBeenCalled();
+    });
+
+    it("sala já feita na ronda de hoje: ainda dá para registrar um problema", async () => {
+      vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "consultar", inspecao: 40 }));
+      renderizar();
+
+      expect(await screen.findByText("Esta sala já foi feita na ronda de hoje.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Registrar um problema" })).toBeInTheDocument();
+    });
+
+    it("sala desativada e sem permissão: sem registrar", async () => {
+      vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "consultar", inspecao: null }));
+      const { unmount } = renderizar();
+      expect(
+        await screen.findByText("Esta sala está desativada e não entra na ronda."),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
+      unmount();
+
+      vi.mocked(lerQrDaSala).mockResolvedValue(
+        leitura({ acao: "sem_permissao", sala: null, ronda: null }),
+      );
+      renderizar();
+      expect(await screen.findByText("Sala de uma unidade que você não acessa")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
+    });
   });
 });
