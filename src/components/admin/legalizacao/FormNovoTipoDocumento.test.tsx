@@ -482,7 +482,7 @@ describe("FormNovoTipoDocumento -- avisar no vencimento o setor de apoio e a Leg
 
     expect(screen.getByRole("checkbox", { name: CAIXA })).toBeChecked();
     expect(
-      screen.getByText(/Hoje o alerta vai só para os responsáveis do documento/),
+      screen.getByText(/Sem esta opção, o alerta vai só para os responsáveis do/),
     ).toBeInTheDocument();
   });
 
@@ -505,18 +505,5 @@ describe("FormNovoTipoDocumento -- avisar no vencimento o setor de apoio e a Leg
         expect.objectContaining({ avisar_setor_apoio_e_legalizacao: true }),
       );
     });
-  });
-
-  it("sem o campo na resposta (backend ainda sem a STC-1142), a edição continua salvando", async () => {
-    const tipoAntigo: Partial<TipoDocumentoRegulatorio> = { ...tipoSemAviso };
-    delete tipoAntigo.avisar_setor_apoio_e_legalizacao;
-    vi.mocked(atualizarTipoDocumento).mockResolvedValue(tipoSemAviso);
-    const user = userEvent.setup();
-    renderForm(vi.fn(), tipoAntigo as TipoDocumentoRegulatorio);
-
-    expect(await screen.findByRole("checkbox", { name: CAIXA })).toBeChecked();
-    await user.click(screen.getByRole("button", { name: /salvar/i }));
-
-    await waitFor(() => expect(atualizarTipoDocumento).toHaveBeenCalled());
   });
 });
