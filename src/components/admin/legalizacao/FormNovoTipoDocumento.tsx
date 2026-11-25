@@ -157,9 +157,7 @@ function valoresDe(
     categoria: tipo.categoria,
     area_responsavel: tipo.area_responsavel,
     abrangencia: tipo.abrangencia,
-    // Backend sem o campo ainda no ar (STC-1142): o padrão dele, ligado. O
-    // backend antigo ignora o campo no envio, e salvar continua funcionando.
-    avisar_setor_apoio_e_legalizacao: tipo.avisar_setor_apoio_e_legalizacao ?? true,
+    avisar_setor_apoio_e_legalizacao: tipo.avisar_setor_apoio_e_legalizacao,
     exige_validade: tipo.exige_validade,
     exige_protocolo: tipo.exige_protocolo,
     exige_evidencia: tipo.exige_evidencia,
@@ -455,8 +453,8 @@ export function FormNovoTipoDocumento({
                 Avisar no vencimento também o setor de apoio e o setor Legalização
               </label>
               <p className="text-xs text-muted-foreground">
-                Hoje o alerta vai só para os responsáveis do documento. Com esta
-                opção, recebem também as pessoas do setor de apoio e, nos tipos
+                Sem esta opção, o alerta vai só para os responsáveis do
+                documento. Com ela, recebem também as pessoas do setor de apoio e, nos tipos
                 em que a área responsável é a Legalização, o setor Legalização. O
                 setor de apoio também passa a ver e comentar os documentos deste
                 tipo em todas as unidades.
