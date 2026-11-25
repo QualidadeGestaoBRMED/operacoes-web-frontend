@@ -75,8 +75,11 @@ export function KanbanColumn({
       // Andamento" num teste (STC-216, suíte E2E precisa de um alvo de drop
       // confiável).
       data-testid={status}
+      // relative: prende na coluna o aviso sr-only (absolute). Posicionado
+      // pelo body, o da última coluna alargaria a página, e no celular o
+      // arrastar levaria a página inteira para fora da tela (STC-1156).
       className={cn(
-        "flex max-h-full min-w-60 flex-1 flex-col rounded-lg bg-muted/45 transition-colors",
+        "relative flex max-h-full min-w-60 flex-1 flex-col rounded-lg bg-muted/45 transition-colors",
         isOver && "bg-secondary/10 ring-2 ring-secondary/40",
       )}
       style={{ flexBasis: 264, maxWidth: 340 }}
