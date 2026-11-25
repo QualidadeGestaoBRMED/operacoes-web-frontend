@@ -35,6 +35,7 @@ function documento(status: DocumentoUnidade["status"]): DocumentoUnidade {
       area_responsavel: "legalizacao",
       abrangencia: "padrao",
       setor_apoio: "",
+      avisar_setor_apoio_e_legalizacao: true,
       exige_validade: true,
       exige_protocolo: false,
       exige_evidencia: true,

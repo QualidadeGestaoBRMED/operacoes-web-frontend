@@ -39,6 +39,7 @@ function tipo(
     area_responsavel: "legalizacao",
     abrangencia: "padrao",
     setor_apoio: "",
+    avisar_setor_apoio_e_legalizacao: true,
     exige_validade: false,
     exige_protocolo: false,
     exige_evidencia: false,
