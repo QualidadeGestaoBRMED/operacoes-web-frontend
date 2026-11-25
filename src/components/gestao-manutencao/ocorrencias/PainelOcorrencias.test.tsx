@@ -393,6 +393,26 @@ describe("Cartões de resumo (STC-1048)", () => {
     expect(screen.queryByText("Ar-condicionado 1 · Recepção")).not.toBeInTheDocument();
   });
 
+  it("enquanto carregam, os cartões reservam o espaço (code review)", async () => {
+    vi.mocked(buscarIndicadores).mockReturnValue(new Promise(() => {}));
+    renderizar();
+
+    expect(await screen.findByLabelText("Carregando o resumo das ocorrências")).toBeInTheDocument();
+    expect(screen.queryByText("Mais recorrente")).not.toBeInTheDocument();
+  });
+
+  it("na falha, Tentar novamente busca o resumo de novo (code review)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(buscarIndicadores).mockRejectedValueOnce(new Error("falhou"));
+    renderizar();
+
+    await screen.findByText(/Não foi possível carregar o resumo das ocorrências/);
+    comIndicadores();
+    await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
+
+    expect(await screen.findByText("Mais recorrente")).toBeInTheDocument();
+  });
+
   it("na falha, avisa em vez de mostrar números (análise de falhas)", async () => {
     vi.mocked(buscarIndicadores).mockRejectedValue(new Error("falhou"));
     renderizar();
