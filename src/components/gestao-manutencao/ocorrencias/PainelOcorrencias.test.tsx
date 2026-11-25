@@ -12,6 +12,11 @@ vi.mock("next/navigation", () => ({
   useSearchParams: vi.fn(),
 }));
 vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn(() => false) }));
+const alcance = vi.hoisted(() => ({ atual: "completo" }));
+vi.mock("@/hooks/useModulosNavegacao", () => ({
+  useAlcanceNoModulo: () => alcance.atual,
+  veSoOsProprios: (valor: string) => valor !== "completo",
+}));
 vi.mock("@/lib/ocorrenciasManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/ocorrenciasManutencao")>()),
   listarOcorrencias: vi.fn(),
@@ -137,6 +142,7 @@ function linhasDaTabela() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  alcance.atual = "completo";
   vi.mocked(useRouter).mockReturnValue({ replace, push } as unknown as ReturnType<typeof useRouter>);
   vi.mocked(listarUnidadesManutencao).mockResolvedValue([]);
   comIndicadores();
@@ -362,6 +368,16 @@ describe("Cartões de resumo (STC-1048)", () => {
     expect(
       await screen.findByText(/Resumo de 26\/10\/2026 a 24\/11\/2026 · todas as unidades/),
     ).toBeInTheDocument();
+  });
+
+  it("quem não gere nenhuma unidade fica só com a lista, sem cartões nem busca dos indicadores (code review)", async () => {
+    alcance.atual = "proprios";
+    renderizar();
+
+    expect(await screen.findByText("Problema 1")).toBeInTheDocument();
+    expect(screen.queryByText("Mais recorrente")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Resumo de/)).not.toBeInTheDocument();
+    expect(buscarIndicadores).not.toHaveBeenCalled();
   });
 
   it("equipamento com uma ocorrência só não é recorrente (análise de falhas)", async () => {
