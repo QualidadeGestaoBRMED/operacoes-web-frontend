@@ -416,6 +416,12 @@ Decidido em 17/11/2026: cada equipamento conferido um a um continua sendo uma li
   - Recorrência: cada linha abre Ocorrências no mesmo período, em todos os status, filtrada pela unidade, pela sala ou pelo equipamento (o nome é link, para o teclado). Ocorrências lê `data_de`, `data_ate`, `sala` e `equipamento` da URL; o equipamento não tem seletor e aparece como filtro removível.
   - Ocorrências: uma linha acima dos cartões diz o período e a unidade deles ("Resumo de 27/10/2026 a 25/11/2026 · todas as unidades"), porque o período da lista é outro. Concluídas só com "Já corrigi" diz "todas corrigidas na hora" (antes, "nenhuma no período" ao lado do número).
   - Rondas: cartões compactos (`compacto` no `CardIndicador`) e rótulo em duas linhas só a partir de `2xl` (`rotuloEmDuasLinhas="2xl"`); em 1366×768 a lista mostra uma ronda a mais sem rolar.
+  - Recorrência só para quem gere alguma unidade (`SoParaQuemGere`), como a aba: o profissional e a Arquitetura voltam às próprias rondas. Segue a EFP (Etapa 7, análise de recorrência é do Gestor); a SRS fala em "todos os perfis" e precisa de ajuste.
+  - **Análise de falhas da revisão de UX:**
+    - Os filtros que a Recorrência manda (período, sala, categoria, equipamento) só abrem a lista: mudados na tela ou com "Limpar filtros", saem da URL, para não voltarem ao recarregar ou ao voltar à página.
+    - Trocar a unidade ou a sala tira o filtro do equipamento (antes, a lista ficava vazia com o equipamento de outra unidade).
+    - O atalho leva a categoria escolhida, e a lista avisa "Inclui as canceladas, que a Recorrência não conta" enquanto estiver em todos os status, para o número da Recorrência e o da lista não parecerem divergentes.
+    - Conferido sem achado: 40 linhas por tabela rolam dentro da tabela, sem rolar a página.
 
 ## Pacote P8 — Homologação e piloto (STC-1050) · 30/11 a 09/12
 
