@@ -397,7 +397,35 @@ describe("Cartões de resumo (STC-1048)", () => {
     vi.mocked(buscarIndicadores).mockReturnValue(new Promise(() => {}));
     renderizar();
 
-    expect(await screen.findByLabelText("Carregando o resumo das ocorrências")).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent("Carregando o resumo das ocorrências");
+    expect(screen.queryByText("Mais recorrente")).not.toBeInTheDocument();
+  });
+
+  it("trocando a unidade, os números da anterior não ficam com o nome da nova (code review)", async () => {
+    vi.mocked(listarUnidadesManutencao).mockResolvedValue([
+      { id: 1, nome: "Niterói" },
+      { id: 2, nome: "Macaé" },
+    ] as unknown as Awaited<ReturnType<typeof listarUnidadesManutencao>>);
+    vi.mocked(useSearchParams).mockReturnValue(
+      new URLSearchParams("unidade=1") as unknown as ReturnType<typeof useSearchParams>,
+    );
+    // Elemento novo a cada render: o mesmo objeto faria o React pular o render.
+    const arvore = () => (
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <PainelOcorrencias />
+      </SWRConfig>
+    );
+    const { rerender } = render(arvore());
+    expect(await screen.findByText(/Resumo de .* · Niterói/)).toBeInTheDocument();
+
+    vi.mocked(buscarIndicadores).mockReturnValue(new Promise(() => {}));
+    vi.mocked(useSearchParams).mockReturnValue(
+      new URLSearchParams("unidade=2") as unknown as ReturnType<typeof useSearchParams>,
+    );
+    rerender(arvore());
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Carregando o resumo das ocorrências");
+    expect(screen.queryByText(/Resumo de .* · Macaé/)).not.toBeInTheDocument();
     expect(screen.queryByText("Mais recorrente")).not.toBeInTheDocument();
   });
 
