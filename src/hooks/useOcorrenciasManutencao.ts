@@ -68,10 +68,13 @@ export function useRecorrencia(filtro: FiltroIndicadores & { categoria?: string 
     () => buscarRecorrencia(filtro),
     { keepPreviousData: true },
   );
+  // Na falha, nada da busca anterior: com keepPreviousData, `data` ainda
+  // seria a de outro filtro, e as linhas já abririam a lista no filtro novo.
+  const recorrencia = error ? undefined : data;
   return {
-    recorrencia: data,
+    recorrencia,
     carregandoPrimeiraVez: isLoading && !data,
-    atualizando: isValidating && !!data,
+    atualizando: isValidating && !!recorrencia,
     mensagemErro: error ? extrairMensagemErro(error) : null,
     recarregar: () => void mutate(),
   };

@@ -377,9 +377,10 @@ export function PainelRecorrencia() {
     filtrarUnidade(TODAS);
   }
 
-  // Falha sem nenhum dado ainda: o aviso fica no lugar das tabelas, com os
-  // filtros na tela, para a pessoa poder mudar o que causou o erro (uma data
-  // inválida vinda da URL, por exemplo) em vez de só repetir a busca.
+  // Na falha (na primeira busca ou depois de trocar um filtro), o aviso fica
+  // no lugar das tabelas, com os filtros na tela: nada de números de outro
+  // filtro, e a pessoa pode mudar o que causou o erro (uma data inválida vinda
+  // da URL, por exemplo) em vez de só repetir a busca.
   const falhouSemDados = Boolean(mensagemErro) && !recorrencia;
   const carregando = carregandoPrimeiraVez || !recorrencia;
   return (
@@ -453,18 +454,6 @@ export function PainelRecorrencia() {
         </div>
       ) : (
         <>
-          {mensagemErro && (
-            <div
-              role="alert"
-              className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive sm:mx-7"
-            >
-              Não foi possível atualizar a recorrência: {mensagemErro}
-              <Button type="button" variant="outline" size="sm" onClick={recarregar}>
-                Tentar novamente
-              </Button>
-            </div>
-          )}
-
           <div
             aria-busy={atualizando || undefined}
             className={cn(
