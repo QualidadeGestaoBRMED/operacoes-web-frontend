@@ -377,17 +377,10 @@ export function PainelRecorrencia() {
     filtrarUnidade(TODAS);
   }
 
-  if (mensagemErro && !recorrencia) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-sm text-destructive">
-        Não foi possível carregar a recorrência: {mensagemErro}
-        <Button type="button" variant="outline" size="sm" onClick={recarregar}>
-          Tentar novamente
-        </Button>
-      </div>
-    );
-  }
-
+  // Falha sem nenhum dado ainda: o aviso fica no lugar das tabelas, com os
+  // filtros na tela, para a pessoa poder mudar o que causou o erro (uma data
+  // inválida vinda da URL, por exemplo) em vez de só repetir a busca.
+  const falhouSemDados = Boolean(mensagemErro) && !recorrencia;
   const carregando = carregandoPrimeiraVez || !recorrencia;
   return (
     <div className={cn("flex h-full min-h-0 flex-col", ehMobile && "overflow-y-auto")}>
@@ -448,56 +441,70 @@ export function PainelRecorrencia() {
         )}
       </div>
 
-      {mensagemErro && (
+      {falhouSemDados ? (
         <div
           role="alert"
-          className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive sm:mx-7"
+          className="mx-4 flex flex-col items-center justify-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-center text-sm text-destructive sm:mx-7"
         >
-          Não foi possível atualizar a recorrência: {mensagemErro}
+          Não foi possível carregar a recorrência: {mensagemErro}
           <Button type="button" variant="outline" size="sm" onClick={recarregar}>
             Tentar novamente
           </Button>
         </div>
-      )}
+      ) : (
+        <>
+          {mensagemErro && (
+            <div
+              role="alert"
+              className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive sm:mx-7"
+            >
+              Não foi possível atualizar a recorrência: {mensagemErro}
+              <Button type="button" variant="outline" size="sm" onClick={recarregar}>
+                Tentar novamente
+              </Button>
+            </div>
+          )}
 
-      <div
-        aria-busy={atualizando || undefined}
-        className={cn(
-          "grid gap-4 px-4 pb-6 transition-opacity sm:px-7 sm:pb-7 lg:grid-cols-[1fr_1fr_1.3fr] lg:grid-rows-[minmax(0,1fr)]",
-          !ehMobile && "min-h-0 flex-1",
-          (atualizando || erroPeriodo) && "opacity-60",
-        )}
-      >
-        <TabelaDaRecorrencia
-          titulo="Por unidade"
-          itens={recorrencia?.por_unidade ?? []}
-          colunas={COLUNAS_UNIDADE}
-          idDe={(item) => item.unidade}
-          rotaDe={(item) => rotaDaLista({ unidade: item.unidade })}
-          carregando={carregando}
-          rolagemNaPagina={ehMobile}
-        />
-        <TabelaDaRecorrencia
-          titulo="Por sala"
-          itens={recorrencia?.por_sala ?? []}
-          colunas={COLUNAS_SALA}
-          idDe={(item) => item.sala}
-          rotaDe={(item) => rotaDaLista({ unidade: item.unidade, sala: item.sala })}
-          carregando={carregando}
-          rolagemNaPagina={ehMobile}
-        />
-        <TabelaDaRecorrencia
-          titulo="Por equipamento"
-          itens={recorrencia?.por_equipamento ?? []}
-          colunas={COLUNAS_EQUIPAMENTO}
-          idDe={(item) => item.equipamento}
-          rotaDe={(item) =>
-            rotaDaLista({ unidade: item.unidade, sala: item.sala, equipamento: item.equipamento })
-          }
-          carregando={carregando}
-          rolagemNaPagina={ehMobile}
-        />
-      </div>
+          <div
+            aria-busy={atualizando || undefined}
+            className={cn(
+              "grid gap-4 px-4 pb-6 transition-opacity sm:px-7 sm:pb-7 lg:grid-cols-[1fr_1fr_1.3fr] lg:grid-rows-[minmax(0,1fr)]",
+              !ehMobile && "min-h-0 flex-1",
+              (atualizando || erroPeriodo) && "opacity-60",
+            )}
+          >
+            <TabelaDaRecorrencia
+              titulo="Por unidade"
+              itens={recorrencia?.por_unidade ?? []}
+              colunas={COLUNAS_UNIDADE}
+              idDe={(item) => item.unidade}
+              rotaDe={(item) => rotaDaLista({ unidade: item.unidade })}
+              carregando={carregando}
+              rolagemNaPagina={ehMobile}
+            />
+            <TabelaDaRecorrencia
+              titulo="Por sala"
+              itens={recorrencia?.por_sala ?? []}
+              colunas={COLUNAS_SALA}
+              idDe={(item) => item.sala}
+              rotaDe={(item) => rotaDaLista({ unidade: item.unidade, sala: item.sala })}
+              carregando={carregando}
+              rolagemNaPagina={ehMobile}
+            />
+            <TabelaDaRecorrencia
+              titulo="Por equipamento"
+              itens={recorrencia?.por_equipamento ?? []}
+              colunas={COLUNAS_EQUIPAMENTO}
+              idDe={(item) => item.equipamento}
+              rotaDe={(item) =>
+                rotaDaLista({ unidade: item.unidade, sala: item.sala, equipamento: item.equipamento })
+              }
+              carregando={carregando}
+              rolagemNaPagina={ehMobile}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }

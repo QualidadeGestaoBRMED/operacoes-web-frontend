@@ -287,7 +287,8 @@ export function PainelOcorrencias() {
   });
   const [categoria, setCategoria] = useState<CategoriaEquipamento | typeof TODOS>(() => {
     const daUrl = searchParams.get("categoria");
-    return daUrl && daUrl in ROTULO_CATEGORIA ? (daUrl as CategoriaEquipamento) : TODOS;
+    // Só as categorias de verdade: `in` aceitaria "toString" e "constructor".
+    return daUrl && Object.hasOwn(ROTULO_CATEGORIA, daUrl) ? (daUrl as CategoriaEquipamento) : TODOS;
   });
   const [classificacao, setClassificacao] = useState<ClassificacaoOcorrencia | typeof TODOS>(
     TODOS,
