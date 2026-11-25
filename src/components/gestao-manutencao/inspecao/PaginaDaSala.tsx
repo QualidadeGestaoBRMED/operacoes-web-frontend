@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
-import { CheckCircle2, DoorOpen, Lock, Play, QrCode } from "lucide-react";
+import { CheckCircle2, DoorOpen, Lock, Play, QrCode, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLeituraDoQr } from "@/hooks/useGestaoManutencao";
@@ -24,6 +24,7 @@ import {
   ROTA_RONDAS,
 } from "@/lib/gestaoManutencao";
 import type { LeituraDoQr } from "@/types/gestaoManutencao";
+import { ModalNovaOcorrencia } from "../ocorrencias/ModalNovaOcorrencia";
 
 function Moldura({ children }: { children: React.ReactNode }) {
   return (
@@ -69,12 +70,40 @@ function CabecalhoDaSala({ leitura }: { leitura: LeituraDoQr }) {
   );
 }
 
+/** Botão que abre o registro de um problema fora da ronda, nesta sala. */
+function BotaoRegistrarProblema({
+  principal,
+  onClick,
+}: {
+  principal: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant={principal ? "default" : "outline"}
+      className="h-12 w-full text-[15px]"
+      onClick={onClick}
+    >
+      <TriangleAlert aria-hidden />
+      Registrar um problema
+    </Button>
+  );
+}
+
 /**
  * Página aberta pela câmera do celular ao ler a etiqueta da sala
  * (STC-1038). Consulta o que a pessoa pode fazer na sala hoje e oferece só
  * isso: iniciar a inspeção (a hora é a do toque), voltar a ela, finalizá-la
  * (a leitura com tudo respondido), começar uma ronda não programada ou
  * consultar a última inspeção. Sem sessão, o login volta para cá.
+ *
+ * Fora da inspeção em andamento, a página também oferece "Registrar um
+ * problema" (STC-1152): a corretiva do dia a dia (torneira estourada, porta
+ * emperrada) vai direto ao formulário, com a unidade e a sala preenchidas,
+ * sem passar pelo checklist da sala. Quem chega aqui atua na unidade (a
+ * leitura de quem não vê a unidade é "sem permissão"), e é quem pode
+ * registrar fora de rota.
  */
 export function PaginaDaSala({ codigo }: { codigo: string }) {
   const router = useRouter();
@@ -82,6 +111,7 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
   const [agindo, setAgindo] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
   const [finalizada, setFinalizada] = useState(false);
+  const [registrando, setRegistrando] = useState(false);
 
   // Sala Em inspeção com itens por responder: a leitura leva de volta a ela.
   useEffect(() => {
@@ -151,6 +181,11 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
   }
 
   const { sala, ronda } = leitura;
+  // Sala desativada não recebe ocorrência; com ronda e sem inspeção da sala,
+  // a consulta só acontece por isso.
+  const salaDesativada = leitura.acao === "consultar" && ronda !== null && leitura.inspecao === null;
+  const podeRegistrar = sala !== null && !salaDesativada;
+  const registrar = () => setRegistrando(true);
 
   return (
     <Moldura>
@@ -167,28 +202,37 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
           )}
         </div>
       ) : leitura.acao === "iniciar" && ronda && sala ? (
-        <Button
-          type="button"
-          className="h-12 w-full text-[15px]"
-          disabled={agindo}
-          onClick={() =>
-            void agir(async () => {
-              const inspecao = await iniciarInspecao({ ronda: ronda.id, codigo });
-              router.replace(rotaDaInspecao(inspecao.id));
-            })
-          }
-        >
-          <Play aria-hidden />
-          Iniciar inspeção da sala
-        </Button>
-      ) : leitura.acao === "iniciar_ronda_nao_programada" && sala ? (
-        <div className="flex flex-col gap-2">
-          <p className="text-[13px] text-muted-foreground">
-            Você não tem ronda de hoje nesta unidade. Pode começar uma ronda não programada por esta
-            sala.
-          </p>
+        // Dia de ronda: a inspeção é o caminho principal, e um problema
+        // pontual pode ser registrado sem fazer o checklist da sala.
+        <div className="flex flex-col gap-2.5">
+          <p className="text-[14px] font-medium">O que você vai fazer nesta sala?</p>
           <Button
             type="button"
+            className="h-12 w-full text-[15px]"
+            disabled={agindo}
+            onClick={() =>
+              void agir(async () => {
+                const inspecao = await iniciarInspecao({ ronda: ronda.id, codigo });
+                router.replace(rotaDaInspecao(inspecao.id));
+              })
+            }
+          >
+            <Play aria-hidden />
+            Iniciar inspeção da sala
+          </Button>
+          <BotaoRegistrarProblema principal={false} onClick={registrar} />
+          <p className="text-[12.5px] text-muted-foreground">
+            Registrar um problema não inicia a inspeção: a sala continua na ronda.
+          </p>
+        </div>
+      ) : leitura.acao === "iniciar_ronda_nao_programada" && sala ? (
+        // Sem ronda hoje: o mais comum é o problema do dia a dia.
+        <div className="flex flex-col gap-2.5">
+          <p className="text-[14px] font-medium">O que você vai fazer nesta sala?</p>
+          <BotaoRegistrarProblema principal onClick={registrar} />
+          <Button
+            type="button"
+            variant="outline"
             className="h-12 w-full text-[15px]"
             disabled={agindo}
             onClick={() =>
@@ -200,8 +244,11 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
             }
           >
             <Play aria-hidden />
-            Iniciar ronda não programada
+            Fazer a inspeção da sala
           </Button>
+          <p className="text-[12.5px] text-muted-foreground">
+            Você não tem ronda hoje nesta unidade: a inspeção começa uma ronda não programada.
+          </p>
         </div>
       ) : leitura.acao === "finalizar" && leitura.inspecao !== null ? (
         <div className="flex flex-col gap-2">
@@ -248,8 +295,9 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
               </p>
             )}
           </div>
+          {podeRegistrar && <BotaoRegistrarProblema principal onClick={registrar} />}
           {leitura.ultima_inspecao !== null && (
-            <Button asChild className="h-11 w-full">
+            <Button asChild variant={podeRegistrar ? "outline" : "default"} className="h-11 w-full">
               <Link href={rotaDaInspecao(leitura.ultima_inspecao)}>Ver a última inspeção</Link>
             </Button>
           )}
@@ -268,6 +316,19 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
           {falha}
         </p>
       )}
+
+      <ModalNovaOcorrencia
+        origem={
+          registrando && sala
+            ? {
+                tipo: "avulsa",
+                unidades: [{ id: sala.unidade, nome: sala.unidade_nome }],
+                sala: sala.id,
+              }
+            : null
+        }
+        onFechar={() => setRegistrando(false)}
+      />
     </Moldura>
   );
 }

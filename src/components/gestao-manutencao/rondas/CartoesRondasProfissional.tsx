@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarCheck } from "lucide-react";
+import { CalendarCheck, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
-import { useHojeDasRondas, useRondas } from "@/hooks/useGestaoManutencao";
+import { useHojeDasRondas, useRondas, useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import {
   horarioDaRonda,
   podeEncerrar,
@@ -16,6 +16,7 @@ import {
   somarDias,
 } from "@/lib/gestaoManutencao";
 import type { Ronda } from "@/types/gestaoManutencao";
+import { ModalNovaOcorrencia } from "../ocorrencias/ModalNovaOcorrencia";
 import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
 import { SeloSituacaoRonda } from "./SeloSituacaoRonda";
 
@@ -120,7 +121,9 @@ function Secao({
 
 /**
  * Rondas do profissional: as dele, de hoje e dos próximos dias, em cartões
- * pensados para o celular. A API já devolve só as atribuídas a ele.
+ * pensados para o celular. A API já devolve só as atribuídas a ele. Em cima,
+ * "Registrar um problema" (STC-1152): a corretiva do que não tem QR Code
+ * (corredor, área externa), nas unidades dele, com a sala opcional.
  */
 export function CartoesRondasProfissional() {
   const { user } = useAuth();
@@ -128,6 +131,16 @@ export function CartoesRondasProfissional() {
   const periodo = { data_de: hoje, data_ate: somarDias(hoje, DIAS_DA_SEMANA) };
   const { rondas, carregandoPrimeiraVez, mensagemErro, recarregar } = useRondas(periodo);
   const [encerrando, setEncerrando] = useState<Ronda | null>(null);
+  const [registrando, setRegistrando] = useState(false);
+  const { unidades } = useUnidadesManutencao();
+  const unidadesDoTecnico = useMemo(
+    () =>
+      (unidades ?? [])
+        .filter((unidade) => unidade.ativa)
+        .map((unidade) => ({ id: unidade.id, nome: unidade.nome }))
+        .toSorted((a, b) => a.nome.localeCompare(b.nome)),
+    [unidades],
+  );
 
   const deHoje = (rondas ?? []).filter((ronda) => ronda.data_prevista === hoje);
   const proximas = (rondas ?? []).filter((ronda) => ronda.data_prevista > hoje);
@@ -135,6 +148,23 @@ export function CartoesRondasProfissional() {
   return (
     <div className="scrollbar-discreta h-full overflow-y-auto">
       <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-5 sm:px-7">
+        {unidadesDoTecnico.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-12 w-full text-[15px] sm:w-fit"
+              onClick={() => setRegistrando(true)}
+            >
+              <TriangleAlert aria-hidden />
+              Registrar um problema
+            </Button>
+            <p className="text-[12.5px] text-muted-foreground">
+              Na sala, leia o QR Code da porta. Para corredor, área externa ou outro lugar sem QR
+              Code, registre por aqui.
+            </p>
+          </div>
+        )}
         {mensagemErro && rondas && (
           <div
             role="alert"
@@ -182,6 +212,10 @@ export function CartoesRondasProfissional() {
         )}
       </div>
       <ModalEncerrarRonda ronda={encerrando} onFechar={() => setEncerrando(null)} />
+      <ModalNovaOcorrencia
+        origem={registrando ? { tipo: "avulsa", unidades: unidadesDoTecnico } : null}
+        onFechar={() => setRegistrando(false)}
+      />
     </div>
   );
 }
