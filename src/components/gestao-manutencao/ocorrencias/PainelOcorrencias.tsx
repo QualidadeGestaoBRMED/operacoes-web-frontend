@@ -528,10 +528,11 @@ export function PainelOcorrencias() {
               filtros e a lista não pularem quando eles chegam. */}
           {veOsCartoes && carregandoIndicadores && (
             <div
+              role="status"
               aria-busy
-              aria-label="Carregando o resumo das ocorrências"
               className="grid grid-cols-2 gap-3 px-4 pt-4 sm:grid-cols-4 sm:px-7"
             >
+              <span className="sr-only">Carregando o resumo das ocorrências</span>
               <Skeleton className="col-span-2 h-4 w-64 sm:col-span-4" />
               {Array.from({ length: 4 }, (_, indice) => (
                 <Skeleton key={indice} className="h-[104px] rounded-xl" />

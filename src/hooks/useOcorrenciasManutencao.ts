@@ -42,11 +42,14 @@ export function useIndicadoresManutencao(filtro: FiltroIndicadores, ativo = true
     () => buscarIndicadores(filtro),
     { keepPreviousData: true },
   );
-  // Na falha, nada de números: com keepPreviousData, `data` ainda seria a
-  // busca anterior (outro período ou unidade), sem aviso nenhum.
+  // Nada de números de outra busca: com keepPreviousData, `data` ainda é a
+  // anterior (outro período ou unidade) na falha e enquanto a busca do filtro
+  // novo não volta (`isLoading`, sem dado em cache para a chave nova). A tela
+  // mostra o carregando nos dois momentos, sem rotular números velhos com o
+  // filtro novo. A revalidação da mesma busca (foco na aba) não pisca.
   return {
-    indicadores: error ? undefined : data,
-    carregando: isLoading && !data,
+    indicadores: error || isLoading ? undefined : data,
+    carregando: isLoading,
     mensagemErro: error ? extrairMensagemErro(error) : null,
     recarregar: () => void mutate(),
   };
