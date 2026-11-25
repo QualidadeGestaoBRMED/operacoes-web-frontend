@@ -179,15 +179,29 @@ describe("PainelRecorrencia (STC-1048)", () => {
 
     expect(screen.getByRole("link", { name: "Niterói" })).toHaveAttribute(
       "href",
-      `${lista}&unidade=1`,
+      `${lista}&unidade=1&recorrencia=1`,
     );
     expect(screen.getByRole("link", { name: /^Recepção/ })).toHaveAttribute(
       "href",
-      `${lista}&unidade=1&sala=10`,
+      `${lista}&unidade=1&sala=10&recorrencia=1`,
     );
     expect(screen.getByRole("link", { name: /Ar-condicionado 1/ })).toHaveAttribute(
       "href",
-      `${lista}&unidade=1&sala=10&equipamento=5`,
+      `${lista}&unidade=1&sala=10&equipamento=5&recorrencia=1`,
+    );
+  });
+
+  it("com uma categoria escolhida, a lista abre na mesma categoria (análise de falhas)", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText("Ar-condicionado 1");
+
+    await user.click(screen.getByRole("combobox", { name: "Categoria" }));
+    await user.click(await screen.findByRole("option", { name: "Infraestrutura" }));
+
+    expect(await screen.findByRole("link", { name: "Niterói" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/ocorrencias?data_de=2026-10-26&data_ate=2026-11-24&status=todos&categoria=infraestrutura&unidade=1&recorrencia=1",
     );
   });
 
@@ -200,7 +214,7 @@ describe("PainelRecorrencia (STC-1048)", () => {
     await user.click(within(linha).getByText("3"));
 
     expect(push).toHaveBeenCalledWith(
-      "/modulos/gestao-manutencao/ocorrencias?data_de=2026-10-26&data_ate=2026-11-24&status=todos&unidade=1&sala=10&equipamento=5",
+      "/modulos/gestao-manutencao/ocorrencias?data_de=2026-10-26&data_ate=2026-11-24&status=todos&unidade=1&sala=10&equipamento=5&recorrencia=1",
     );
   });
 

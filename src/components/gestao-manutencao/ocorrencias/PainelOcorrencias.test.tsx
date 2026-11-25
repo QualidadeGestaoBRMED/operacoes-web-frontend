@@ -429,4 +429,61 @@ describe("Atalho da Recorrência (STC-1048, UX)", () => {
       { scroll: false },
     );
   });
+
+  it("chegando pela Recorrência, avisa que a lista mostra as canceladas e abre na categoria", async () => {
+    vi.mocked(listarOcorrencias).mockResolvedValue([
+      ocorrencia(1),
+      ocorrencia(6, {
+        equipamento: { id: 6, nome: "Maca", identificacao: "", categoria: "mobiliario" },
+      }),
+    ]);
+    renderizar("unidade=1&status=todos&categoria=infraestrutura&recorrencia=1");
+
+    expect(await screen.findByText("Problema 1")).toBeInTheDocument();
+    expect(screen.queryByText("Problema 6")).not.toBeInTheDocument();
+    expect(screen.getByText("Inclui as canceladas, que a Recorrência não conta.")).toBeInTheDocument();
+  });
+
+  it("trocar a sala tira a sala e o equipamento da URL (análise de falhas)", async () => {
+    const user = userEvent.setup();
+    renderizar("unidade=1&sala=10&equipamento=5&status=todos&data_de=2026-11-01");
+    await screen.findByText("Problema 1");
+
+    await user.click(screen.getByRole("combobox", { name: "Sala" }));
+    await user.click(await screen.findByRole("option", { name: "Todas as salas" }));
+
+    expect(replace).toHaveBeenLastCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias?unidade=1&status=todos&data_de=2026-11-01",
+      { scroll: false },
+    );
+  });
+
+  it("trocar a unidade tira a sala e o equipamento da URL (análise de falhas)", async () => {
+    const user = userEvent.setup();
+    renderizar("unidade=1&sala=10&equipamento=5&status=todos");
+    await screen.findByText("Problema 1");
+
+    await user.click(screen.getByRole("combobox", { name: "Unidade" }));
+    await user.click(await screen.findByRole("option", { name: "Todas as unidades" }));
+
+    expect(replace).toHaveBeenLastCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias?status=todos",
+      { scroll: false },
+    );
+  });
+
+  it("Limpar filtros tira da URL também o que a Recorrência mandou (análise de falhas)", async () => {
+    const user = userEvent.setup();
+    renderizar(
+      "unidade=1&sala=10&equipamento=5&status=todos&categoria=infraestrutura&data_de=2026-11-01&data_ate=2026-11-20&recorrencia=1",
+    );
+    await screen.findByText("Problema 1");
+
+    await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
+
+    expect(replace).toHaveBeenLastCalledWith("/modulos/gestao-manutencao/ocorrencias", {
+      scroll: false,
+    });
+    expect(screen.getByLabelText("De")).toHaveValue("");
+  });
 });
