@@ -480,6 +480,13 @@ describe("Atalho da Recorrência (STC-1048, UX)", () => {
     expect(screen.getByText("Inclui as canceladas, que a Recorrência não conta.")).toBeInTheDocument();
   });
 
+  it("categoria inválida na URL é ignorada, inclusive nomes herdados de objeto (code review)", async () => {
+    renderizar("categoria=toString&status=todos");
+
+    expect(await screen.findByText("Problema 1")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Categoria" })).toHaveTextContent("Todas as categorias");
+  });
+
   it("trocar a sala tira a sala e o equipamento da URL (análise de falhas)", async () => {
     const user = userEvent.setup();
     renderizar("unidade=1&sala=10&equipamento=5&status=todos&data_de=2026-11-01");

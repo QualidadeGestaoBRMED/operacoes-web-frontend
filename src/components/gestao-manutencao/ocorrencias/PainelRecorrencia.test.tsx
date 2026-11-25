@@ -236,5 +236,9 @@ describe("PainelRecorrencia (STC-1048)", () => {
 
     expect(await screen.findByText(/Não foi possível carregar a recorrência/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
+    // Os filtros ficam na tela, para mudar o que causou o erro (code review).
+    expect(screen.getByLabelText("De")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Unidade" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Por unidade" })).not.toBeInTheDocument();
   });
 });
