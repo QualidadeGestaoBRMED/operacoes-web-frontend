@@ -391,6 +391,7 @@ Pedido da semanal de 11/11: a corretiva "muito fácil e didática", para o técn
 - **Tela inicial do técnico:** "Registrar um problema" acima das rondas, para o que não tem QR Code (corredor, área externa), nas unidades dele, com a sala opcional.
 - Na tela, nada de "corretiva", "preventiva" ou "avulsa": "Registrar um problema" e "Fazer a inspeção da sala".
 - **Análise de falhas:** a página da sala busca as salas da unidade: sem ronda hoje, a leitura do QR não diz se a sala está ativa, e a lista diz (sala desativada fica sem o botão e com o aviso certo, em vez de o registro falhar com "Sala desativada"). Com a lista já carregada e o nome da sala mandado junto, o formulário abre com a sala preenchida na hora (antes, o campo ficava vazio por um ou dois segundos).
+- **Code review:** enquanto a lista de salas não responde, a página não sabe se a sala está ativa. Antes, nesse intervalo, a sala desativada sem ronda mostrava "Você não tem ronda de hoje" e o "Registrar um problema", que levava à recusa "Sala desativada". Agora a página mostra um esqueleto no lugar da mensagem e do botão até a lista chegar. Se a lista falhar, a sala é tratada como ativa e o servidor recusa a desativada.
 
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
