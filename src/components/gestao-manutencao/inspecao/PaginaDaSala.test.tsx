@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders } from "axios";
 import { SWRConfig } from "swr";
@@ -330,6 +330,22 @@ describe("PaginaDaSala", () => {
         await screen.findByText("Esta sala está desativada e não entra na ronda."),
       ).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
+    });
+
+    it("a pergunta dá nome ao grupo dos botões, nos dois casos (code review)", async () => {
+      for (const dados of [
+        { acao: "iniciar" as const },
+        { acao: "iniciar_ronda_nao_programada" as const, ronda: null },
+      ]) {
+        vi.mocked(lerQrDaSala).mockResolvedValue(leitura(dados));
+        const { unmount } = renderizar();
+        const grupo = await screen.findByRole("group", { name: "O que você vai fazer nesta sala?" });
+        expect(
+          await within(grupo).findByRole("button", { name: "Registrar um problema" }),
+        ).toBeInTheDocument();
+        expect(within(grupo).getByRole("button", { name: /inspeção da sala/ })).toBeInTheDocument();
+        unmount();
+      }
     });
 
     it("sem ronda hoje, enquanto a lista de salas carrega: o lugar do botão fica reservado", async () => {
