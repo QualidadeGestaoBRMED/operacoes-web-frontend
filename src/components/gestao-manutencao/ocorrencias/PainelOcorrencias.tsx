@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { useAlturaSemLinhaCortada } from "@/hooks/useAlturaSemLinhaCortada";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useAlcanceNoModulo, veSoOsProprios } from "@/hooks/useModulosNavegacao";
 import { useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import { useIndicadoresManutencao, useOcorrencias } from "@/hooks/useOcorrenciasManutencao";
 import { ROTULO_CATEGORIA, tempoLegivel } from "@/lib/gestaoManutencao";
@@ -344,10 +345,15 @@ export function PainelOcorrencias() {
 
   const { ocorrencias, carregandoPrimeiraVez, atualizando, mensagemErro, recarregar } =
     useOcorrencias(periodo);
-  const { indicadores, mensagemErro: erroIndicadores } = useIndicadoresManutencao({
-    ...periodo,
-    unidade: unidade ?? undefined,
-  });
+  // Os cartões são de quem gere alguma unidade, como as abas e a
+  // Recorrência (EFP, Etapa 7). O profissional e a Arquitetura chegam pelos
+  // links da sala e do e-mail e ficam só com a lista: para a Arquitetura, que
+  // lê todas as unidades, os cartões das unidades visíveis viriam zerados.
+  const veOsCartoes = !veSoOsProprios(useAlcanceNoModulo("gestao-manutencao"));
+  const { indicadores, mensagemErro: erroIndicadores } = useIndicadoresManutencao(
+    { ...periodo, unidade: unidade ?? undefined },
+    veOsCartoes,
+  );
   const todas = useMemo(() => ocorrencias ?? [], [ocorrencias]);
 
   const opcoesDeUnidade = useMemo(() => opcoesUnicas(todas, (o) => o.unidade), [todas]);
