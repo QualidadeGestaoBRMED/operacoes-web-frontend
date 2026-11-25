@@ -437,14 +437,18 @@ describe("Indicadores e duração suspeita (STC-1048)", () => {
     expect(screen.getByText("1 ronda")).toBeInTheDocument();
   });
 
-  it("unidade escolhida que a pessoa não gere: sem Cumprimento e Salas, nada preso em carregando (análise de falhas)", async () => {
+  it("unidade escolhida que a pessoa não gere: sem Cumprimento, Salas e Duração suspeita, nada preso em carregando (análise de falhas e code review)", async () => {
     vi.mocked(buscarIndicadores).mockResolvedValue(indicadores(null));
     renderizar([ronda(1, { unidade: 2, unidade_nome: "Macaé", pode_gerir: false })], "unidade=2", [
       unidade(1, "Niterói"),
       unidade(2, "Macaé", { pode_gerir: false }),
     ]);
 
-    expect(await screen.findByRole("button", { name: /Duração suspeita/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Rondas de hoje/ })).toBeInTheDocument();
+    // A API não manda a marca para a unidade que a pessoa não gere: um 0
+    // diria que não houve nada.
+    expect(screen.queryByRole("button", { name: /Duração suspeita/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Só com duração suspeita")).not.toBeInTheDocument();
     expect(screen.queryByText("Cumprimento")).not.toBeInTheDocument();
     expect(screen.queryByText("Salas não inspecionadas")).not.toBeInTheDocument();
     expect(screen.queryByText("carregando...")).not.toBeInTheDocument();
