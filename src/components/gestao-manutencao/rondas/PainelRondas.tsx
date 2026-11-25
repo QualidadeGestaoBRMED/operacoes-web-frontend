@@ -182,7 +182,12 @@ function RondasDeQuemGere() {
     : carregandoIndicadores
       ? "carregando..."
       : null;
-  const quantosCartoes = 3 + (gereAlguma ? 1 : 0) + (mostraCumprimento ? 2 : 0);
+  // A marca de duração suspeita também só vem para a unidade que a pessoa
+  // gere: com outra unidade escolhida, o cartão e a caixa saem (um 0 diria
+  // que não houve nada), e um filtro já ligado deixa de valer.
+  const veDuracaoSuspeita = gereAUnidadeFiltrada;
+  const filtrandoDuracaoSuspeita = soDuracaoSuspeita && veDuracaoSuspeita;
+  const quantosCartoes = 3 + (veDuracaoSuspeita ? 1 : 0) + (mostraCumprimento ? 2 : 0);
 
   const opcoesDeUnidade = useMemo(
     () => (unidades ?? []).toSorted((a, b) => a.nome.localeCompare(b.nome)),
@@ -255,10 +260,10 @@ function RondasDeQuemGere() {
       (ronda) =>
         (situacao === TODAS || ronda.situacao === situacao) &&
         (!soHoje || ronda.data_prevista === hoje) &&
-        (!soDuracaoSuspeita || (ronda.salas_duracao_suspeita ?? 0) > 0),
+        (!filtrandoDuracaoSuspeita || (ronda.salas_duracao_suspeita ?? 0) > 0),
     );
     return ordenarRondas(filtradas, ordenacao);
-  }, [daUnidadeEResponsavel, situacao, soHoje, soDuracaoSuspeita, hoje, ordenacao]);
+  }, [daUnidadeEResponsavel, situacao, soHoje, filtrandoDuracaoSuspeita, hoje, ordenacao]);
 
   // Clicar no cartão já selecionado volta para todas.
   function filtrarSituacaoPeloCartao(alvo: SituacaoRonda) {
@@ -274,7 +279,7 @@ function RondasDeQuemGere() {
     responsavel !== TODOS ||
     situacao !== TODAS ||
     soHoje ||
-    soDuracaoSuspeita ||
+    filtrandoDuracaoSuspeita ||
     dataDe !== periodoPadrao.data_de ||
     dataAte !== periodoPadrao.data_ate;
 
@@ -407,7 +412,7 @@ function RondasDeQuemGere() {
                   />
                 </>
               )}
-              {gereAlguma && (
+              {veDuracaoSuspeita && (
                 <CardIndicador
                   rotulo="Duração suspeita"
                   rotuloEmDuasLinhas={quantosCartoes === 6 ? "2xl" : quantosCartoes > 3}
@@ -421,7 +426,7 @@ function RondasDeQuemGere() {
                   cor={salasComDuracaoSuspeita > 0 ? "atencao" : "neutro"}
                   Icone={Timer}
                   onClick={() => setSoDuracaoSuspeita((atual) => !atual)}
-                  selecionado={soDuracaoSuspeita}
+                  selecionado={filtrandoDuracaoSuspeita}
                   dica="Salas finalizadas em menos tempo que o mínimo dos Parâmetros de Manutenção"
                 />
               )}
@@ -489,10 +494,10 @@ function RondasDeQuemGere() {
                 ))}
               </SelectContent>
             </Select>
-            {gereAlguma && (
+            {veDuracaoSuspeita && (
               <label className="flex h-8 items-center gap-2 rounded-md border border-input px-3 text-[13px] shadow-xs">
                 <Checkbox
-                  checked={soDuracaoSuspeita}
+                  checked={filtrandoDuracaoSuspeita}
                   onCheckedChange={(valor) => setSoDuracaoSuspeita(valor === true)}
                 />
                 Só com duração suspeita
@@ -563,7 +568,7 @@ function RondasDeQuemGere() {
           (unidadeFiltrada === null || unidade === unidadeFiltrada) &&
           (situacao === TODAS || situacao === "prevista") &&
           (!soHoje || data === hoje) &&
-          !soDuracaoSuspeita &&
+          !filtrandoDuracaoSuspeita &&
           (responsavel === TODOS || responsavel === responsavelDaNova)
         }
       />
