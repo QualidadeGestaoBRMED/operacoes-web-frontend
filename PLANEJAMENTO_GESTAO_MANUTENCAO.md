@@ -392,6 +392,11 @@ Pedido da semanal de 11/11: a corretiva "muito fácil e didática", para o técn
 - Na tela, nada de "corretiva", "preventiva" ou "avulsa": "Registrar um problema" e "Fazer a inspeção da sala".
 - **Análise de falhas:** a página da sala busca as salas da unidade: sem ronda hoje, a leitura do QR não diz se a sala está ativa, e a lista diz (sala desativada fica sem o botão e com o aviso certo, em vez de o registro falhar com "Sala desativada"). Com a lista já carregada e o nome da sala mandado junto, o formulário abre com a sala preenchida na hora (antes, o campo ficava vazio por um ou dois segundos).
 - **Code review:** enquanto a lista de salas não responde, a página não sabe se a sala está ativa. Antes, nesse intervalo, a sala desativada sem ronda mostrava "Você não tem ronda de hoje" e o "Registrar um problema", que levava à recusa "Sala desativada". Agora a página mostra um esqueleto no lugar da mensagem e do botão até a lista chegar. Se a lista falhar, a sala é tratada como ativa e o servidor recusa a desativada.
+- **Code review, segunda rodada:**
+  - **Unidades na tela inicial:** enquanto a lista de unidades carrega, o espaço do "Registrar um problema"; se ela falhar, o motivo e "Tentar novamente", em vez de o botão sumir sem explicação.
+  - **Botão que pula:** na página da sala, enquanto a lista de salas carrega, o lugar do "Registrar um problema" fica reservado, para "Fazer a inspeção da sala" não descer debaixo do dedo quando ele chega.
+  - **Sem ação:** `consultar` não chega a quem só vê a unidade (`atua_na_unidade` é `ve_unidade`, e a lista de unidades é a das visíveis, as mesmas em que a pessoa atua); `consultar` com ronda e sem inspeção da sala só acontece com a sala desativada (`resolver_qr`: `ronda_do_dia` só traz ronda em curso, e a sala ativa nesse caso dá `iniciar`); o item provisório da sala no formulário continua para a tela inicial e para a lista de salas que falha.
+  - **Conferido em 390 px** (Playwright, técnico de teste): tela inicial e página da sala sem ronda, sem rolagem lateral.
 
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
