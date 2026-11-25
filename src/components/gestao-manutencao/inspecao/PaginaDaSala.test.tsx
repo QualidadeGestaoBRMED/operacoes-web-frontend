@@ -332,6 +332,18 @@ describe("PaginaDaSala", () => {
       expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
     });
 
+    it("sem ronda hoje, enquanto a lista de salas carrega: o lugar do botão fica reservado", async () => {
+      vi.mocked(listarSalas).mockReturnValue(new Promise(() => {}) as never);
+      vi.mocked(lerQrDaSala).mockResolvedValue(
+        leitura({ acao: "iniciar_ronda_nao_programada", ronda: null }),
+      );
+      renderizar();
+
+      expect(await screen.findByLabelText("Carregando a sala")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Fazer a inspeção da sala" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
+    });
+
     it("sala desativada e sem permissão: sem registrar", async () => {
       vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "consultar", inspecao: null }));
       const { unmount } = renderizar();
