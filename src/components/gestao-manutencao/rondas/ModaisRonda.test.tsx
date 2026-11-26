@@ -100,7 +100,7 @@ function ronda(dados: Partial<Ronda> = {}): Ronda {
 }
 
 function detalhe(base: Ronda, salas: SalaDaRonda[] = []): RondaDetalhe {
-  return { ...base, salas, historico: [] };
+  return { ...base, salas, historico: [], card: null };
 }
 
 function sala(id: number, nome: string, situacao: SalaDaRonda["situacao"]): SalaDaRonda {

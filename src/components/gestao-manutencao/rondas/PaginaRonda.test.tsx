@@ -69,6 +69,7 @@ function ronda(dados: Partial<RondaDetalhe> = {}): RondaDetalhe {
       sala(2, "Copa", { inspecao: 31, situacao: "em_inspecao", inicio: "2026-11-17T11:15:00Z" }),
       sala(3, "Expurgo"),
     ],
+    card: null,
     ...dados,
   };
 }

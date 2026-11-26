@@ -807,6 +807,7 @@ describe("VisaoPlanta", () => {
     const detalhe: RondaDetalhe = {
       ...emAndamento,
       historico: [],
+      card: null,
       salas: [
         salaDaRonda(1, "Copa", "finalizada"),
         salaDaRonda(2, "Recepção", "em_inspecao"),

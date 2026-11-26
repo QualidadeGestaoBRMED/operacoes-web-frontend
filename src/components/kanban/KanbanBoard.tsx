@@ -437,12 +437,11 @@ export function KanbanBoard() {
   }
 
   function selecionarDemanda(demanda: Demanda) {
-    // Card espelho de outro módulo (ex. Legalização): origem_url preenchido
-    // leva direto à tela de onde ele veio, que é quem decide o que fazer.
-    // O card que aceita mudar o prazo (Gestão de Manutenção) abre o
-    // detalhe: a descrição lista as não conformidades e o prazo é ajustado
-    // aqui, com o link para a origem no cabeçalho.
-    if (demanda.origem_url && !demanda.origem_aceita_prazo) {
+    // Card espelho de outro módulo (Legalização, Gestão RH, Gestão de
+    // Manutenção): origem_url preenchido leva direto à tela de onde ele veio,
+    // que é quem decide o que fazer. O prazo do card da Manutenção também é
+    // alterado lá (STC-1159).
+    if (demanda.origem_url) {
       router.push(demanda.origem_url);
       return;
     }

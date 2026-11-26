@@ -428,6 +428,17 @@ Pontos que a tela de Ocorrências deixou para depois, com o backend da STC-1146.
   - **Sem ação:** a linha da STC-1048 na tabela de status está certa (PR #188, com as STC-1046 e STC-1148 do backend mergeadas nos PRs #197 e #198); a conferência em 390 px está registrada acima, nesta seção.
 - **Testes:** `DetalheOcorrencia.test.tsx` (prioridade: escolher, tirar, desativada na lista, sem permissão sem busca; foto obrigatória na conclusão, com e sem foto já enviada), `ModalNovaOcorrencia.test.tsx` (aviso da foto no Já corrigi, ligado e desligado), `PainelOcorrencias.test.tsx` (ronda na busca e no chip, todos os status, tirar a ronda, Em aberto com a ronda), `PainelRondas.test.tsx` (coluna com link e "a validar", ordenação) e `AbaSalasEquipamentos.test.tsx` (selo com link) e `useOcorrenciasManutencao.test.tsx` (ação atualiza as contagens, não as prioridades). Gestão de Manutenção, hooks, lib, Kanban e Demanda: 1017 passando antes da análise; depois dela, Gestão de Manutenção, hooks e lib: 907. ESLint e tsc sem erros.
 
+### Como ficou na STC-1159
+
+Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre a tela de origem, como os da Legalização e do Gestão RH, e o prazo do card é alterado lá. Backend na STC-1158.
+
+- **Clique no card:** `selecionarDemanda` (`KanbanBoard.tsx`) leva todo card com `origem_url` à origem; saiu a exceção da STC-1134 para o card que aceita mudar o prazo. O da ronda abre Ocorrências filtradas pela ronda; o da corretiva, o Detalhe da Ocorrência.
+- **Prazo do card da ronda:** ao lado do chip da ronda em Ocorrências, "Prazo do card: DD/MM/AAAA", com "Alterar prazo" quando `card.pode_alterar_prazo` (quem gere a manutenção da unidade). Ao salvar, a ronda é buscada de novo.
+- **Prazo do card no Detalhe da Ocorrência:** na Tratativa, "Prazo do card da ronda" (ocorrência da ronda) ou "Prazo do card" (corretiva), com "Alterar prazo" para quem pode; ao salvar, a ocorrência é buscada de novo. Sem card ("Já corrigi"), sem o campo.
+- **`AlterarPrazoSection`** passou a receber `demandaId`, `prazo` e `onAlterado`, para servir ao detalhe do card e à tela de origem.
+- **Conferido no localhost** (Admin Operações): o card "Não conformidades da ronda de 24/11/2026" no Kanban abriu `/ocorrencias?ronda=88`; o prazo foi alterado ali (01/12 para 04/12, "Prazo alterado.") e voltado depois; o Detalhe da corretiva mostra "Prazo do card 27/11/2026" com "Alterar prazo".
+- **Testes:** `KanbanBoard.test.tsx` (card da Manutenção leva à origem, sem o detalhe), `AlterarPrazoSection.test.tsx` (aviso à tela de origem), `DetalheOcorrencia.test.tsx` (prazo do card da ronda e da corretiva, com e sem permissão, sem card) e `PainelOcorrencias.test.tsx` (prazo ao lado do chip, com e sem permissão). Gestão de Manutenção, Kanban, Demanda, hooks e lib: 1029 passando. ESLint e tsc sem erros.
+
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
 - **Parâmetros › Prestadores** (só Admin): cadastro, unidades atendidas, gerar ou redefinir senha (mostrada uma vez, para o Admin repassar ao coordenador).

@@ -293,7 +293,9 @@ export function DetalheCard({
                           </span>
                         );
                       })()}
-                      {podeAlterarPrazo && <AlterarPrazoSection demanda={demanda} />}
+                      {podeAlterarPrazo && (
+                        <AlterarPrazoSection demandaId={demanda.id} prazo={demanda.data_prevista} />
+                      )}
                     </div>
                   </CampoMeta>
                 )}

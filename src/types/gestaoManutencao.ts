@@ -382,10 +382,22 @@ export interface HistoricoDaRonda {
   created_at: string;
 }
 
+/**
+ * O card da Manutenção no Gestor de Demandas (STC-1158): a demanda, o prazo
+ * e se quem vê pode alterá-lo (pelo PATCH da demanda, só o prazo).
+ */
+export interface CardDaManutencao {
+  demanda: number;
+  prazo: string | null;
+  pode_alterar_prazo: boolean;
+}
+
 /** Antes de iniciada, as salas são as ativas da unidade, Pendentes. */
 export interface RondaDetalhe extends Ronda {
   salas: SalaDaRonda[];
   historico: HistoricoDaRonda[];
+  /** O card das não conformidades; nulo sem não conformidade. */
+  card: CardDaManutencao | null;
 }
 
 export interface FiltroRondas {
@@ -498,6 +510,8 @@ export interface OcorrenciaDetalhe extends Ocorrencia {
   pode_validar: boolean;
   pode_cancelar: boolean;
   pode_remover_foto: boolean;
+  /** O card em que a ocorrência entrou (o da ronda, ou o próprio); nulo sem card. */
+  card: CardDaManutencao | null;
 }
 
 export interface HistoricoDaOcorrencia {

@@ -60,6 +60,7 @@ function detalhe(dados: Partial<OcorrenciaDetalhe> = {}): OcorrenciaDetalhe {
     pode_validar: false,
     pode_cancelar: false,
     pode_remover_foto: false,
+    card: null,
     ...dados,
   };
 }
@@ -197,6 +198,28 @@ describe("DetalheOcorrencia (STC-1043)", () => {
     expect(await screen.findByRole("tab", { name: "Histórico" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("o histórico mostra o Já corrigi e o vínculo de constatação pelo nome", async () => {
+    const user = userEvent.setup();
+    const evento = { autor: "Ana", valor_anterior: "", justificativa: "", created_at: "2026-11-24T09:43:00-03:00" };
+    vi.mocked(useHistoricoDaOcorrencia).mockReturnValue({
+      historico: {
+        eventos: [
+          { ...evento, acao: "ja_corrigi", valor_anterior: "Aberta", valor_novo: "Concluída" },
+          { ...evento, acao: "constatacao_vinculada", valor_novo: "Consultório 1" },
+        ],
+        constatacoes: [],
+      },
+      mensagemErro: null,
+    });
+    renderizar(detalhe());
+
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+
+    expect(await screen.findByText("Corrigiu na hora")).toBeInTheDocument();
+    expect(screen.getByText("Vinculou uma constatação")).toBeInTheDocument();
+    expect(screen.queryByText(/ja_corrigi|constatacao_vinculada/)).not.toBeInTheDocument();
+  });
+
   describe("prioridade e foto obrigatória (STC-1147)", () => {
     it("quem gere a unidade escolhe a prioridade na tratativa", async () => {
       const user = userEvent.setup();
@@ -302,4 +325,31 @@ describe("DetalheOcorrencia (STC-1043)", () => {
       expect(screen.getAllByRole("button", { name: "Concluir" }).at(-1)).toBeEnabled();
     });
   });
+
+  describe("prazo do card (STC-1159)", () => {
+    const card = { demanda: 1800, prazo: "2026-12-01", pode_alterar_prazo: true };
+
+    it("mostra o prazo do card da ronda, com Alterar prazo para quem pode", () => {
+      renderizar(detalhe({ origem: "ronda", card }));
+
+      expect(screen.getByText("Prazo do card da ronda")).toBeInTheDocument();
+      expect(screen.getByText("01/12/2026")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Alterar prazo" })).toBeInTheDocument();
+    });
+
+    it("na corretiva, o prazo do próprio card; sem permissão, só a data", () => {
+      renderizar(detalhe({ origem: "avulsa", card: { ...card, pode_alterar_prazo: false } }));
+
+      expect(screen.getByText("Prazo do card")).toBeInTheDocument();
+      expect(screen.getByText("01/12/2026")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Alterar prazo" })).not.toBeInTheDocument();
+    });
+
+    it("sem card, sem o campo", () => {
+      renderizar(detalhe({ card: null }));
+
+      expect(screen.queryByText(/Prazo do card/)).not.toBeInTheDocument();
+    });
+  });
 });
+
