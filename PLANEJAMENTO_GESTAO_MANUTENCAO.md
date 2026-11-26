@@ -422,6 +422,10 @@ Pontos que a tela de Ocorrências deixou para depois, com o backend da STC-1146.
   - **Falha das prioridades:** aparece na Tratativa ("Não foi possível carregar as prioridades"), em vez de só "Sem prioridade".
   - O comentário de `AcoesDaRonda` voltou para cima dela.
   - **Sem ação:** o select da prioridade guarda o valor da abertura da Tratativa, como Status, Classificação e Responsável; o formulário fecha ao salvar, e a ocorrência mudada por outra pessoa com ele aberto é o mesmo caso dos outros campos.
+- **Code review, segunda rodada:**
+  - **Botão travado sem explicação:** enquanto os parâmetros carregam, o "Já corrigi" e a Conclusão dizem "Carregando as regras da foto…".
+  - **Aviso anunciado:** o aviso da foto é uma região `role="status"` sempre montada (só some da tela, com `sr-only`, quando está vazia), para o leitor de tela anunciar a mudança.
+  - **Sem ação:** a linha da STC-1048 na tabela de status está certa (PR #188, com as STC-1046 e STC-1148 do backend mergeadas nos PRs #197 e #198); a conferência em 390 px está registrada acima, nesta seção.
 - **Testes:** `DetalheOcorrencia.test.tsx` (prioridade: escolher, tirar, desativada na lista, sem permissão sem busca; foto obrigatória na conclusão, com e sem foto já enviada), `ModalNovaOcorrencia.test.tsx` (aviso da foto no Já corrigi, ligado e desligado), `PainelOcorrencias.test.tsx` (ronda na busca e no chip, todos os status, tirar a ronda, Em aberto com a ronda), `PainelRondas.test.tsx` (coluna com link e "a validar", ordenação) e `AbaSalasEquipamentos.test.tsx` (selo com link) e `useOcorrenciasManutencao.test.tsx` (ação atualiza as contagens, não as prioridades). Gestão de Manutenção, hooks, lib, Kanban e Demanda: 1017 passando antes da análise; depois dela, Gestão de Manutenção, hooks e lib: 907. ESLint e tsc sem erros.
 
 ## Pacote P6 — Prestador (STC-1045) · 26/11
