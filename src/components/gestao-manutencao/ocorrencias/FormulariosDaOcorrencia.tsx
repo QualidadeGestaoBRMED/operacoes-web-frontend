@@ -14,8 +14,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useUnidadeManutencao } from "@/hooks/useGestaoManutencao";
-import { useAcoesDaOcorrencia } from "@/hooks/useOcorrenciasManutencao";
+import { useParametrosManutencao, useUnidadeManutencao } from "@/hooks/useGestaoManutencao";
+import { useAcoesDaOcorrencia, usePrioridades } from "@/hooks/useOcorrenciasManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import {
   ORDEM_CLASSIFICACAO_OCORRENCIA,
@@ -121,6 +121,12 @@ export function FormTratativa({
   const [acionamento, setAcionamento] = useState(ocorrencia.data_acionamento ?? "");
   const [prazo, setPrazo] = useState(ocorrencia.prazo_previsto ?? "");
   const [f2w, setF2w] = useState(ocorrencia.pedido_f2w);
+  // A prioridade só para quem gere a unidade: a lista nem é buscada para os
+  // demais.
+  const definePrioridade = ocorrencia.pode_definir_prioridade;
+  const { prioridades } = usePrioridades(definePrioridade);
+  const prioridadeAtual = ocorrencia.prioridade ? String(ocorrencia.prioridade.id) : NENHUM;
+  const [prioridade, setPrioridade] = useState(prioridadeAtual);
 
   // Terceiro (prestador, acionamento, pedido de compra) só quando a
   // ocorrência depende de algo de fora; com dado já preenchido, aparece
@@ -144,6 +150,8 @@ export function FormTratativa({
     mudancas.data_acionamento = acionamento || null;
   if (prazo !== (ocorrencia.prazo_previsto ?? "")) mudancas.prazo_previsto = prazo || null;
   if (mostraTerceiro && f2w !== ocorrencia.pedido_f2w) mudancas.pedido_f2w = f2w;
+  if (definePrioridade && prioridade !== prioridadeAtual)
+    mudancas.prioridade = prioridade === NENHUM ? null : Number(prioridade);
 
   // O responsável atual pode não estar mais entre as opções (saiu da
   // unidade): continua aparecendo para não sumir da tela.
@@ -152,6 +160,12 @@ export function FormTratativa({
     ocorrencia.responsavel && !usuarios.some((u) => u.id === ocorrencia.responsavel?.id)
       ? [ocorrencia.responsavel, ...usuarios]
       : usuarios;
+  // A prioridade atual pode ter sido desativada no catálogo: continua na lista.
+  const ativas = prioridades ?? [];
+  const opcoesDePrioridade =
+    ocorrencia.prioridade && !ativas.some((p) => p.id === ocorrencia.prioridade?.id)
+      ? [ocorrencia.prioridade, ...ativas]
+      : ativas;
   const prestadores = opcoes?.prestadores ?? [];
   const opcoesDePrestador =
     ocorrencia.prestador && !prestadores.some((p) => p.id === ocorrencia.prestador?.id)
@@ -213,6 +227,24 @@ export function FormTratativa({
             </SelectContent>
           </Select>
         </div>
+        {definePrioridade && (
+          <div className="flex flex-col gap-1.5">
+            <Label>Prioridade</Label>
+            <Select value={prioridade} onValueChange={setPrioridade}>
+              <SelectTrigger className="w-full min-w-0" aria-label="Prioridade">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position="popper">
+                <SelectItem value={NENHUM}>Sem prioridade</SelectItem>
+                {opcoesDePrioridade.map((opcao) => (
+                  <SelectItem key={opcao.id} value={String(opcao.id)}>
+                    {opcao.nome}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="tratativa-prazo">Previsão de conclusão</Label>
           <Input
@@ -290,6 +322,11 @@ export function FormConclusao({
   const { enviando, erro, enviar } = useEnvio(onVoltar);
   const [servico, setServico] = useState("");
   const [fotos, setFotos] = useState<File[]>([]);
+  // A foto que já está na ocorrência conta; sem ela, avisa antes de enviar.
+  const { parametros } = useParametrosManutencao();
+  const temFotoDeConclusao = ocorrencia.evidencias.some((foto) => foto.tipo === "conclusao");
+  const faltaFoto =
+    Boolean(parametros?.foto_conclusao_obrigatoria) && !temFotoDeConclusao && fotos.length === 0;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
@@ -302,13 +339,21 @@ export function FormConclusao({
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label>Foto do serviço feito</Label>
+        <Label>
+          Foto do serviço feito
+          {parametros?.foto_conclusao_obrigatoria && !temFotoDeConclusao && " (obrigatória)"}
+        </Label>
         <CampoFotografia fotos={fotos} onChange={setFotos} rotulo="Foto do serviço feito" />
+        {faltaFoto && (
+          <p className="text-[12.5px] text-muted-foreground">
+            Tire a foto do serviço feito para concluir.
+          </p>
+        )}
       </div>
       <Erro erro={erro} />
       <Rodape
         enviando={enviando}
-        podeSalvar={Boolean(servico.trim())}
+        podeSalvar={Boolean(servico.trim()) && !faltaFoto}
         rotulo="Concluir"
         onVoltar={onVoltar}
         onSalvar={() =>

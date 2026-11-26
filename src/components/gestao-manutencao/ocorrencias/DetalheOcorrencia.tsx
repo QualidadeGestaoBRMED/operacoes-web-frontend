@@ -105,11 +105,7 @@ function Dados({ ocorrencia }: { ocorrencia: OcorrenciaDetalhe }) {
           <Campo rotulo="Classificação">
             {ROTULO_CLASSIFICACAO_OCORRENCIA[ocorrencia.classificacao_tratativa]}
           </Campo>
-          {/* Prioridade só quando definida: o backend ainda não lista as
-              prioridades, e ninguém consegue preenchê-la pela tela. */}
-          {ocorrencia.prioridade && (
-            <Campo rotulo="Prioridade">{ocorrencia.prioridade.nome}</Campo>
-          )}
+          <Campo rotulo="Prioridade">{ocorrencia.prioridade?.nome ?? SEM_VALOR}</Campo>
           <Campo rotulo="Responsável">{ocorrencia.responsavel?.nome ?? SEM_VALOR}</Campo>
           {/* O conserto, não o prazo do card no Gestor de Demandas (este
               cobra a coordenação e segue o próprio prazo). */}

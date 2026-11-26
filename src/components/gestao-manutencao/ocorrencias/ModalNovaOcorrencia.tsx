@@ -22,7 +22,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useEquipamentosDaSala, useSalasManutencao } from "@/hooks/useGestaoManutencao";
+import {
+  useEquipamentosDaSala,
+  useParametrosManutencao,
+  useSalasManutencao,
+} from "@/hooks/useGestaoManutencao";
 import { useAcoesDaOcorrencia } from "@/hooks/useOcorrenciasManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import { responderItem } from "@/lib/gestaoManutencao";
@@ -118,9 +122,16 @@ function Formulario({
   );
   const { equipamentos } = useEquipamentosDaSala(sala === NENHUM ? null : Number(sala));
 
+  // Com a foto do serviço obrigatória, o técnico sabe antes de enviar, em
+  // vez de descobrir pela recusa do servidor.
+  const { parametros } = useParametrosManutencao();
+  const fotoDoServicoObrigatoria = Boolean(parametros?.foto_conclusao_obrigatoria);
+
   const escolheu = vincularA !== "";
   const vinculando = escolheu && vincularA !== NENHUM;
   const podeJaCorrigi = classificacao === "correcao_imediata";
+  const faltaFotoDoServico =
+    jaCorrigi && podeJaCorrigi && fotoDoServicoObrigatoria && fotosConclusao.length === 0;
   const completo = !escolheu
     ? false
     : vinculando
@@ -128,7 +139,8 @@ function Formulario({
     : Boolean(descricao.trim()) &&
       Boolean(classificacao) &&
       (origem.tipo === "ronda" || Boolean(unidade)) &&
-      (!jaCorrigi || Boolean(servico.trim()));
+      (!jaCorrigi || Boolean(servico.trim())) &&
+      !faltaFotoDoServico;
 
   async function enviar() {
     setEnviando(true);
@@ -357,13 +369,18 @@ function Formulario({
                   className="flex flex-col gap-1.5"
                 >
                   <span id="nova-ocorrencia-foto-servico" className="text-sm leading-none font-medium">
-                    Foto do serviço feito
+                    Foto do serviço feito{fotoDoServicoObrigatoria && " (obrigatória)"}
                   </span>
                   <CampoFotografia
                     fotos={fotosConclusao}
                     onChange={setFotosConclusao}
                     rotulo="Foto do serviço feito"
                   />
+                  {faltaFotoDoServico && (
+                    <p className="text-[12.5px] text-muted-foreground">
+                      Tire a foto do serviço feito para registrar a correção.
+                    </p>
+                  )}
                 </div>
               </>
             )}
