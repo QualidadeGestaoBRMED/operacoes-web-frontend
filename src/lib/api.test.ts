@@ -290,3 +290,43 @@ describe("endereço sem a barra final (STC-932)", () => {
     expect(adapter.mock.calls.map((c) => c[0].url)).toEqual(["/auth/me", "/auth/me"]);
   });
 });
+
+describe("telas do prestador terceirizado (STC-1045)", () => {
+  const original = window.location;
+  let assign: ReturnType<typeof vi.fn>;
+
+  function emTela(caminho: string) {
+    assign = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...original, pathname: caminho, assign },
+    });
+  }
+
+  afterEach(() => {
+    Object.defineProperty(window, "location", { configurable: true, value: original });
+  });
+
+  it("as chamadas vão pelo proxy do prestador", async () => {
+    emTela("/prestador/sala/abc");
+    const { api, adapter } = await carregar([200]);
+    await api.get("/modulos/gestao-manutencao/salas/qr/abc/");
+    expect(adapter.mock.calls[0][0].baseURL).toBe("/api/prestador");
+  });
+
+  it("401 volta ao login do prestador, na mesma sala, sem renovar a sessão do Google", async () => {
+    emTela("/prestador/sala/abc");
+    const { api } = await carregar([401]);
+    await expect(api.get("/modulos/gestao-manutencao/salas/qr/abc/")).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(signOut).not.toHaveBeenCalled();
+    expect(assign).toHaveBeenCalledWith("/prestador/entrar?sala=abc");
+  });
+
+  it("fora das telas do prestador, segue o proxy de usuário", async () => {
+    emTela("/modulos/gestao-manutencao");
+    const { api, adapter } = await carregar([200]);
+    await api.get("/plataforma/modulos/");
+    expect(adapter.mock.calls[0][0].baseURL).toBe("/api/backend");
+  });
+});

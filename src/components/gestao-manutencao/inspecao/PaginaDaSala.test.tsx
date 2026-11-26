@@ -4,6 +4,7 @@ import { AxiosError, AxiosHeaders } from "axios";
 import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { InspecaoSala, LeituraDoQr, RespostaGravada, RondaDetalhe } from "@/types/gestaoManutencao";
+import { ModoPrestador } from "./ModoPrestador";
 import { PaginaDaSala } from "./PaginaDaSala";
 
 const replace = vi.fn();
@@ -376,5 +377,46 @@ describe("PaginaDaSala", () => {
       expect(await screen.findByText("Sala de uma unidade que você não acessa")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("PaginaDaSala na sessão do prestador (STC-1045)", () => {
+  function comoPrestador() {
+    return render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <ModoPrestador>
+          <PaginaDaSala codigo="abc-123_X" />
+        </ModoPrestador>
+      </SWRConfig>,
+    );
+  }
+
+  it("iniciar abre a inspeção nas telas do prestador, sem registrar fora da ronda", async () => {
+    vi.mocked(listarSalas).mockClear();
+    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "iniciar" }));
+    vi.mocked(iniciarInspecao).mockResolvedValue({ id: 70 } as InspecaoSala);
+    comoPrestador();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Iniciar inspeção da sala" }));
+    expect(replace).toHaveBeenCalledWith("/prestador/inspecoes/70");
+    expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
+    // A lista de salas é de quem gere: o prestador não a pede.
+    expect(listarSalas).not.toHaveBeenCalled();
+  });
+
+  it("consulta: sem os caminhos para a ronda e as rondas", async () => {
+    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "consultar", inspecao: 70 }));
+    comoPrestador();
+    expect(await screen.findByText("Esta sala já foi feita na ronda de hoje.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /ronda/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
+  });
+
+  it("finalizada: pede o QR Code da próxima sala", async () => {
+    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "finalizar", inspecao: 70 }));
+    vi.mocked(finalizarInspecao).mockResolvedValue({} as InspecaoSala);
+    comoPrestador();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Finalizar inspeção da sala" }));
+    expect(await screen.findByText("Leia o QR Code da próxima sala para continuar a ronda.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Ver a ronda" })).not.toBeInTheDocument();
   });
 });

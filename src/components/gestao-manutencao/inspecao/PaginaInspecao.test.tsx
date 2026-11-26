@@ -4,6 +4,7 @@ import { AxiosError, AxiosHeaders } from "axios";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { InspecaoSala, RespostaGravada } from "@/types/gestaoManutencao";
+import { ModoPrestador } from "./ModoPrestador";
 import { PaginaInspecao } from "./PaginaInspecao";
 
 const modalDoNaoConforme = vi.hoisted(() => ({ origens: [] as unknown[] }));
@@ -471,6 +472,22 @@ describe("PaginaInspecao — Não conforme abre a ocorrência (STC-1043)", () =>
     renderizar();
 
     await screen.findByRole("group", { name: "Sem ruído" });
+    expect(screen.queryByRole("button", { name: "Nova ocorrência" })).not.toBeInTheDocument();
+  });
+});
+
+describe("PaginaInspecao na sessão do prestador (STC-1045)", () => {
+  it("sem o link para a ronda nem a Nova ocorrência fora de rota", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao({ modo: "consulta" }));
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <ModoPrestador>
+          <PaginaInspecao id={7} />
+        </ModoPrestador>
+      </SWRConfig>,
+    );
+    expect(await screen.findByText(/^Ronda de /)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Ronda de/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Nova ocorrência" })).not.toBeInTheDocument();
   });
 });
