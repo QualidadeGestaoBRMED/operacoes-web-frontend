@@ -27,6 +27,7 @@ import {
   type CampoOrdenavelRondas,
   rotaDaRonda,
 } from "@/lib/gestaoManutencao";
+import { rotaDasOcorrenciasDaRonda } from "@/lib/ocorrenciasManutencao";
 import type { Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
 import type { Ronda } from "@/types/gestaoManutencao";
@@ -39,11 +40,12 @@ interface Coluna {
 }
 
 const COLUNAS: Coluna[] = [
-  { rotulo: "Data", largura: "w-[16%]", campo: "data" },
-  { rotulo: "Unidade", largura: "w-[23%]", campo: "unidade" },
-  { rotulo: "Responsável", largura: "w-[22%]", campo: "responsavel" },
-  { rotulo: "Situação", largura: "w-[18%]", campo: "situacao" },
-  { rotulo: "Salas", largura: "w-[15%]", campo: "salas" },
+  { rotulo: "Data", largura: "w-[14%]", campo: "data" },
+  { rotulo: "Unidade", largura: "w-[20%]", campo: "unidade" },
+  { rotulo: "Responsável", largura: "w-[19%]", campo: "responsavel" },
+  { rotulo: "Situação", largura: "w-[16%]", campo: "situacao" },
+  { rotulo: "Salas", largura: "w-[13%]", campo: "salas" },
+  { rotulo: "Ocorrências", largura: "w-[12%]", campo: "ocorrencias" },
   { rotulo: "", largura: "w-[6%]", campo: null },
 ];
 
@@ -89,6 +91,35 @@ function DetalheDaData({ ronda, hoje }: { ronda: Ronda; hoje: string }) {
         </span>
       ))}
     </span>
+  );
+}
+
+/**
+ * As ocorrências abertas pela ronda, levando a Ocorrências filtradas por ela
+ * (o mesmo link do card no Gestor de Demandas). As que esperam validação
+ * aparecem à parte: para quem gere, ainda pedem ação.
+ */
+function OcorrenciasDaRonda({ ronda }: { ronda: Ronda }) {
+  if (ronda.ocorrencias_abertas === 0) return SEM_VALOR;
+  const aValidar = ronda.ocorrencias_aguardando_validacao;
+  return (
+    <Link
+      href={rotaDasOcorrenciasDaRonda(ronda.id)}
+      onClick={(evento) => evento.stopPropagation()}
+      aria-label={`Ver ${
+        ronda.ocorrencias_abertas === 1
+          ? "a ocorrência aberta"
+          : `as ${ronda.ocorrencias_abertas} ocorrências abertas`
+      } da ronda de ${formatarDataISO(ronda.data_prevista)} em ${ronda.unidade_nome}`}
+      className="block rounded font-semibold text-destructive hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+    >
+      {ronda.ocorrencias_abertas} {ronda.ocorrencias_abertas === 1 ? "aberta" : "abertas"}
+      {aValidar > 0 && (
+        <span className="mt-0.5 block text-[11.5px] font-medium text-muted-foreground">
+          {aValidar} a validar
+        </span>
+      )}
+    </Link>
   );
 }
 
@@ -213,7 +244,7 @@ export function TabelaRondas({
             CLASSE_ROLAGEM_SEM_FADE_INICIAL,
           )}
         >
-          <table className="w-full min-w-[820px] table-fixed border-separate border-spacing-0">
+          <table className="w-full min-w-[900px] table-fixed border-separate border-spacing-0">
             <thead>
               <tr>
                 {COLUNAS.map((coluna, indice) => {
@@ -322,6 +353,9 @@ export function TabelaRondas({
                           {ronda.salas_duracao_suspeita} com duração suspeita
                         </span>
                       )}
+                    </td>
+                    <td className="px-3 py-2.5 text-[13px] tabular-nums">
+                      <OcorrenciasDaRonda ronda={ronda} />
                     </td>
                     {/* As ações abrem modais: não abrem a ronda junto. */}
                     <td className="px-2 py-2.5 text-right" onClick={(evento) => evento.stopPropagation()}>

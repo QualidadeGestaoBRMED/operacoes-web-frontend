@@ -34,7 +34,8 @@
 | STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | ✅ Mergeada (PR #184) |
 | STC-1119 Consulta da Inspeção da Sala compacta, com resumo das não conformidades | Melhoria | ✅ Mergeada (PR #186) |
 | STC-1045 Aba Prestadores e login do prestador pelo QR Code | P6 | A fazer (26/11) |
-| STC-1048 Cartões de indicadores, filtro de duração suspeita e aba Recorrência | P7 | ✅ Concluída na branch (depende do merge das STC-1046 e STC-1148 no backend) |
+| STC-1048 Cartões de indicadores, filtro de duração suspeita e aba Recorrência | P7 | ✅ Mergeada (PR #188) |
+| STC-1147 Prioridade no Detalhe, ocorrências na ronda e no equipamento e foto obrigatória no Já corrigi | Melhoria | Em andamento (backend STC-1146 mergeado) |
 
 ---
 
@@ -398,6 +399,34 @@ Pedido da semanal de 11/11: a corretiva "muito fácil e didática", para o técn
   - **Sem ação:** `consultar` não chega a quem só vê a unidade (`atua_na_unidade` é `ve_unidade`, e a lista de unidades é a das visíveis, as mesmas em que a pessoa atua); `consultar` com ronda e sem inspeção da sala só acontece com a sala desativada (`resolver_qr`: `ronda_do_dia` só traz ronda em curso, e a sala ativa nesse caso dá `iniciar`); o item provisório da sala no formulário continua para a tela inicial e para a lista de salas que falha.
   - **Conferido em 390 px** (Playwright, técnico de teste): tela inicial e página da sala sem ronda, sem rolagem lateral.
 - **Code review, terceira rodada:** a pergunta "O que você vai fazer nesta sala?" dá nome ao grupo dos dois botões (`role="group"` e `aria-labelledby`, como no `CampoFotografia`), para quem navega só pelos botões no leitor de tela.
+
+### Como ficou na STC-1147
+
+Pontos que a tela de Ocorrências deixou para depois, com o backend da STC-1146.
+
+- **Prioridade:** na Tratativa, quem gere a unidade (`pode_definir_prioridade`) escolhe numa lista (`ocorrencias/prioridades/`, `usePrioridades`), com "Sem prioridade" para tirar. A lista só é buscada para quem pode escolher; a prioridade atual desativada no catálogo continua na lista. No Detalhe, o campo aparece sempre ("—" sem prioridade).
+- **Ocorrências na ronda:** coluna "Ocorrências" na lista de rondas, ordenável: "N abertas" (e "N a validar", as que esperam validação) levando a Ocorrências filtradas pela ronda (`rotaDasOcorrenciasDaRonda`, o mesmo link do card no Gestor de Demandas). Sem ocorrência, "—".
+- **Filtro por ronda em Ocorrências:** `?ronda=` busca as da ronda na API (`listarOcorrencias({ ronda })`, na chave do SWR), em todos os status por padrão (o card lista todas). O período dá lugar a um chip "Ronda de DD/MM/AAAA em Unidade" que tira o filtro; com a ronda, escolher "Em aberto" fica na URL. "Limpar filtros" tira a ronda também.
+- **Selo no equipamento:** "N ocorrências abertas" na lista de equipamentos da sala, levando a Ocorrências filtradas pelo equipamento.
+- **Contagens atualizadas:** registrar, atualizar, concluir, validar ou cancelar uma ocorrência atualiza também as listas de rondas, a ronda e os equipamentos (as contagens), além das ocorrências.
+- **Foto obrigatória:** com `foto_conclusao_obrigatoria`, o "Já corrigi" da nova ocorrência e a Conclusão no Detalhe mostram "(obrigatória)" e um aviso, e o envio espera a foto, em vez de o técnico descobrir pela recusa. Na Conclusão, a foto do serviço já enviada conta.
+- **Conferido no localhost** (gestor no computador, técnico em 390 px): coluna "1 aberta" na ronda de 24/11, chip da ronda com a concluída na lista, prioridade na Tratativa, selo "2 ocorrências abertas" no ar-condicionado e, no celular, o aviso da foto com "Registrar" desabilitado.
+- **Análise de falhas:**
+  - **Prioridades buscadas a cada ação:** a lista ficava sob a chave das ocorrências e era buscada de novo a cada ação; passou para a chave própria (`CHAVE_PRIORIDADES`).
+  - **Chave escrita à mão:** as chaves das listas que contam ocorrências (rondas, ronda, equipamentos) e a das prioridades ficam em `hooks/chavesManutencao.ts`, importado pelos dois hooks (`useGestaoManutencao` já importa `useOcorrenciasManutencao`, e o caminho contrário faria um ciclo). Renomear uma não deixa as contagens paradas sem aviso.
+  - **Chip enquanto a ronda carrega:** "Ronda escolhida", em vez de "Ronda de escolhida".
+  - **Sem ação:** as regras da foto batem com o backend (Já corrigi exige a foto com o parâmetro; a Conclusão aceita a foto do serviço já enviada, não a de abertura); com os parâmetros ainda carregando, o envio sem foto é recusado pelo backend com "Envie a foto de conclusão."; os cartões de resumo seguem o período, não a ronda; o técnico que abre o link do card cai na lista da ronda, só com as unidades dele.
+- **Code review (PR #191):**
+  - **Cartões com a ronda:** com `?ronda=`, a lista é só da ronda, e os cartões (e a Recorrência) contavam o período. Ficam escondidos enquanto o filtro da ronda está ligado.
+  - **Parâmetros carregando:** o "Já corrigi" e a Conclusão esperam os parâmetros; se a leitura falhar, seguem sem a trava e o servidor recusa o envio sem foto.
+  - **Falha das prioridades:** aparece na Tratativa ("Não foi possível carregar as prioridades"), em vez de só "Sem prioridade".
+  - O comentário de `AcoesDaRonda` voltou para cima dela.
+  - **Sem ação:** o select da prioridade guarda o valor da abertura da Tratativa, como Status, Classificação e Responsável; o formulário fecha ao salvar, e a ocorrência mudada por outra pessoa com ele aberto é o mesmo caso dos outros campos.
+- **Code review, segunda rodada:**
+  - **Botão travado sem explicação:** enquanto os parâmetros carregam, o "Já corrigi" e a Conclusão dizem "Carregando as regras da foto…".
+  - **Aviso anunciado:** o aviso da foto é uma região `role="status"` sempre montada (só some da tela, com `sr-only`, quando está vazia), para o leitor de tela anunciar a mudança.
+  - **Sem ação:** a linha da STC-1048 na tabela de status está certa (PR #188, com as STC-1046 e STC-1148 do backend mergeadas nos PRs #197 e #198); a conferência em 390 px está registrada acima, nesta seção.
+- **Testes:** `DetalheOcorrencia.test.tsx` (prioridade: escolher, tirar, desativada na lista, sem permissão sem busca; foto obrigatória na conclusão, com e sem foto já enviada), `ModalNovaOcorrencia.test.tsx` (aviso da foto no Já corrigi, ligado e desligado), `PainelOcorrencias.test.tsx` (ronda na busca e no chip, todos os status, tirar a ronda, Em aberto com a ronda), `PainelRondas.test.tsx` (coluna com link e "a validar", ordenação) e `AbaSalasEquipamentos.test.tsx` (selo com link) e `useOcorrenciasManutencao.test.tsx` (ação atualiza as contagens, não as prioridades). Gestão de Manutenção, hooks, lib, Kanban e Demanda: 1017 passando antes da análise; depois dela, Gestão de Manutenção, hooks e lib: 907. ESLint e tsc sem erros.
 
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 

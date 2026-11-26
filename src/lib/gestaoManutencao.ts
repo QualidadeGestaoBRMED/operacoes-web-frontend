@@ -842,7 +842,13 @@ export function somarDias(iso: string, dias: number): string {
 
 // ── Ordenação da tela Rondas ───────────────────────────────────────────
 
-export type CampoOrdenavelRondas = "data" | "unidade" | "responsavel" | "situacao" | "salas";
+export type CampoOrdenavelRondas =
+  | "data"
+  | "unidade"
+  | "responsavel"
+  | "situacao"
+  | "salas"
+  | "ocorrencias";
 
 export function ordenarRondas(
   rondas: Ronda[],
@@ -855,6 +861,7 @@ export function ordenarRondas(
     situacao: (ronda) => ORDEM_SITUACAO_RONDA.indexOf(ronda.situacao),
     salas: (ronda) =>
       ronda.salas_total ? (ronda.salas_finalizadas ?? 0) / ronda.salas_total : null,
+    ocorrencias: (ronda) => ronda.ocorrencias_abertas,
   });
 }
 

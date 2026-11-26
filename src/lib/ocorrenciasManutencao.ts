@@ -6,6 +6,7 @@ import type {
   Ocorrencia,
   OcorrenciaDetalhe,
   OrigemOcorrencia,
+  PrioridadeOcorrencia,
   StatusOcorrencia,
 } from "@/types/gestaoManutencao";
 
@@ -117,14 +118,28 @@ export function ordenarOcorrencias(
 export interface FiltroOcorrencias {
   data_de?: string;
   data_ate?: string;
+  /** As abertas por esta ronda, em qualquer status e data (STC-1146). */
+  ronda?: number;
+}
+
+/** O link do card da ronda no Gestor de Demandas (backend, cards.py). */
+export function rotaDasOcorrenciasDaRonda(ronda: number): string {
+  return `${ROTA_OCORRENCIAS}?ronda=${ronda}`;
 }
 
 /**
  * Sem período, o backend devolve as abertas e as encerradas dos últimos 90
- * dias; com período, as abertas nele (até 366 dias).
+ * dias; com período, as abertas nele (até 366 dias); com a ronda, todas as
+ * dela.
  */
 export async function listarOcorrencias(filtro: FiltroOcorrencias): Promise<Ocorrencia[]> {
   const { data } = await api.get<Ocorrencia[]>(OCORRENCIAS_URL, { params: filtro });
+  return data;
+}
+
+/** As prioridades ativas, na ordem, para o Detalhe da Ocorrência. */
+export async function listarPrioridades(): Promise<PrioridadeOcorrencia[]> {
+  const { data } = await api.get<PrioridadeOcorrencia[]>(`${OCORRENCIAS_URL}prioridades/`);
   return data;
 }
 
@@ -186,6 +201,8 @@ export interface AtualizarOcorrenciaPayload {
   data_acionamento?: string | null;
   prazo_previsto?: string | null;
   pedido_f2w?: string;
+  /** Só quem gere a unidade (`pode_definir_prioridade`). */
+  prioridade?: number | null;
 }
 
 /** Status que quem atua na unidade escolhe; os demais vêm da conclusão,

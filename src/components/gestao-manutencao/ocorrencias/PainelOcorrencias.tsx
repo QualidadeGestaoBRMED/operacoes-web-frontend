@@ -18,7 +18,7 @@ import {
 import { useAlturaSemLinhaCortada } from "@/hooks/useAlturaSemLinhaCortada";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useAlcanceNoModulo, veSoOsProprios } from "@/hooks/useModulosNavegacao";
-import { useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
+import { useRonda, useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import { useIndicadoresManutencao, useOcorrencias } from "@/hooks/useOcorrenciasManutencao";
 import { ROTULO_CATEGORIA, tempoLegivel } from "@/lib/gestaoManutencao";
 import { formatarDataISO } from "@/lib/gestaoRH";
@@ -318,7 +318,14 @@ export function PainelOcorrencias() {
     setUnidadeDaSala(unidade);
     setSala(TODOS);
   }
-  const status = statusDaUrl(searchParams.get("status"));
+  // A ronda vem do card no Gestor de Demandas (STC-1146): a lista traz todas
+  // as dela, em qualquer status e data, e por isso abre em "Todos os status".
+  const ronda = numeroDaUrl(searchParams.get("ronda"));
+  const { ronda: daRonda } = useRonda(ronda);
+  const statusPadrao: FiltroStatus = ronda !== null ? TODOS : EM_ABERTO;
+  const status = searchParams.has("status")
+    ? statusDaUrl(searchParams.get("status"))
+    : statusPadrao;
   // Equipamento: só pelo atalho da Recorrência, sem seletor próprio.
   const equipamento = numeroDaUrl(searchParams.get("equipamento"));
   const ocorrenciaNaUrl = numeroDaUrl(searchParams.get("ocorrencia"));
@@ -346,12 +353,14 @@ export function PainelOcorrencias() {
   }
 
   const { ocorrencias, carregandoPrimeiraVez, atualizando, mensagemErro, recarregar } =
-    useOcorrencias(periodo);
+    useOcorrencias(ronda !== null ? { ronda } : periodo);
   // Os cartões são de quem gere alguma unidade, como as abas e a
   // Recorrência (EFP, Etapa 7). O profissional e a Arquitetura chegam pelos
   // links da sala e do e-mail e ficam só com a lista: para a Arquitetura, que
   // lê todas as unidades, os cartões das unidades visíveis viriam zerados.
-  const veOsCartoes = !veSoOsProprios(useAlcanceNoModulo("gestao-manutencao"));
+  // Com a ronda, a lista é só dela, e os cartões (do período) contariam
+  // outra coisa: ficam escondidos, com a Recorrência.
+  const veOsCartoes = !veSoOsProprios(useAlcanceNoModulo("gestao-manutencao")) && ronda === null;
   const {
     indicadores,
     carregando: carregandoIndicadores,
@@ -442,10 +451,15 @@ export function PainelOcorrencias() {
   // Chegando pela Recorrência, a lista abre em todos os status e mostra as
   // canceladas, que a Recorrência não conta: o aviso explica a diferença.
   const veioDaRecorrencia = searchParams.get("recorrencia") === "1" && status === TODOS;
+  // Enquanto a ronda carrega, "Ronda escolhida".
+  const rotuloDaRonda = daRonda
+    ? `Ronda de ${formatarDataISO(daRonda.data_prevista)} em ${daRonda.unidade_nome}`
+    : "Ronda escolhida";
 
   const temFiltrosAtivos =
     unidade !== null ||
-    status !== EM_ABERTO ||
+    ronda !== null ||
+    status !== statusPadrao ||
     sala !== TODOS ||
     equipamento !== null ||
     categoria !== TODOS ||
@@ -459,6 +473,7 @@ export function PainelOcorrencias() {
   // ocorrência e o aviso diz isso.
   const filtrando =
     unidade !== null ||
+    ronda !== null ||
     sala !== TODOS ||
     equipamento !== null ||
     categoria !== TODOS ||
@@ -466,7 +481,7 @@ export function PainelOcorrencias() {
     responsavel !== TODOS ||
     Boolean(dataDe) ||
     Boolean(dataAte) ||
-    (status !== EM_ABERTO && status !== TODOS);
+    (status !== statusPadrao && status !== TODOS);
   const vazio = filtrando
     ? { titulo: "Nenhuma ocorrência encontrada", detalhe: "Mude o período ou os filtros." }
     : {
@@ -495,6 +510,7 @@ export function PainelOcorrencias() {
       "categoria",
       "equipamento",
       "recorrencia",
+      "ronda",
     ]) {
       params.delete(nome);
     }
@@ -556,26 +572,41 @@ export function PainelOcorrencias() {
               os oito filtros cabem na primeira linha e o botão fica embaixo, à
               direita. */}
           <div className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-4 sm:px-7">
-            <CampoDeData
-              id="ocorrencias-de"
-              rotulo="De"
-              valor={dataDe}
-              onChange={(valor) => {
-                setDataDe(valor);
-                tirarDaUrl("data_de");
-              }}
-              invalido={Boolean(erroPeriodo)}
-            />
-            <CampoDeData
-              id="ocorrencias-ate"
-              rotulo="Até"
-              valor={dataAte}
-              onChange={(valor) => {
-                setDataAte(valor);
-                tirarDaUrl("data_ate");
-              }}
-              invalido={Boolean(erroPeriodo)}
-            />
+            {ronda !== null ? (
+              // Com a ronda, o período não vale: ela já diz o dia.
+              <button
+                type="button"
+                onClick={() => mudarVariosNaUrl({ ronda: null, status: null })}
+                aria-label={`Tirar o filtro: ${rotuloDaRonda}`}
+                className="flex h-8 max-w-full items-center gap-1.5 rounded-md border border-input bg-muted px-3 text-xs font-medium shadow-xs"
+              >
+                <span className="truncate">{rotuloDaRonda}</span>
+                <X aria-hidden className="size-3.5 shrink-0" />
+              </button>
+            ) : (
+              <>
+                <CampoDeData
+                  id="ocorrencias-de"
+                  rotulo="De"
+                  valor={dataDe}
+                  onChange={(valor) => {
+                    setDataDe(valor);
+                    tirarDaUrl("data_de");
+                  }}
+                  invalido={Boolean(erroPeriodo)}
+                />
+                <CampoDeData
+                  id="ocorrencias-ate"
+                  rotulo="Até"
+                  valor={dataAte}
+                  onChange={(valor) => {
+                    setDataAte(valor);
+                    tirarDaUrl("data_ate");
+                  }}
+                  invalido={Boolean(erroPeriodo)}
+                />
+              </>
+            )}
             <Filtro
               rotulo="Unidade"
               valor={unidade === null ? TODOS : String(unidade)}
@@ -611,7 +642,7 @@ export function PainelOcorrencias() {
               rotulo="Status"
               valor={status}
               onChange={(valor) =>
-                mudarVariosNaUrl({ status: valor === EM_ABERTO ? null : valor, recorrencia: null })
+                mudarVariosNaUrl({ status: valor === statusPadrao ? null : valor, recorrencia: null })
               }
               opcoes={[
                 [EM_ABERTO, "Em aberto"],
@@ -671,7 +702,7 @@ export function PainelOcorrencias() {
                 Nova ocorrência
               </Button>
             )}
-            {erroPeriodo && (
+            {erroPeriodo && ronda === null && (
               <p role="alert" className="w-full text-[12.5px] text-destructive">
                 {erroPeriodo}
               </p>

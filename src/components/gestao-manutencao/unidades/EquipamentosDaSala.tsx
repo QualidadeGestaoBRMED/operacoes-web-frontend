@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Check, EllipsisVertical, Pencil, Power, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import {
   useTiposEquipamentoManutencao,
 } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
+import { ROTA_OCORRENCIAS } from "@/lib/ocorrenciasManutencao";
 import {
   iguaisSemIdentificacao,
   mensagemDaOrdem,
@@ -126,6 +128,22 @@ function LinhaEquipamento({
           <span className="rounded-full bg-muted px-2 py-px text-[10.5px] font-bold uppercase">
             Desativado
           </span>
+        )}
+        {/* Leva a Ocorrências filtrada pelo equipamento, como o atalho da
+            Recorrência. */}
+        {equipamento.ocorrencias_abertas > 0 && (
+          <Link
+            href={`${ROTA_OCORRENCIAS}?equipamento=${equipamento.id}`}
+            aria-label={`Ver ${
+              equipamento.ocorrencias_abertas === 1
+                ? "a ocorrência aberta"
+                : `as ${equipamento.ocorrencias_abertas} ocorrências abertas`
+            } de ${nome}`}
+            className="rounded-full bg-destructive/10 px-2 py-px text-[11px] font-semibold text-destructive hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+          >
+            {equipamento.ocorrencias_abertas}{" "}
+            {equipamento.ocorrencias_abertas === 1 ? "ocorrência aberta" : "ocorrências abertas"}
+          </Link>
         )}
         {equipamento.ativo && naUltima && (
           <span

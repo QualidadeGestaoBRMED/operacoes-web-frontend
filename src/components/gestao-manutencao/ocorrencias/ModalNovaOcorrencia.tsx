@@ -22,8 +22,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useEquipamentosDaSala, useSalasManutencao } from "@/hooks/useGestaoManutencao";
+import {
+  useEquipamentosDaSala,
+  useParametrosManutencao,
+  useSalasManutencao,
+} from "@/hooks/useGestaoManutencao";
 import { useAcoesDaOcorrencia } from "@/hooks/useOcorrenciasManutencao";
+import { cn } from "@/lib/utils";
 import { extrairMensagemErro } from "@/lib/erros";
 import { responderItem } from "@/lib/gestaoManutencao";
 import {
@@ -118,9 +123,25 @@ function Formulario({
   );
   const { equipamentos } = useEquipamentosDaSala(sala === NENHUM ? null : Number(sala));
 
+  // Com a foto do serviço obrigatória, o técnico sabe antes de enviar, em
+  // vez de descobrir pela recusa do servidor.
+  // Enquanto os parâmetros carregam, o "Já corrigi" espera; se a leitura
+  // falhar, segue sem a trava e o servidor recusa o envio sem foto.
+  const { parametros, isLoading: carregandoParametros } = useParametrosManutencao();
+  const fotoDoServicoObrigatoria = Boolean(parametros?.foto_conclusao_obrigatoria);
+
   const escolheu = vincularA !== "";
   const vinculando = escolheu && vincularA !== NENHUM;
   const podeJaCorrigi = classificacao === "correcao_imediata";
+  const faltaFotoDoServico =
+    jaCorrigi &&
+    podeJaCorrigi &&
+    (carregandoParametros || (fotoDoServicoObrigatoria && fotosConclusao.length === 0));
+  const avisoDaFoto = !faltaFotoDoServico
+    ? ""
+    : carregandoParametros
+      ? "Carregando as regras da foto…"
+      : "Tire a foto do serviço feito para registrar a correção.";
   const completo = !escolheu
     ? false
     : vinculando
@@ -128,7 +149,8 @@ function Formulario({
     : Boolean(descricao.trim()) &&
       Boolean(classificacao) &&
       (origem.tipo === "ronda" || Boolean(unidade)) &&
-      (!jaCorrigi || Boolean(servico.trim()));
+      (!jaCorrigi || Boolean(servico.trim())) &&
+      !faltaFotoDoServico;
 
   async function enviar() {
     setEnviando(true);
@@ -357,13 +379,24 @@ function Formulario({
                   className="flex flex-col gap-1.5"
                 >
                   <span id="nova-ocorrencia-foto-servico" className="text-sm leading-none font-medium">
-                    Foto do serviço feito
+                    Foto do serviço feito{fotoDoServicoObrigatoria && " (obrigatória)"}
                   </span>
                   <CampoFotografia
                     fotos={fotosConclusao}
                     onChange={setFotosConclusao}
                     rotulo="Foto do serviço feito"
                   />
+                  {/* Sempre montado: o leitor de tela anuncia quando o texto
+                      muda, o que não acontece com um aviso criado já com ele. */}
+                  <p
+                    role="status"
+                    className={cn(
+                      "text-[12.5px] text-muted-foreground",
+                      !avisoDaFoto && "sr-only",
+                    )}
+                  >
+                    {avisoDaFoto}
+                  </p>
                 </div>
               </>
             )}

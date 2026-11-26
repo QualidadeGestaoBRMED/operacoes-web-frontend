@@ -10,6 +10,7 @@ import {
   cancelarOcorrencia,
   concluirOcorrencia,
   listarOcorrencias,
+  listarPrioridades,
   registrarOcorrencia,
   validarOcorrencia,
   type AtualizarOcorrenciaPayload,
@@ -17,6 +18,7 @@ import {
   type NovaOcorrenciaPayload,
 } from "@/lib/ocorrenciasManutencao";
 import type { FiltroIndicadores } from "@/types/gestaoManutencao";
+import { CHAVE_EQUIPAMENTOS, CHAVE_PRIORIDADES, CHAVE_RONDA, CHAVE_RONDAS } from "./chavesManutencao";
 
 const CHAVE_OCORRENCIAS = "gestao-manutencao-ocorrencias";
 
@@ -82,7 +84,7 @@ export function useRecorrencia(filtro: FiltroIndicadores & { categoria?: string 
 
 export function useOcorrencias(filtro: FiltroOcorrencias) {
   const { data, error, isLoading, isValidating, mutate } = useSWR(
-    [CHAVE_OCORRENCIAS, "lista", filtro.data_de ?? "", filtro.data_ate ?? ""],
+    [CHAVE_OCORRENCIAS, "lista", filtro.data_de ?? "", filtro.data_ate ?? "", filtro.ronda ?? ""],
     () => listarOcorrencias(filtro),
     { keepPreviousData: true },
   );
@@ -93,6 +95,12 @@ export function useOcorrencias(filtro: FiltroOcorrencias) {
     mensagemErro: error ? extrairMensagemErro(error) : null,
     recarregar: () => void mutate(),
   };
+}
+
+/** As prioridades ativas; `ativo` falso (quem não define a prioridade) não busca. */
+export function usePrioridades(ativo = true) {
+  const { data, error } = useSWR(ativo ? CHAVE_PRIORIDADES : null, listarPrioridades);
+  return { prioridades: data, mensagemErro: error ? extrairMensagemErro(error) : null };
 }
 
 export function useOcorrencia(id: number | null) {
@@ -116,10 +124,22 @@ export function useHistoricoDaOcorrencia(id: number | null) {
   return { historico: data, mensagemErro: error ? extrairMensagemErro(error) : null };
 }
 
-/** Ações na ocorrência: ao terminar, atualizam a lista, o detalhe e o histórico. */
+/** Listas que contam as ocorrências abertas (STC-1146): rondas, ronda e equipamentos da sala. */
+const CHAVES_COM_CONTAGEM = new Set<unknown>([CHAVE_RONDAS, CHAVE_RONDA, CHAVE_EQUIPAMENTOS]);
+
+function ehChaveComContagem(chave: unknown): boolean {
+  return Array.isArray(chave) && CHAVES_COM_CONTAGEM.has(chave[0]);
+}
+
+/**
+ * Ações na ocorrência: ao terminar, atualizam a lista, o detalhe, o
+ * histórico e as contagens de ocorrências abertas das rondas e dos
+ * equipamentos.
+ */
 export function useAcoesDaOcorrencia() {
   const { mutate } = useSWRConfig();
-  const atualizarTudo = () => mutate(ehChaveDeOcorrencias);
+  const atualizarTudo = () =>
+    Promise.all([mutate(ehChaveDeOcorrencias), mutate(ehChaveComContagem)]);
   return {
     registrar: async (payload: NovaOcorrenciaPayload) => {
       const ocorrencia = await registrarOcorrencia(payload);

@@ -254,6 +254,8 @@ export interface Equipamento {
   ativo: boolean;
   /** Posição na inspeção da sala (STC-1110); os desativados vêm depois. */
   ordem: number;
+  /** Ocorrências do equipamento ainda não Concluídas nem Canceladas (STC-1146). */
+  ocorrencias_abertas: number;
 }
 
 export interface EquipamentoPadrao {
@@ -350,6 +352,10 @@ export interface Ronda {
    * depois de a ronda começar; nulo para os demais.
    */
   salas_duracao_suspeita: number | null;
+  /** Ocorrências abertas pela ronda ainda não Concluídas nem Canceladas (STC-1146). */
+  ocorrencias_abertas: number;
+  /** Das abertas, as concluídas pelo profissional que esperam validação. */
+  ocorrencias_aguardando_validacao: number;
   /** Quem gere a unidade: mostra Remarcar. */
   pode_gerir: boolean;
 }
@@ -603,3 +609,11 @@ export interface IndicadoresManutencao {
   rondas: IndicadoresDasRondas | null;
   ocorrencias: IndicadoresDasOcorrencias;
 }
+
+/** Prioridade que quem gere a unidade escolhe na ocorrência (STC-1146). */
+export interface PrioridadeOcorrencia {
+  id: number;
+  nome: string;
+  ordem: number;
+}
+

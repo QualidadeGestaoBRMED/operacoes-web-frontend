@@ -800,6 +800,8 @@ describe("VisaoPlanta", () => {
       salas_total: 3,
       salas_finalizadas: 1,
       salas_duracao_suspeita: null,
+      ocorrencias_abertas: 0,
+      ocorrencias_aguardando_validacao: 0,
       pode_gerir: true,
     };
     const detalhe: RondaDetalhe = {

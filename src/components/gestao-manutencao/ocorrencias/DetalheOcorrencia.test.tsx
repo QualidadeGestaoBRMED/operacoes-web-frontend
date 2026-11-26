@@ -1,22 +1,27 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useUnidadeManutencao } from "@/hooks/useGestaoManutencao";
+import { useParametrosManutencao, useUnidadeManutencao } from "@/hooks/useGestaoManutencao";
 import {
   useAcoesDaOcorrencia,
   useHistoricoDaOcorrencia,
   useOcorrencia,
+  usePrioridades,
 } from "@/hooks/useOcorrenciasManutencao";
 import type { OcorrenciaDetalhe } from "@/types/gestaoManutencao";
 import { DetalheOcorrencia } from "./DetalheOcorrencia";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 vi.mock("@/components/gestao-manutencao/CampoFotografia", () => ({ CampoFotografia: () => null }));
-vi.mock("@/hooks/useGestaoManutencao", () => ({ useUnidadeManutencao: vi.fn() }));
+vi.mock("@/hooks/useGestaoManutencao", () => ({
+  useUnidadeManutencao: vi.fn(),
+  useParametrosManutencao: vi.fn(),
+}));
 vi.mock("@/hooks/useOcorrenciasManutencao", () => ({
   useOcorrencia: vi.fn(),
   useHistoricoDaOcorrencia: vi.fn(),
   useAcoesDaOcorrencia: vi.fn(),
+  usePrioridades: vi.fn(),
 }));
 
 const atualizar = vi.fn();
@@ -59,6 +64,13 @@ function detalhe(dados: Partial<OcorrenciaDetalhe> = {}): OcorrenciaDetalhe {
   };
 }
 
+function parametros(dados: { foto_conclusao_obrigatoria: boolean } | "carregando") {
+  vi.mocked(useParametrosManutencao).mockReturnValue({
+    parametros: dados === "carregando" ? undefined : dados,
+    isLoading: dados === "carregando",
+  } as unknown as ReturnType<typeof useParametrosManutencao>);
+}
+
 function renderizar(ocorrencia: OcorrenciaDetalhe) {
   vi.mocked(useOcorrencia).mockReturnValue({
     ocorrencia,
@@ -80,6 +92,14 @@ beforeEach(() => {
     validar: vi.fn(),
     cancelar: vi.fn(),
   });
+  vi.mocked(usePrioridades).mockReturnValue({
+    prioridades: [
+      { id: 1, nome: "Alta", ordem: 1 },
+      { id: 2, nome: "Média", ordem: 2 },
+    ],
+    mensagemErro: null,
+  });
+  parametros({ foto_conclusao_obrigatoria: false });
   vi.mocked(useUnidadeManutencao).mockReturnValue({
     unidade: { opcoes_de_responsavel: { usuarios: [{ id: 7, nome: "Carlos Souza" }], prestadores: [] } },
   } as unknown as ReturnType<typeof useUnidadeManutencao>);
@@ -95,10 +115,10 @@ describe("DetalheOcorrencia (STC-1043)", () => {
     expect(screen.queryByRole("button", { name: /Cancelar ocorrência/ })).not.toBeInTheDocument();
   });
 
-  it("sem prioridade definida, não mostra o campo; o prazo é a previsão de conclusão", () => {
+  it("sem prioridade definida, o campo aparece vazio; o prazo é a previsão de conclusão", () => {
     renderizar(detalhe());
 
-    expect(screen.queryByText("Prioridade")).not.toBeInTheDocument();
+    expect(screen.getByText("Prioridade")).toBeInTheDocument();
     expect(screen.getByText("Previsão de conclusão")).toBeInTheDocument();
   });
 
@@ -175,5 +195,111 @@ describe("DetalheOcorrencia (STC-1043)", () => {
     await user.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(await screen.findByRole("tab", { name: "Histórico" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  describe("prioridade e foto obrigatória (STC-1147)", () => {
+    it("quem gere a unidade escolhe a prioridade na tratativa", async () => {
+      const user = userEvent.setup();
+      renderizar(detalhe({ pode_atualizar: true, pode_definir_prioridade: true }));
+
+      await user.click(screen.getByRole("button", { name: /Tratativa/ }));
+      expect(usePrioridades).toHaveBeenLastCalledWith(true);
+      await user.click(screen.getByRole("combobox", { name: "Prioridade" }));
+      await user.click(await screen.findByRole("option", { name: "Alta" }));
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+      expect(atualizar).toHaveBeenCalledWith(9, { prioridade: 1 });
+    });
+
+    it("tirar a prioridade manda vazio, e a desativada continua na lista", async () => {
+      const user = userEvent.setup();
+      renderizar(
+        detalhe({
+          pode_atualizar: true,
+          pode_definir_prioridade: true,
+          prioridade: { id: 9, nome: "Antiga" },
+        }),
+      );
+
+      await user.click(screen.getByRole("button", { name: /Tratativa/ }));
+      await user.click(screen.getByRole("combobox", { name: "Prioridade" }));
+      expect(await screen.findByRole("option", { name: "Antiga" })).toBeInTheDocument();
+      await user.click(screen.getByRole("option", { name: "Sem prioridade" }));
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+      expect(atualizar).toHaveBeenCalledWith(9, { prioridade: null });
+    });
+
+    it("quem não define a prioridade não vê o seletor nem busca a lista", async () => {
+      const user = userEvent.setup();
+      renderizar(detalhe({ pode_atualizar: true, pode_definir_prioridade: false }));
+
+      await user.click(screen.getByRole("button", { name: /Tratativa/ }));
+
+      expect(screen.queryByRole("combobox", { name: "Prioridade" })).not.toBeInTheDocument();
+      expect(usePrioridades).toHaveBeenLastCalledWith(false);
+    });
+
+    it("com a foto obrigatória, concluir espera a foto e diz por quê", async () => {
+      const user = userEvent.setup();
+      parametros({ foto_conclusao_obrigatoria: true });
+      renderizar(detalhe({ pode_concluir: true }));
+
+      await user.click(screen.getByRole("button", { name: /Concluir/ }));
+      await user.type(screen.getByLabelText("O que foi feito?"), "Troquei a dobradiça");
+
+      expect(screen.getByText("Foto do serviço feito (obrigatória)")).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent("Tire a foto do serviço feito para concluir.");
+      expect(screen.getAllByRole("button", { name: "Concluir" }).at(-1)).toBeDisabled();
+    });
+
+    it("enquanto os parâmetros carregam, concluir espera (code review)", async () => {
+      const user = userEvent.setup();
+      parametros("carregando");
+      renderizar(detalhe({ pode_concluir: true }));
+
+      await user.click(screen.getByRole("button", { name: /Concluir/ }));
+      await user.type(screen.getByLabelText("O que foi feito?"), "Troquei a dobradiça");
+
+      expect(screen.getAllByRole("button", { name: "Concluir" }).at(-1)).toBeDisabled();
+      expect(screen.getByRole("status")).toHaveTextContent("Carregando as regras da foto…");
+    });
+
+    it("falha ao carregar as prioridades aparece na tratativa (code review)", async () => {
+      const user = userEvent.setup();
+      vi.mocked(usePrioridades).mockReturnValue({ prioridades: undefined, mensagemErro: "Falha de rede" });
+      renderizar(detalhe({ pode_atualizar: true, pode_definir_prioridade: true }));
+
+      await user.click(screen.getByRole("button", { name: /Tratativa/ }));
+
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Não foi possível carregar as prioridades: Falha de rede",
+      );
+    });
+
+    it("com a foto do serviço já enviada, concluir não espera outra", async () => {
+      const user = userEvent.setup();
+      parametros({ foto_conclusao_obrigatoria: true });
+      renderizar(
+        detalhe({
+          pode_concluir: true,
+          evidencias: [
+            {
+              id: 1,
+              tipo: "conclusao",
+              url: "https://storage/foto.jpg",
+              enviada_por: "Carlos Souza",
+              created_at: "2026-11-18T11:00:00-03:00",
+            },
+          ] as OcorrenciaDetalhe["evidencias"],
+        }),
+      );
+
+      await user.click(screen.getByRole("button", { name: /Concluir/ }));
+      await user.type(screen.getByLabelText("O que foi feito?"), "Troquei a dobradiça");
+
+      expect(screen.queryByText("Tire a foto do serviço feito para concluir.")).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: "Concluir" }).at(-1)).toBeEnabled();
+    });
   });
 });

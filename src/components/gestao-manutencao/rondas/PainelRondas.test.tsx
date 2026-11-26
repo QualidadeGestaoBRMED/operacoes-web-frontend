@@ -58,6 +58,8 @@ function ronda(id: number, dados: Partial<Ronda> = {}): Ronda {
     salas_total: null,
     salas_finalizadas: null,
     salas_duracao_suspeita: null,
+    ocorrencias_abertas: 0,
+    ocorrencias_aguardando_validacao: 0,
     pode_gerir: true,
     ...dados,
   };
@@ -369,6 +371,36 @@ describe("Rondas de quem gere", () => {
     renderizar([ronda(1)], "", [unidade(1, "Niterói", { pode_gerir: false })]);
     await screen.findByText("16/11/2026");
     expect(screen.queryByRole("button", { name: "Nova ronda" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Ocorrências da ronda (STC-1147)", () => {
+  it("mostra as abertas e as que esperam validação, levando às ocorrências da ronda", async () => {
+    renderizar([
+      ronda(1, { ocorrencias_abertas: 3, ocorrencias_aguardando_validacao: 1 }),
+      ronda(2, { unidade: 2, unidade_nome: "Macaé" }),
+    ]);
+
+    const link = await screen.findByRole("link", {
+      name: "Ver as 3 ocorrências abertas da ronda de 16/11/2026 em Niterói",
+    });
+    expect(link).toHaveAttribute("href", "/modulos/gestao-manutencao/ocorrencias?ronda=1");
+    expect(within(link).getByText("1 a validar")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /^Ver as .* ocorrências/ })).toHaveLength(1);
+  });
+
+  it("ordena pela quantidade de ocorrências abertas", async () => {
+    const user = userEvent.setup();
+    renderizar([
+      ronda(1, { ocorrencias_abertas: 1 }),
+      ronda(2, { unidade: 2, unidade_nome: "Macaé", ocorrencias_abertas: 4 }),
+    ]);
+
+    await user.click(await screen.findByRole("button", { name: /Ocorrências/ }));
+    await user.click(screen.getByRole("button", { name: /Ocorrências/ }));
+
+    const linhas = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    expect(within(linhas[0]).getByText("Macaé")).toBeInTheDocument();
   });
 });
 

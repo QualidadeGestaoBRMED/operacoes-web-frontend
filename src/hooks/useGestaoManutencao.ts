@@ -40,6 +40,7 @@ import {
   salvarPerfilManutencao,
 } from "@/lib/gestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
+import { CHAVE_EQUIPAMENTOS, CHAVE_RONDA, CHAVE_RONDAS } from "./chavesManutencao";
 import { ehChaveDosIndicadores } from "./useOcorrenciasManutencao";
 import type {
   Equipamento,
@@ -60,11 +61,8 @@ import type {
 const CHAVE_UNIDADES = "gestao-manutencao-unidades";
 const CHAVE_UNIDADE = "gestao-manutencao-unidade";
 const CHAVE_SALAS = "gestao-manutencao-salas";
-const CHAVE_EQUIPAMENTOS = "gestao-manutencao-equipamentos";
 const CHAVE_TIPOS_SALA = "gestao-manutencao-tipos-sala";
 const CHAVE_TIPOS_EQUIPAMENTO = "gestao-manutencao-tipos-equipamento";
-const CHAVE_RONDAS = "gestao-manutencao-rondas";
-const CHAVE_RONDA = "gestao-manutencao-ronda";
 const CHAVE_PLANTAS = "gestao-manutencao-plantas";
 const CHAVE_INSPECAO = "gestao-manutencao-inspecao";
 const CHAVE_LEITURA_DO_QR = "gestao-manutencao-leitura-do-qr";

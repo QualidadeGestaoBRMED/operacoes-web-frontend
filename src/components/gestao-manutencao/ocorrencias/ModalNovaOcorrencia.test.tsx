@@ -8,9 +8,16 @@ import { ModalNovaOcorrencia, type OrigemDaNovaOcorrencia } from "./ModalNovaOco
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 vi.mock("@/components/gestao-manutencao/CampoFotografia", () => ({ CampoFotografia: () => null }));
 const salasDaUnidade = vi.hoisted(() => ({ atual: [] as unknown[] | undefined }));
+const parametros = vi.hoisted(() => ({ fotoDoServicoObrigatoria: false, carregando: false }));
 vi.mock("@/hooks/useGestaoManutencao", () => ({
   useSalasManutencao: () => ({ salas: salasDaUnidade.atual }),
   useEquipamentosDaSala: () => ({ equipamentos: [] }),
+  useParametrosManutencao: () => ({
+    parametros: parametros.carregando
+      ? undefined
+      : { foto_conclusao_obrigatoria: parametros.fotoDoServicoObrigatoria },
+    isLoading: parametros.carregando,
+  }),
 }));
 vi.mock("@/hooks/useOcorrenciasManutencao", () => ({ useAcoesDaOcorrencia: vi.fn() }));
 vi.mock("@/lib/gestaoManutencao", () => ({ responderItem: vi.fn() }));
@@ -28,6 +35,8 @@ const daRonda: OrigemDaNovaOcorrencia = {
 beforeEach(() => {
   vi.resetAllMocks();
   salasDaUnidade.atual = [];
+  parametros.fotoDoServicoObrigatoria = false;
+  parametros.carregando = false;
   registrar.mockResolvedValue({});
   vi.mocked(useAcoesDaOcorrencia).mockReturnValue({
     registrar,
@@ -141,4 +150,48 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
 
     expect(registrar).toHaveBeenCalledWith(expect.objectContaining({ unidade: 1, sala: 10 }));
   });
+
+  describe("foto do serviço no Já corrigi (STC-1147)", () => {
+    async function jaCorrigi(user: ReturnType<typeof userEvent.setup>) {
+      render(<ModalNovaOcorrencia origem={daRonda} onFechar={vi.fn()} />);
+      await user.type(screen.getByLabelText("O que está errado?"), "Tomada solta");
+      await user.click(screen.getByRole("combobox", { name: "Como resolver?" }));
+      await user.click(await screen.findByRole("option", { name: "Correção imediata" }));
+      await user.click(screen.getByLabelText("Já corrigi"));
+      await user.type(screen.getByLabelText("O que foi feito?"), "Apertei a tomada");
+    }
+
+    it("com a foto obrigatória, avisa antes de enviar e espera a foto", async () => {
+      const user = userEvent.setup();
+      parametros.fotoDoServicoObrigatoria = true;
+      await jaCorrigi(user);
+
+      expect(screen.getByText("Foto do serviço feito (obrigatória)")).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Tire a foto do serviço feito para registrar a correção.",
+      );
+      expect(screen.getByRole("button", { name: "Registrar" })).toBeDisabled();
+    });
+
+    it("enquanto os parâmetros carregam, o Já corrigi espera (code review)", async () => {
+      const user = userEvent.setup();
+      parametros.carregando = true;
+      await jaCorrigi(user);
+
+      expect(screen.getByRole("button", { name: "Registrar" })).toBeDisabled();
+      expect(screen.getByRole("status")).toHaveTextContent("Carregando as regras da foto…");
+    });
+
+    it("sem a foto obrigatória, registra sem ela", async () => {
+      const user = userEvent.setup();
+      await jaCorrigi(user);
+
+      expect(screen.getByText("Foto do serviço feito")).toBeInTheDocument();
+      expect(
+        screen.queryByText("Tire a foto do serviço feito para registrar a correção."),
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Registrar" })).toBeEnabled();
+    });
+  });
 });
+
