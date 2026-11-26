@@ -601,6 +601,33 @@ describe("Atalho da Recorrência (STC-1048, UX)", () => {
       expect(screen.queryByText(/^Resumo de/)).not.toBeInTheDocument();
     });
 
+    it("mostra o prazo do card da ronda, com Alterar prazo para quem pode (STC-1159)", async () => {
+      vi.mocked(buscarRonda).mockResolvedValue({
+        id: 3,
+        data_prevista: "2026-11-20",
+        unidade_nome: "Niterói",
+        card: { demanda: 1800, prazo: "2026-12-01", pode_alterar_prazo: true },
+      } as Awaited<ReturnType<typeof buscarRonda>>);
+      renderizar("ronda=3");
+
+      expect(await screen.findByText("01/12/2026")).toBeInTheDocument();
+      expect(screen.getByText(/Prazo do card:/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Alterar prazo" })).toBeInTheDocument();
+    });
+
+    it("sem permissão, o prazo do card aparece sem Alterar prazo (STC-1159)", async () => {
+      vi.mocked(buscarRonda).mockResolvedValue({
+        id: 3,
+        data_prevista: "2026-11-20",
+        unidade_nome: "Niterói",
+        card: { demanda: 1800, prazo: "2026-12-01", pode_alterar_prazo: false },
+      } as Awaited<ReturnType<typeof buscarRonda>>);
+      renderizar("ronda=3");
+
+      expect(await screen.findByText("01/12/2026")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Alterar prazo" })).not.toBeInTheDocument();
+    });
+
     it("tirar a ronda volta ao período e às Em aberto", async () => {
       const user = userEvent.setup();
       renderizar("ronda=3");

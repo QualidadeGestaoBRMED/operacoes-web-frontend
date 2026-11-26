@@ -307,10 +307,10 @@ describe("KanbanBoard", () => {
     expect(buscarDemanda).not.toHaveBeenCalled();
   });
 
-  it("card da Gestão de Manutenção (aceita mudar o prazo) abre o detalhe em vez de navegar (STC-1134)", async () => {
+  it("card da Gestão de Manutenção também leva à origem, onde o prazo é alterado (STC-1159)", async () => {
     const card = criarDemanda({
       titulo: "Manutenção · Não conformidades da ronda de 19/11/2026",
-      origem_url: "/modulos/gestao-manutencao/rondas/7",
+      origem_url: "/modulos/gestao-manutencao/ocorrencias?ronda=7",
       origem_bloqueada: true,
       origem_aceita_prazo: true,
     });
@@ -320,8 +320,9 @@ describe("KanbanBoard", () => {
     renderBoard();
     await user.click(await screen.findByText(card.titulo));
 
-    expect(navegarPush).not.toHaveBeenCalled();
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+    expect(navegarPush).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias?ronda=7");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(buscarDemanda).not.toHaveBeenCalled();
   });
 
   it("move um card com sucesso (dispara o onDragEnd real do board)", async () => {

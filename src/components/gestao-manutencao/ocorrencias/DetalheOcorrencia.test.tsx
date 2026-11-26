@@ -60,6 +60,7 @@ function detalhe(dados: Partial<OcorrenciaDetalhe> = {}): OcorrenciaDetalhe {
     pode_validar: false,
     pode_cancelar: false,
     pode_remover_foto: false,
+    card: null,
     ...dados,
   };
 }
@@ -302,4 +303,31 @@ describe("DetalheOcorrencia (STC-1043)", () => {
       expect(screen.getAllByRole("button", { name: "Concluir" }).at(-1)).toBeEnabled();
     });
   });
+
+  describe("prazo do card (STC-1159)", () => {
+    const card = { demanda: 1800, prazo: "2026-12-01", pode_alterar_prazo: true };
+
+    it("mostra o prazo do card da ronda, com Alterar prazo para quem pode", () => {
+      renderizar(detalhe({ origem: "ronda", card }));
+
+      expect(screen.getByText("Prazo do card da ronda")).toBeInTheDocument();
+      expect(screen.getByText("01/12/2026")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Alterar prazo" })).toBeInTheDocument();
+    });
+
+    it("na corretiva, o prazo do próprio card; sem permissão, só a data", () => {
+      renderizar(detalhe({ origem: "avulsa", card: { ...card, pode_alterar_prazo: false } }));
+
+      expect(screen.getByText("Prazo do card")).toBeInTheDocument();
+      expect(screen.getByText("01/12/2026")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Alterar prazo" })).not.toBeInTheDocument();
+    });
+
+    it("sem card, sem o campo", () => {
+      renderizar(detalhe({ card: null }));
+
+      expect(screen.queryByText(/Prazo do card/)).not.toBeInTheDocument();
+    });
+  });
 });
+
