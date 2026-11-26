@@ -18,6 +18,7 @@ import {
   type NovaOcorrenciaPayload,
 } from "@/lib/ocorrenciasManutencao";
 import type { FiltroIndicadores } from "@/types/gestaoManutencao";
+import { CHAVE_EQUIPAMENTOS, CHAVE_PRIORIDADES, CHAVE_RONDA, CHAVE_RONDAS } from "./chavesManutencao";
 
 const CHAVE_OCORRENCIAS = "gestao-manutencao-ocorrencias";
 
@@ -98,7 +99,7 @@ export function useOcorrencias(filtro: FiltroOcorrencias) {
 
 /** As prioridades ativas; `ativo` falso (quem não define a prioridade) não busca. */
 export function usePrioridades(ativo = true) {
-  const { data, error } = useSWR(ativo ? [CHAVE_OCORRENCIAS, "prioridades"] : null, listarPrioridades);
+  const { data, error } = useSWR(ativo ? CHAVE_PRIORIDADES : null, listarPrioridades);
   return { prioridades: data, mensagemErro: error ? extrairMensagemErro(error) : null };
 }
 
@@ -123,16 +124,8 @@ export function useHistoricoDaOcorrencia(id: number | null) {
   return { historico: data, mensagemErro: error ? extrairMensagemErro(error) : null };
 }
 
-/**
- * Listas que contam as ocorrências abertas (STC-1146): rondas, ronda e
- * equipamentos da sala. Os nomes são os de useGestaoManutencao, escritos aqui
- * porque aquele módulo já importa este.
- */
-const CHAVES_COM_CONTAGEM = new Set([
-  "gestao-manutencao-rondas",
-  "gestao-manutencao-ronda",
-  "gestao-manutencao-equipamentos",
-]);
+/** Listas que contam as ocorrências abertas (STC-1146): rondas, ronda e equipamentos da sala. */
+const CHAVES_COM_CONTAGEM = new Set<unknown>([CHAVE_RONDAS, CHAVE_RONDA, CHAVE_EQUIPAMENTOS]);
 
 function ehChaveComContagem(chave: unknown): boolean {
   return Array.isArray(chave) && CHAVES_COM_CONTAGEM.has(chave[0]);

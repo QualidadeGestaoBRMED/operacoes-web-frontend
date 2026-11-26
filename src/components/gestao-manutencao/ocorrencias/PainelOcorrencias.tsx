@@ -449,12 +449,10 @@ export function PainelOcorrencias() {
   // Chegando pela Recorrência, a lista abre em todos os status e mostra as
   // canceladas, que a Recorrência não conta: o aviso explica a diferença.
   const veioDaRecorrencia = searchParams.get("recorrencia") === "1" && status === TODOS;
-  const nomeDaRonda =
-    ronda === null
-      ? null
-      : daRonda
-        ? `${formatarDataISO(daRonda.data_prevista)} em ${daRonda.unidade_nome}`
-        : "escolhida";
+  // Enquanto a ronda carrega, "Ronda escolhida".
+  const rotuloDaRonda = daRonda
+    ? `Ronda de ${formatarDataISO(daRonda.data_prevista)} em ${daRonda.unidade_nome}`
+    : "Ronda escolhida";
 
   const temFiltrosAtivos =
     unidade !== null ||
@@ -577,10 +575,10 @@ export function PainelOcorrencias() {
               <button
                 type="button"
                 onClick={() => mudarVariosNaUrl({ ronda: null, status: null })}
-                aria-label={`Tirar o filtro da ronda de ${nomeDaRonda}`}
+                aria-label={`Tirar o filtro: ${rotuloDaRonda}`}
                 className="flex h-8 max-w-full items-center gap-1.5 rounded-md border border-input bg-muted px-3 text-xs font-medium shadow-xs"
               >
-                <span className="truncate">Ronda de {nomeDaRonda}</span>
+                <span className="truncate">{rotuloDaRonda}</span>
                 <X aria-hidden className="size-3.5 shrink-0" />
               </button>
             ) : (
