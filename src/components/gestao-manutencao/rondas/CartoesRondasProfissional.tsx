@@ -188,6 +188,7 @@ export function CartoesRondasProfissional() {
   const { rondas, carregandoPrimeiraVez, mensagemErro, recarregar } = useRondas(periodo);
   const {
     rondas: anteriores,
+    carregandoPrimeiraVez: carregandoRealizadas,
     mensagemErro: erroDasRealizadas,
     recarregar: recarregarRealizadas,
   } = useRondas({
@@ -274,6 +275,12 @@ export function CartoesRondasProfissional() {
             <Skeleton className="h-28 w-full" />
             <Skeleton className="h-28 w-full" />
           </div>
+        ) : deHoje.length === 0 && proximas.length === 0 && realizadas.length > 0 ? (
+          // Com pendência de ronda passada, o aviso fica discreto: o que pede
+          // atenção é a seção de baixo.
+          <p className="rounded-lg border border-dashed border-border px-4 py-3 text-[13px] text-muted-foreground">
+            Nenhuma ronda para você nos próximos 7 dias.
+          </p>
         ) : deHoje.length === 0 && proximas.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-12 text-center text-muted-foreground">
             <CalendarCheck aria-hidden className="size-8" />
@@ -296,7 +303,11 @@ export function CartoesRondasProfissional() {
             />
           </>
         )}
-        {/* Sem a lista, o técnico acharia que não tem nada pendente. */}
+        {/* Sem a lista, o técnico acharia que não tem nada pendente: o
+            espaço dela enquanto carrega, e o aviso se falhar. */}
+        {carregandoRealizadas && (
+          <Skeleton aria-label="Carregando as rondas realizadas" className="h-24 w-full" />
+        )}
         {erroDasRealizadas && !anteriores && (
           <div
             role="alert"
