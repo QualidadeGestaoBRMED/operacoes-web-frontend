@@ -198,6 +198,28 @@ describe("DetalheOcorrencia (STC-1043)", () => {
     expect(await screen.findByRole("tab", { name: "Histórico" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("o histórico mostra o Já corrigi e o vínculo de constatação pelo nome", async () => {
+    const user = userEvent.setup();
+    const evento = { autor: "Ana", valor_anterior: "", justificativa: "", created_at: "2026-11-24T09:43:00-03:00" };
+    vi.mocked(useHistoricoDaOcorrencia).mockReturnValue({
+      historico: {
+        eventos: [
+          { ...evento, acao: "ja_corrigi", valor_anterior: "Aberta", valor_novo: "Concluída" },
+          { ...evento, acao: "constatacao_vinculada", valor_novo: "Consultório 1" },
+        ],
+        constatacoes: [],
+      },
+      mensagemErro: null,
+    });
+    renderizar(detalhe());
+
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+
+    expect(await screen.findByText("Corrigiu na hora")).toBeInTheDocument();
+    expect(screen.getByText("Vinculou uma constatação")).toBeInTheDocument();
+    expect(screen.queryByText(/ja_corrigi|constatacao_vinculada/)).not.toBeInTheDocument();
+  });
+
   describe("prioridade e foto obrigatória (STC-1147)", () => {
     it("quem gere a unidade escolhe a prioridade na tratativa", async () => {
       const user = userEvent.setup();
