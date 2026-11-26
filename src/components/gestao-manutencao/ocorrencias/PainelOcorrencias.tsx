@@ -358,7 +358,9 @@ export function PainelOcorrencias() {
   // Recorrência (EFP, Etapa 7). O profissional e a Arquitetura chegam pelos
   // links da sala e do e-mail e ficam só com a lista: para a Arquitetura, que
   // lê todas as unidades, os cartões das unidades visíveis viriam zerados.
-  const veOsCartoes = !veSoOsProprios(useAlcanceNoModulo("gestao-manutencao"));
+  // Com a ronda, a lista é só dela, e os cartões (do período) contariam
+  // outra coisa: ficam escondidos, com a Recorrência.
+  const veOsCartoes = !veSoOsProprios(useAlcanceNoModulo("gestao-manutencao")) && ronda === null;
   const {
     indicadores,
     carregando: carregandoIndicadores,

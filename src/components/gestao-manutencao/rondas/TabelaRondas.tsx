@@ -95,11 +95,6 @@ function DetalheDaData({ ronda, hoje }: { ronda: Ronda; hoje: string }) {
 }
 
 /**
- * Ações da linha num menu "⋯": a lista fica limpa, e Encerrar, que quem
- * gere usa só por exceção (no dia a dia quem encerra é o responsável), não
- * fica a um clique por engano.
- */
-/**
  * As ocorrências abertas pela ronda, levando a Ocorrências filtradas por ela
  * (o mesmo link do card no Gestor de Demandas). As que esperam validação
  * aparecem à parte: para quem gere, ainda pedem ação.
@@ -128,6 +123,11 @@ function OcorrenciasDaRonda({ ronda }: { ronda: Ronda }) {
   );
 }
 
+/**
+ * Ações da linha num menu "⋯": a lista fica limpa, e Encerrar, que quem
+ * gere usa só por exceção (no dia a dia quem encerra é o responsável), não
+ * fica a um clique por engano.
+ */
 function AcoesDaRonda({
   ronda,
   usuarioId,

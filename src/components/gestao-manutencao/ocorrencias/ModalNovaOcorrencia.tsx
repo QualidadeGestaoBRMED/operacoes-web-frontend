@@ -124,14 +124,18 @@ function Formulario({
 
   // Com a foto do serviço obrigatória, o técnico sabe antes de enviar, em
   // vez de descobrir pela recusa do servidor.
-  const { parametros } = useParametrosManutencao();
+  // Enquanto os parâmetros carregam, o "Já corrigi" espera; se a leitura
+  // falhar, segue sem a trava e o servidor recusa o envio sem foto.
+  const { parametros, isLoading: carregandoParametros } = useParametrosManutencao();
   const fotoDoServicoObrigatoria = Boolean(parametros?.foto_conclusao_obrigatoria);
 
   const escolheu = vincularA !== "";
   const vinculando = escolheu && vincularA !== NENHUM;
   const podeJaCorrigi = classificacao === "correcao_imediata";
   const faltaFotoDoServico =
-    jaCorrigi && podeJaCorrigi && fotoDoServicoObrigatoria && fotosConclusao.length === 0;
+    jaCorrigi &&
+    podeJaCorrigi &&
+    (carregandoParametros || (fotoDoServicoObrigatoria && fotosConclusao.length === 0));
   const completo = !escolheu
     ? false
     : vinculando
@@ -376,7 +380,7 @@ function Formulario({
                     onChange={setFotosConclusao}
                     rotulo="Foto do serviço feito"
                   />
-                  {faltaFotoDoServico && (
+                  {faltaFotoDoServico && !carregandoParametros && (
                     <p className="text-[12.5px] text-muted-foreground">
                       Tire a foto do serviço feito para registrar a correção.
                     </p>

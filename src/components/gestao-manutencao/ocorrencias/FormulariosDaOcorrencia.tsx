@@ -124,7 +124,7 @@ export function FormTratativa({
   // A prioridade só para quem gere a unidade: a lista nem é buscada para os
   // demais.
   const definePrioridade = ocorrencia.pode_definir_prioridade;
-  const { prioridades } = usePrioridades(definePrioridade);
+  const { prioridades, mensagemErro: erroPrioridades } = usePrioridades(definePrioridade);
   const prioridadeAtual = ocorrencia.prioridade ? String(ocorrencia.prioridade.id) : NENHUM;
   const [prioridade, setPrioridade] = useState(prioridadeAtual);
 
@@ -243,6 +243,11 @@ export function FormTratativa({
                 ))}
               </SelectContent>
             </Select>
+            {erroPrioridades && (
+              <p role="alert" className="text-[12px] text-destructive">
+                Não foi possível carregar as prioridades: {erroPrioridades}
+              </p>
+            )}
           </div>
         )}
         <div className="flex flex-col gap-1.5">
@@ -323,7 +328,9 @@ export function FormConclusao({
   const [servico, setServico] = useState("");
   const [fotos, setFotos] = useState<File[]>([]);
   // A foto que já está na ocorrência conta; sem ela, avisa antes de enviar.
-  const { parametros } = useParametrosManutencao();
+  // Enquanto os parâmetros carregam, o envio espera; se a leitura falhar,
+  // segue sem a trava e o servidor recusa a conclusão sem foto.
+  const { parametros, isLoading: carregandoParametros } = useParametrosManutencao();
   const temFotoDeConclusao = ocorrencia.evidencias.some((foto) => foto.tipo === "conclusao");
   const faltaFoto =
     Boolean(parametros?.foto_conclusao_obrigatoria) && !temFotoDeConclusao && fotos.length === 0;
@@ -353,7 +360,7 @@ export function FormConclusao({
       <Erro erro={erro} />
       <Rodape
         enviando={enviando}
-        podeSalvar={Boolean(servico.trim()) && !faltaFoto}
+        podeSalvar={Boolean(servico.trim()) && !faltaFoto && !carregandoParametros}
         rotulo="Concluir"
         onVoltar={onVoltar}
         onSalvar={() =>
