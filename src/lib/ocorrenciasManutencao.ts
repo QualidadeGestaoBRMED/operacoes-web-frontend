@@ -76,9 +76,11 @@ export const ROTULO_EVENTO_OCORRENCIA: Record<string, string> = {
   evidencias_enviadas: "Enviou fotos",
   evidencia_removida: "Removeu uma foto",
   ocorrencia_concluida: "Concluiu",
+  ja_corrigi: "Corrigiu na hora",
   conclusao_aprovada: "Aprovou a conclusão",
   conclusao_devolvida: "Devolveu a conclusão",
   ocorrencia_cancelada: "Cancelou",
+  constatacao_vinculada: "Vinculou uma constatação",
   constatacao_desvinculada: "Desvinculou uma constatação",
 };
 
