@@ -382,7 +382,6 @@ export interface HistoricoDaRonda {
   created_at: string;
 }
 
-/** Antes de iniciada, as salas são as ativas da unidade, Pendentes. */
 /**
  * O card da Manutenção no Gestor de Demandas (STC-1158): a demanda, o prazo
  * e se quem vê pode alterá-lo (pelo PATCH da demanda, só o prazo).
@@ -393,6 +392,7 @@ export interface CardDaManutencao {
   pode_alterar_prazo: boolean;
 }
 
+/** Antes de iniciada, as salas são as ativas da unidade, Pendentes. */
 export interface RondaDetalhe extends Ronda {
   salas: SalaDaRonda[];
   historico: HistoricoDaRonda[];

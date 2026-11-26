@@ -33,7 +33,7 @@ function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode
       <span className="text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
         {rotulo}
       </span>
-      <span className="text-sm font-medium break-words text-foreground">{children}</span>
+      <div className="text-sm font-medium break-words text-foreground">{children}</div>
     </div>
   );
 }
@@ -123,7 +123,7 @@ function Dados({
               (STC-1159): alterado aqui, já que o card leva para esta tela. */}
           {ocorrencia.card && (
             <Campo rotulo={ocorrencia.origem === "ronda" ? "Prazo do card da ronda" : "Prazo do card"}>
-              <span className="flex flex-col gap-1">
+              <div className="flex flex-col gap-1">
                 {ocorrencia.card.prazo ? formatarDataISO(ocorrencia.card.prazo) : SEM_VALOR}
                 {ocorrencia.card.pode_alterar_prazo && ocorrencia.card.prazo && (
                   <AlterarPrazoSection
@@ -132,7 +132,7 @@ function Dados({
                     onAlterado={onPrazoAlterado}
                   />
                 )}
-              </span>
+              </div>
             </Campo>
           )}
         </div>
