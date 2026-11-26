@@ -8,12 +8,15 @@ import { ModalNovaOcorrencia, type OrigemDaNovaOcorrencia } from "./ModalNovaOco
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 vi.mock("@/components/gestao-manutencao/CampoFotografia", () => ({ CampoFotografia: () => null }));
 const salasDaUnidade = vi.hoisted(() => ({ atual: [] as unknown[] | undefined }));
-const parametros = vi.hoisted(() => ({ fotoDoServicoObrigatoria: false }));
+const parametros = vi.hoisted(() => ({ fotoDoServicoObrigatoria: false, carregando: false }));
 vi.mock("@/hooks/useGestaoManutencao", () => ({
   useSalasManutencao: () => ({ salas: salasDaUnidade.atual }),
   useEquipamentosDaSala: () => ({ equipamentos: [] }),
   useParametrosManutencao: () => ({
-    parametros: { foto_conclusao_obrigatoria: parametros.fotoDoServicoObrigatoria },
+    parametros: parametros.carregando
+      ? undefined
+      : { foto_conclusao_obrigatoria: parametros.fotoDoServicoObrigatoria },
+    isLoading: parametros.carregando,
   }),
 }));
 vi.mock("@/hooks/useOcorrenciasManutencao", () => ({ useAcoesDaOcorrencia: vi.fn() }));
@@ -33,6 +36,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   salasDaUnidade.atual = [];
   parametros.fotoDoServicoObrigatoria = false;
+  parametros.carregando = false;
   registrar.mockResolvedValue({});
   vi.mocked(useAcoesDaOcorrencia).mockReturnValue({
     registrar,
@@ -166,6 +170,14 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
       expect(
         screen.getByText("Tire a foto do serviço feito para registrar a correção."),
       ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Registrar" })).toBeDisabled();
+    });
+
+    it("enquanto os parâmetros carregam, o Já corrigi espera (code review)", async () => {
+      const user = userEvent.setup();
+      parametros.carregando = true;
+      await jaCorrigi(user);
+
       expect(screen.getByRole("button", { name: "Registrar" })).toBeDisabled();
     });
 

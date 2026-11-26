@@ -593,6 +593,14 @@ describe("Atalho da Recorrência (STC-1048, UX)", () => {
       ).toBeInTheDocument();
     });
 
+    it("com a ronda, sem os cartões do período (code review)", async () => {
+      renderizar("ronda=3");
+
+      expect(await screen.findByText("Problema 2")).toBeInTheDocument();
+      expect(buscarIndicadores).not.toHaveBeenCalled();
+      expect(screen.queryByText(/^Resumo de/)).not.toBeInTheDocument();
+    });
+
     it("tirar a ronda volta ao período e às Em aberto", async () => {
       const user = userEvent.setup();
       renderizar("ronda=3");

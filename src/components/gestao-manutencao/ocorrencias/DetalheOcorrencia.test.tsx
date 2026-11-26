@@ -64,9 +64,10 @@ function detalhe(dados: Partial<OcorrenciaDetalhe> = {}): OcorrenciaDetalhe {
   };
 }
 
-function parametros(dados: { foto_conclusao_obrigatoria: boolean }) {
+function parametros(dados: { foto_conclusao_obrigatoria: boolean } | "carregando") {
   vi.mocked(useParametrosManutencao).mockReturnValue({
-    parametros: dados,
+    parametros: dados === "carregando" ? undefined : dados,
+    isLoading: dados === "carregando",
   } as unknown as ReturnType<typeof useParametrosManutencao>);
 }
 
@@ -250,6 +251,29 @@ describe("DetalheOcorrencia (STC-1043)", () => {
       expect(screen.getByText("Foto do serviço feito (obrigatória)")).toBeInTheDocument();
       expect(screen.getByText("Tire a foto do serviço feito para concluir.")).toBeInTheDocument();
       expect(screen.getAllByRole("button", { name: "Concluir" }).at(-1)).toBeDisabled();
+    });
+
+    it("enquanto os parâmetros carregam, concluir espera (code review)", async () => {
+      const user = userEvent.setup();
+      parametros("carregando");
+      renderizar(detalhe({ pode_concluir: true }));
+
+      await user.click(screen.getByRole("button", { name: /Concluir/ }));
+      await user.type(screen.getByLabelText("O que foi feito?"), "Troquei a dobradiça");
+
+      expect(screen.getAllByRole("button", { name: "Concluir" }).at(-1)).toBeDisabled();
+    });
+
+    it("falha ao carregar as prioridades aparece na tratativa (code review)", async () => {
+      const user = userEvent.setup();
+      vi.mocked(usePrioridades).mockReturnValue({ prioridades: undefined, mensagemErro: "Falha de rede" });
+      renderizar(detalhe({ pode_atualizar: true, pode_definir_prioridade: true }));
+
+      await user.click(screen.getByRole("button", { name: /Tratativa/ }));
+
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Não foi possível carregar as prioridades: Falha de rede",
+      );
     });
 
     it("com a foto do serviço já enviada, concluir não espera outra", async () => {
