@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, CheckCircle2, CloudOff, Plus, QrCode } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, CloudOff, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,6 +28,7 @@ import { ConsultaDaInspecao } from "./ConsultaDaInspecao";
 import { FotoDeInicio } from "./FotoDeInicio";
 import { useModoPrestador } from "./ModoPrestador";
 import { RespostaDoItem } from "./RespostaDoItem";
+import { SalaFinalizada } from "./SalaFinalizada";
 import { SeloSituacaoSalaDaRonda } from "./SeloSituacaoSalaDaRonda";
 
 /** A resposta gravada no cache da inspeção: o item e a contagem. */
@@ -157,9 +158,9 @@ function Cabecalho({ inspecao }: { inspecao: InspecaoSala }) {
 /**
  * Inspeção da Sala (STC-1038). Em execução (o responsável, com a sala Em
  * inspeção): equipamentos por categoria, cada item com as três respostas,
- * salvas a cada toque; com tudo respondido, a leitura do QR Code da sala
- * finaliza (a sala liberada sem QR Code finaliza aqui). Em consulta: o
- * resultado de cada item e as ocorrências abertas.
+ * salvas a cada toque; com tudo respondido, o botão Finalizar fecha a sala
+ * sem ler o QR Code de novo (STC-1154) e mostra as salas que faltam na
+ * ronda. Em consulta: o resultado de cada item e as ocorrências abertas.
  */
 export function PaginaInspecao({ id }: { id: number }) {
   const { inspecao, isLoading, mensagemErro, recarregar, mutate } = useInspecao(id);
@@ -168,6 +169,8 @@ export function PaginaInspecao({ id }: { id: number }) {
     void mutate((atual) => (atual ? comResposta(atual, gravada) : atual), { revalidate: false });
   });
   const [finalizando, setFinalizando] = useState(false);
+  // Acabou de finalizar aqui: as salas que faltam, antes das respostas.
+  const [acabouDeFinalizar, setAcabouDeFinalizar] = useState(false);
   const [naoConforme, setNaoConforme] = useState<OrigemDaNovaOcorrencia | null>(null);
   const prestador = useModoPrestador();
   // Itens Não conforme já registrados ou vinculados nesta tela: o vínculo a
@@ -207,17 +210,36 @@ export function PaginaInspecao({ id }: { id: number }) {
   const nomes = nomesDosEquipamentos(inspecao.equipamentos);
   const tudoRespondido = inspecao.itens_sem_resposta === 0 && respostas.pendentes === 0;
 
-  async function finalizarSemQr() {
+  async function finalizar() {
     setFinalizando(true);
     try {
       const finalizada = await finalizarInspecao(inspecao!.id);
       await mutate(finalizada, { revalidate: false });
-      toast.success("Sala finalizada.");
+      setAcabouDeFinalizar(true);
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
     } finally {
       setFinalizando(false);
     }
+  }
+
+  if (acabouDeFinalizar) {
+    return (
+      <div className="scrollbar-discreta flex h-full min-h-0 flex-col overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-6">
+          <Cabecalho inspecao={inspecao} />
+          <SalaFinalizada rondaId={inspecao.ronda.id} salaId={inspecao.sala.id} />
+          <Button
+            type="button"
+            variant="ghost"
+            className="w-full"
+            onClick={() => setAcabouDeFinalizar(false)}
+          >
+            Rever as respostas
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -411,24 +433,16 @@ export function PaginaInspecao({ id }: { id: number }) {
                     ? "Falta 1 item."
                     : `Faltam ${inspecao.itens_sem_resposta} itens.`}
               </p>
-            ) : inspecao.origem === "liberada_sem_qr" ? (
+            ) : (
               <Button
                 type="button"
-                className="h-11 w-full"
+                className="h-12 w-full text-[15px]"
                 disabled={finalizando}
-                onClick={() => void finalizarSemQr()}
+                onClick={() => void finalizar()}
               >
                 <CheckCircle2 aria-hidden />
                 Finalizar inspeção da sala
               </Button>
-            ) : (
-              <p
-                className="inline-flex items-center gap-2 text-[13.5px] font-medium text-foreground"
-                aria-live="polite"
-              >
-                <QrCode aria-hidden className="size-5 shrink-0 text-secondary" />
-                Tudo respondido. Leia o QR Code da sala para finalizar.
-              </p>
             )}
           </div>
         </footer>

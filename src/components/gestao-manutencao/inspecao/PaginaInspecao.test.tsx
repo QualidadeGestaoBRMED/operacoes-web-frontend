@@ -3,7 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders } from "axios";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { InspecaoSala, RespostaGravada } from "@/types/gestaoManutencao";
+import type {
+  InspecaoSala,
+  RespostaGravada,
+  RondaDetalhe,
+  SalaDaRonda,
+} from "@/types/gestaoManutencao";
 import { ModoPrestador } from "./ModoPrestador";
 import { PaginaInspecao } from "./PaginaInspecao";
 
@@ -15,16 +20,22 @@ vi.mock("@/components/gestao-manutencao/ocorrencias/ModalNovaOcorrencia", () => 
   },
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/gestaoManutencao")>()),
   buscarInspecao: vi.fn(),
   responderItem: vi.fn(),
   finalizarInspecao: vi.fn(),
   enviarFotoInicio: vi.fn(),
+  buscarRonda: vi.fn(),
+  iniciarInspecao: vi.fn(),
 }));
 
 import {
   buscarInspecao,
+  buscarRonda,
+  iniciarInspecao,
   enviarFotoInicio,
   finalizarInspecao,
   responderItem,
@@ -94,6 +105,29 @@ function erroDoServidor(status: number, detail: string) {
     config: { headers: new AxiosHeaders() },
     data: { detail },
   });
+}
+
+function rondaComSalas(): RondaDetalhe {
+  const sala = (id: number, nome: string, situacao: SalaDaRonda["situacao"]): SalaDaRonda => ({
+    inspecao: null,
+    sala: id,
+    nome,
+    situacao,
+    origem: null,
+    inicio: null,
+    fim: null,
+    duracao_suspeita: null,
+  });
+  return {
+    id: 3,
+    salas: [
+      // A ronda em cache ainda mostra a sala que acabou de fechar em inspeção.
+      sala(5, "Consultório 1", "em_inspecao"),
+      sala(6, "Recepção", "pendente"),
+      sala(7, "Copa", "pendente"),
+      sala(8, "Sala de espera", "finalizada"),
+    ],
+  } as unknown as RondaDetalhe;
 }
 
 function renderizar() {
@@ -209,7 +243,7 @@ describe("PaginaInspecao", () => {
     expect(window.localStorage.getItem("atlas.manutencao.respostas.7")).toBeNull();
   });
 
-  it("com tudo respondido, pede a leitura do QR Code; a sala liberada finaliza pelo botão", async () => {
+  it("com tudo respondido, finaliza pelo botão, sem ler o QR Code de novo (STC-1155)", async () => {
     const respondida = inspecao({
       itens_sem_resposta: 0,
       equipamentos: [
@@ -221,37 +255,80 @@ describe("PaginaInspecao", () => {
     });
     vi.mocked(buscarInspecao).mockResolvedValue(respondida);
     const { unmount } = renderizar();
-    expect(await screen.findByText(/Leia o QR Code da sala para finalizar/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: "Finalizar inspeção da sala" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Leia o QR Code/)).not.toBeInTheDocument();
     // Troca de resposta a caminho: nada falta, mas ainda não dá para finalizar.
     vi.mocked(responderItem).mockReturnValue(new Promise(() => {}));
     const primeiro = screen.getAllByRole("group")[0];
     await userEvent.setup().click(within(primeiro).getByRole("button", { name: "Não conforme" }));
     expect(screen.getByText("Salvando as respostas…")).toBeInTheDocument();
-    expect(screen.queryByText(/Faltam 0/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Finalizar inspeção da sala" })).not.toBeInTheDocument();
     unmount();
     window.localStorage.clear();
     vi.mocked(responderItem).mockReset();
 
-    vi.mocked(buscarInspecao).mockResolvedValue({
-      ...respondida,
-      origem: "liberada_sem_qr",
-      liberada_por: "Ana",
-      justificativa_liberacao: "Etiqueta arrancada",
-    });
     vi.mocked(finalizarInspecao).mockResolvedValue({
       ...respondida,
-      origem: "liberada_sem_qr",
       situacao: "finalizada",
       modo: "consulta",
       fim: "2026-11-17T11:20:00Z",
       duracao_segundos: 1200,
     });
+    vi.mocked(buscarRonda).mockResolvedValue(rondaComSalas());
     renderizar();
-    expect(await screen.findByText(/Liberada sem QR Code por Ana: Etiqueta arrancada/)).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: "Finalizar inspeção da sala" }));
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Finalizar inspeção da sala" }));
     expect(finalizarInspecao).toHaveBeenCalledWith(7);
+    expect(await screen.findByText("Sala finalizada.")).toBeInTheDocument();
+    expect(await screen.findByText("Faltam 2 salas nesta ronda")).toBeInTheDocument();
+    const faltam = screen.getByRole("region", { name: "Salas que faltam" });
+    expect(within(faltam).getByText("Recepção")).toBeInTheDocument();
+    expect(within(faltam).getByText("Próxima")).toBeInTheDocument();
+    expect(within(faltam).queryByText("Consultório 1")).not.toBeInTheDocument();
+    expect(within(faltam).getByText(/leia o QR Code da porta/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver a ronda" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/rondas/3",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Rever as respostas" }));
     expect(await screen.findByText(/finalizada às/)).toBeInTheDocument();
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
+  });
+
+  it("a próxima sala liberada sem QR Code começa pelo resumo da sala finalizada", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao({ itens_sem_resposta: 0 }));
+    vi.mocked(finalizarInspecao).mockResolvedValue(
+      inspecao({ itens_sem_resposta: 0, situacao: "finalizada", modo: "consulta" }),
+    );
+    const ronda = rondaComSalas();
+    ronda.salas[1].origem = "liberada_sem_qr";
+    vi.mocked(buscarRonda).mockResolvedValue(ronda);
+    vi.mocked(iniciarInspecao).mockResolvedValue(inspecao({ id: 8 }));
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Finalizar inspeção da sala" }));
+    await user.click(await screen.findByRole("button", { name: "Iniciar Recepção" }));
+    expect(iniciarInspecao).toHaveBeenCalledWith({ ronda: 3, sala: 6 });
+    expect(router.push).toHaveBeenCalledWith("/modulos/gestao-manutencao/inspecoes/8");
+  });
+
+  it("com todas as salas feitas, diz que a ronda acabou e leva a encerrar", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao({ itens_sem_resposta: 0 }));
+    vi.mocked(finalizarInspecao).mockResolvedValue(
+      inspecao({ itens_sem_resposta: 0, situacao: "finalizada", modo: "consulta" }),
+    );
+    const ronda = rondaComSalas();
+    ronda.salas = ronda.salas.map((sala) => ({ ...sala, situacao: "finalizada" as const }));
+    vi.mocked(buscarRonda).mockResolvedValue(ronda);
+    renderizar();
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Finalizar inspeção da sala" }));
+    expect(await screen.findByText(/Todas as salas da ronda foram feitas/)).toBeInTheDocument();
+    expect(screen.getByText(/Encerre a ronda/)).toBeInTheDocument();
   });
 
   it("equipamentos iguais sem identificação aparecem numerados, como na aba Salas", async () => {

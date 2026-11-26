@@ -25,6 +25,7 @@ import {
 import type { LeituraDoQr } from "@/types/gestaoManutencao";
 import { ModalNovaOcorrencia } from "../ocorrencias/ModalNovaOcorrencia";
 import { useModoPrestador, useRotaDaInspecao } from "./ModoPrestador";
+import { SalaFinalizada } from "./SalaFinalizada";
 
 function Moldura({ children }: { children: React.ReactNode }) {
   return (
@@ -216,22 +217,8 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
     <Moldura>
       <CabecalhoDaSala leitura={leitura} />
 
-      {finalizada ? (
-        <div className="flex flex-col items-center gap-3 rounded-lg border border-emerald-600/30 bg-emerald-600/5 px-6 py-8 text-center">
-          <CheckCircle2 aria-hidden className="size-8 text-emerald-700" />
-          <p className="text-[15px] font-semibold">Sala finalizada.</p>
-          {prestador ? (
-            <p className="text-[13px] text-muted-foreground">
-              Leia o QR Code da próxima sala para continuar a ronda.
-            </p>
-          ) : (
-            ronda && (
-              <Button asChild variant="outline">
-                <Link href={rotaDaRonda(ronda.id)}>Ver a ronda</Link>
-              </Button>
-            )
-          )}
-        </div>
+      {finalizada && ronda && sala ? (
+        <SalaFinalizada rondaId={ronda.id} salaId={sala.id} />
       ) : leitura.acao === "iniciar" && ronda && sala ? (
         // Dia de ronda: a inspeção é o caminho principal, e um problema
         // pontual pode ser registrado sem fazer o checklist da sala.
