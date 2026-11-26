@@ -49,6 +49,7 @@ function renderizar() {
 }
 
 beforeEach(() => {
+  vi.clearAllMocks();
   vi.mocked(listarPrestadores).mockResolvedValue([
     prestador({ id: 1, nome: "Clima Frio" }),
     prestador({ id: 2, nome: "Elétrica Sul", unidades: [7], codigo_acesso: "ZZZZ2345" }),
@@ -100,6 +101,20 @@ describe("AbaPrestadores (STC-1045)", () => {
     expect(screen.queryByText("STFF2QWS")).not.toBeInTheDocument();
   });
 
+  it("com a senha na tela, o Esc não fecha o modal", async () => {
+    vi.mocked(gerarSenhaDoPrestador).mockResolvedValue("STFF2QWS");
+    const usuario = userEvent.setup();
+    renderizar();
+    await usuario.click(await screen.findByRole("button", { name: "Ações de Clima Frio" }));
+    await usuario.click(screen.getByRole("menuitem", { name: "Gerar senha" }));
+    await usuario.click(screen.getByRole("button", { name: "Gerar senha" }));
+    const modal = await screen.findByRole("dialog");
+    expect(within(modal).queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+
+    await usuario.keyboard("{Escape}");
+    expect(screen.getByText("STFF2QWS")).toBeInTheDocument();
+  });
+
   it("tirar desta unidade manda as outras unidades geridas", async () => {
     vi.mocked(listarPrestadores).mockResolvedValue([prestador({ id: 1, unidades: [1, 4] })]);
     vi.mocked(alterarPrestador).mockResolvedValue(prestador({ id: 1, unidades: [4] }));
@@ -107,7 +122,43 @@ describe("AbaPrestadores (STC-1045)", () => {
     renderizar();
     await usuario.click(await screen.findByRole("button", { name: "Ações de Clima Frio" }));
     await usuario.click(screen.getByRole("menuitem", { name: /Tirar desta unidade/ }));
+    expect(alterarPrestador).not.toHaveBeenCalled();
+    const confirmacao = await screen.findByRole("alertdialog");
+    expect(within(confirmacao).queryByText(/desative em vez de tirar/)).not.toBeInTheDocument();
+    await usuario.click(within(confirmacao).getByRole("button", { name: "Tirar da unidade" }));
     expect(alterarPrestador).toHaveBeenCalledWith(1, { unidades: [4] });
+  });
+
+  it("tirar da última unidade avisa que ele sai da lista", async () => {
+    const usuario = userEvent.setup();
+    renderizar();
+    await usuario.click(await screen.findByRole("button", { name: "Ações de Clima Frio" }));
+    await usuario.click(screen.getByRole("menuitem", { name: /Tirar desta unidade/ }));
+    const confirmacao = await screen.findByRole("alertdialog");
+    expect(within(confirmacao).getByText(/desative em vez de tirar/)).toBeInTheDocument();
+    await usuario.click(within(confirmacao).getByRole("button", { name: "Cancelar" }));
+    expect(alterarPrestador).not.toHaveBeenCalled();
+  });
+
+  it("desativar pede confirmação; reativar não", async () => {
+    vi.mocked(listarPrestadores).mockResolvedValue([
+      prestador({ id: 1, nome: "Clima Frio" }),
+      prestador({ id: 5, nome: "Inativa Ltda", ativo: false }),
+    ]);
+    vi.mocked(alterarPrestador).mockResolvedValue(prestador({ id: 1 }));
+    const usuario = userEvent.setup();
+    renderizar();
+    await usuario.click(await screen.findByRole("button", { name: "Ações de Clima Frio" }));
+    await usuario.click(screen.getByRole("menuitem", { name: "Desativar" }));
+    expect(alterarPrestador).not.toHaveBeenCalled();
+    await usuario.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desativar" }),
+    );
+    expect(alterarPrestador).toHaveBeenCalledWith(1, { ativo: false });
+
+    await usuario.click(screen.getByRole("button", { name: "Ações de Inativa Ltda" }));
+    await usuario.click(screen.getByRole("menuitem", { name: "Reativar" }));
+    expect(alterarPrestador).toHaveBeenCalledWith(5, { ativo: true });
   });
 
   it("a recusa do servidor (ex.: prestador de outra coordenação) vira aviso", async () => {
@@ -116,6 +167,9 @@ describe("AbaPrestadores (STC-1045)", () => {
     renderizar();
     await usuario.click(await screen.findByRole("button", { name: "Ações de Clima Frio" }));
     await usuario.click(screen.getByRole("menuitem", { name: "Desativar" }));
+    await usuario.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desativar" }),
+    );
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
   });
 });

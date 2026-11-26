@@ -26,6 +26,14 @@ describe("autorizado: telas do prestador (STC-1045)", () => {
     );
   });
 
+  it("um QR Code com endereço malformado leva à entrada sem a sala", () => {
+    const resultado = autorizado({
+      auth: null,
+      request: requisicao("/modulos/gestao-manutencao/sala/%E0"),
+    }) as NextResponse;
+    expect(resultado.headers.get("location")).toBe("https://atlas.exemplo.com.br/prestador/entrar");
+  });
+
   it("outra tela do módulo sem login continua indo ao login", () => {
     expect(
       autorizado({ auth: null, request: requisicao("/modulos/gestao-manutencao/inspecoes/3") }),
