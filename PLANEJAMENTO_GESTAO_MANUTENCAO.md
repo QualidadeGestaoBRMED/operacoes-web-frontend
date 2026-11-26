@@ -33,7 +33,7 @@
 | STC-1039 Fotografia no celular e aba Controles da ronda | P4 | ✅ Mergeada (PR #179) |
 | STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | ✅ Mergeada (PR #184) |
 | STC-1119 Consulta da Inspeção da Sala compacta, com resumo das não conformidades | Melhoria | ✅ Mergeada (PR #186) |
-| STC-1045 Aba Prestadores e login do prestador pelo QR Code | P6 | A fazer (26/11) |
+| STC-1045 Aba Prestadores e login do prestador pelo QR Code | P6 | Feito (26/11) |
 | STC-1048 Cartões de indicadores, filtro de duração suspeita e aba Recorrência | P7 | ✅ Mergeada (PR #188) |
 | STC-1147 Prioridade no Detalhe, ocorrências na ronda e no equipamento e foto obrigatória no Já corrigi | Melhoria | Em andamento (backend STC-1146 mergeado) |
 
@@ -444,6 +444,19 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - **Parâmetros › Prestadores** (só Admin): cadastro, unidades atendidas, gerar ou redefinir senha (mostrada uma vez, para o Admin repassar ao coordenador).
 - **"É da BR MED?"** na página da sala sem sessão: Sim, login Google; Não, código e senha, termo no primeiro acesso, volta à sala. Mensagem clara de bloqueio após tentativas erradas.
 - **Sessão do prestador** separada da sessão NextAuth, limitada às telas da ronda, sem menu do Atlas. Mecanismo definido junto com a STC-1044.
+
+### Como ficou na STC-1045
+
+- **Onde fica o cadastro:** pela decisão de 26/11 (STC-1044), o coordenador cadastra o prestador e gera a senha, então a aba saiu dos Parâmetros (só Admin) e foi para o **Detalhe da Unidade**, aba **Prestadores**, que aparece para quem gere a unidade (o Admin também a vê, unidade a unidade). Lista os prestadores que atendem a unidade, ordenável por nome, contato, código, senha e situação.
+  - **Novo prestador:** nome, CNPJ e contato; entra atendendo a unidade, e o código de acesso vem do servidor. Ao cadastrar, já abre a geração da senha.
+  - **Gerar senha:** mostrada uma vez, junto com o código, com "Copiar código e senha"; fechar a janela a apaga da tela. A coluna Senha diz se ela ainda não foi gerada, se foi gerada, se já está em uso (termo aceito) ou bloqueada.
+  - **Ações:** editar os dados, gerar outra senha, desativar ou reativar (reativar pede uma senha nova) e tirar desta unidade. As recusas do servidor (prestador de outra coordenação, responsável pelas rondas da unidade) aparecem como aviso, com o texto dele.
+- **QR Code sem login:** o middleware leva `/modulos/gestao-manutencao/sala/{codigo}` sem sessão para `/prestador/entrar?sala={codigo}`, que pergunta "Você é da BR MED?": Sim, login Google e volta à sala; Não, código de acesso e senha (em maiúsculas), o termo de uso no primeiro acesso e a sala. Com a sessão do prestador ainda valendo, a pergunta é pulada e a próxima etiqueta abre direto.
+- **Telas do prestador** (`/prestador/...`, fora do grupo `(app)`): cabeçalho "Atlas · Manutenção" com o nome e Sair, sem o menu. A sala e a inspeção são as mesmas telas do técnico (`PaginaDaSala`, `PaginaInspecao`) dentro de `ModoPrestador`, que tira o que a sessão dele não abre: a ronda, as ocorrências, o "Registrar um problema" fora da ronda e a lista de salas. Sala finalizada pede o QR Code da próxima.
+- **Sessão:** `/api/prestador/entrar` guarda o token do backend num cookie httpOnly que vence com ele (fim do dia); `/api/prestador/[...path]` repassa só as rotas do módulo, com `Authorization: Prestador`, e apaga os cookies num 401. O `api.ts` usa esse proxy nas telas do prestador e, num 401, volta ao login na mesma sala, sem a renovação da sessão do Google.
+- **Termo de uso** (três itens, texto provisório): uso só para as rondas das unidades que atende; não passar código e senha; o que registra fica com o nome dele. Validar o texto com Operações.
+- **Conferido no localhost (iPhone 13):** QR sem login, pergunta, termo no primeiro acesso, sala, inspeção, finalização pela leitura do QR e Sair; com a sessão do prestador, a lista de rondas e o Gestor de Demandas dão 403. No computador, a aba Prestadores do coordenador e a senha gerada.
+- **Testes:** `AbaPrestadores.test.tsx`, `EntradaDoPrestador.test.tsx`, os dois proxies, `auth.prestador.test.ts`, `api.test.ts` e as telas da sala e da inspeção no modo prestador.
 
 ## Pacote P7 — Indicadores (STC-1048) · 27/11
 

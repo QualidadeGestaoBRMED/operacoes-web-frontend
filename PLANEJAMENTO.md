@@ -1562,3 +1562,9 @@ Os quatro usam o avatar compartilhado `AvatarUsuario` (STC-746): foto quando exi
   - Varredura em 390 px (gestor e técnico): Gestão de Demandas nas abas Unidades e OPEX, Biblioteca, Mapa, Férias, Horas extras, Recorrência e Hub, todas sem contêiner com conteúdo escondido além da largura.
   - **Sem ação:** o gesto lateral começando em cima de um card arrasta o card (decisão da STC-186, `touch-pan-y`); para rolar as colunas, arrasta-se fora dos cards.
 - **Testes:** `KanbanColumn.test.tsx` confere que o ancestral posicionado do aviso é a própria coluna. Kanban: 60 passando. ESLint e tsc sem erros.
+
+### 7.63 STC-1045 — Sessão do prestador terceirizado fora do login Google
+
+- **O quê:** primeira sessão do Atlas que não é de usuário. O prestador terceirizado da Gestão de Manutenção entra pelo QR Code da sala com código de acesso e senha (STC-1044) e só vê as telas da ronda.
+- **Como convive com o NextAuth:** as telas `/prestador/...` passam pelo middleware sem a sessão do Google (com o mesmo CSP); o token dele fica num cookie httpOnly próprio, lido só por `/api/prestador/*`, que repassa apenas as rotas do módulo. O `api.ts` troca o proxy e o tratamento do 401 quando a página aberta é uma tela do prestador. Nada muda para quem entra com o Google.
+- Detalhes em `PLANEJAMENTO_GESTAO_MANUTENCAO.md`, "Como ficou na STC-1045".
