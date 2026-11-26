@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarCheck, TriangleAlert } from "lucide-react";
+import { CalendarCheck, CheckCircle2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
@@ -22,6 +22,62 @@ import { SeloSituacaoRonda } from "./SeloSituacaoRonda";
 
 // Hoje e os próximos seis dias: a semana do profissional.
 const DIAS_DA_SEMANA = 6;
+// Rondas realizadas: as dos últimos 30 dias, com as pendências delas.
+const DIAS_DAS_REALIZADAS = 30;
+// Em andamento de um dia que já passou: feita, à espera do fechamento do dia.
+const SITUACOES_REALIZADAS = new Set(["realizada", "realizada_parcialmente", "em_andamento"]);
+
+/**
+ * Ronda que o técnico já fez (STC-1155): a data e, em vermelho, quantas não
+ * conformidades ainda estão com ele. Abre a ronda, onde ele as conclui.
+ */
+function CartaoRealizada({ ronda }: { ronda: Ronda }) {
+  const aguardando = ronda.ocorrencias_aguardando_validacao;
+  const pendentes = Math.max(ronda.ocorrencias_abertas - aguardando, 0);
+  return (
+    <li className="relative flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-4 transition-colors hover:bg-secondary/5">
+      <div className="min-w-0">
+        <Link
+          href={rotaDaRonda(ronda.id)}
+          title={ronda.unidade_nome}
+          className="block truncate rounded text-[15px] font-semibold text-foreground after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-secondary"
+        >
+          {ronda.unidade_nome}
+        </Link>
+        <p className="text-[12.5px] text-muted-foreground">
+          {rotuloCurtoDaData(ronda.data_prevista)}
+          {ronda.origem !== "programada" && ` · ${ROTULO_ORIGEM_RONDA[ronda.origem]}`}
+        </p>
+        {pendentes > 0 ? (
+          <p className="mt-1 text-[13px] font-medium text-red-700">
+            {pendentes === 1
+              ? "1 não conformidade para resolver"
+              : `${pendentes} não conformidades para resolver`}
+          </p>
+        ) : aguardando > 0 ? (
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            {aguardando === 1
+              ? "1 esperando a validação"
+              : `${aguardando} esperando a validação`}
+          </p>
+        ) : (
+          <p className="mt-1 inline-flex items-center gap-1 text-[13px] text-emerald-800">
+            <CheckCircle2 aria-hidden className="size-3.5" />
+            Nada pendente
+          </p>
+        )}
+      </div>
+      {pendentes > 0 && (
+        <span
+          aria-hidden
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-red-600 text-[15px] font-bold text-white"
+        >
+          {pendentes}
+        </span>
+      )}
+    </li>
+  );
+}
 
 function CartaoRonda({
   ronda,
@@ -130,6 +186,13 @@ export function CartoesRondasProfissional() {
   const hoje = useHojeDasRondas();
   const periodo = { data_de: hoje, data_ate: somarDias(hoje, DIAS_DA_SEMANA) };
   const { rondas, carregandoPrimeiraVez, mensagemErro, recarregar } = useRondas(periodo);
+  const { rondas: anteriores } = useRondas({
+    data_de: somarDias(hoje, -DIAS_DAS_REALIZADAS),
+    data_ate: somarDias(hoje, -1),
+  });
+  const realizadas = (anteriores ?? [])
+    .filter((ronda) => ronda.data_prevista < hoje && SITUACOES_REALIZADAS.has(ronda.situacao))
+    .toSorted((a, b) => b.data_prevista.localeCompare(a.data_prevista) || b.id - a.id);
   const [encerrando, setEncerrando] = useState<Ronda | null>(null);
   const [registrando, setRegistrando] = useState(false);
   const {
@@ -228,6 +291,19 @@ export function CartoesRondasProfissional() {
               onEncerrar={setEncerrando}
             />
           </>
+        )}
+        {realizadas.length > 0 && (
+          <section className="flex flex-col gap-2.5">
+            <h2 className="text-[12px] font-bold tracking-wide text-muted-foreground uppercase">
+              Rondas realizadas
+              <span className="ml-1.5 font-normal normal-case">(últimos {DIAS_DAS_REALIZADAS} dias)</span>
+            </h2>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {realizadas.map((ronda) => (
+                <CartaoRealizada key={ronda.id} ronda={ronda} />
+              ))}
+            </ul>
+          </section>
         )}
       </div>
       <ModalEncerrarRonda ronda={encerrando} onFechar={() => setEncerrando(null)} />

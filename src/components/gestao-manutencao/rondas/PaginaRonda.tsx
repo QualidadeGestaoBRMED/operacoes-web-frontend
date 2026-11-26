@@ -32,6 +32,7 @@ import type { RondaDetalhe, SalaDaRonda } from "@/types/gestaoManutencao";
 import { SeloSituacaoSalaDaRonda } from "../inspecao/SeloSituacaoSalaDaRonda";
 import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
 import { ModalLiberarSemQr } from "./ModalLiberarSemQr";
+import { NaoConformidadesDaRonda } from "./NaoConformidadesDaRonda";
 import { SeloSituacaoRonda } from "./SeloSituacaoRonda";
 
 // A ronda em curso muda enquanto a tela está aberta (outra pessoa inicia ou
@@ -357,6 +358,11 @@ export function PaginaRonda({ id }: { id: number }) {
             </>
           )}
         </section>
+
+        {/* Só depois de começar: antes, a ronda não tem não conformidade. */}
+        {ronda.salas_total !== null && (
+          <NaoConformidadesDaRonda rondaId={ronda.id} podeGerir={ronda.pode_gerir} />
+        )}
       </div>
 
       <ModalEncerrarRonda
