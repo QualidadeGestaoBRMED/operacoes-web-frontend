@@ -28,6 +28,7 @@ import {
   useSalasManutencao,
 } from "@/hooks/useGestaoManutencao";
 import { useAcoesDaOcorrencia } from "@/hooks/useOcorrenciasManutencao";
+import { cn } from "@/lib/utils";
 import { extrairMensagemErro } from "@/lib/erros";
 import { responderItem } from "@/lib/gestaoManutencao";
 import {
@@ -136,6 +137,11 @@ function Formulario({
     jaCorrigi &&
     podeJaCorrigi &&
     (carregandoParametros || (fotoDoServicoObrigatoria && fotosConclusao.length === 0));
+  const avisoDaFoto = !faltaFotoDoServico
+    ? ""
+    : carregandoParametros
+      ? "Carregando as regras da foto…"
+      : "Tire a foto do serviço feito para registrar a correção.";
   const completo = !escolheu
     ? false
     : vinculando
@@ -380,11 +386,17 @@ function Formulario({
                     onChange={setFotosConclusao}
                     rotulo="Foto do serviço feito"
                   />
-                  {faltaFotoDoServico && !carregandoParametros && (
-                    <p className="text-[12.5px] text-muted-foreground">
-                      Tire a foto do serviço feito para registrar a correção.
-                    </p>
-                  )}
+                  {/* Sempre montado: o leitor de tela anuncia quando o texto
+                      muda, o que não acontece com um aviso criado já com ele. */}
+                  <p
+                    role="status"
+                    className={cn(
+                      "text-[12.5px] text-muted-foreground",
+                      !avisoDaFoto && "sr-only",
+                    )}
+                  >
+                    {avisoDaFoto}
+                  </p>
                 </div>
               </>
             )}

@@ -17,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useParametrosManutencao, useUnidadeManutencao } from "@/hooks/useGestaoManutencao";
 import { useAcoesDaOcorrencia, usePrioridades } from "@/hooks/useOcorrenciasManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
+import { cn } from "@/lib/utils";
 import {
   ORDEM_CLASSIFICACAO_OCORRENCIA,
   ROTULO_CLASSIFICACAO_OCORRENCIA,
@@ -334,6 +335,11 @@ export function FormConclusao({
   const temFotoDeConclusao = ocorrencia.evidencias.some((foto) => foto.tipo === "conclusao");
   const faltaFoto =
     Boolean(parametros?.foto_conclusao_obrigatoria) && !temFotoDeConclusao && fotos.length === 0;
+  const avisoDaFoto = carregandoParametros
+    ? "Carregando as regras da foto…"
+    : faltaFoto
+      ? "Tire a foto do serviço feito para concluir."
+      : "";
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
@@ -351,11 +357,13 @@ export function FormConclusao({
           {parametros?.foto_conclusao_obrigatoria && !temFotoDeConclusao && " (obrigatória)"}
         </Label>
         <CampoFotografia fotos={fotos} onChange={setFotos} rotulo="Foto do serviço feito" />
-        {faltaFoto && (
-          <p className="text-[12.5px] text-muted-foreground">
-            Tire a foto do serviço feito para concluir.
-          </p>
-        )}
+        {/* Sempre montado: o leitor de tela anuncia quando o texto muda. */}
+        <p
+          role="status"
+          className={cn("text-[12.5px] text-muted-foreground", !avisoDaFoto && "sr-only")}
+        >
+          {avisoDaFoto}
+        </p>
       </div>
       <Erro erro={erro} />
       <Rodape
