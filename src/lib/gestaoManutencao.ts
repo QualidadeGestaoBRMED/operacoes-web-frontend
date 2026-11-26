@@ -7,6 +7,8 @@ import { ordenarPor, type Ordenacao } from "./ordenacao";
 import { enviarArquivo, type AoProgredir } from "./uploadDireto";
 import type {
   AreaNaPlanta,
+  Prestador,
+  PrestadorPayload,
   InspecaoSala,
   LeituraDoQr,
   RespostaGravada,
@@ -240,6 +242,29 @@ export async function desenharSala(
 }
 
 const INSPECOES_URL = `${MODULO_URL}inspecoes-sala/`;
+const PRESTADORES_URL = `${MODULO_URL}prestadores/`;
+
+/** Prestadores das unidades que a pessoa gere (STC-1044). */
+export async function listarPrestadores(): Promise<Prestador[]> {
+  const { data } = await api.get<Prestador[]>(PRESTADORES_URL);
+  return data;
+}
+
+export async function criarPrestador(payload: PrestadorPayload): Promise<Prestador> {
+  const { data } = await api.post<Prestador>(PRESTADORES_URL, payload);
+  return data;
+}
+
+export async function alterarPrestador(id: number, payload: PrestadorPayload): Promise<Prestador> {
+  const { data } = await api.patch<Prestador>(`${PRESTADORES_URL}${id}/`, payload);
+  return data;
+}
+
+/** A senha nova, que o servidor mostra só nesta resposta. */
+export async function gerarSenhaDoPrestador(id: number): Promise<string> {
+  const { data } = await api.post<{ senha: string }>(`${PRESTADORES_URL}${id}/senha/`);
+  return data.senha;
+}
 
 export async function buscarInspecao(id: number): Promise<InspecaoSala> {
   const { data } = await api.get<InspecaoSala>(`${INSPECOES_URL}${id}/`);

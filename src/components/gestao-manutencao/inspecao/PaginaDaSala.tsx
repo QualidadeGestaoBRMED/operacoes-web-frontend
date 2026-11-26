@@ -18,13 +18,13 @@ import {
   criarRondaNaoProgramada,
   finalizarInspecao,
   iniciarInspecao,
-  rotaDaInspecao,
   rotaDaRonda,
   rotuloCurtoDaData,
   ROTA_RONDAS,
 } from "@/lib/gestaoManutencao";
 import type { LeituraDoQr } from "@/types/gestaoManutencao";
 import { ModalNovaOcorrencia } from "../ocorrencias/ModalNovaOcorrencia";
+import { useModoPrestador, useRotaDaInspecao } from "./ModoPrestador";
 
 function Moldura({ children }: { children: React.ReactNode }) {
   return (
@@ -113,10 +113,15 @@ function EspacoDoBotao() {
 
 export function PaginaDaSala({ codigo }: { codigo: string }) {
   const router = useRouter();
+  const prestador = useModoPrestador();
+  const rotaDaInspecao = useRotaDaInspecao();
   const { leitura, isLoading, erro, mensagemErro, recarregar } = useLeituraDoQr(codigo);
   // As salas da unidade: dizem se esta está ativa (sem ronda hoje, a leitura
   // não diz) e já deixam o formulário de "Registrar um problema" carregado.
-  const { salas, isLoading: carregandoSalas } = useSalasManutencao(leitura?.sala?.unidade ?? null);
+  // O prestador não registra fora da ronda nem lista as salas.
+  const { salas, isLoading: carregandoSalas } = useSalasManutencao(
+    prestador ? null : (leitura?.sala?.unidade ?? null),
+  );
   const [agindo, setAgindo] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
   const [finalizada, setFinalizada] = useState(false);
@@ -130,7 +135,7 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
     if (leitura?.acao === "continuar" && leitura.inspecao !== null) {
       router.replace(rotaDaInspecao(leitura.inspecao));
     }
-  }, [leitura, router]);
+  }, [leitura, router, rotaDaInspecao]);
 
   // Deu certo: o botão segue desativado até a próxima página abrir, para um
   // segundo toque não repetir a ação.
@@ -204,7 +209,7 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
   // abrir o formulário de uma sala desativada. Se a lista falhar, a sala é
   // tratada como ativa e o servidor recusa a desativada com a mensagem dele.
   const situacaoPendente = sala !== null && !desativadaPelaRonda && carregandoSalas;
-  const podeRegistrar = sala !== null && !salaDesativada && !situacaoPendente;
+  const podeRegistrar = !prestador && sala !== null && !salaDesativada && !situacaoPendente;
   const registrar = () => setRegistrando(true);
 
   return (
@@ -215,10 +220,16 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
         <div className="flex flex-col items-center gap-3 rounded-lg border border-emerald-600/30 bg-emerald-600/5 px-6 py-8 text-center">
           <CheckCircle2 aria-hidden className="size-8 text-emerald-700" />
           <p className="text-[15px] font-semibold">Sala finalizada.</p>
-          {ronda && (
-            <Button asChild variant="outline">
-              <Link href={rotaDaRonda(ronda.id)}>Ver a ronda</Link>
-            </Button>
+          {prestador ? (
+            <p className="text-[13px] text-muted-foreground">
+              Leia o QR Code da próxima sala para continuar a ronda.
+            </p>
+          ) : (
+            ronda && (
+              <Button asChild variant="outline">
+                <Link href={rotaDaRonda(ronda.id)}>Ver a ronda</Link>
+              </Button>
+            )
           )}
         </div>
       ) : leitura.acao === "iniciar" && ronda && sala ? (
@@ -247,9 +258,11 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
           ) : (
             podeRegistrar && <BotaoRegistrarProblema principal={false} onClick={registrar} />
           )}
-          <p className="text-[12.5px] text-muted-foreground">
-            Registrar um problema não inicia a inspeção: a sala continua na ronda.
-          </p>
+          {!prestador && (
+            <p className="text-[12.5px] text-muted-foreground">
+              Registrar um problema não inicia a inspeção: a sala continua na ronda.
+            </p>
+          )}
         </div>
       ) : leitura.acao === "iniciar_ronda_nao_programada" && sala ? (
         // Sem ronda hoje: o mais comum é o problema do dia a dia.
@@ -341,13 +354,15 @@ export function PaginaDaSala({ codigo }: { codigo: string }) {
               <Link href={rotaDaInspecao(leitura.ultima_inspecao)}>Ver a última inspeção</Link>
             </Button>
           )}
-          <Button asChild variant="outline" className="h-11 w-full">
-            {ronda ? (
-              <Link href={rotaDaRonda(ronda.id)}>Ver a ronda de hoje</Link>
-            ) : (
-              <Link href={ROTA_RONDAS}>Ir para Rondas</Link>
-            )}
-          </Button>
+          {!prestador && (
+            <Button asChild variant="outline" className="h-11 w-full">
+              {ronda ? (
+                <Link href={rotaDaRonda(ronda.id)}>Ver a ronda de hoje</Link>
+              ) : (
+                <Link href={ROTA_RONDAS}>Ir para Rondas</Link>
+              )}
+            </Button>
+          )}
         </div>
       )}
 

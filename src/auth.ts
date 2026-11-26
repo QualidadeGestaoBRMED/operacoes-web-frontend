@@ -7,6 +7,7 @@ import type { NextRequest } from "next/server";
 
 import { cabecalhosDaRequisicaoAtual } from "@/lib/cabecalhosDoCliente";
 import { construirCsp, gerarNonce } from "@/lib/csp";
+import { ROTA_DO_PRESTADOR, rotaDeEntradaDoPrestador } from "@/lib/sessaoDoPrestador";
 import { tokenComAccessValido } from "@/lib/renovarTokenBackend";
 import type { Usuario } from "@/types";
 
@@ -59,7 +60,12 @@ export function autorizado({
   auth: Session | null;
   request: NextRequest;
 }) {
-  const emLogin = request.nextUrl.pathname.startsWith("/login");
+  const caminho = request.nextUrl.pathname;
+  // As telas do prestador terceirizado (STC-1045) não usam a sessão do
+  // Google: a dele fica num cookie próprio, conferido pelo backend.
+  const telaDoPrestador =
+    caminho === ROTA_DO_PRESTADOR || caminho.startsWith(`${ROTA_DO_PRESTADOR}/`);
+  const emLogin = caminho.startsWith("/login") || telaDoPrestador;
 
   if (!emLogin) {
     if (sessao?.error === "BackendAuthError") {
@@ -78,7 +84,17 @@ export function autorizado({
 
     // usuarioId só existe quando o backend confirmou o login (token.backendUser).
     // backendAccessToken não fica na sessão do cliente — ver route.ts do proxy.
-    if (!sessao?.user?.usuarioId) return false;
+    if (!sessao?.user?.usuarioId) {
+      // O QR Code da sala aberto sem login: a tela pergunta se é da BR MED
+      // (login Google) ou prestador (código e senha).
+      const sala = caminho.match(/^\/modulos\/gestao-manutencao\/sala\/([^/]+)\/?$/);
+      if (sala) {
+        return NextResponse.redirect(
+          new URL(rotaDeEntradaDoPrestador(decodeURIComponent(sala[1])), request.nextUrl.origin),
+        );
+      }
+      return false;
+    }
   }
 
   const nonce = gerarNonce();

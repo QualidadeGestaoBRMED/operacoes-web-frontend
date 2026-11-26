@@ -26,6 +26,7 @@ import {
 } from "@/components/gestao-manutencao/ocorrencias/ModalNovaOcorrencia";
 import { ConsultaDaInspecao } from "./ConsultaDaInspecao";
 import { FotoDeInicio } from "./FotoDeInicio";
+import { useModoPrestador } from "./ModoPrestador";
 import { RespostaDoItem } from "./RespostaDoItem";
 import { SeloSituacaoSalaDaRonda } from "./SeloSituacaoSalaDaRonda";
 
@@ -59,6 +60,7 @@ function useAgora() {
 
 function Cabecalho({ inspecao }: { inspecao: InspecaoSala }) {
   const { sala, ronda } = inspecao;
+  const prestador = useModoPrestador();
   const agora = useAgora();
   const emAndamento = inspecao.situacao === "em_inspecao";
   const consulta = inspecao.modo === "consulta";
@@ -72,13 +74,19 @@ function Cabecalho({ inspecao }: { inspecao: InspecaoSala }) {
       : null;
   return (
     <header className="flex flex-col gap-3">
-      <Link
-        href={rotaDaRonda(ronda.id)}
-        className="inline-flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
-      >
-        <ArrowLeft aria-hidden className="size-3.5" />
-        Ronda de {rotuloCurtoDaData(ronda.data_prevista)}
-      </Link>
+      {prestador ? (
+        <span className="text-[13px] text-muted-foreground">
+          Ronda de {rotuloCurtoDaData(ronda.data_prevista)}
+        </span>
+      ) : (
+        <Link
+          href={rotaDaRonda(ronda.id)}
+          className="inline-flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+        >
+          <ArrowLeft aria-hidden className="size-3.5" />
+          Ronda de {rotuloCurtoDaData(ronda.data_prevista)}
+        </Link>
+      )}
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-xl font-semibold break-words">{sala.nome}</h1>
@@ -161,6 +169,7 @@ export function PaginaInspecao({ id }: { id: number }) {
   });
   const [finalizando, setFinalizando] = useState(false);
   const [naoConforme, setNaoConforme] = useState<OrigemDaNovaOcorrencia | null>(null);
+  const prestador = useModoPrestador();
   // Itens Não conforme já registrados ou vinculados nesta tela: o vínculo a
   // uma ocorrência de outro item não aparece em ocorrencias_abertas.
   const [registrados, setRegistrados] = useState<Set<string>>(() => new Set());
@@ -225,7 +234,7 @@ export function PaginaInspecao({ id }: { id: number }) {
           />
         )}
 
-        {!execucao && (
+        {!execucao && !prestador && (
           // Em consulta: problema visto fora da ronda, já com a unidade e a sala.
           <Button
             type="button"
