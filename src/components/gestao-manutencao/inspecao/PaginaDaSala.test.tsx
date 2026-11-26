@@ -22,9 +22,11 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   criarRondaNaoProgramada: vi.fn(),
   responderItem: vi.fn(),
   listarSalas: vi.fn(),
+  buscarRonda: vi.fn(),
 }));
 
 import {
+  buscarRonda,
   criarRondaNaoProgramada,
   finalizarInspecao,
   iniciarInspecao,
@@ -60,6 +62,13 @@ beforeEach(() => {
   vi.mocked(responderItem).mockReset();
   vi.mocked(finalizarInspecao).mockReset();
   vi.mocked(listarSalas).mockResolvedValue([{ id: 5, nome: "Consultório 1", ativa: true }] as never);
+  vi.mocked(buscarRonda).mockResolvedValue({
+    id: 3,
+    salas: [
+      { sala: 5, nome: "Consultório 1", situacao: "finalizada", origem: null },
+      { sala: 6, nome: "Recepção", situacao: "pendente", origem: null },
+    ],
+  } as unknown as RondaDetalhe);
 });
 
 describe("PaginaDaSala", () => {
@@ -411,12 +420,13 @@ describe("PaginaDaSala na sessão do prestador (STC-1045)", () => {
     expect(screen.queryByRole("button", { name: "Registrar um problema" })).not.toBeInTheDocument();
   });
 
-  it("finalizada: pede o QR Code da próxima sala", async () => {
+  it("finalizada: mostra a próxima sala, sem o link da ronda", async () => {
     vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "finalizar", inspecao: 70 }));
     vi.mocked(finalizarInspecao).mockResolvedValue({} as InspecaoSala);
     comoPrestador();
     await userEvent.setup().click(await screen.findByRole("button", { name: "Finalizar inspeção da sala" }));
-    expect(await screen.findByText("Leia o QR Code da próxima sala para continuar a ronda.")).toBeInTheDocument();
+    expect(await screen.findByText("Falta 1 sala nesta ronda")).toBeInTheDocument();
+    expect(screen.getByText(/Vá até Recepção e leia o QR Code da porta/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Ver a ronda" })).not.toBeInTheDocument();
   });
 });

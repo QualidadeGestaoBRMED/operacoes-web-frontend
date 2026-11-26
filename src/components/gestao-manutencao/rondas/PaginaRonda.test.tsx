@@ -11,6 +11,12 @@ const usuario = { usuarioId: 9 };
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: usuario }) }));
+// A lista das não conformidades tem os próprios testes: aqui, só onde aparece.
+vi.mock("./NaoConformidadesDaRonda", () => ({
+  NaoConformidadesDaRonda: ({ rondaId }: { rondaId: number }) => (
+    <div data-testid="nao-conformidades">{rondaId}</div>
+  ),
+}));
 vi.mock("./ModalEncerrarRonda", () => ({
   ModalEncerrarRonda: ({ ronda }: { ronda: unknown }) =>
     ronda ? <div role="dialog">Encerrar esta ronda</div> : null,
@@ -108,6 +114,18 @@ describe("PaginaRonda", () => {
     // O responsável encerra a ronda em andamento.
     await userEvent.setup().click(screen.getByRole("button", { name: "Encerrar ronda" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Encerrar esta ronda");
+  });
+
+  it("as não conformidades aparecem só depois de a ronda começar (STC-1155)", async () => {
+    vi.mocked(buscarRonda).mockResolvedValue(ronda());
+    const { unmount } = renderizar();
+    expect(await screen.findByTestId("nao-conformidades")).toHaveTextContent("3");
+    unmount();
+
+    vi.mocked(buscarRonda).mockResolvedValue(ronda({ salas_total: null, situacao: "prevista" }));
+    renderizar();
+    await screen.findByText(/Salas \(/);
+    expect(screen.queryByTestId("nao-conformidades")).not.toBeInTheDocument();
   });
 
   it("quem faz a ronda vê a próxima sala do roteiro; quem só acompanha, não", async () => {

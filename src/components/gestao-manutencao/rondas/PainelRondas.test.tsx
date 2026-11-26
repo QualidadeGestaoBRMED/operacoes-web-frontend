@@ -140,8 +140,10 @@ function renderizar(
   rondas: Ronda[],
   busca = "",
   unidades: UnidadeManutencao[] | null = [unidade(1, "Niterói"), unidade(2, "Macaé")],
+  porPeriodo?: (filtro: { data_de: string; data_ate: string }) => Ronda[],
 ) {
-  vi.mocked(listarRondas).mockResolvedValue(rondas);
+  if (porPeriodo) vi.mocked(listarRondas).mockImplementation(async (filtro) => porPeriodo(filtro));
+  else vi.mocked(listarRondas).mockResolvedValue(rondas);
   // null: o teste já deixou a resposta das unidades configurada.
   if (unidades !== null) vi.mocked(listarUnidadesManutencao).mockResolvedValue(unidades);
   vi.mocked(useSearchParams).mockReturnValue(
@@ -532,6 +534,37 @@ describe("Rondas do profissional", () => {
     expect(screen.getByText(/corredor, área externa/)).toBeInTheDocument();
   });
 
+  it("Rondas realizadas: as dos últimos 30 dias, com as pendências em vermelho (STC-1155)", async () => {
+    const anteriores = [
+      ronda(1, { data_prevista: "2026-11-10", situacao: "realizada", ocorrencias_abertas: 3, ocorrencias_aguardando_validacao: 1 }),
+      ronda(2, { data_prevista: "2026-11-12", situacao: "realizada_parcialmente", unidade_nome: "Macaé" }),
+      ronda(3, { data_prevista: "2026-11-11", situacao: "nao_realizada", unidade_nome: "Fechada" }),
+      ronda(4, { data_prevista: "2026-11-09", situacao: "realizada", ocorrencias_abertas: 1, ocorrencias_aguardando_validacao: 1, unidade_nome: "Campos" }),
+    ];
+    renderizar([], "", [unidade(1, "Niterói")], (filtro) =>
+      filtro.data_ate === "2026-11-12" ? anteriores : [],
+    );
+
+    const secao = (await screen.findByRole("heading", { name: /Rondas realizadas/ })).closest(
+      "section",
+    ) as HTMLElement;
+    expect(listarRondas).toHaveBeenCalledWith({ data_de: "2026-10-14", data_ate: "2026-11-12" });
+    const cartoes = within(secao).getAllByRole("listitem");
+    // Da mais recente para a mais antiga; a não realizada fica de fora.
+    expect(cartoes.map((cartao) => within(cartao).getByRole("link").textContent)).toEqual([
+      "Macaé",
+      "Niterói",
+      "Campos",
+    ]);
+    expect(within(cartoes[0]).getByText("Nada pendente")).toBeInTheDocument();
+    expect(within(cartoes[1]).getByText("2 não conformidades para resolver")).toBeInTheDocument();
+    expect(within(cartoes[1]).getByRole("link")).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/rondas/1",
+    );
+    expect(within(cartoes[2]).getByText("1 esperando a validação")).toBeInTheDocument();
+  });
+
   it("unidades que não carregam: o motivo e Tentar novamente no lugar do botão (code review)", async () => {
     vi.mocked(listarUnidadesManutencao)
       .mockRejectedValueOnce(new Error("fora do ar"))
@@ -599,13 +632,13 @@ describe("Rondas do profissional", () => {
   it("a semana acompanha a virada do dia com a tela aberta (code review)", async () => {
     renderizar([]);
     await screen.findByText("Nenhuma ronda para você nos próximos 7 dias");
-    expect(listarRondas).toHaveBeenLastCalledWith({ data_de: "2026-11-13", data_ate: "2026-11-19" });
+    expect(listarRondas).toHaveBeenCalledWith({ data_de: "2026-11-13", data_ate: "2026-11-19" });
     vi.setSystemTime(new Date(2026, 10, 14, 0, 10));
     act(() => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await vi.waitFor(() =>
-      expect(listarRondas).toHaveBeenLastCalledWith({ data_de: "2026-11-14", data_ate: "2026-11-20" }),
+      expect(listarRondas).toHaveBeenCalledWith({ data_de: "2026-11-14", data_ate: "2026-11-20" }),
     );
   });
 
