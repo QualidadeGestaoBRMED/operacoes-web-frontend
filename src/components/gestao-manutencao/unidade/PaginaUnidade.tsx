@@ -125,7 +125,13 @@ function ModalPerfil({
   );
 }
 
-function Abas({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
+function Abas({
+  unidade,
+  onAbrirPerfil,
+}: {
+  unidade: UnidadeManutencaoDetalhe;
+  onAbrirPerfil: () => void;
+}) {
   const { plantas } = usePlantas(unidade.id);
   // ?aba=salas (vindo do painel da sala na Planta das unidades) abre em
   // Salas. Sem ela, sem planta, também; decidido uma vez, quando as plantas
@@ -187,7 +193,7 @@ function Abas({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
           código de acesso) é buscada só por quem a abre. */}
       {unidade.pode_gerir && ativa === "prestadores" && (
         <TabsContent value="prestadores" className="px-4 py-4 sm:px-7">
-          <AbaPrestadores unidade={unidade} />
+          <AbaPrestadores unidade={unidade} onAbrirPerfil={onAbrirPerfil} />
         </TabsContent>
       )}
     </Tabs>
@@ -283,7 +289,7 @@ export function PaginaUnidade({
         )}
       </header>
       <div className="flex flex-1 flex-col pt-3">
-        <Abas unidade={unidade} />
+        <Abas unidade={unidade} onAbrirPerfil={() => setPerfilAberto(true)} />
       </div>
       <ModalPerfil unidade={unidade} aberto={perfilAberto} onFechar={() => setPerfilAberto(false)} />
     </div>

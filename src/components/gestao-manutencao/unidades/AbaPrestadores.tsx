@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePrestadores } from "@/hooks/useGestaoManutencao";
+import { cnpjValido, formatarCnpj } from "@/lib/cnpj";
 import { extrairMensagemErro } from "@/lib/erros";
 import { ordenarPor, proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
@@ -43,10 +44,11 @@ const COLUNAS: { campo: Campo | null; rotulo: string; largura: string }[] = [
 const CLASSE_TH =
   "sticky top-0 border-b border-border bg-muted px-3 py-2.5 text-left text-[13px] font-bold tracking-wide text-muted-foreground uppercase";
 
+// O termo é aceito no primeiro login: com ele, o prestador já entrou.
 function textoDaSenha(prestador: Prestador): string {
   if (!prestador.tem_senha) return "Não gerada";
   if (prestador.bloqueado) return "Bloqueada";
-  return prestador.termo_aceito_em ? "Em uso" : "Gerada";
+  return prestador.termo_aceito_em ? "Gerada · já entrou" : "Gerada · ainda não entrou";
 }
 
 const CHAVES = {
@@ -74,13 +76,17 @@ function FormPrestador({
   onFechar: () => void;
 }) {
   const [nome, setNome] = useState(inicial?.nome ?? "");
-  const [cnpj, setCnpj] = useState(inicial?.cnpj ?? "");
+  const [cnpj, setCnpj] = useState(() => formatarCnpj(inicial?.cnpj ?? ""));
   const [contato, setContato] = useState(inicial?.contato ?? "");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
   async function salvar(evento: React.FormEvent) {
     evento.preventDefault();
+    if (cnpj.trim() && !cnpjValido(cnpj)) {
+      setErro("CNPJ inválido. Confira os números ou deixe em branco.");
+      return;
+    }
     setEnviando(true);
     setErro(null);
     try {
@@ -104,17 +110,26 @@ function FormPrestador({
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="prestador-cnpj">CNPJ</Label>
+        <Label htmlFor="prestador-cnpj">
+          CNPJ <span className="font-normal text-muted-foreground">(opcional)</span>
+        </Label>
         <Input
           id="prestador-cnpj"
           value={cnpj}
-          onChange={(evento) => setCnpj(evento.target.value)}
+          onChange={(evento) => {
+            setCnpj(formatarCnpj(evento.target.value));
+            setErro(null);
+          }}
           maxLength={18}
           inputMode="numeric"
+          placeholder="00.000.000/0000-00"
+          aria-invalid={erro !== null && cnpj.trim() !== "" && !cnpjValido(cnpj)}
         />
       </div>
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="prestador-contato">Contato</Label>
+        <Label htmlFor="prestador-contato">
+          Contato <span className="font-normal text-muted-foreground">(opcional)</span>
+        </Label>
         <Input
           id="prestador-contato"
           value={contato}
@@ -244,7 +259,13 @@ type Confirmacao = { tipo: "desativar" | "tirar"; prestador: Prestador };
  * no prestador que atende também outra coordenação, a senha e a desativação
  * ficam com o Admin (o servidor recusa, com a mensagem).
  */
-export function AbaPrestadores({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
+export function AbaPrestadores({
+  unidade,
+  onAbrirPerfil,
+}: {
+  unidade: UnidadeManutencaoDetalhe;
+  onAbrirPerfil: () => void;
+}) {
   const { prestadores, isLoading, mensagemErro, recarregar, criar, alterar, gerarSenha } =
     usePrestadores(true);
   const [ordenacao, setOrdenacao] = useState<Ordenacao<Campo> | null>(null);
@@ -252,16 +273,28 @@ export function AbaPrestadores({ unidade }: { unidade: UnidadeManutencaoDetalhe 
   const [senhaDe, setSenhaDe] = useState<Prestador | null>(null);
   const [confirmacao, setConfirmacao] = useState<Confirmacao | null>(null);
   const [agindo, setAgindo] = useState(false);
+  const [mostrarDesativados, setMostrarDesativados] = useState(false);
 
+  const todosDaUnidade = useMemo(
+    () => (prestadores ?? []).filter((p) => p.unidades.includes(unidade.id)),
+    [prestadores, unidade.id],
+  );
+  const desativados = todosDaUnidade.filter((p) => !p.ativo).length;
   const daUnidade = useMemo(
     () =>
       ordenarPor(
-        (prestadores ?? []).filter((p) => p.unidades.includes(unidade.id)),
+        mostrarDesativados ? todosDaUnidade : todosDaUnidade.filter((p) => p.ativo),
         ordenacao ?? { campo: "nome", direcao: "asc" },
         CHAVES,
       ),
-    [prestadores, unidade.id, ordenacao],
+    [todosDaUnidade, mostrarDesativados, ordenacao],
   );
+  // O prestador só faz a ronda da unidade sendo o responsável do perfil:
+  // cadastrado e com senha, sem isso, ele lê o QR e não tem ronda.
+  const responsavelId = unidade.perfil?.responsavel_prestador ?? null;
+  const ativos = todosDaUnidade.filter((p) => p.ativo);
+  const semResponsavelNaLista =
+    ativos.length > 0 && !ativos.some((p) => p.id === responsavelId);
 
   async function mudar(prestador: Prestador, payload: Parameters<typeof alterar>[1], aviso: string) {
     setAgindo(true);
@@ -307,16 +340,34 @@ export function AbaPrestadores({ unidade }: { unidade: UnidadeManutencaoDetalhe 
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[13px] text-muted-foreground">
-          O prestador entra pelo QR Code da sala com o código de acesso e a senha, só na ronda de
-          que é responsável.
+      <div className="flex items-start justify-between gap-3">
+        <p className="min-w-0 flex-1 text-[13px] text-muted-foreground">
+          O prestador entra pelo QR Code da sala com o código de acesso e a senha. Ele faz a ronda
+          da unidade quando é o responsável no Perfil de manutenção.
         </p>
-        <Button type="button" size="sm" onClick={() => setEdicao({ tipo: "novo" })}>
+        <Button
+          type="button"
+          size="sm"
+          className="shrink-0"
+          onClick={() => setEdicao({ tipo: "novo" })}
+        >
           <Plus aria-hidden />
           Novo prestador
         </Button>
       </div>
+
+      {semResponsavelNaLista && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-600/25 bg-amber-600/5 px-3 py-2 text-[12.5px]"
+        >
+          Nenhum prestador desta lista é o responsável pela ronda. Para ele fazer as inspeções,
+          escolha-o como responsável no Perfil de manutenção.
+          <Button type="button" size="sm" variant="outline" onClick={onAbrirPerfil}>
+            Abrir o perfil
+          </Button>
+        </div>
+      )}
 
       {mensagemErro && !prestadores ? (
         <div className="flex flex-col items-center gap-2 p-6 text-sm text-destructive">
@@ -362,9 +413,22 @@ export function AbaPrestadores({ unidade }: { unidade: UnidadeManutencaoDetalhe 
               ) : daUnidade.length === 0 ? (
                 <tr>
                   <td colSpan={COLUNAS.length} className="px-4 py-10 text-center">
-                    <span className="text-sm font-medium text-muted-foreground">
-                      Nenhum prestador atende esta unidade.
-                    </span>
+                    <div className="flex flex-col items-center gap-3">
+                      <span className="text-sm font-medium text-muted-foreground">
+                        {desativados > 0
+                          ? "Nenhum prestador ativo atende esta unidade."
+                          : "Nenhum prestador atende esta unidade."}
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setEdicao({ tipo: "novo" })}
+                      >
+                        <Plus aria-hidden />
+                        Cadastrar prestador
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -380,6 +444,11 @@ export function AbaPrestadores({ unidade }: { unidade: UnidadeManutencaoDetalhe 
                       <span className="line-clamp-2 text-[13px] font-semibold break-words">
                         {prestador.nome}
                       </span>
+                      {prestador.id === responsavelId && (
+                        <span className="mt-1 inline-flex rounded-full bg-emerald-600/10 px-2 py-0.5 text-[11.5px] font-semibold text-emerald-800">
+                          Responsável pela ronda
+                        </span>
+                      )}
                       {prestador.cnpj && (
                         <span className="block text-[12px] text-muted-foreground">
                           CNPJ {prestador.cnpj}
@@ -400,13 +469,28 @@ export function AbaPrestadores({ unidade }: { unidade: UnidadeManutencaoDetalhe 
                         <Copy aria-hidden className="size-3 opacity-60" />
                       </button>
                     </td>
-                    <td
-                      className={cn(
-                        "px-3 py-2.5 text-[13px]",
-                        prestador.bloqueado && "font-semibold text-destructive",
+                    <td className="px-3 py-2.5 text-[13px]">
+                      {!prestador.tem_senha && prestador.ativo ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 text-[12.5px]"
+                          onClick={() => setSenhaDe(prestador)}
+                        >
+                          <KeyRound aria-hidden />
+                          Gerar senha
+                        </Button>
+                      ) : prestador.bloqueado ? (
+                        <>
+                          <span className="font-semibold text-destructive">Bloqueada</span>
+                          <span className="block text-[12px] text-muted-foreground">
+                            Gere outra senha para liberar agora.
+                          </span>
+                        </>
+                      ) : (
+                        textoDaSenha(prestador)
                       )}
-                    >
-                      {textoDaSenha(prestador)}
                     </td>
                     <td className="px-3 py-2.5 text-[13px]">
                       {prestador.ativo ? "Ativo" : "Desativado"}
@@ -461,6 +545,18 @@ export function AbaPrestadores({ unidade }: { unidade: UnidadeManutencaoDetalhe 
             </tbody>
           </table>
         </div>
+      )}
+
+      {desativados > 0 && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="w-fit text-[12.5px] text-muted-foreground"
+          onClick={() => setMostrarDesativados((atual) => !atual)}
+        >
+          {mostrarDesativados ? "Esconder desativados" : `Mostrar desativados (${desativados})`}
+        </Button>
       )}
 
       <Dialog open={edicao !== null} onOpenChange={(aberto) => !aberto && setEdicao(null)}>
