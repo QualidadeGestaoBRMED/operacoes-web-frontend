@@ -106,6 +106,20 @@ describe("PaginaDaSala", () => {
     );
   });
 
+  it("finalizada sem conseguir buscar a ronda: o caminho de sempre, pelo QR Code (code review)", async () => {
+    vi.mocked(buscarRonda).mockRejectedValue(new Error("rede"));
+    vi.mocked(lerQrDaSala).mockResolvedValue(leitura({ acao: "finalizar", inspecao: 70 }));
+    vi.mocked(finalizarInspecao).mockResolvedValue({ id: 70 } as InspecaoSala);
+    renderizar();
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("button", { name: "Finalizar inspeção da sala" }));
+    expect(
+      await screen.findByText("Leia o QR Code da próxima sala para continuar a ronda."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver a ronda" })).toBeInTheDocument();
+  });
+
   it("finalizar: a resposta trocada sem conexão vai antes do fim", async () => {
     const guardada = { equipamento: 20, item_verificacao: 100, resultado: "nao_conforme" };
     window.localStorage.setItem("atlas.manutencao.respostas.70", JSON.stringify({ "20-100": guardada }));

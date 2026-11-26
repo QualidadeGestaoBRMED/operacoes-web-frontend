@@ -565,6 +565,24 @@ describe("Rondas do profissional", () => {
     expect(within(cartoes[2]).getByText("1 esperando a validação")).toBeInTheDocument();
   });
 
+  it("só com ronda passada pendente, o vazio da semana fica discreto; e a seção tem o espaço enquanto carrega (code review)", async () => {
+    let liberar: (rondas: Ronda[]) => void = () => {};
+    renderizar([], "", [unidade(1, "Niterói")], (filtro) =>
+      filtro.data_ate === "2026-11-12"
+        ? (new Promise<Ronda[]>((resolve) => {
+            liberar = resolve;
+          }) as unknown as Ronda[])
+        : [],
+    );
+    expect(await screen.findByLabelText("Carregando as rondas realizadas")).toBeInTheDocument();
+    liberar([ronda(1, { data_prevista: "2026-11-10", situacao: "realizada", ocorrencias_abertas: 1 })]);
+    expect(await screen.findByText("1 não conformidade para resolver")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Carregando as rondas realizadas")).not.toBeInTheDocument();
+    // O aviso da semana vazia vira a linha discreta, sem o bloco central.
+    expect(screen.getByText("Nenhuma ronda para você nos próximos 7 dias.")).toBeInTheDocument();
+    expect(screen.queryByText("Nenhuma ronda para você nos próximos 7 dias")).not.toBeInTheDocument();
+  });
+
   it("Rondas realizadas que não carregam: avisa, em vez de parecer que nada está pendente (STC-1155)", async () => {
     let falhar = true;
     renderizar([], "", [unidade(1, "Niterói")], (filtro) => {
