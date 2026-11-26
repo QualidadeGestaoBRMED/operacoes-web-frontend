@@ -167,9 +167,9 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
       await jaCorrigi(user);
 
       expect(screen.getByText("Foto do serviço feito (obrigatória)")).toBeInTheDocument();
-      expect(
-        screen.getByText("Tire a foto do serviço feito para registrar a correção."),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Tire a foto do serviço feito para registrar a correção.",
+      );
       expect(screen.getByRole("button", { name: "Registrar" })).toBeDisabled();
     });
 
@@ -179,6 +179,7 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
       await jaCorrigi(user);
 
       expect(screen.getByRole("button", { name: "Registrar" })).toBeDisabled();
+      expect(screen.getByRole("status")).toHaveTextContent("Carregando as regras da foto…");
     });
 
     it("sem a foto obrigatória, registra sem ela", async () => {

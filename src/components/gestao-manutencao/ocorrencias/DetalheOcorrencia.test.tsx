@@ -249,7 +249,7 @@ describe("DetalheOcorrencia (STC-1043)", () => {
       await user.type(screen.getByLabelText("O que foi feito?"), "Troquei a dobradiça");
 
       expect(screen.getByText("Foto do serviço feito (obrigatória)")).toBeInTheDocument();
-      expect(screen.getByText("Tire a foto do serviço feito para concluir.")).toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent("Tire a foto do serviço feito para concluir.");
       expect(screen.getAllByRole("button", { name: "Concluir" }).at(-1)).toBeDisabled();
     });
 
@@ -262,6 +262,7 @@ describe("DetalheOcorrencia (STC-1043)", () => {
       await user.type(screen.getByLabelText("O que foi feito?"), "Troquei a dobradiça");
 
       expect(screen.getAllByRole("button", { name: "Concluir" }).at(-1)).toBeDisabled();
+      expect(screen.getByRole("status")).toHaveTextContent("Carregando as regras da foto…");
     });
 
     it("falha ao carregar as prioridades aparece na tratativa (code review)", async () => {
