@@ -6,17 +6,25 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAtualizarDemanda } from "@/hooks/useDemandaMutations";
 import { extrairMensagemErro } from "@/lib/erros";
-import type { Demanda } from "@/types";
-
 /**
  * Prazo de um card travado por outro módulo que aceita a mudança do prazo
  * (`origem_aceita_prazo`, ex.: card da Gestão de Manutenção). Envia só a
  * `data_prevista`: o resto do card segue controlado pelo módulo de origem.
+ * Usado no detalhe do card e na tela de origem (STC-1159), que passa
+ * `onAlterado` para atualizar o prazo que ela mostra.
  */
-export function AlterarPrazoSection({ demanda }: { demanda: Demanda }) {
-  const { atualizar, isLoading } = useAtualizarDemanda(demanda.id);
+export function AlterarPrazoSection({
+  demandaId,
+  prazo,
+  onAlterado,
+}: {
+  demandaId: number;
+  prazo: string;
+  onAlterado?: () => void;
+}) {
+  const { atualizar, isLoading } = useAtualizarDemanda(demandaId);
   const [aberto, setAberto] = useState(false);
-  const [data, setData] = useState(demanda.data_prevista);
+  const [data, setData] = useState(prazo);
 
   if (!aberto) {
     return (
@@ -24,7 +32,7 @@ export function AlterarPrazoSection({ demanda }: { demanda: Demanda }) {
         type="button"
         className="self-start text-[12px] font-semibold text-primary hover:underline"
         onClick={() => {
-          setData(demanda.data_prevista);
+          setData(prazo);
           setAberto(true);
         }}
       >
@@ -38,6 +46,7 @@ export function AlterarPrazoSection({ demanda }: { demanda: Demanda }) {
       await atualizar({ data_prevista: data });
       toast.success("Prazo alterado.");
       setAberto(false);
+      onAlterado?.();
     } catch (erro) {
       toast.error(extrairMensagemErro(erro));
     }
@@ -53,7 +62,7 @@ export function AlterarPrazoSection({ demanda }: { demanda: Demanda }) {
         onChange={(evento) => setData(evento.target.value)}
       />
       <div className="flex gap-2">
-        <Button size="sm" disabled={!data || data === demanda.data_prevista || isLoading} onClick={salvar}>
+        <Button size="sm" disabled={!data || data === prazo || isLoading} onClick={salvar}>
           Salvar
         </Button>
         <Button size="sm" variant="ghost" disabled={isLoading} onClick={() => setAberto(false)}>

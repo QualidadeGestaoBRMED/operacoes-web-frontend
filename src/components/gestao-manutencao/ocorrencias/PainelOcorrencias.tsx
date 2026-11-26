@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CircleCheckBig, ClipboardList, Plus, Repeat, TriangleAlert, X } from "lucide-react";
+import { AlterarPrazoSection } from "@/components/demanda/AlterarPrazoSection";
 import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -321,7 +322,7 @@ export function PainelOcorrencias() {
   // A ronda vem do card no Gestor de Demandas (STC-1146): a lista traz todas
   // as dela, em qualquer status e data, e por isso abre em "Todos os status".
   const ronda = numeroDaUrl(searchParams.get("ronda"));
-  const { ronda: daRonda } = useRonda(ronda);
+  const { ronda: daRonda, recarregar: recarregarRonda } = useRonda(ronda);
   const statusPadrao: FiltroStatus = ronda !== null ? TODOS : EM_ABERTO;
   const status = searchParams.has("status")
     ? statusDaUrl(searchParams.get("status"))
@@ -574,15 +575,36 @@ export function PainelOcorrencias() {
           <div className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-4 sm:px-7">
             {ronda !== null ? (
               // Com a ronda, o período não vale: ela já diz o dia.
-              <button
-                type="button"
-                onClick={() => mudarVariosNaUrl({ ronda: null, status: null })}
-                aria-label={`Tirar o filtro: ${rotuloDaRonda}`}
-                className="flex h-8 max-w-full items-center gap-1.5 rounded-md border border-input bg-muted px-3 text-xs font-medium shadow-xs"
-              >
-                <span className="truncate">{rotuloDaRonda}</span>
-                <X aria-hidden className="size-3.5 shrink-0" />
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => mudarVariosNaUrl({ ronda: null, status: null })}
+                  aria-label={`Tirar o filtro: ${rotuloDaRonda}`}
+                  className="flex h-8 max-w-full items-center gap-1.5 rounded-md border border-input bg-muted px-3 text-xs font-medium shadow-xs"
+                >
+                  <span className="truncate">{rotuloDaRonda}</span>
+                  <X aria-hidden className="size-3.5 shrink-0" />
+                </button>
+                {/* O prazo do card da ronda no Gestor de Demandas (STC-1159): o
+                    card leva a esta lista, e o prazo é alterado aqui. */}
+                {daRonda?.card?.prazo && (
+                  <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+                    <span className="text-muted-foreground">
+                      Prazo do card:{" "}
+                      <span className="font-semibold text-foreground">
+                        {formatarDataISO(daRonda.card.prazo)}
+                      </span>
+                    </span>
+                    {daRonda.card.pode_alterar_prazo && (
+                      <AlterarPrazoSection
+                        demandaId={daRonda.card.demanda}
+                        prazo={daRonda.card.prazo}
+                        onAlterado={recarregarRonda}
+                      />
+                    )}
+                  </div>
+                )}
+              </>
             ) : (
               <>
                 <CampoDeData

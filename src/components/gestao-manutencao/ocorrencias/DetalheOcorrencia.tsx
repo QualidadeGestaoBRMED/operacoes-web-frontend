@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AlterarPrazoSection } from "@/components/demanda/AlterarPrazoSection";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useHistoricoDaOcorrencia, useOcorrencia } from "@/hooks/useOcorrenciasManutencao";
@@ -72,7 +73,13 @@ function Fotos({ titulo, fotos }: { titulo: string; fotos: EvidenciaOcorrencia[]
   );
 }
 
-function Dados({ ocorrencia }: { ocorrencia: OcorrenciaDetalhe }) {
+function Dados({
+  ocorrencia,
+  onPrazoAlterado,
+}: {
+  ocorrencia: OcorrenciaDetalhe;
+  onPrazoAlterado: () => void;
+}) {
   const abertura = ocorrencia.evidencias.filter((foto) => foto.tipo === "abertura");
   const conclusao = ocorrencia.evidencias.filter((foto) => foto.tipo === "conclusao");
   const temTerceiro =
@@ -112,6 +119,22 @@ function Dados({ ocorrencia }: { ocorrencia: OcorrenciaDetalhe }) {
           <Campo rotulo="Previsão de conclusão">
             {ocorrencia.prazo_previsto ? formatarDataISO(ocorrencia.prazo_previsto) : SEM_VALOR}
           </Campo>
+          {/* O prazo do card no Gestor de Demandas, que cobra a coordenação
+              (STC-1159): alterado aqui, já que o card leva para esta tela. */}
+          {ocorrencia.card && (
+            <Campo rotulo={ocorrencia.origem === "ronda" ? "Prazo do card da ronda" : "Prazo do card"}>
+              <span className="flex flex-col gap-1">
+                {ocorrencia.card.prazo ? formatarDataISO(ocorrencia.card.prazo) : SEM_VALOR}
+                {ocorrencia.card.pode_alterar_prazo && ocorrencia.card.prazo && (
+                  <AlterarPrazoSection
+                    demandaId={ocorrencia.card.demanda}
+                    prazo={ocorrencia.card.prazo}
+                    onAlterado={onPrazoAlterado}
+                  />
+                )}
+              </span>
+            </Campo>
+          )}
         </div>
       </Secao>
 
@@ -273,7 +296,7 @@ export function DetalheOcorrencia({
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent value="dados" className="scrollbar-discreta min-h-0 overflow-y-auto px-6 py-4">
-                  <Dados ocorrencia={ocorrencia} />
+                  <Dados ocorrencia={ocorrencia} onPrazoAlterado={recarregar} />
                 </TabsContent>
                 <TabsContent value="historico" className="scrollbar-discreta min-h-0 overflow-y-auto px-6 py-4">
                   <Historico ocorrenciaId={ocorrencia.id} />
