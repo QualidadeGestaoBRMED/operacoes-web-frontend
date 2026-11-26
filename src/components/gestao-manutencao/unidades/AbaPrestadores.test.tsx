@@ -22,7 +22,12 @@ import {
 } from "@/lib/gestaoManutencao";
 import { toast } from "sonner";
 
-const UNIDADE = { id: 1, nome: "Niterói" } as UnidadeManutencaoDetalhe;
+const UNIDADE = {
+  id: 1,
+  nome: "Niterói",
+  perfil: { responsavel_prestador: null },
+} as unknown as UnidadeManutencaoDetalhe;
+const abrirPerfil = vi.fn();
 
 function prestador(dados: Partial<Prestador>): Prestador {
   return {
@@ -40,10 +45,10 @@ function prestador(dados: Partial<Prestador>): Prestador {
   };
 }
 
-function renderizar() {
+function renderizar(unidade = UNIDADE) {
   return render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-      <AbaPrestadores unidade={UNIDADE} />
+      <AbaPrestadores unidade={unidade} onAbrirPerfil={abrirPerfil} />
     </SWRConfig>,
   );
 }
@@ -64,8 +69,73 @@ describe("AbaPrestadores (STC-1045)", () => {
     expect(screen.queryByText("Elétrica Sul")).not.toBeInTheDocument();
     const linha = screen.getByText("Bloqueado Ltda").closest("tr") as HTMLElement;
     expect(within(linha).getByText("Bloqueada")).toBeInTheDocument();
-    expect(within(screen.getByText("Clima Frio").closest("tr") as HTMLElement).getByText("Não gerada"))
-      .toBeInTheDocument();
+    expect(
+      within(screen.getByText("Clima Frio").closest("tr") as HTMLElement).getByRole("button", {
+        name: "Gerar senha",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("a senha diz se o prestador já entrou", async () => {
+    vi.mocked(listarPrestadores).mockResolvedValue([
+      prestador({ id: 1, nome: "Nova", tem_senha: true }),
+      prestador({ id: 2, nome: "Antiga", tem_senha: true, termo_aceito_em: "2026-11-20T10:00:00Z" }),
+    ]);
+    renderizar();
+    expect(await screen.findByText("Gerada · ainda não entrou")).toBeInTheDocument();
+    expect(screen.getByText("Gerada · já entrou")).toBeInTheDocument();
+  });
+
+  it("sem o responsável da ronda na lista, avisa e leva ao perfil", async () => {
+    const usuario = userEvent.setup();
+    renderizar();
+    await screen.findByText("Clima Frio");
+    expect(screen.queryByText("Responsável pela ronda")).not.toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: "Abrir o perfil" }));
+    expect(abrirPerfil).toHaveBeenCalled();
+  });
+
+  it("o responsável da ronda ganha o selo, sem o aviso", async () => {
+    renderizar({
+      ...UNIDADE,
+      perfil: { responsavel_prestador: 1 },
+    } as unknown as UnidadeManutencaoDetalhe);
+    const linha = (await screen.findByText("Clima Frio")).closest("tr") as HTMLElement;
+    expect(within(linha).getByText("Responsável pela ronda")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Abrir o perfil" })).not.toBeInTheDocument();
+  });
+
+  it("os desativados ficam escondidos até pedir", async () => {
+    vi.mocked(listarPrestadores).mockResolvedValue([
+      prestador({ id: 1, nome: "Clima Frio" }),
+      prestador({ id: 5, nome: "Inativa Ltda", ativo: false }),
+    ]);
+    const usuario = userEvent.setup();
+    renderizar();
+    await screen.findByText("Clima Frio");
+    expect(screen.queryByText("Inativa Ltda")).not.toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: "Mostrar desativados (1)" }));
+    expect(screen.getByText("Inativa Ltda")).toBeInTheDocument();
+  });
+
+  it("lista vazia oferece o cadastro", async () => {
+    vi.mocked(listarPrestadores).mockResolvedValue([]);
+    const usuario = userEvent.setup();
+    renderizar();
+    await usuario.click(await screen.findByRole("button", { name: "Cadastrar prestador" }));
+    expect(screen.getByRole("heading", { name: "Novo prestador" })).toBeInTheDocument();
+  });
+
+  it("CNPJ é formatado ao digitar e recusado com dígito errado", async () => {
+    const usuario = userEvent.setup();
+    renderizar();
+    await usuario.click(await screen.findByRole("button", { name: "Novo prestador" }));
+    await usuario.type(screen.getByLabelText("Nome"), "Nova Ltda");
+    await usuario.type(screen.getByLabelText(/CNPJ/), "11222333000182");
+    expect(screen.getByLabelText(/CNPJ/)).toHaveValue("11.222.333/0001-82");
+    await usuario.click(screen.getByRole("button", { name: "Cadastrar" }));
+    expect(criarPrestador).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent("CNPJ inválido");
   });
 
   it("cadastrar leva a unidade e abre a geração da senha", async () => {
@@ -91,7 +161,7 @@ describe("AbaPrestadores (STC-1045)", () => {
     renderizar();
     await usuario.click(await screen.findByRole("button", { name: "Ações de Clima Frio" }));
     await usuario.click(screen.getByRole("menuitem", { name: "Gerar senha" }));
-    await usuario.click(screen.getByRole("button", { name: "Gerar senha" }));
+    await usuario.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Gerar senha" }));
 
     expect(gerarSenhaDoPrestador).toHaveBeenCalledWith(1);
     const modal = await screen.findByRole("dialog");
@@ -107,7 +177,7 @@ describe("AbaPrestadores (STC-1045)", () => {
     renderizar();
     await usuario.click(await screen.findByRole("button", { name: "Ações de Clima Frio" }));
     await usuario.click(screen.getByRole("menuitem", { name: "Gerar senha" }));
-    await usuario.click(screen.getByRole("button", { name: "Gerar senha" }));
+    await usuario.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Gerar senha" }));
     const modal = await screen.findByRole("dialog");
     expect(within(modal).queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
 
@@ -156,6 +226,7 @@ describe("AbaPrestadores (STC-1045)", () => {
     );
     expect(alterarPrestador).toHaveBeenCalledWith(1, { ativo: false });
 
+    await usuario.click(screen.getByRole("button", { name: "Mostrar desativados (1)" }));
     await usuario.click(screen.getByRole("button", { name: "Ações de Inativa Ltda" }));
     await usuario.click(screen.getByRole("menuitem", { name: "Reativar" }));
     expect(alterarPrestador).toHaveBeenCalledWith(5, { ativo: true });
