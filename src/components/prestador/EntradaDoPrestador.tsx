@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import { Building2, HardHat, KeyRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,21 @@ export function EntradaDoPrestador({ sala }: { sala: string | null }) {
   const [aceite, setAceite] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  // O botão tocado some ao trocar de etapa: o foco vai para o título da nova,
+  // para o leitor de tela e o teclado não ficarem perdidos.
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const trocouDeEtapa = useRef(false);
+  useEffect(() => {
+    if (trocouDeEtapa.current) titulo.current?.focus();
+    trocouDeEtapa.current = true;
+  }, [etapa]);
+
+  function mudarCodigo(valor: string) {
+    setCodigo(valor.toUpperCase());
+    // O termo pedido era do código anterior.
+    setPedeTermo(false);
+    setAceite(false);
+  }
 
   async function entrar(evento: React.FormEvent) {
     evento.preventDefault();
@@ -74,7 +89,9 @@ export function EntradaDoPrestador({ sala }: { sala: string | null }) {
     return (
       <div className="mx-auto flex max-w-md flex-col gap-5 px-4 py-8">
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold">Você é da BR MED?</h1>
+          <h1 ref={titulo} tabIndex={-1} className="text-xl font-semibold outline-none">
+            Você é da BR MED?
+          </h1>
           <p className="text-[13px] text-muted-foreground">
             Para abrir a sala, entre com a sua conta.
           </p>
@@ -107,7 +124,9 @@ export function EntradaDoPrestador({ sala }: { sala: string | null }) {
   return (
     <form onSubmit={entrar} className="mx-auto flex max-w-md flex-col gap-4 px-4 py-8">
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">Entrar como prestador</h1>
+        <h1 ref={titulo} tabIndex={-1} className="text-xl font-semibold outline-none">
+          Entrar como prestador
+        </h1>
         <p className="text-[13px] text-muted-foreground">
           Use o código de acesso e a senha que a coordenação da unidade passou para você.
         </p>
@@ -117,7 +136,7 @@ export function EntradaDoPrestador({ sala }: { sala: string | null }) {
         <Input
           id="prestador-codigo"
           value={codigo}
-          onChange={(evento) => setCodigo(evento.target.value.toUpperCase())}
+          onChange={(evento) => mudarCodigo(evento.target.value)}
           autoCapitalize="characters"
           autoComplete="username"
           autoCorrect="off"

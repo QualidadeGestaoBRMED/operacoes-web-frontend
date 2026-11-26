@@ -28,7 +28,12 @@ async function encaminhar(request: NextRequest, { params }: { params: ParamsProm
     return NextResponse.json({ detail: "Rota fora da ronda." }, { status: 403 });
   }
 
-  const destino = new URL(`/api/${path.join("/")}/`, process.env.NEXT_PUBLIC_API_URL);
+  // Cada segmento volta codificado: um "?" ou "#" decodificado do endereço
+  // não vira query nem fragmento no destino.
+  const destino = new URL(
+    `/api/${path.map(encodeURIComponent).join("/")}/`,
+    process.env.NEXT_PUBLIC_API_URL,
+  );
   destino.search = request.nextUrl.search;
   const temCorpo = !["GET", "HEAD"].includes(request.method);
   const contentType = request.headers.get("content-type");
