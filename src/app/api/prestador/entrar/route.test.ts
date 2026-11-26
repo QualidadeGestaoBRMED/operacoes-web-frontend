@@ -48,6 +48,21 @@ describe("login do prestador (STC-1045)", () => {
     expect(resposta.cookies.get("atlas_prestador")).toBeUndefined();
   });
 
+  it("backend fora do ar: 502 com a mensagem, sem cookie", async () => {
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+    const resposta = await POST(pedido({ codigo: "ABC", senha: "X" }));
+    expect(resposta.status).toBe(502);
+    expect((await resposta.json()).detail).toMatch(/não respondeu/);
+    expect(resposta.cookies.get("atlas_prestador")).toBeUndefined();
+  });
+
+  it("200 fora do formato esperado: 502, sem cookie pela metade", async () => {
+    fetchMock.mockResolvedValue(Response.json({ token: "tok123" }));
+    const resposta = await POST(pedido({ codigo: "ABC", senha: "X" }));
+    expect(resposta.status).toBe(502);
+    expect(resposta.cookies.get("atlas_prestador")).toBeUndefined();
+  });
+
   it("corpo que não é JSON: 400 sem chamar o backend", async () => {
     const resposta = await POST(
       new NextRequest("http://localhost:3000/api/prestador/entrar", { method: "POST", body: "x" }),

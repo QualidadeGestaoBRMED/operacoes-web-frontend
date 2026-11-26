@@ -43,6 +43,16 @@ describe("proxy /api/prestador (STC-1045)", () => {
     expect(opcoes.headers.Authorization).toBe("Prestador tok123");
   });
 
+  it("um ? decodificado no segmento não vira query no destino", async () => {
+    await GET(
+      pedido("modulos/gestao-manutencao/salas/qr/x%3Fy", { cookie: "atlas_prestador=tok123" }),
+      contexto("modulos", "gestao-manutencao", "salas", "qr", "x?y"),
+    );
+    expect(String(fetchMock.mock.calls[0][0])).toBe(
+      "http://backend:8000/api/modulos/gestao-manutencao/salas/qr/x%3Fy/",
+    );
+  });
+
   it("não encaminha para fora do módulo", async () => {
     const resposta = await GET(
       pedido("modulos/gestao-demandas/demandas", { cookie: "atlas_prestador=tok123" }),

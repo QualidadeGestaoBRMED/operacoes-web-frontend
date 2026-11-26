@@ -52,6 +52,28 @@ describe("EntradaDoPrestador (STC-1045)", () => {
     expect(assign).toHaveBeenCalledWith("/prestador/sala/abc");
   });
 
+  it("ao trocar de etapa, o foco vai para o título da nova", async () => {
+    const usuario = userEvent.setup();
+    render(<EntradaDoPrestador sala="abc" />);
+    await usuario.click(screen.getByRole("button", { name: /sou prestador/ }));
+    expect(screen.getByRole("heading", { name: "Entrar como prestador" })).toHaveFocus();
+    await usuario.click(screen.getByRole("button", { name: "Voltar" }));
+    expect(screen.getByRole("heading", { name: "Você é da BR MED?" })).toHaveFocus();
+  });
+
+  it("o termo pedido some quando o código muda", async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json({ aceite_termo: ["Aceite o termo."] }, { status: 400 }),
+    );
+    const usuario = await irAoFormulario();
+    await usuario.click(screen.getByRole("button", { name: "Entrar" }));
+    expect(await screen.findByText("Termo de uso (primeiro acesso)")).toBeInTheDocument();
+
+    await usuario.type(screen.getByLabelText("Código de acesso"), "X");
+    expect(screen.queryByText("Termo de uso (primeiro acesso)")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Entrar" })).toBeEnabled();
+  });
+
   it("primeiro acesso: pede o termo e só entra com ele aceito", async () => {
     fetchMock
       .mockResolvedValueOnce(Response.json({ aceite_termo: ["Aceite o termo."] }, { status: 400 }))
