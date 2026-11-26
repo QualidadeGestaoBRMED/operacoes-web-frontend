@@ -119,6 +119,7 @@ beforeEach(() => {
       identificacao: "PAT-9",
       ativo: true,
       ordem: 1,
+      ocorrencias_abertas: 0,
     },
   ]);
 });
@@ -164,6 +165,7 @@ describe("AbaSalasEquipamentos", () => {
         identificacao: "",
         ativo: true,
         ordem: 2,
+        ocorrencias_abertas: 0,
       },
       {
         id: 21,
@@ -174,6 +176,7 @@ describe("AbaSalasEquipamentos", () => {
         identificacao: "",
         ativo: true,
         ordem: 3,
+        ocorrencias_abertas: 0,
       },
     ]);
     vi.mocked(buscarInspecao).mockResolvedValue({
@@ -345,6 +348,7 @@ describe("AbaSalasEquipamentos", () => {
       identificacao: "PAT-9",
       ativo: false,
       ordem: 4,
+      ocorrencias_abertas: 0,
     });
     vi.mocked(criarEquipamento).mockResolvedValue({
       id: 21,
@@ -355,6 +359,7 @@ describe("AbaSalasEquipamentos", () => {
       identificacao: "",
       ativo: true,
       ordem: 5,
+      ocorrencias_abertas: 0,
     });
     renderizar();
     await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
@@ -390,6 +395,7 @@ describe("AbaSalasEquipamentos", () => {
       identificacao: "PAT-10",
       ativo: true,
       ordem: 6,
+      ocorrencias_abertas: 0,
     });
     renderizar();
     await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
@@ -480,6 +486,7 @@ describe("AbaSalasEquipamentos", () => {
       identificacao: "",
       ativo: true,
       ordem,
+      ocorrencias_abertas: 0,
     });
 
     it("salas fechadas na ordem do roteiro, com o contador, o resumo e a posição", async () => {
@@ -648,6 +655,7 @@ describe("AbaSalasEquipamentos", () => {
       identificacao: "",
       ativo: true,
       ordem,
+      ocorrencias_abertas: 0,
     });
 
     beforeEach(() => {
@@ -778,6 +786,7 @@ describe("AbaSalasEquipamentos", () => {
       identificacao: "",
       ativo: true,
       ordem: id,
+      ocorrencias_abertas: 0,
       ...dados,
     });
 
@@ -816,4 +825,29 @@ describe("AbaSalasEquipamentos", () => {
       expect(screen.queryByText(/sem\s+identificação/)).not.toBeInTheDocument();
     });
   });
+
+  it("equipamento com ocorrência aberta mostra quantas e leva a Ocorrências (STC-1147)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarEquipamentos).mockResolvedValue([
+      {
+        id: 20,
+        sala: 5,
+        tipo_equipamento: 11,
+        tipo_equipamento_nome: "Maca",
+        categoria: "mobiliario",
+        identificacao: "",
+        ativo: true,
+        ordem: 1,
+        ocorrencias_abertas: 2,
+      },
+    ]);
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
+
+    expect(
+      await screen.findByRole("link", { name: "Ver as 2 ocorrências abertas de Maca" }),
+    ).toHaveAttribute("href", "/modulos/gestao-manutencao/ocorrencias?equipamento=20");
+    expect(screen.getByText("2 ocorrências abertas")).toBeInTheDocument();
+  });
 });
+

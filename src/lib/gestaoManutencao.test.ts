@@ -133,6 +133,8 @@ describe("Regras da ronda na tela (STC-1035)", () => {
       salas_total: null,
       salas_finalizadas: null,
       salas_duracao_suspeita: null,
+      ocorrencias_abertas: 0,
+      ocorrencias_aguardando_validacao: 0,
       pode_gerir: false,
       ...dados,
     };
