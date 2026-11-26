@@ -34,7 +34,8 @@
 | STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | ✅ Mergeada (PR #184) |
 | STC-1119 Consulta da Inspeção da Sala compacta, com resumo das não conformidades | Melhoria | ✅ Mergeada (PR #186) |
 | STC-1045 Aba Prestadores e login do prestador pelo QR Code | P6 | A fazer (26/11) |
-| STC-1048 Cartões de indicadores, filtro de duração suspeita e aba Recorrência | P7 | ✅ Concluída na branch (depende do merge das STC-1046 e STC-1148 no backend) |
+| STC-1048 Cartões de indicadores, filtro de duração suspeita e aba Recorrência | P7 | ✅ Mergeada (PR #188) |
+| STC-1147 Prioridade no Detalhe, ocorrências na ronda e no equipamento e foto obrigatória no Já corrigi | Melhoria | Em andamento (backend STC-1146 mergeado) |
 
 ---
 
@@ -398,6 +399,19 @@ Pedido da semanal de 11/11: a corretiva "muito fácil e didática", para o técn
   - **Sem ação:** `consultar` não chega a quem só vê a unidade (`atua_na_unidade` é `ve_unidade`, e a lista de unidades é a das visíveis, as mesmas em que a pessoa atua); `consultar` com ronda e sem inspeção da sala só acontece com a sala desativada (`resolver_qr`: `ronda_do_dia` só traz ronda em curso, e a sala ativa nesse caso dá `iniciar`); o item provisório da sala no formulário continua para a tela inicial e para a lista de salas que falha.
   - **Conferido em 390 px** (Playwright, técnico de teste): tela inicial e página da sala sem ronda, sem rolagem lateral.
 - **Code review, terceira rodada:** a pergunta "O que você vai fazer nesta sala?" dá nome ao grupo dos dois botões (`role="group"` e `aria-labelledby`, como no `CampoFotografia`), para quem navega só pelos botões no leitor de tela.
+
+### Como ficou na STC-1147
+
+Pontos que a tela de Ocorrências deixou para depois, com o backend da STC-1146.
+
+- **Prioridade:** na Tratativa, quem gere a unidade (`pode_definir_prioridade`) escolhe numa lista (`ocorrencias/prioridades/`, `usePrioridades`), com "Sem prioridade" para tirar. A lista só é buscada para quem pode escolher; a prioridade atual desativada no catálogo continua na lista. No Detalhe, o campo aparece sempre ("—" sem prioridade).
+- **Ocorrências na ronda:** coluna "Ocorrências" na lista de rondas, ordenável: "N abertas" (e "N a validar", as que esperam validação) levando a Ocorrências filtradas pela ronda (`rotaDasOcorrenciasDaRonda`, o mesmo link do card no Gestor de Demandas). Sem ocorrência, "—".
+- **Filtro por ronda em Ocorrências:** `?ronda=` busca as da ronda na API (`listarOcorrencias({ ronda })`, na chave do SWR), em todos os status por padrão (o card lista todas). O período dá lugar a um chip "Ronda de DD/MM/AAAA em Unidade" que tira o filtro; com a ronda, escolher "Em aberto" fica na URL. "Limpar filtros" tira a ronda também.
+- **Selo no equipamento:** "N ocorrências abertas" na lista de equipamentos da sala, levando a Ocorrências filtradas pelo equipamento.
+- **Contagens atualizadas:** registrar, atualizar, concluir, validar ou cancelar uma ocorrência atualiza também as listas de rondas, a ronda e os equipamentos (as contagens), além das ocorrências.
+- **Foto obrigatória:** com `foto_conclusao_obrigatoria`, o "Já corrigi" da nova ocorrência e a Conclusão no Detalhe mostram "(obrigatória)" e um aviso, e o envio espera a foto, em vez de o técnico descobrir pela recusa. Na Conclusão, a foto do serviço já enviada conta.
+- **Conferido no localhost** (gestor no computador, técnico em 390 px): coluna "1 aberta" na ronda de 24/11, chip da ronda com a concluída na lista, prioridade na Tratativa, selo "2 ocorrências abertas" no ar-condicionado e, no celular, o aviso da foto com "Registrar" desabilitado.
+- **Testes:** `DetalheOcorrencia.test.tsx` (prioridade: escolher, tirar, desativada na lista, sem permissão sem busca; foto obrigatória na conclusão, com e sem foto já enviada), `ModalNovaOcorrencia.test.tsx` (aviso da foto no Já corrigi, ligado e desligado), `PainelOcorrencias.test.tsx` (ronda na busca e no chip, todos os status, tirar a ronda, Em aberto com a ronda), `PainelRondas.test.tsx` (coluna com link e "a validar", ordenação) e `AbaSalasEquipamentos.test.tsx` (selo com link). Gestão de Manutenção, hooks, lib, Kanban e Demanda: 1017 passando. ESLint e tsc sem erros.
 
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
