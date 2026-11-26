@@ -576,7 +576,7 @@ describe("Atalho da Recorrência (STC-1048, UX)", () => {
       renderizar("ronda=3");
 
       expect(
-        await screen.findByRole("button", { name: "Tirar o filtro da ronda de 20/11/2026 em Niterói" }),
+        await screen.findByRole("button", { name: "Tirar o filtro: Ronda de 20/11/2026 em Niterói" }),
       ).toBeInTheDocument();
       expect(listarOcorrencias).toHaveBeenCalledWith({ ronda: 3 });
       expect(screen.queryByLabelText("De")).not.toBeInTheDocument();
@@ -584,12 +584,21 @@ describe("Atalho da Recorrência (STC-1048, UX)", () => {
       expect(await screen.findByText("Problema 2")).toBeInTheDocument();
     });
 
+    it("enquanto a ronda carrega, o chip diz Ronda escolhida (análise de falhas)", async () => {
+      vi.mocked(buscarRonda).mockReturnValue(new Promise(() => {}));
+      renderizar("ronda=3");
+
+      expect(
+        await screen.findByRole("button", { name: "Tirar o filtro: Ronda escolhida" }),
+      ).toBeInTheDocument();
+    });
+
     it("tirar a ronda volta ao período e às Em aberto", async () => {
       const user = userEvent.setup();
       renderizar("ronda=3");
 
       await user.click(
-        await screen.findByRole("button", { name: "Tirar o filtro da ronda de 20/11/2026 em Niterói" }),
+        await screen.findByRole("button", { name: "Tirar o filtro: Ronda de 20/11/2026 em Niterói" }),
       );
 
       expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias", { scroll: false });
