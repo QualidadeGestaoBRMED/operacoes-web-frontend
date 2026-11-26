@@ -38,6 +38,10 @@ import {
   removerPlanta,
   remarcarRonda,
   salvarPerfilManutencao,
+  alterarPrestador,
+  criarPrestador,
+  gerarSenhaDoPrestador,
+  listarPrestadores,
 } from "@/lib/gestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import { CHAVE_EQUIPAMENTOS, CHAVE_RONDA, CHAVE_RONDAS } from "./chavesManutencao";
@@ -49,6 +53,8 @@ import type {
   NovaRondaPayload,
   NovaSalaPayload,
   PerfilManutencaoPayload,
+  Prestador,
+  PrestadorPayload,
   RemarcarRondaPayload,
   RondaDetalhe,
   Sala,
@@ -66,6 +72,7 @@ const CHAVE_TIPOS_EQUIPAMENTO = "gestao-manutencao-tipos-equipamento";
 const CHAVE_PLANTAS = "gestao-manutencao-plantas";
 const CHAVE_INSPECAO = "gestao-manutencao-inspecao";
 const CHAVE_LEITURA_DO_QR = "gestao-manutencao-leitura-do-qr";
+const CHAVE_PRESTADORES = "gestao-manutencao-prestadores";
 
 /** Troca o tipo gravado na lista em cache, ou o acrescenta se é novo. */
 function comOGravado<T extends { id: number }>(lista: T[] | undefined, gravado: T): T[] {
@@ -530,8 +537,11 @@ export function useAcoesDaRonda() {
 const CHAVE_PARAMETROS = "gestao-manutencao-parametros";
 
 /** Parâmetros de Manutenção (STC-1039): a gravação troca o cache pela resposta. */
-export function useParametrosManutencao() {
-  const { data, error, isLoading, mutate } = useSWR(CHAVE_PARAMETROS, buscarParametrosManutencao);
+export function useParametrosManutencao(ativo = true) {
+  const { data, error, isLoading, mutate } = useSWR(
+    ativo ? CHAVE_PARAMETROS : null,
+    buscarParametrosManutencao,
+  );
 
   async function salvar(payload: Parameters<typeof salvarParametrosManutencao>[0]) {
     const parametros = await salvarParametrosManutencao(payload);
@@ -545,5 +555,39 @@ export function useParametrosManutencao() {
     mensagemErro: error ? extrairMensagemErro(error) : null,
     recarregar: () => void mutate(),
     salvar,
+  };
+}
+
+/**
+ * Prestadores das unidades que a pessoa gere (STC-1044). Cadastrar ou
+ * alterar atualiza também o detalhe da unidade, que lista os prestadores
+ * como opção de responsável.
+ */
+export function usePrestadores(ativo: boolean) {
+  const { mutate: mutateGlobal } = useSWRConfig();
+  const { data, error, isLoading, mutate } = useSWR(
+    ativo ? CHAVE_PRESTADORES : null,
+    listarPrestadores,
+  );
+
+  async function gravado(prestador: Prestador) {
+    await mutate((lista) => comOGravado(lista, prestador), { revalidate: false });
+    void mutateGlobal((chave) => Array.isArray(chave) && chave[0] === CHAVE_UNIDADE);
+    return prestador;
+  }
+
+  return {
+    prestadores: data,
+    isLoading,
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+    criar: async (payload: PrestadorPayload) => gravado(await criarPrestador(payload)),
+    alterar: async (id: number, payload: PrestadorPayload) =>
+      gravado(await alterarPrestador(id, payload)),
+    gerarSenha: async (id: number) => {
+      const senha = await gerarSenhaDoPrestador(id);
+      void mutate();
+      return senha;
+    },
   };
 }

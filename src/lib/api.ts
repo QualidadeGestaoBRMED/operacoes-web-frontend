@@ -1,5 +1,6 @@
 import axios, { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
 import { encerrarSessao, renovacaoJaCobre, renovarSessao } from "./renovarSessao";
+import { emTelaDoPrestador, ROTA_DO_PRESTADOR, rotaDeEntradaDoPrestador } from "./sessaoDoPrestador";
 import {
   CABECALHO_VER_COMO,
   CODIGO_SOMENTE_LEITURA,
@@ -47,9 +48,29 @@ export function semBarraFinal(url: string | undefined): string | undefined {
   return limpo ? limpo + resto : url;
 }
 
+/** Nas telas do prestador terceirizado (STC-1045), as mesmas chamadas vão
+ * pelo proxy da sessão dele, `/api/prestador`, em vez do de usuário. */
+export const BASE_DO_PRESTADOR = "/api/prestador";
+
+/** A sessão do prestador acabou: volta ao login, na sala de onde veio. */
+function voltarAoLoginDoPrestador() {
+  const sala = window.location.pathname.match(new RegExp(`^${ROTA_DO_PRESTADOR}/sala/([^/]+)`));
+  let codigo: string | null = null;
+  try {
+    codigo = sala ? decodeURIComponent(sala[1]) : null;
+  } catch {
+    // Endereço malformado: a entrada abre sem a sala.
+  }
+  window.location.assign(rotaDeEntradaDoPrestador(codigo));
+}
+
 api.interceptors.request.use((config: ConfigComRenovacao) => {
   config.url = semBarraFinal(config.url);
   config._enviadaEm = Date.now();
+  if (emTelaDoPrestador()) {
+    config.baseURL = BASE_DO_PRESTADOR;
+    return config;
+  }
   // "Ver como" (STC-790): leitura vai com o id da sessão no cabeçalho e é
   // respondida como a pessoa; escrita nem sai daqui, com a mesma recusa que
   // o backend daria (ele recusa de qualquer jeito, STC-789).
@@ -82,6 +103,12 @@ api.interceptors.request.use((config: ConfigComRenovacao) => {
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
+    if (emTelaDoPrestador()) {
+      // Sem renovação: a sessão do prestador vale até o fim do dia, e uma
+      // senha nova ou a desativação a encerram.
+      if (error.response?.status === 401) voltarAoLoginDoPrestador();
+      return Promise.reject(error);
+    }
     // O "ver como" não vale mais no backend (vencido, encerrado em outra aba,
     // cargo mudado): volta a ser o Admin, com o aviso na próxima tela.
     const codigo = error.response?.data?.codigo;

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, CalendarCheck, DoorOpen, MapPinned, Settings2 } from "lucide-react";
+import { ArrowLeft, CalendarCheck, DoorOpen, HardHat, MapPinned, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -31,9 +31,10 @@ import { ROTA_OCORRENCIAS } from "@/lib/ocorrenciasManutencao";
 import type { UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
 import { VisaoPlanta } from "../planta/VisaoPlanta";
 import { AbaPerfilManutencao } from "../unidades/AbaPerfilManutencao";
+import { AbaPrestadores } from "../unidades/AbaPrestadores";
 import { AbaSalasEquipamentos } from "../unidades/AbaSalasEquipamentos";
 
-type Aba = "planta" | "salas";
+type Aba = "planta" | "salas" | "prestadores";
 
 const CLASSE_ABA = "flex-none gap-1.5 rounded-none px-1 text-[13px] data-[state=active]:shadow-none";
 
@@ -124,7 +125,13 @@ function ModalPerfil({
   );
 }
 
-function Abas({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
+function Abas({
+  unidade,
+  onAbrirPerfil,
+}: {
+  unidade: UnidadeManutencaoDetalhe;
+  onAbrirPerfil: () => void;
+}) {
   const { plantas } = usePlantas(unidade.id);
   // ?aba=salas (vindo do painel da sala na Planta das unidades) abre em
   // Salas. Sem ela, sem planta, também; decidido uma vez, quando as plantas
@@ -154,6 +161,12 @@ function Abas({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
           <DoorOpen aria-hidden className="size-3.5" />
           Salas e equipamentos
         </TabsTrigger>
+        {unidade.pode_gerir && (
+          <TabsTrigger value="prestadores" className={CLASSE_ABA}>
+            <HardHat aria-hidden className="size-3.5" />
+            Prestadores
+          </TabsTrigger>
+        )}
       </TabsList>
       {/* As duas abas ficam montadas (escondida a inativa): trocar de aba não
           descarta a sala nova em cadastro nem o andar e o zoom da planta. */}
@@ -176,6 +189,13 @@ function Abas({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
         {/* Sem `onIrParaPerfil`: o aviso de perfil fica só no cabeçalho. */}
         <AbaSalasEquipamentos unidade={unidade} />
       </TabsContent>
+      {/* Só montada quando aberta: a lista de prestadores (com contato e
+          código de acesso) é buscada só por quem a abre. */}
+      {unidade.pode_gerir && ativa === "prestadores" && (
+        <TabsContent value="prestadores" className="px-4 py-4 sm:px-7">
+          <AbaPrestadores unidade={unidade} onAbrirPerfil={onAbrirPerfil} />
+        </TabsContent>
+      )}
     </Tabs>
   );
 }
@@ -269,7 +289,7 @@ export function PaginaUnidade({
         )}
       </header>
       <div className="flex flex-1 flex-col pt-3">
-        <Abas unidade={unidade} />
+        <Abas unidade={unidade} onAbrirPerfil={() => setPerfilAberto(true)} />
       </div>
       <ModalPerfil unidade={unidade} aberto={perfilAberto} onFechar={() => setPerfilAberto(false)} />
     </div>

@@ -12,6 +12,7 @@ import type {
   ResultadoDoItem,
 } from "@/types/gestaoManutencao";
 import { TituloDaCategoria } from "../TituloDaCategoria";
+import { useModoPrestador } from "./ModoPrestador";
 import { COR_DO_RESULTADO } from "./RespostaDoItem";
 
 interface GrupoDaConsulta {
@@ -56,6 +57,7 @@ export function ConsultaDaInspecao({
   /** Inspeção encerrada (finalizada ou interrompida): mostra o resumo. */
   finalizada: boolean;
 }) {
+  const prestador = useModoPrestador();
   const itens = grupos.flatMap((grupo) =>
     grupo.equipamentos.flatMap((equipamento) =>
       equipamento.itens.map((item) => ({ equipamento, item })),
@@ -98,7 +100,7 @@ export function ConsultaDaInspecao({
                     >
                       {nomes.get(equipamento.id) ?? equipamento.tipo_equipamento_nome} · {item.descricao}
                     </a>
-                    {ocorrencia && (
+                    {ocorrencia && !prestador && (
                       <Link
                         href={rotaDaOcorrencia(ocorrencia.id)}
                         className="text-[12.5px] font-medium text-secondary underline-offset-2 hover:underline"
@@ -137,16 +139,27 @@ export function ConsultaDaInspecao({
                     {/* Toda ocorrência aberta do equipamento (desta ronda ou de antes). */}
                     {abertas
                       .filter((ocorrencia) => ocorrencia.equipamento === equipamento.id)
-                      .map((ocorrencia) => (
-                        <Link
-                          key={ocorrencia.id}
-                          href={rotaDaOcorrencia(ocorrencia.id)}
-                          className="flex items-start gap-1 text-[12px] text-red-700 underline-offset-2 hover:underline"
-                        >
-                          <AlertTriangle aria-hidden className="mt-0.5 size-3 shrink-0" />
-                          <span>Ocorrência aberta: {ocorrencia.descricao}</span>
-                        </Link>
-                      ))}
+                      .map((ocorrencia) =>
+                        // O prestador não abre as ocorrências: só o aviso.
+                        prestador ? (
+                          <p
+                            key={ocorrencia.id}
+                            className="flex items-start gap-1 text-[12px] text-red-700"
+                          >
+                            <AlertTriangle aria-hidden className="mt-0.5 size-3 shrink-0" />
+                            <span>Ocorrência aberta: {ocorrencia.descricao}</span>
+                          </p>
+                        ) : (
+                          <Link
+                            key={ocorrencia.id}
+                            href={rotaDaOcorrencia(ocorrencia.id)}
+                            className="flex items-start gap-1 text-[12px] text-red-700 underline-offset-2 hover:underline"
+                          >
+                            <AlertTriangle aria-hidden className="mt-0.5 size-3 shrink-0" />
+                            <span>Ocorrência aberta: {ocorrencia.descricao}</span>
+                          </Link>
+                        ),
+                      )}
                   </div>
                   <ul className="flex flex-col">
                     {equipamento.itens.map((item) => {

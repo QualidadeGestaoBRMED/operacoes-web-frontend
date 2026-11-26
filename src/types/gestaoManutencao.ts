@@ -631,3 +631,34 @@ export interface PrioridadeOcorrencia {
   ordem: number;
 }
 
+
+/**
+ * Prestador terceirizado (STC-1044), para quem gere as unidades dele.
+ * `unidades` traz só as que quem pede gere; a senha nunca vem, só
+ * `tem_senha`.
+ */
+export interface Prestador {
+  id: number;
+  nome: string;
+  cnpj: string;
+  contato: string;
+  codigo_acesso: string;
+  ativo: boolean;
+  unidades: number[];
+  tem_senha: boolean;
+  termo_aceito_em: string | null;
+  bloqueado: boolean;
+}
+
+export interface PrestadorPayload {
+  nome?: string;
+  cnpj?: string;
+  contato?: string;
+  ativo?: boolean;
+  unidades?: number[];
+}
+
+/** Sessão do prestador terceirizado depois do login pelo QR Code. */
+export interface SessaoDoPrestador {
+  prestador: { id: number; nome: string };
+}

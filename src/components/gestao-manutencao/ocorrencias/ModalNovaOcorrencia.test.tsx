@@ -3,16 +3,22 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAcoesDaOcorrencia } from "@/hooks/useOcorrenciasManutencao";
 import { responderItem } from "@/lib/gestaoManutencao";
+import { ModoPrestador } from "../inspecao/ModoPrestador";
 import { ModalNovaOcorrencia, type OrigemDaNovaOcorrencia } from "./ModalNovaOcorrencia";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 vi.mock("@/components/gestao-manutencao/CampoFotografia", () => ({ CampoFotografia: () => null }));
 const salasDaUnidade = vi.hoisted(() => ({ atual: [] as unknown[] | undefined }));
-const parametros = vi.hoisted(() => ({ fotoDoServicoObrigatoria: false, carregando: false }));
+const parametros = vi.hoisted(() => ({
+  fotoDoServicoObrigatoria: false,
+  carregando: false,
+  buscados: [] as boolean[],
+}));
 vi.mock("@/hooks/useGestaoManutencao", () => ({
   useSalasManutencao: () => ({ salas: salasDaUnidade.atual }),
   useEquipamentosDaSala: () => ({ equipamentos: [] }),
-  useParametrosManutencao: () => ({
+  useParametrosManutencao: (ativo = true) => ({
+    _: parametros.buscados.push(ativo),
     parametros: parametros.carregando
       ? undefined
       : { foto_conclusao_obrigatoria: parametros.fotoDoServicoObrigatoria },
@@ -37,6 +43,7 @@ beforeEach(() => {
   salasDaUnidade.atual = [];
   parametros.fotoDoServicoObrigatoria = false;
   parametros.carregando = false;
+  parametros.buscados = [];
   registrar.mockResolvedValue({});
   vi.mocked(useAcoesDaOcorrencia).mockReturnValue({
     registrar,
@@ -180,6 +187,16 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
 
       expect(screen.getByRole("button", { name: "Registrar" })).toBeDisabled();
       expect(screen.getByRole("status")).toHaveTextContent("Carregando as regras da foto…");
+    });
+
+    it("o prestador terceirizado não busca os parâmetros, que o servidor recusa a ele (STC-1045)", () => {
+      render(
+        <ModoPrestador>
+          <ModalNovaOcorrencia origem={daRonda} onFechar={vi.fn()} />
+        </ModoPrestador>,
+      );
+      expect(parametros.buscados).not.toContain(true);
+      expect(parametros.buscados).toContain(false);
     });
 
     it("sem a foto obrigatória, registra sem ela", async () => {
