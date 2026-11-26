@@ -41,6 +41,7 @@ import type {
   OcorrenciaAbertaDaSala,
   ReferenciaManutencao,
 } from "@/types/gestaoManutencao";
+import { useModoPrestador } from "../inspecao/ModoPrestador";
 
 const NENHUM = "nenhum";
 
@@ -127,7 +128,10 @@ function Formulario({
   // vez de descobrir pela recusa do servidor.
   // Enquanto os parâmetros carregam, o "Já corrigi" espera; se a leitura
   // falhar, segue sem a trava e o servidor recusa o envio sem foto.
-  const { parametros, isLoading: carregandoParametros } = useParametrosManutencao();
+  // O prestador terceirizado não lê os parâmetros do módulo: sem a trava,
+  // o servidor recusa o envio sem a foto obrigatória, com a mensagem dele.
+  const prestador = useModoPrestador();
+  const { parametros, isLoading: carregandoParametros } = useParametrosManutencao(!prestador);
   const fotoDoServicoObrigatoria = Boolean(parametros?.foto_conclusao_obrigatoria);
 
   const escolheu = vincularA !== "";

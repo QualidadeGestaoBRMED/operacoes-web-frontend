@@ -537,8 +537,11 @@ export function useAcoesDaRonda() {
 const CHAVE_PARAMETROS = "gestao-manutencao-parametros";
 
 /** Parâmetros de Manutenção (STC-1039): a gravação troca o cache pela resposta. */
-export function useParametrosManutencao() {
-  const { data, error, isLoading, mutate } = useSWR(CHAVE_PARAMETROS, buscarParametrosManutencao);
+export function useParametrosManutencao(ativo = true) {
+  const { data, error, isLoading, mutate } = useSWR(
+    ativo ? CHAVE_PARAMETROS : null,
+    buscarParametrosManutencao,
+  );
 
   async function salvar(payload: Parameters<typeof salvarParametrosManutencao>[0]) {
     const parametros = await salvarParametrosManutencao(payload);

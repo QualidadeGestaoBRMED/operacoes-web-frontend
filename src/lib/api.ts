@@ -55,7 +55,13 @@ export const BASE_DO_PRESTADOR = "/api/prestador";
 /** A sessão do prestador acabou: volta ao login, na sala de onde veio. */
 function voltarAoLoginDoPrestador() {
   const sala = window.location.pathname.match(new RegExp(`^${ROTA_DO_PRESTADOR}/sala/([^/]+)`));
-  window.location.assign(rotaDeEntradaDoPrestador(sala ? decodeURIComponent(sala[1]) : null));
+  let codigo: string | null = null;
+  try {
+    codigo = sala ? decodeURIComponent(sala[1]) : null;
+  } catch {
+    // Endereço malformado: a entrada abre sem a sala.
+  }
+  window.location.assign(rotaDeEntradaDoPrestador(codigo));
 }
 
 api.interceptors.request.use((config: ConfigComRenovacao) => {

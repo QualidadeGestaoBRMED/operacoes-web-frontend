@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Copy, KeyRound, MoreHorizontal, Plus, UserRoundX } from "lucide-react";
 import { toast } from "sonner";
 import { CabecalhoOrdenavel } from "@/components/CabecalhoOrdenavel";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -163,9 +164,13 @@ function ModalSenha({
     }
   }
 
+  // Com a senha na tela (ou a caminho), só o botão fecha: um toque fora ou
+  // o Esc a perderia de vez, e a única saída seria gerar outra.
+  const presa = senha !== null || gerando;
+
   return (
-    <Dialog open onOpenChange={(aberto) => !aberto && onFechar()}>
-      <DialogContent className="sm:max-w-md">
+    <Dialog open onOpenChange={(aberto) => !aberto && !presa && onFechar()}>
+      <DialogContent className="sm:max-w-md" showCloseButton={!presa}>
         <DialogHeader>
           <DialogTitle>{senha ? "Senha gerada" : "Gerar senha"}</DialogTitle>
           <DialogDescription>{prestador.nome}</DialogDescription>
@@ -231,6 +236,8 @@ function ModalSenha({
 
 type Edicao = { tipo: "novo" } | { tipo: "editar"; prestador: Prestador };
 
+type Confirmacao = { tipo: "desativar" | "tirar"; prestador: Prestador };
+
 /**
  * Prestadores terceirizados que atendem a unidade (STC-1045). Quem gere a
  * unidade cadastra, gera a senha e passa ao prestador o código e a senha;
@@ -243,6 +250,8 @@ export function AbaPrestadores({ unidade }: { unidade: UnidadeManutencaoDetalhe 
   const [ordenacao, setOrdenacao] = useState<Ordenacao<Campo> | null>(null);
   const [edicao, setEdicao] = useState<Edicao | null>(null);
   const [senhaDe, setSenhaDe] = useState<Prestador | null>(null);
+  const [confirmacao, setConfirmacao] = useState<Confirmacao | null>(null);
+  const [agindo, setAgindo] = useState(false);
 
   const daUnidade = useMemo(
     () =>
@@ -255,13 +264,34 @@ export function AbaPrestadores({ unidade }: { unidade: UnidadeManutencaoDetalhe 
   );
 
   async function mudar(prestador: Prestador, payload: Parameters<typeof alterar>[1], aviso: string) {
+    setAgindo(true);
     try {
       await alterar(prestador.id, payload);
       toast.success(aviso);
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
+    } finally {
+      setAgindo(false);
+      setConfirmacao(null);
     }
   }
+
+  function confirmar() {
+    if (!confirmacao) return;
+    const { tipo, prestador } = confirmacao;
+    void (tipo === "desativar"
+      ? mudar(prestador, { ativo: false }, "Prestador desativado.")
+      : mudar(
+          prestador,
+          { unidades: prestador.unidades.filter((id) => id !== unidade.id) },
+          `Prestador tirado de ${unidade.nome}.`,
+        ));
+  }
+
+  const alvo = confirmacao?.prestador;
+  // `unidades` traz só as unidades que a pessoa gere: com uma só, ele sai
+  // da lista dela.
+  const ultimaUnidade = alvo !== undefined && alvo.unidades.length <= 1;
 
   async function salvar(dados: { nome: string; cnpj: string; contato: string }) {
     if (edicao?.tipo === "editar") {
@@ -404,26 +434,20 @@ export function AbaPrestadores({ unidade }: { unidade: UnidadeManutencaoDetalhe 
                           )}
                           <DropdownMenuItem
                             onSelect={() =>
-                              void mudar(
-                                prestador,
-                                { ativo: !prestador.ativo },
-                                prestador.ativo
-                                  ? "Prestador desativado."
-                                  : "Prestador reativado. Gere uma senha nova para ele entrar.",
-                              )
+                              prestador.ativo
+                                ? setConfirmacao({ tipo: "desativar", prestador })
+                                : void mudar(
+                                    prestador,
+                                    { ativo: true },
+                                    "Prestador reativado. Gere uma senha nova para ele entrar.",
+                                  )
                             }
                           >
                             {prestador.ativo ? "Desativar" : "Reativar"}
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             className="text-destructive"
-                            onSelect={() =>
-                              void mudar(
-                                prestador,
-                                { unidades: prestador.unidades.filter((id) => id !== unidade.id) },
-                                `Prestador tirado de ${unidade.nome}.`,
-                              )
-                            }
+                            onSelect={() => setConfirmacao({ tipo: "tirar", prestador })}
                           >
                             <UserRoundX aria-hidden />
                             Tirar desta unidade
@@ -459,6 +483,40 @@ export function AbaPrestadores({ unidade }: { unidade: UnidadeManutencaoDetalhe 
           )}
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={confirmacao !== null}
+        onOpenChange={(aberto) => !aberto && !agindo && setConfirmacao(null)}
+        titulo={
+          confirmacao?.tipo === "desativar"
+            ? "Desativar o prestador?"
+            : `Tirar o prestador de ${unidade.nome}?`
+        }
+        descricao={
+          !alvo ? (
+            ""
+          ) : confirmacao?.tipo === "desativar" ? (
+            <>
+              <strong>{alvo.nome}</strong> deixa de entrar no Atlas na hora, mesmo no meio de uma
+              ronda. Para voltar, reative e gere uma senha nova.
+            </>
+          ) : ultimaUnidade ? (
+            <>
+              <strong>{alvo.nome}</strong> deixa de atender esta unidade e sai da sua lista de
+              prestadores. Se ele não vai mais atender a BR MED, desative em vez de tirar.
+            </>
+          ) : (
+            <>
+              <strong>{alvo.nome}</strong> deixa de atender esta unidade e não abre mais as salas
+              dela.
+            </>
+          )
+        }
+        textoConfirmar={confirmacao?.tipo === "desativar" ? "Desativar" : "Tirar da unidade"}
+        destrutivo
+        isLoading={agindo}
+        onConfirmar={confirmar}
+      />
 
       {senhaDe && (
         <ModalSenha prestador={senhaDe} onGerar={gerarSenha} onFechar={() => setSenhaDe(null)} />

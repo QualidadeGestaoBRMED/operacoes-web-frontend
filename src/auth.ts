@@ -89,8 +89,14 @@ export function autorizado({
       // (login Google) ou prestador (código e senha).
       const sala = caminho.match(/^\/modulos\/gestao-manutencao\/sala\/([^/]+)\/?$/);
       if (sala) {
+        let codigo: string | null = null;
+        try {
+          codigo = decodeURIComponent(sala[1]);
+        } catch {
+          // Endereço malformado (ex.: "%E0"): a entrada abre sem a sala.
+        }
         return NextResponse.redirect(
-          new URL(rotaDeEntradaDoPrestador(decodeURIComponent(sala[1])), request.nextUrl.origin),
+          new URL(rotaDeEntradaDoPrestador(codigo), request.nextUrl.origin),
         );
       }
       return false;
