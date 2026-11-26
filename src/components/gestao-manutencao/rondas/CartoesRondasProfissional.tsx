@@ -186,7 +186,11 @@ export function CartoesRondasProfissional() {
   const hoje = useHojeDasRondas();
   const periodo = { data_de: hoje, data_ate: somarDias(hoje, DIAS_DA_SEMANA) };
   const { rondas, carregandoPrimeiraVez, mensagemErro, recarregar } = useRondas(periodo);
-  const { rondas: anteriores } = useRondas({
+  const {
+    rondas: anteriores,
+    mensagemErro: erroDasRealizadas,
+    recarregar: recarregarRealizadas,
+  } = useRondas({
     data_de: somarDias(hoje, -DIAS_DAS_REALIZADAS),
     data_ate: somarDias(hoje, -1),
   });
@@ -291,6 +295,18 @@ export function CartoesRondasProfissional() {
               onEncerrar={setEncerrando}
             />
           </>
+        )}
+        {/* Sem a lista, o técnico acharia que não tem nada pendente. */}
+        {erroDasRealizadas && !anteriores && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive"
+          >
+            Não foi possível carregar as rondas realizadas.
+            <Button type="button" variant="outline" size="sm" onClick={recarregarRealizadas}>
+              Tentar novamente
+            </Button>
+          </div>
         )}
         {realizadas.length > 0 && (
           <section className="flex flex-col gap-2.5">

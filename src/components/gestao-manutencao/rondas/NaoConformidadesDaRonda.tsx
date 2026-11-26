@@ -92,11 +92,9 @@ export function NaoConformidadesDaRonda({
         <h2 className="inline-flex items-center gap-2 text-[12px] font-bold tracking-wide text-muted-foreground uppercase">
           Não conformidades
           {pendentes > 0 && (
-            <span
-              aria-label={`${pendentes} em aberto`}
-              className="inline-flex size-5 items-center justify-center rounded-full bg-red-600 text-[11px] font-bold text-white"
-            >
-              {pendentes}
+            <span className="inline-flex size-5 items-center justify-center rounded-full bg-red-600 text-[11px] font-bold text-white normal-case">
+              <span aria-hidden>{pendentes}</span>
+              <span className="sr-only">{pendentes} em aberto</span>
             </span>
           )}
         </h2>
