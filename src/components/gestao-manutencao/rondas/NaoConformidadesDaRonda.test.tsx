@@ -66,7 +66,7 @@ describe("NaoConformidadesDaRonda (STC-1155)", () => {
       "Tomada solta",
       "Lâmpada trocada",
     ]);
-    expect(screen.getByLabelText("1 em aberto")).toHaveTextContent("1");
+    expect(screen.getByRole("heading", { name: /Não conformidades\s*1 em aberto/ })).toBeInTheDocument();
     expect(within(itens[0]).getByRole("button", { name: "Concluir" })).toBeInTheDocument();
     expect(within(itens[1]).queryByRole("button", { name: "Concluir" })).not.toBeInTheDocument();
     expect(within(itens[1]).getByText(/Esperando a validação/)).toBeInTheDocument();

@@ -565,6 +565,23 @@ describe("Rondas do profissional", () => {
     expect(within(cartoes[2]).getByText("1 esperando a validação")).toBeInTheDocument();
   });
 
+  it("Rondas realizadas que não carregam: avisa, em vez de parecer que nada está pendente (STC-1155)", async () => {
+    let falhar = true;
+    renderizar([], "", [unidade(1, "Niterói")], (filtro) => {
+      if (filtro.data_ate === "2026-11-12" && falhar) throw new Error("rede");
+      return filtro.data_ate === "2026-11-12"
+        ? [ronda(1, { data_prevista: "2026-11-10", situacao: "realizada", ocorrencias_abertas: 1 })]
+        : [];
+    });
+    expect(await screen.findByText("Não foi possível carregar as rondas realizadas.")).toBeInTheDocument();
+    falhar = false;
+    const aviso = screen.getByText("Não foi possível carregar as rondas realizadas.").closest(
+      "[role=alert]",
+    ) as HTMLElement;
+    await userEvent.setup().click(within(aviso).getByRole("button", { name: "Tentar novamente" }));
+    expect(await screen.findByText("1 não conformidade para resolver")).toBeInTheDocument();
+  });
+
   it("unidades que não carregam: o motivo e Tentar novamente no lugar do botão (code review)", async () => {
     vi.mocked(listarUnidadesManutencao)
       .mockRejectedValueOnce(new Error("fora do ar"))
