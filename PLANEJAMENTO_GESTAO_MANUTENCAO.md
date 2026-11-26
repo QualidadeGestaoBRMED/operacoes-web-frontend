@@ -416,6 +416,12 @@ Pontos que a tela de Ocorrências deixou para depois, com o backend da STC-1146.
   - **Chave escrita à mão:** as chaves das listas que contam ocorrências (rondas, ronda, equipamentos) e a das prioridades ficam em `hooks/chavesManutencao.ts`, importado pelos dois hooks (`useGestaoManutencao` já importa `useOcorrenciasManutencao`, e o caminho contrário faria um ciclo). Renomear uma não deixa as contagens paradas sem aviso.
   - **Chip enquanto a ronda carrega:** "Ronda escolhida", em vez de "Ronda de escolhida".
   - **Sem ação:** as regras da foto batem com o backend (Já corrigi exige a foto com o parâmetro; a Conclusão aceita a foto do serviço já enviada, não a de abertura); com os parâmetros ainda carregando, o envio sem foto é recusado pelo backend com "Envie a foto de conclusão."; os cartões de resumo seguem o período, não a ronda; o técnico que abre o link do card cai na lista da ronda, só com as unidades dele.
+- **Code review (PR #191):**
+  - **Cartões com a ronda:** com `?ronda=`, a lista é só da ronda, e os cartões (e a Recorrência) contavam o período. Ficam escondidos enquanto o filtro da ronda está ligado.
+  - **Parâmetros carregando:** o "Já corrigi" e a Conclusão esperam os parâmetros; se a leitura falhar, seguem sem a trava e o servidor recusa o envio sem foto.
+  - **Falha das prioridades:** aparece na Tratativa ("Não foi possível carregar as prioridades"), em vez de só "Sem prioridade".
+  - O comentário de `AcoesDaRonda` voltou para cima dela.
+  - **Sem ação:** o select da prioridade guarda o valor da abertura da Tratativa, como Status, Classificação e Responsável; o formulário fecha ao salvar, e a ocorrência mudada por outra pessoa com ele aberto é o mesmo caso dos outros campos.
 - **Testes:** `DetalheOcorrencia.test.tsx` (prioridade: escolher, tirar, desativada na lista, sem permissão sem busca; foto obrigatória na conclusão, com e sem foto já enviada), `ModalNovaOcorrencia.test.tsx` (aviso da foto no Já corrigi, ligado e desligado), `PainelOcorrencias.test.tsx` (ronda na busca e no chip, todos os status, tirar a ronda, Em aberto com a ronda), `PainelRondas.test.tsx` (coluna com link e "a validar", ordenação) e `AbaSalasEquipamentos.test.tsx` (selo com link) e `useOcorrenciasManutencao.test.tsx` (ação atualiza as contagens, não as prioridades). Gestão de Manutenção, hooks, lib, Kanban e Demanda: 1017 passando antes da análise; depois dela, Gestão de Manutenção, hooks e lib: 907. ESLint e tsc sem erros.
 
 ## Pacote P6 — Prestador (STC-1045) · 26/11
