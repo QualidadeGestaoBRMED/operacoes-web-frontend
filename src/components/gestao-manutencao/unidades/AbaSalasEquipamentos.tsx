@@ -32,9 +32,11 @@ import type { Sala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
 import { ListaReordenavel } from "../ListaReordenavel";
 import { SeloSituacaoDaSala } from "../planta/SeloSituacaoDaSala";
 import { EquipamentosDaSala } from "./EquipamentosDaSala";
-import { FormSala } from "./FormSala";
+import { ModalSala } from "./FormSala";
 
-type Tela = { modo: "lista" } | { modo: "nova" } | { modo: "editar"; sala: Sala };
+// A janela da sala (STC-1113): a lista continua atrás. Fechada, guarda a
+// última sala, para o título não trocar durante a animação de saída.
+type JanelaDaSala = { modo: "nova" } | { modo: "editar"; sala: Sala };
 
 const FORA_DA_PLANTA = "Fora da planta";
 
@@ -347,10 +349,13 @@ function ItemSala({
 export function AbaSalasEquipamentos({
   unidade,
   onIrParaPerfil,
+  onMarcarNaPlanta,
 }: {
   unidade: UnidadeManutencaoDetalhe;
   /** Leva à aba Perfil de manutenção, quando a unidade ainda não tem perfil. */
   onIrParaPerfil?: () => void;
+  /** Leva ao Editar planta já marcando a sala (o atalho do aviso de sala cadastrada). */
+  onMarcarNaPlanta?: (sala: Sala) => void;
 }) {
   const { salas, mensagemErro, recarregar, criar, atualizar, reemitir, reordenar } =
     useSalasManutencao(unidade.id);
@@ -361,7 +366,12 @@ export function AbaSalasEquipamentos({
     if (sala.planta === null) return FORA_DA_PLANTA;
     return plantas.find((planta) => planta.id === sala.planta)?.nome ?? null;
   };
-  const [tela, setTela] = useState<Tela>({ modo: "lista" });
+  const [janela, setJanela] = useState<JanelaDaSala>({ modo: "nova" });
+  const [janelaAberta, setJanelaAberta] = useState(false);
+  function abrirJanela(proxima: JanelaDaSala) {
+    setJanela(proxima);
+    setJanelaAberta(true);
+  }
   const [abertas, setAbertas] = useState<Set<number>>(() => new Set());
   const [busca, setBusca] = useState("");
   const etiquetas = useEtiquetas();
@@ -392,7 +402,7 @@ export function AbaSalasEquipamentos({
         podeGerir={podeGerir}
         aberta={abertas.has(sala.id)}
         onAlternar={() => alternar(sala.id)}
-        onEditar={() => setTela({ modo: "editar", sala })}
+        onEditar={() => abrirJanela({ modo: "editar", sala })}
         onAtualizar={(payload) => atualizar(sala.id, payload)}
         onReemitir={() => reemitir(sala.id)}
         etiquetas={etiquetas}
@@ -403,17 +413,11 @@ export function AbaSalasEquipamentos({
     );
   }
 
-  if (tela.modo !== "lista") {
-    return (
-      <FormSala
-        unidade={unidade.id}
-        sala={tela.modo === "editar" ? tela.sala : undefined}
-        onCriar={criar}
-        onAtualizar={atualizar}
-        onVoltar={() => setTela({ modo: "lista" })}
-      />
-    );
-  }
+  // Com planta, o aviso da sala nova oferece marcá-la na planta.
+  const acaoDaSalaCriada =
+    onMarcarNaPlanta && plantas && plantas.length > 0
+      ? (sala: Sala) => ({ label: "Marcar na planta", onClick: () => onMarcarNaPlanta(sala) })
+      : undefined;
 
   function alternar(id: number) {
     setAbertas((atuais) => {
@@ -451,7 +455,7 @@ export function AbaSalasEquipamentos({
       )}
       {podeGerir && (salas?.length ?? 0) > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" size="sm" onClick={() => setTela({ modo: "nova" })}>
+          <Button type="button" size="sm" onClick={() => abrirJanela({ modo: "nova" })}>
             <Plus aria-hidden className="size-3.5" />
             Nova sala
           </Button>
@@ -492,7 +496,7 @@ export function AbaSalasEquipamentos({
                 Cada sala ganha um QR Code para a ronda. Os equipamentos padrão do tipo de sala já
                 vêm sugeridos.
               </span>
-              <Button type="button" size="sm" className="mt-1" onClick={() => setTela({ modo: "nova" })}>
+              <Button type="button" size="sm" className="mt-1" onClick={() => abrirJanela({ modo: "nova" })}>
                 <Plus aria-hidden className="size-3.5" />
                 Cadastrar a primeira sala
               </Button>
@@ -564,6 +568,15 @@ export function AbaSalasEquipamentos({
           )}
         </div>
       )}
+      <ModalSala
+        aberto={janelaAberta}
+        unidade={unidade.id}
+        sala={janela.modo === "editar" ? janela.sala : undefined}
+        onCriar={criar}
+        onAtualizar={atualizar}
+        onFechar={() => setJanelaAberta(false)}
+        acaoDaSalaCriada={acaoDaSalaCriada}
+      />
     </div>
   );
 }

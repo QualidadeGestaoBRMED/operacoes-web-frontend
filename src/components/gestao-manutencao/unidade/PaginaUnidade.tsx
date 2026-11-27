@@ -28,7 +28,7 @@ import {
   textoDaFrequencia,
 } from "@/lib/gestaoManutencao";
 import { ROTA_OCORRENCIAS } from "@/lib/ocorrenciasManutencao";
-import type { UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
+import type { Sala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
 import { VisaoPlanta } from "../planta/VisaoPlanta";
 import { AbaPerfilManutencao } from "../unidades/AbaPerfilManutencao";
 import { AbaPrestadores } from "../unidades/AbaPrestadores";
@@ -142,6 +142,8 @@ function Abas({
     if (aba === null && plantas) setAba(plantas.length > 0 ? "planta" : "salas");
   }, [aba, plantas]);
   const ativa = aba ?? "planta";
+  // "Marcar na planta" do aviso de sala cadastrada (STC-1113).
+  const [marcarNaPlanta, setMarcarNaPlanta] = useState<Sala | null>(null);
 
   return (
     <Tabs
@@ -178,7 +180,11 @@ function Abas({
         hidden={ativa !== "planta"}
         className="flex-1 flex-col px-4 py-4 data-[state=active]:flex sm:px-7"
       >
-        <VisaoPlanta unidade={unidade} onVerNaLista={() => setAba("salas")} />
+        <VisaoPlanta
+          unidade={unidade}
+          onVerNaLista={() => setAba("salas")}
+          salaParaMarcar={marcarNaPlanta}
+        />
       </TabsContent>
       <TabsContent
         value="salas"
@@ -187,7 +193,13 @@ function Abas({
         className="px-4 py-4 sm:px-7"
       >
         {/* Sem `onIrParaPerfil`: o aviso de perfil fica só no cabeçalho. */}
-        <AbaSalasEquipamentos unidade={unidade} />
+        <AbaSalasEquipamentos
+          unidade={unidade}
+          onMarcarNaPlanta={(sala) => {
+            setMarcarNaPlanta(sala);
+            setAba("planta");
+          }}
+        />
       </TabsContent>
       {/* Só montada quando aberta: a lista de prestadores (com contato e
           código de acesso) é buscada só por quem a abre. */}
