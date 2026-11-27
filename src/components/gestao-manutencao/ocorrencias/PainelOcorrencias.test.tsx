@@ -760,6 +760,37 @@ describe("Por ronda (STC-1161)", () => {
     );
   });
 
+  it("as canceladas ficam à parte do total, sem bagunçar o Mostrando N de M (análise de falhas)", async () => {
+    vi.mocked(listarOcorrencias).mockResolvedValue([
+      ocorrencia(1, daRonda),
+      ocorrencia(2, { ...daRonda, status: "aguardando_validacao" }),
+      ocorrencia(4, { ...daRonda, status: "cancelada" }),
+    ]);
+    const user = userEvent.setup();
+    renderizar("status=todos", "padrao");
+
+    expect(await screen.findByText("3 não conformidades · 1 cancelada")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "24/11/2026" }));
+    expect(screen.getByText("Mostrando 2 de 3 pelos filtros.")).toBeInTheDocument();
+    expect(screen.getByText("Problema 4")).toBeInTheDocument();
+  });
+
+  it("prazo vencido com pendência fica em vermelho; sem pendência, não", async () => {
+    vi.mocked(listarOcorrencias).mockResolvedValue([
+      ocorrencia(1, { ...daRonda, prazo_do_card: "2026-01-05" }),
+      ocorrencia(5, {
+        origem: "avulsa",
+        inspecao_sala: null,
+        status: "concluida",
+        prazo_do_card: "2026-01-06",
+      }),
+    ]);
+    renderizar("status=todos", "padrao");
+
+    expect(await screen.findByText(/05\/01\/2026/)).toHaveTextContent("05/01/2026 (vencido)");
+    expect(screen.getByText("06/01/2026")).not.toHaveClass("text-red-700");
+  });
+
   it("no celular, em cartões que abrem as ocorrências da ronda", async () => {
     vi.mocked(useMediaQuery).mockReturnValue(true);
     const user = userEvent.setup();
