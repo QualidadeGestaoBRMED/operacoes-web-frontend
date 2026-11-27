@@ -4,6 +4,14 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -60,24 +68,86 @@ function sugeridos(
   };
 }
 
+/** O que o aviso "Sala cadastrada" oferece em seguida (ex.: "Marcar na planta"). */
+export type AcaoDaSalaCriada = (sala: Sala) => { label: string; onClick: () => void } | undefined;
+
+/**
+ * "Nova sala" e "Editar sala" em janela (STC-1113), como "Nova ronda": a
+ * lista de salas continua atrás. Montada a cada abertura, o formulário
+ * recomeça vazio.
+ */
+export function ModalSala({
+  aberto,
+  unidade,
+  sala,
+  onCriar,
+  onAtualizar,
+  onFechar,
+  acaoDaSalaCriada,
+}: {
+  aberto: boolean;
+  unidade: number;
+  /** Sem ela, sala nova. */
+  sala?: Sala;
+  onCriar: (payload: NovaSalaPayload) => Promise<Sala>;
+  onAtualizar: (id: number, payload: { nome: string; tipo_sala: number }) => Promise<unknown>;
+  onFechar: () => void;
+  acaoDaSalaCriada?: AcaoDaSalaCriada;
+}) {
+  // Salvando, a janela não fecha por nenhum caminho: fechar e cadastrar de
+  // novo com o primeiro pedido a caminho criaria a sala duas vezes.
+  const [salvando, setSalvando] = useState(false);
+  return (
+    <Dialog open={aberto} onOpenChange={(proximo) => !proximo && !salvando && onFechar()}>
+      <DialogContent
+        className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-2xl"
+        showCloseButton={!salvando}
+      >
+        <DialogHeader className="px-6 pt-6 pb-2">
+          <DialogTitle>{sala ? `Editar ${sala.nome}` : "Nova sala"}</DialogTitle>
+          <DialogDescription>
+            {sala
+              ? "Nome e tipo da sala. Os equipamentos são editados na própria sala."
+              : "A sala entra na lista e nas próximas rondas da unidade."}
+          </DialogDescription>
+        </DialogHeader>
+        {aberto && (
+          <FormSala
+            unidade={unidade}
+            sala={sala}
+            onCriar={onCriar}
+            onAtualizar={onAtualizar}
+            onFechar={onFechar}
+            acaoDaSalaCriada={acaoDaSalaCriada}
+            onSalvando={setSalvando}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /**
  * Sala nova (com os equipamentos padrão do tipo sugeridos, que a pessoa
  * tira, identifica ou completa) ou edição do nome e do tipo de uma sala.
  * Os equipamentos de uma sala existente são editados na própria sala.
  */
-export function FormSala({
+function FormSala({
   unidade,
   sala,
   onCriar,
   onAtualizar,
-  onVoltar,
+  onFechar,
+  acaoDaSalaCriada,
+  onSalvando,
 }: {
   unidade: number;
-  /** Sem ela, sala nova. */
   sala?: Sala;
-  onCriar: (payload: NovaSalaPayload) => Promise<unknown>;
+  onCriar: (payload: NovaSalaPayload) => Promise<Sala>;
   onAtualizar: (id: number, payload: { nome: string; tipo_sala: number }) => Promise<unknown>;
-  onVoltar: () => void;
+  onFechar: () => void;
+  acaoDaSalaCriada?: AcaoDaSalaCriada;
+  onSalvando: (salvando: boolean) => void;
 }) {
   const { tiposSala, mensagemErro: erroTiposSala } = useTiposSalaManutencao(true);
   const { tiposEquipamento, mensagemErro: erroTiposEquipamento } = useTiposEquipamentoManutencao(!sala);
@@ -85,7 +155,11 @@ export function FormSala({
   const [tipoSala, setTipoSala] = useState(sala ? String(sala.tipo_sala) : "");
   const [equipamentos, setEquipamentos] = useState<LinhaEquipamento[]>([]);
   const [deFora, setDeFora] = useState<string[]>([]);
-  const [salvando, setSalvando] = useState(false);
+  const [salvando, setSalvandoAqui] = useState(false);
+  function setSalvando(valor: boolean) {
+    setSalvandoAqui(valor);
+    onSalvando(valor);
+  }
 
   // Na edição, o tipo atual continua na lista mesmo desativado.
   const opcoesTipoSala = (tiposSala ?? []).filter(
@@ -125,7 +199,7 @@ export function FormSala({
         await onAtualizar(sala.id, { nome: nome.trim(), tipo_sala: Number(tipoSala) });
         toast.success("Sala atualizada.");
       } else {
-        await onCriar({
+        const criada = await onCriar({
           unidade,
           nome: nome.trim(),
           tipo_sala: Number(tipoSala),
@@ -134,9 +208,10 @@ export function FormSala({
             identificacao: linha.identificacao.trim(),
           })),
         });
-        toast.success("Sala cadastrada.");
+        const acao = acaoDaSalaCriada?.(criada);
+        toast.success("Sala cadastrada.", acao ? { action: acao, duration: 10_000 } : undefined);
       }
-      onVoltar();
+      onFechar();
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
     } finally {
@@ -145,10 +220,14 @@ export function FormSala({
   }
 
   return (
-    <form onSubmit={salvar} className="flex max-w-xl flex-col gap-5">
-      <h3 className="text-[15px] font-semibold">{sala ? `Editar ${sala.nome}` : "Nova sala"}</h3>
-
-      <fieldset disabled={salvando} className="flex flex-col gap-5">
+    <form onSubmit={salvar} className="flex min-h-0 flex-1 flex-col">
+      {/* A lista de equipamentos sugeridos rola aqui dentro; os botões ficam fixos. */}
+      <fieldset
+        disabled={salvando}
+        className="scrollbar-discreta flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-4"
+      >
+        {/* Lado a lado no computador, um embaixo do outro no celular. */}
+        <div className="grid gap-4 sm:grid-cols-2 sm:items-start">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="sala-nome">Nome da sala</Label>
           <Input
@@ -157,6 +236,7 @@ export function FormSala({
             maxLength={120}
             onChange={(evento) => setNome(evento.target.value)}
             placeholder="Ex.: Consultório 2"
+            className="h-9"
           />
         </div>
 
@@ -165,14 +245,14 @@ export function FormSala({
           {erroTiposSala || (!sala && erroTiposEquipamento) ? (
             <p className="text-[12.5px] text-destructive">{erroTiposSala ?? erroTiposEquipamento}</p>
           ) : !tiposSala || (!sala && !tiposEquipamento) ? (
-            <Skeleton className="h-9 w-full sm:w-72" />
+            <Skeleton className="h-9 w-full" />
           ) : opcoesTipoSala.length === 0 ? (
             <p className="text-[12.5px] text-muted-foreground">
               Nenhum tipo de sala no catálogo. O Admin cadastra os tipos em Parâmetros de Manutenção.
             </p>
           ) : (
             <Select value={tipoSala} onValueChange={escolherTipoSala}>
-              <SelectTrigger id="sala-tipo" className="w-full sm:w-72">
+              <SelectTrigger id="sala-tipo" className="h-9 w-full">
                 <SelectValue placeholder="Escolha o tipo" />
               </SelectTrigger>
               <SelectContent position="popper">
@@ -184,19 +264,20 @@ export function FormSala({
               </SelectContent>
             </Select>
           )}
-          {sala && (
-            <p className="text-[12px] text-muted-foreground">
-              Trocar o tipo não muda os equipamentos já cadastrados na sala.
-            </p>
-          )}
+          <p className="text-[12px] text-muted-foreground">
+            {sala
+              ? "Trocar o tipo não muda os equipamentos já cadastrados na sala."
+              : "Os equipamentos padrão do tipo entram sugeridos e podem ser ajustados antes de cadastrar."}
+          </p>
+        </div>
         </div>
 
         {!sala && tipoSala && (
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium">Equipamentos</span>
             <p className="text-[12px] text-muted-foreground">
-              Sugeridos pelo tipo de sala. Tire o que a sala não tem, identifique cada um (ex.:
-              número de patrimônio) e inclua o que faltar.
+              Tire o que a sala não tem, identifique cada um (ex.: número de patrimônio) e inclua o
+              que faltar.
             </p>
             {deFora.length > 0 && (
               <p className="rounded-md border border-amber-600/25 bg-amber-600/5 px-3 py-2 text-[12px] text-foreground">
@@ -253,14 +334,14 @@ export function FormSala({
         )}
       </fieldset>
 
-      <div className="flex gap-2">
+      <DialogFooter className="border-t border-border px-6 py-4">
+        <Button type="button" variant="outline" disabled={salvando} onClick={onFechar}>
+          Cancelar
+        </Button>
         <Button type="submit" disabled={salvando || !nome.trim() || !tipoSala}>
           {salvando ? "Salvando..." : sala ? "Salvar sala" : "Cadastrar sala"}
         </Button>
-        <Button type="button" variant="outline" disabled={salvando} onClick={onVoltar}>
-          Cancelar
-        </Button>
-      </div>
+      </DialogFooter>
     </form>
   );
 }

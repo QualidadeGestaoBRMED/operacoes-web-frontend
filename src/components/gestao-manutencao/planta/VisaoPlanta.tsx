@@ -186,9 +186,12 @@ function ModalRenomearAndar({
 export function VisaoPlanta({
   unidade,
   onVerNaLista,
+  salaParaMarcar = null,
 }: {
   unidade: UnidadeManutencaoDetalhe;
   onVerNaLista: () => void;
+  /** Sala recém-cadastrada a marcar (STC-1113): abre o Editar planta já marcando ela. */
+  salaParaMarcar?: Sala | null;
 }) {
   const podeGerir = unidade.pode_gerir;
   const { plantas, isLoading, mensagemErro, recarregar, enviar, renomear, remover } = usePlantas(
@@ -214,6 +217,13 @@ export function VisaoPlanta({
   const [alturaDaPlanta, setAlturaDaPlanta] = useState<number | null>(null);
   // A planta em tela cheia: a mesma tela, por cima da página.
   const [expandida, setExpandida] = useState(false);
+  // Um pedido novo de "Marcar na planta" entra em edição já marcando a sala.
+  const [pedidoDeMarcar, setPedidoDeMarcar] = useState<Sala | null>(null);
+  if (salaParaMarcar && salaParaMarcar !== pedidoDeMarcar && podeGerir) {
+    setPedidoDeMarcar(salaParaMarcar);
+    setEditando(true);
+    setDesenhando(salaParaMarcar);
+  }
 
   // A ronda de hoje em andamento na unidade: a faixa e o selo de cada sala.
   const hoje = useHojeDasRondas();
