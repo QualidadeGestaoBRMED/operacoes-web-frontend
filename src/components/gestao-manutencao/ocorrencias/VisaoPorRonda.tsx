@@ -5,9 +5,11 @@ import { ChevronDown, ClipboardCheck } from "lucide-react";
 import { CabecalhoOrdenavel } from "@/components/CabecalhoOrdenavel";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatarDataISO } from "@/lib/gestaoRH";
+import { hojeDasRondas } from "@/lib/gestaoManutencao";
 import {
   agruparPorRonda,
   dataDoGrupo,
+  emAbertoNoGrupo,
   localDaOcorrencia,
   ordenarGrupos,
   pendenciasDaRonda,
@@ -61,8 +63,20 @@ function SituacaoDaRonda({ ronda }: { ronda: RondaDaOcorrencia }) {
   );
 }
 
+/** Vencido e com algo em aberto: em vermelho, para o card atrasado saltar aos olhos. */
 function Prazo({ grupo }: { grupo: GrupoDeOcorrencias }) {
-  return <span className="tabular-nums">{grupo.prazo ? formatarDataISO(grupo.prazo) : "—"}</span>;
+  if (!grupo.prazo) return <span>—</span>;
+  const vencido = grupo.prazo < hojeDasRondas() && emAbertoNoGrupo(grupo) > 0;
+  return (
+    <span className={cn("tabular-nums", vencido && "font-semibold text-red-700")}>
+      {formatarDataISO(grupo.prazo)}
+      {vencido && <span className="sr-only"> (vencido)</span>}
+    </span>
+  );
+}
+
+function canceladas(ocorrencias: Ocorrencia[]): number {
+  return ocorrencias.filter((ocorrencia) => ocorrencia.status === "cancelada").length;
 }
 
 function OcorrenciasDaRonda({
@@ -73,11 +87,13 @@ function OcorrenciasDaRonda({
   onAbrir: (ocorrencia: Ocorrencia) => void;
 }) {
   const { total } = pendenciasDaRonda(grupo.ronda);
+  // O total da ronda não conta as canceladas: a comparação também não.
+  const visiveis = grupo.ocorrencias.length - canceladas(grupo.ocorrencias);
   return (
     <div className="flex flex-col gap-1.5">
-      {grupo.ocorrencias.length < total && (
+      {visiveis < total && (
         <p className="text-[12px] text-muted-foreground">
-          Mostrando {grupo.ocorrencias.length} de {total} pelos filtros.
+          Mostrando {visiveis} de {total} pelos filtros.
         </p>
       )}
       <ul className="flex flex-col gap-1.5">
@@ -132,6 +148,9 @@ function ResumoDoGrupo({ grupo }: { grupo: GrupoDeOcorrencias }) {
       </span>
       <span className="text-[12.5px] text-muted-foreground">
         {plural(pendenciasDaRonda(grupo.ronda).total, "não conformidade", "não conformidades")}
+        {/* As canceladas não entram no total; com o filtro que as mostra, ficam à parte. */}
+        {canceladas(grupo.ocorrencias) > 0 &&
+          ` · ${plural(canceladas(grupo.ocorrencias), "cancelada", "canceladas")}`}
       </span>
     </>
   );
