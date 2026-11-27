@@ -144,7 +144,8 @@ export function agruparPorRonda(ocorrencias: Ocorrencia[]): GrupoDeOcorrencias[]
   const grupos: GrupoDeOcorrencias[] = [];
   const daRonda = new Map<number, Extract<GrupoDeOcorrencias, { tipo: "ronda" }>>();
   for (const ocorrencia of ocorrencias) {
-    if (ocorrencia.ronda === null) {
+    // `!`: tolera a resposta sem o campo (backend anterior à STC-1160).
+    if (!ocorrencia.ronda) {
       grupos.push({
         tipo: "avulsa",
         chave: `ocorrencia-${ocorrencia.id}`,

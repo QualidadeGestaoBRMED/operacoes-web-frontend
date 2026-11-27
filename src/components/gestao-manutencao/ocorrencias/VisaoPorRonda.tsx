@@ -3,6 +3,13 @@
 import { Fragment, useState } from "react";
 import { ChevronDown, ClipboardCheck } from "lucide-react";
 import { CabecalhoOrdenavel } from "@/components/CabecalhoOrdenavel";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatarDataISO } from "@/lib/gestaoRH";
 import { hojeDasRondas } from "@/lib/gestaoManutencao";
@@ -32,6 +39,25 @@ const COLUNAS: { rotulo: string; largura: string; campo: CampoOrdenavelGrupos | 
 
 const CLASSE_TH =
   "sticky top-0 z-10 border-b border-border bg-muted px-3 py-2.5 text-left text-[13px] font-bold tracking-wide text-muted-foreground uppercase";
+
+// No celular, sem cabeçalho de coluna: a ordenação vai num seletor.
+const ORDENS_NO_CELULAR: { valor: string; rotulo: string; ordenacao: Ordenacao<CampoOrdenavelGrupos> | null }[] = [
+  { valor: "recentes", rotulo: "Mais recentes", ordenacao: null },
+  { valor: "antigas", rotulo: "Mais antigas", ordenacao: { campo: "data", direcao: "asc" } },
+  { valor: "em-aberto", rotulo: "Mais em aberto", ordenacao: { campo: "situacao", direcao: "desc" } },
+  { valor: "prazo", rotulo: "Prazo mais próximo", ordenacao: { campo: "prazo", direcao: "asc" } },
+  { valor: "unidade", rotulo: "Unidade (A a Z)", ordenacao: { campo: "unidade", direcao: "asc" } },
+];
+
+function valorDaOrdem(ordenacao: Ordenacao<CampoOrdenavelGrupos> | null): string {
+  return (
+    ORDENS_NO_CELULAR.find(
+      (ordem) =>
+        ordem.ordenacao?.campo === ordenacao?.campo &&
+        ordem.ordenacao?.direcao === ordenacao?.direcao,
+    )?.valor ?? "recentes"
+  );
+}
 
 function plural(quantidade: number, singular: string, varios: string) {
   return `${quantidade} ${quantidade === 1 ? singular : varios}`;
@@ -214,6 +240,28 @@ export function VisaoPorRonda({
         aria-busy={atualizando || undefined}
         className={cn("flex flex-col gap-3 px-4 pb-6 transition-opacity", atualizando && "opacity-60")}
       >
+        <div className="flex items-center gap-2">
+          <span id="ordenar-ocorrencias" className="text-[12.5px] text-muted-foreground">
+            Ordenar
+          </span>
+          <Select
+            value={valorDaOrdem(ordenacao)}
+            onValueChange={(valor) =>
+              setOrdenacao(ORDENS_NO_CELULAR.find((ordem) => ordem.valor === valor)?.ordenacao ?? null)
+            }
+          >
+            <SelectTrigger aria-labelledby="ordenar-ocorrencias" className="h-9 flex-1 text-[13px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {ORDENS_NO_CELULAR.map((ordem) => (
+                <SelectItem key={ordem.valor} value={ordem.valor}>
+                  {ordem.rotulo}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         {carregandoPrimeiraVez ? (
           Array.from({ length: 3 }, (_, indice) => (
             <Skeleton key={indice} className="h-24 w-full rounded-lg" />
