@@ -483,6 +483,24 @@ export interface Ocorrencia {
   prazo_previsto: string | null;
   /** Constatações de outras rondas vinculadas a esta ocorrência. */
   constatacoes_vinculadas: number;
+  /** A ronda em que foi registrada, com as contagens da ronda inteira (STC-1160); nula fora da ronda. */
+  ronda: RondaDaOcorrencia | null;
+  /** Prazo do card no Gestor de Demandas: o da ronda, ou o próprio fora dela. */
+  prazo_do_card: string | null;
+}
+
+export interface RondaDaOcorrencia {
+  id: number;
+  data_prevista: string;
+  /** Quem fez a ronda: usuário ou prestador. */
+  responsavel: string;
+  ocorrencias: {
+    /** Sem as canceladas. */
+    total: number;
+    /** Nem Concluídas nem Canceladas: inclui as que esperam validação. */
+    abertas: number;
+    aguardando_validacao: number;
+  };
 }
 
 export interface EvidenciaOcorrencia {
