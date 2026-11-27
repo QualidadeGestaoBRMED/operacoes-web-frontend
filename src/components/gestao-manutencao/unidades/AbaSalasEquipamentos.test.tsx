@@ -890,6 +890,31 @@ describe("Nova sala e Editar sala em janela (STC-1113)", () => {
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
+  it("salvando, a janela não fecha pelo Esc nem pelo X (análise de falhas)", async () => {
+    let terminar: (sala: Sala) => void = () => {};
+    vi.mocked(criarSala).mockReturnValue(
+      new Promise<Sala>((resolve) => {
+        terminar = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: "Nova sala" }));
+    await user.type(screen.getByLabelText("Nome da sala"), "Consultório 2");
+    await user.click(await screen.findByRole("combobox", { name: "Tipo de sala" }));
+    await user.click(await screen.findByRole("option", { name: "Consultório" }));
+    await user.click(screen.getByRole("button", { name: "Cadastrar sala" }));
+
+    const janela = screen.getByRole("dialog");
+    expect(within(janela).getByRole("button", { name: "Salvando..." })).toBeDisabled();
+    expect(within(janela).queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    await act(async () => terminar({ ...SALA, id: 6, nome: "Consultório 2" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
   async function cadastrar(user: ReturnType<typeof userEvent.setup>) {
     await user.click(await screen.findByRole("button", { name: "Nova sala" }));
     await user.type(screen.getByLabelText("Nome da sala"), "Consultório 2");
