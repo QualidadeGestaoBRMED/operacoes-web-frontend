@@ -94,9 +94,15 @@ export function ModalSala({
   onFechar: () => void;
   acaoDaSalaCriada?: AcaoDaSalaCriada;
 }) {
+  // Salvando, a janela não fecha por nenhum caminho: fechar e cadastrar de
+  // novo com o primeiro pedido a caminho criaria a sala duas vezes.
+  const [salvando, setSalvando] = useState(false);
   return (
-    <Dialog open={aberto} onOpenChange={(proximo) => !proximo && onFechar()}>
-      <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-2xl">
+    <Dialog open={aberto} onOpenChange={(proximo) => !proximo && !salvando && onFechar()}>
+      <DialogContent
+        className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-2xl"
+        showCloseButton={!salvando}
+      >
         <DialogHeader className="px-6 pt-6 pb-2">
           <DialogTitle>{sala ? `Editar ${sala.nome}` : "Nova sala"}</DialogTitle>
           <DialogDescription>
@@ -113,6 +119,7 @@ export function ModalSala({
             onAtualizar={onAtualizar}
             onFechar={onFechar}
             acaoDaSalaCriada={acaoDaSalaCriada}
+            onSalvando={setSalvando}
           />
         )}
       </DialogContent>
@@ -132,6 +139,7 @@ function FormSala({
   onAtualizar,
   onFechar,
   acaoDaSalaCriada,
+  onSalvando,
 }: {
   unidade: number;
   sala?: Sala;
@@ -139,6 +147,7 @@ function FormSala({
   onAtualizar: (id: number, payload: { nome: string; tipo_sala: number }) => Promise<unknown>;
   onFechar: () => void;
   acaoDaSalaCriada?: AcaoDaSalaCriada;
+  onSalvando: (salvando: boolean) => void;
 }) {
   const { tiposSala, mensagemErro: erroTiposSala } = useTiposSalaManutencao(true);
   const { tiposEquipamento, mensagemErro: erroTiposEquipamento } = useTiposEquipamentoManutencao(!sala);
@@ -146,7 +155,11 @@ function FormSala({
   const [tipoSala, setTipoSala] = useState(sala ? String(sala.tipo_sala) : "");
   const [equipamentos, setEquipamentos] = useState<LinhaEquipamento[]>([]);
   const [deFora, setDeFora] = useState<string[]>([]);
-  const [salvando, setSalvando] = useState(false);
+  const [salvando, setSalvandoAqui] = useState(false);
+  function setSalvando(valor: boolean) {
+    setSalvandoAqui(valor);
+    onSalvando(valor);
+  }
 
   // Na edição, o tipo atual continua na lista mesmo desativado.
   const opcoesTipoSala = (tiposSala ?? []).filter(
