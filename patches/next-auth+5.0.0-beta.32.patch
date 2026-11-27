@@ -1,0 +1,48 @@
+diff --git a/node_modules/next-auth/react.js b/node_modules/next-auth/react.js
+index fa78e92..8e994a2 100644
+--- a/node_modules/next-auth/react.js
++++ b/node_modules/next-auth/react.js
+@@ -47,6 +47,17 @@ function getNewBroadcastChannel() {
+     }
+     return new BroadcastChannel("next-auth");
+ }
++// Atlas (STC-1114): o canal de sempre não entrega o aviso a ele mesmo, então
++// só as outras abas buscam a sessão. O getSession() público segue avisando
++// também a própria aba (next-auth#11470). Ao atualizar o next-auth, conferir
++// se a versão nova ainda busca a sessão duas vezes ao abrir a página: se
++// sim, refazer este patch (patches/); se não, apagá-lo.
++function avisarAsOutrasAbas() {
++    broadcast().postMessage({
++        event: "session",
++        data: { trigger: "getSession" },
++    });
++}
+ function broadcast() {
+     if (broadcastChannel === null) {
+         broadcastChannel = getNewBroadcastChannel();
+@@ -248,9 +259,12 @@ export function SessionProvider(props) {
+                 // or if there are events from other tabs/windows
+                 if (storageEvent || __NEXTAUTH._session === undefined) {
+                     __NEXTAUTH._lastSync = now();
+-                    __NEXTAUTH._session = await getSession({
+-                        broadcast: !storageEvent,
+-                    });
++                    // Atlas (STC-1114): avisa só as outras abas. Pelo canal
++                    // novo do getSession(), a própria aba recebia o aviso e
++                    // buscava a sessão de novo (duas chamadas por página).
++                    __NEXTAUTH._session = await getSession({ broadcast: false });
++                    if (!storageEvent)
++                        avisarAsOutrasAbas();
+                     setSession(__NEXTAUTH._session);
+                     return;
+                 }
+@@ -270,7 +284,8 @@ export function SessionProvider(props) {
+                 }
+                 // An event or session staleness occurred, update the client session.
+                 __NEXTAUTH._lastSync = now();
+-                __NEXTAUTH._session = await getSession();
++                __NEXTAUTH._session = await getSession({ broadcast: false });
++                avisarAsOutrasAbas();
+                 setSession(__NEXTAUTH._session);
+             }
+             catch (error) {
