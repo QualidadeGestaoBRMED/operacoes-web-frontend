@@ -149,11 +149,15 @@ function clicar(alvo: Element, ponto: { clientX: number; clientY: number; pointe
   fireEvent.pointerUp(alvo, ponto);
 }
 
-function renderizar(dados: Partial<UnidadeManutencaoDetalhe> = {}) {
+function renderizar(dados: Partial<UnidadeManutencaoDetalhe> = {}, salaParaMarcar: Sala | null = null) {
   const onVerNaLista = vi.fn();
   render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-      <VisaoPlanta unidade={unidade(dados)} onVerNaLista={onVerNaLista} />
+      <VisaoPlanta
+        unidade={unidade(dados)}
+        onVerNaLista={onVerNaLista}
+        salaParaMarcar={salaParaMarcar}
+      />
     </SWRConfig>,
   );
   return { onVerNaLista };
@@ -351,6 +355,33 @@ describe("VisaoPlanta", () => {
     fireEvent.pointerUp(camada, em(0.3, 0.3));
 
     await vi.waitFor(() => expect(desenharSala).toHaveBeenCalledWith(3, 10, AREA));
+  });
+
+  it("Marcar na planta da sala nova abre o Editar planta já marcando ela (STC-1113)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const nova = sala(6, "Consultório 2");
+    vi.mocked(listarSalas).mockResolvedValue([nova]);
+    vi.mocked(desenharSala).mockResolvedValue({ ...nova, planta: 10, area: AREA });
+    renderizar({}, nova);
+
+    expect(await screen.findByRole("button", { name: "Concluir edição" })).toBeInTheDocument();
+    expect(screen.getByText(/Clique em cada canto de/)).toHaveTextContent("Consultório 2");
+
+    const camada = screen.getByTestId("camada-de-desenho");
+    const em = naTela(camada.parentElement!);
+    fireEvent.pointerDown(camada, em(0.1, 0.1));
+    fireEvent.pointerMove(camada, em(0.3, 0.3));
+    fireEvent.pointerUp(camada, em(0.3, 0.3));
+    await vi.waitFor(() => expect(desenharSala).toHaveBeenCalledWith(6, 10, AREA));
+  });
+
+  it("quem só vê a unidade não entra em edição pelo atalho", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const nova = sala(6, "Consultório 2");
+    vi.mocked(listarSalas).mockResolvedValue([nova]);
+    renderizar({ pode_gerir: false }, nova);
+    await screen.findByTestId("camada-de-desenho").catch(() => null);
+    expect(screen.queryByRole("button", { name: "Concluir edição" })).not.toBeInTheDocument();
   });
 
   it("sala em L marcada clicando nos 6 cantos e fechando no primeiro", async () => {

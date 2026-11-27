@@ -93,10 +93,13 @@ function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutenc
   };
 }
 
-function renderizar(dados: Partial<UnidadeManutencaoDetalhe> = {}) {
+function renderizar(
+  dados: Partial<UnidadeManutencaoDetalhe> = {},
+  onMarcarNaPlanta?: (sala: Sala) => void,
+) {
   return render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
-      <AbaSalasEquipamentos unidade={unidade(dados)} />
+      <AbaSalasEquipamentos unidade={unidade(dados)} onMarcarNaPlanta={onMarcarNaPlanta} />
     </SWRConfig>,
   );
 }
@@ -851,3 +854,80 @@ describe("AbaSalasEquipamentos", () => {
   });
 });
 
+
+describe("Nova sala e Editar sala em janela (STC-1113)", () => {
+  it("Nova sala abre a janela com a lista atrás, a ajuda do tipo, e Cancelar fecha", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: "Nova sala" }));
+
+    const janela = await screen.findByRole("dialog", { name: "Nova sala" });
+    // A lista de salas continua na tela, atrás da janela.
+    expect(screen.getByText("Consultório 1", { selector: "span, p, h3, button *" })).toBeInTheDocument();
+    expect(
+      within(janela).getByText(/equipamentos padrão do tipo entram sugeridos/),
+    ).toBeInTheDocument();
+
+    await user.click(within(janela).getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(criarSala).not.toHaveBeenCalled();
+  });
+
+  it("Editar sala abre a janela com o nome e salva sem sair da lista", async () => {
+    vi.mocked(atualizarSala).mockResolvedValue({ ...SALA, nome: "Consultório Azul" });
+    const user = userEvent.setup();
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: "Editar Consultório 1" }));
+
+    const janela = await screen.findByRole("dialog", { name: "Editar Consultório 1" });
+    const nome = within(janela).getByLabelText("Nome da sala");
+    expect(nome).toHaveValue("Consultório 1");
+    await user.clear(nome);
+    await user.type(nome, "Consultório Azul");
+    await user.click(within(janela).getByRole("button", { name: "Salvar sala" }));
+
+    expect(atualizarSala).toHaveBeenCalledWith(5, { nome: "Consultório Azul", tipo_sala: 1 });
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  async function cadastrar(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole("button", { name: "Nova sala" }));
+    await user.type(screen.getByLabelText("Nome da sala"), "Consultório 2");
+    await user.click(await screen.findByRole("combobox", { name: "Tipo de sala" }));
+    await user.click(await screen.findByRole("option", { name: "Consultório" }));
+    await user.click(screen.getByRole("button", { name: "Cadastrar sala" }));
+  }
+
+  it("com planta, o aviso da sala cadastrada oferece Marcar na planta, que leva a sala nova", async () => {
+    const nova = { ...SALA, id: 6, nome: "Consultório 2" };
+    vi.mocked(criarSala).mockResolvedValue(nova);
+    vi.mocked(listarPlantas).mockResolvedValue([
+      { id: 1, nome: "Térreo" },
+    ] as unknown as Awaited<ReturnType<typeof listarPlantas>>);
+    const marcar = vi.fn();
+    const user = userEvent.setup();
+    renderizar({}, marcar);
+    await screen.findByText(/Fora da planta/);
+
+    await cadastrar(user);
+
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const [texto, opcoes] = vi.mocked(toast.success).mock.calls.at(-1)!;
+    expect(texto).toBe("Sala cadastrada.");
+    const acao = (opcoes as { action: { label: string; onClick: () => void } }).action;
+    expect(acao.label).toBe("Marcar na planta");
+    acao.onClick();
+    expect(marcar).toHaveBeenCalledWith(nova);
+  });
+
+  it("sem planta, o aviso não oferece Marcar na planta", async () => {
+    vi.mocked(criarSala).mockResolvedValue({ ...SALA, id: 6, nome: "Consultório 2" });
+    const user = userEvent.setup();
+    renderizar({}, vi.fn());
+
+    await cadastrar(user);
+
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(vi.mocked(toast.success).mock.calls.at(-1)).toEqual(["Sala cadastrada.", undefined]);
+  });
+});
