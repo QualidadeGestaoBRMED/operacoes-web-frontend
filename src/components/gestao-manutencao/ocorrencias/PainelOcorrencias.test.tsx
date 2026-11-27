@@ -803,4 +803,27 @@ describe("Por ronda (STC-1161)", () => {
     expect(within(cartao).getByText("Problema 1")).toBeInTheDocument();
     expect(within(cartao).getByText(/Prazo do card/)).toBeInTheDocument();
   });
+
+  it("no celular, a ordenação vai num seletor (code review)", async () => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    const user = userEvent.setup();
+    renderizar("status=todos", "padrao");
+    await screen.findByText("Ronda de Paulo");
+    const titulos = () =>
+      screen.getAllByRole("article").map((cartao) => within(cartao).getAllByText(/Ronda de|Fora da ronda/)[0].textContent);
+    // Mais recentes: a fora da ronda (18/11) vem depois da ronda de 24/11.
+    expect(titulos()[0]).toBe("Ronda de Paulo");
+
+    await user.click(screen.getByRole("combobox", { name: "Ordenar" }));
+    await user.click(await screen.findByRole("option", { name: "Mais antigas" }));
+    expect(titulos()[0]).toMatch(/Fora da ronda/);
+  });
+
+  it("resposta sem o campo ronda não quebra a tela (code review)", async () => {
+    const semCampo = { ...ocorrencia(7, { status: "aberta" }) } as Partial<Ocorrencia>;
+    delete semCampo.ronda;
+    vi.mocked(listarOcorrencias).mockResolvedValue([semCampo as Ocorrencia]);
+    renderizar("", "padrao");
+    expect(await screen.findByText(/Fora da ronda · Problema 7/)).toBeInTheDocument();
+  });
 });
