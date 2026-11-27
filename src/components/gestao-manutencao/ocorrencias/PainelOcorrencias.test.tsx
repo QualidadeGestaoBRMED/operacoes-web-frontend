@@ -48,6 +48,7 @@ vi.mock("./ModalCancelarOcorrencia", () => ({ ModalCancelarOcorrencia: () => nul
 
 import { buscarIndicadores, buscarRonda, listarUnidadesManutencao } from "@/lib/gestaoManutencao";
 import { listarOcorrencias } from "@/lib/ocorrenciasManutencao";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 const replace = vi.fn();
 const push = vi.fn();
@@ -122,13 +123,19 @@ function ocorrencia(id: number, dados: Partial<Ocorrencia> = {}): Ocorrencia {
     aberta_em: "2026-11-18T10:00:00-03:00",
     prazo_previsto: null,
     constatacoes_vinculadas: 0,
+    ronda: null,
+    prazo_do_card: null,
     ...dados,
   };
 }
 
-function renderizar(busca = "") {
+/** Os testes da lista são da visão por ocorrência (a de antes da STC-1161);
+ * os da visão por ronda pedem `visao=ronda` ou a abrem sem o parâmetro. */
+function renderizar(busca = "", visao: "ocorrencia" | "padrao" = "padrao") {
+  const params = new URLSearchParams(busca);
+  if (visao === "ocorrencia" && !params.has("visao")) params.set("visao", "ocorrencia");
   vi.mocked(useSearchParams).mockReturnValue(
-    new URLSearchParams(busca) as unknown as ReturnType<typeof useSearchParams>,
+    params as unknown as ReturnType<typeof useSearchParams>,
   );
   render(
     <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
@@ -156,7 +163,7 @@ beforeEach(() => {
 
 describe("PainelOcorrencias (STC-1043)", () => {
   it("abre nas Em aberto, com onde e o quê", async () => {
-    renderizar();
+    renderizar("", "ocorrencia");
 
     expect(await screen.findByText("Problema 1")).toBeInTheDocument();
     expect(linhasDaTabela()).toHaveLength(2);
@@ -166,7 +173,7 @@ describe("PainelOcorrencias (STC-1043)", () => {
   });
 
   it("Todos os status pela URL mostra também as encerradas", async () => {
-    renderizar("status=todos");
+    renderizar("status=todos", "ocorrencia");
 
     expect(await screen.findByText("Problema 2")).toBeInTheDocument();
     expect(linhasDaTabela()).toHaveLength(3);
@@ -174,13 +181,13 @@ describe("PainelOcorrencias (STC-1043)", () => {
 
   it("escolher Todos os status vai para a URL", async () => {
     const user = userEvent.setup();
-    renderizar();
+    renderizar("", "ocorrencia");
     await screen.findByText("Problema 1");
 
     await user.click(screen.getByRole("combobox", { name: "Status" }));
     await user.click(await screen.findByRole("option", { name: "Todos os status" }));
 
-    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias?status=todos", {
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias?visao=ocorrencia&status=todos", {
       scroll: false,
     });
   });
@@ -201,7 +208,7 @@ describe("PainelOcorrencias (STC-1043)", () => {
   });
 
   it("abre filtrada pela URL: unidade e só as em aberto (atalho da tela Unidades)", async () => {
-    renderizar("unidade=1&status=abertas");
+    renderizar("unidade=1&status=abertas", "ocorrencia");
 
     expect(await screen.findByText("Problema 1")).toBeInTheDocument();
     expect(screen.getByText("Problema 3")).toBeInTheDocument();
@@ -226,18 +233,18 @@ describe("PainelOcorrencias (STC-1043)", () => {
 
   it("clicar na linha põe a ocorrência na URL", async () => {
     const user = userEvent.setup();
-    renderizar();
+    renderizar("", "ocorrencia");
 
     await user.click(await screen.findByText("Problema 3"));
 
-    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias?ocorrencia=3", {
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias?visao=ocorrencia&ocorrencia=3", {
       scroll: false,
     });
   });
 
   it("período invertido avisa e não busca de novo", async () => {
     const user = userEvent.setup();
-    renderizar();
+    renderizar("", "ocorrencia");
     await screen.findByText("Problema 1");
 
     await user.type(screen.getByLabelText("De"), "2026-11-20");
@@ -253,7 +260,7 @@ describe("PainelOcorrencias (STC-1043)", () => {
   it("trocar a unidade pela URL volta a sala para todas", async () => {
     const user = userEvent.setup();
     vi.mocked(useSearchParams).mockReturnValue(
-      new URLSearchParams("unidade=1") as unknown as ReturnType<typeof useSearchParams>,
+      new URLSearchParams("unidade=1&visao=ocorrencia") as unknown as ReturnType<typeof useSearchParams>,
     );
     const { rerender } = render(
       <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
@@ -266,7 +273,7 @@ describe("PainelOcorrencias (STC-1043)", () => {
     expect(screen.getByRole("combobox", { name: "Sala" })).toHaveTextContent("Recepção");
 
     vi.mocked(useSearchParams).mockReturnValue(
-      new URLSearchParams("unidade=2") as unknown as ReturnType<typeof useSearchParams>,
+      new URLSearchParams("unidade=2&visao=ocorrencia") as unknown as ReturnType<typeof useSearchParams>,
     );
     rerender(
       <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
@@ -373,7 +380,7 @@ describe("Cartões de resumo (STC-1048)", () => {
 
   it("quem não gere nenhuma unidade fica só com a lista, sem cartões nem busca dos indicadores (code review)", async () => {
     alcance.atual = "proprios";
-    renderizar();
+    renderizar("", "ocorrencia");
 
     expect(await screen.findByText("Problema 1")).toBeInTheDocument();
     expect(screen.queryByText("Mais recorrente")).not.toBeInTheDocument();
@@ -444,7 +451,7 @@ describe("Cartões de resumo (STC-1048)", () => {
 
   it("na falha, avisa em vez de mostrar números (análise de falhas)", async () => {
     vi.mocked(buscarIndicadores).mockRejectedValue(new Error("falhou"));
-    renderizar();
+    renderizar("", "ocorrencia");
 
     expect(await screen.findByText(/Não foi possível carregar o resumo das ocorrências/)).toBeInTheDocument();
     expect(screen.queryByText("Mais recorrente")).not.toBeInTheDocument();
@@ -502,7 +509,7 @@ describe("Atalho da Recorrência (STC-1048, UX)", () => {
         equipamento: { id: 6, nome: "Maca", identificacao: "", categoria: "mobiliario" },
       }),
     ]);
-    renderizar("unidade=1&status=todos&categoria=infraestrutura&recorrencia=1");
+    renderizar("unidade=1&status=todos&categoria=infraestrutura&recorrencia=1", "ocorrencia");
 
     expect(await screen.findByText("Problema 1")).toBeInTheDocument();
     expect(screen.queryByText("Problema 6")).not.toBeInTheDocument();
@@ -510,7 +517,7 @@ describe("Atalho da Recorrência (STC-1048, UX)", () => {
   });
 
   it("categoria inválida na URL é ignorada, inclusive nomes herdados de objeto (code review)", async () => {
-    renderizar("categoria=toString&status=todos");
+    renderizar("categoria=toString&status=todos", "ocorrencia");
 
     expect(await screen.findByText("Problema 1")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Categoria" })).toHaveTextContent("Todas as categorias");
@@ -573,7 +580,7 @@ describe("Atalho da Recorrência (STC-1048, UX)", () => {
     });
 
     it("busca as da ronda, em todos os status, com a ronda no lugar do período", async () => {
-      renderizar("ronda=3");
+      renderizar("ronda=3", "ocorrencia");
 
       expect(
         await screen.findByRole("button", { name: "Tirar o filtro: Ronda de 20/11/2026 em Niterói" }),
@@ -594,7 +601,7 @@ describe("Atalho da Recorrência (STC-1048, UX)", () => {
     });
 
     it("com a ronda, sem os cartões do período (code review)", async () => {
-      renderizar("ronda=3");
+      renderizar("ronda=3", "ocorrencia");
 
       expect(await screen.findByText("Problema 2")).toBeInTheDocument();
       expect(buscarIndicadores).not.toHaveBeenCalled();
@@ -654,3 +661,115 @@ describe("Atalho da Recorrência (STC-1048, UX)", () => {
   });
 });
 
+
+describe("Por ronda (STC-1161)", () => {
+  const daRonda = {
+    origem: "ronda" as const,
+    ronda: {
+      id: 9,
+      data_prevista: "2026-11-24",
+      responsavel: "Paulo",
+      ocorrencias: { total: 3, abertas: 2, aguardando_validacao: 1 },
+    },
+    prazo_do_card: "2026-12-01",
+  };
+
+  beforeEach(() => {
+    vi.mocked(listarOcorrencias).mockResolvedValue([
+      ocorrencia(1, daRonda),
+      ocorrencia(2, { ...daRonda, status: "aguardando_validacao" }),
+      ocorrencia(3, { origem: "avulsa", inspecao_sala: null, prazo_do_card: "2026-11-27" }),
+    ]);
+  });
+
+  it("é o padrão: uma linha por ronda com as contagens da ronda inteira e uma por ocorrência fora dela", async () => {
+    renderizar("status=todos", "padrao");
+
+    const daRondaNaTabela = (await screen.findByText("Ronda de Paulo")).closest("tr") as HTMLElement;
+    expect(within(daRondaNaTabela).getByText("3 não conformidades")).toBeInTheDocument();
+    expect(within(daRondaNaTabela).getByText("1 em aberto")).toBeInTheDocument();
+    expect(within(daRondaNaTabela).getByText("1 falta validar")).toBeInTheDocument();
+    expect(within(daRondaNaTabela).getByText("01/12/2026")).toBeInTheDocument();
+    expect(screen.getByText(/Fora da ronda · Problema 3/)).toBeInTheDocument();
+    expect(screen.getByText("1 ronda · 1 fora da ronda")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Por ronda" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("abrir a ronda mostra as dela que passaram nos filtros; o clique abre o detalhe", async () => {
+    const user = userEvent.setup();
+    renderizar("status=todos", "padrao");
+
+    const data = await screen.findByRole("button", { name: "24/11/2026" });
+    expect(data).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Problema 1")).not.toBeInTheDocument();
+    await user.click(data);
+    expect(data).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Mostrando 2 de 3 pelos filtros.")).toBeInTheDocument();
+
+    await user.click(screen.getByText("Problema 1"));
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias?status=todos&ocorrencia=1", {
+      scroll: false,
+    });
+
+    await user.click(data);
+    expect(screen.queryByText("Problema 1")).not.toBeInTheDocument();
+  });
+
+  it("a ocorrência fora da ronda abre o detalhe direto", async () => {
+    const user = userEvent.setup();
+    renderizar("status=todos", "padrao");
+    await user.click(await screen.findByText(/Fora da ronda · Problema 3/));
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias?status=todos&ocorrencia=3", {
+      scroll: false,
+    });
+  });
+
+  it("o link do card (?ronda=) abre com a ronda já aberta", async () => {
+    vi.mocked(buscarRonda).mockResolvedValue({
+      id: 9,
+      data_prevista: "2026-11-24",
+      unidade_nome: "Niterói",
+      card: null,
+    } as unknown as Awaited<ReturnType<typeof buscarRonda>>);
+    renderizar("ronda=9", "padrao");
+
+    expect(await screen.findByText("Problema 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "24/11/2026" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("Por ocorrência vai para a URL; o atalho do equipamento abre por ocorrência", async () => {
+    const user = userEvent.setup();
+    renderizar("", "padrao");
+    await user.click(await screen.findByRole("button", { name: "Por ocorrência" }));
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias?visao=ocorrencia", {
+      scroll: false,
+    });
+  });
+
+  it("com o equipamento na URL, a padrão é por ocorrência e Por ronda fica na URL", async () => {
+    const user = userEvent.setup();
+    renderizar("equipamento=5", "padrao");
+    expect(await screen.findByRole("button", { name: "Por ocorrência" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: "Por ronda" }));
+    expect(replace).toHaveBeenCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias?equipamento=5&visao=ronda",
+      { scroll: false },
+    );
+  });
+
+  it("no celular, em cartões que abrem as ocorrências da ronda", async () => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    const user = userEvent.setup();
+    renderizar("status=todos", "padrao");
+
+    const cartao = (await screen.findByText("Ronda de Paulo")).closest("article") as HTMLElement;
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    const abrir = within(cartao).getByRole("button", { expanded: false });
+    await user.click(abrir);
+    expect(within(cartao).getByText("Problema 1")).toBeInTheDocument();
+    expect(within(cartao).getByText(/Prazo do card/)).toBeInTheDocument();
+  });
+});

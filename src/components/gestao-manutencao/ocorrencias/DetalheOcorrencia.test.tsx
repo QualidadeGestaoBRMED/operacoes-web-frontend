@@ -44,6 +44,8 @@ function detalhe(dados: Partial<OcorrenciaDetalhe> = {}): OcorrenciaDetalhe {
     aberta_em: "2026-11-18T10:00:00-03:00",
     prazo_previsto: null,
     constatacoes_vinculadas: 0,
+    ronda: null,
+    prazo_do_card: null,
     prestador: null,
     data_acionamento: null,
     pedido_f2w: "",
