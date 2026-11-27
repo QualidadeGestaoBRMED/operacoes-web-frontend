@@ -21,13 +21,21 @@ import { useVerComo } from "@/lib/verComo";
 
 export function NotificacoesMenu() {
   const router = useRouter();
-  const { notificacoes, naoLidas, naoLidasCount, marcarComoLida, marcarTodasComoLidas } =
-    useNotificacoes();
   // Achado no dogfooding: o painel virava uma parede de notificações
   // antigas já lidas -- "não lidas" é a visão padrão (dado que já vem
   // pronto do hook, sem chamada extra), "todas" continua um clique
-  // distante pra quem quiser reconferir o histórico completo.
+  // distante pra quem quiser reconferir o histórico completo, buscado só
+  // com o menu aberto nessa aba (STC-1114).
+  const [aberto, setAberto] = useState(false);
   const [mostrarTodas, setMostrarTodas] = useState(false);
+  const {
+    notificacoes,
+    naoLidas,
+    naoLidasCount,
+    isLoading: carregandoTodas,
+    marcarComoLida,
+    marcarTodasComoLidas,
+  } = useNotificacoes({ todas: aberto && mostrarTodas });
   const notificacoesExibidas = mostrarTodas ? notificacoes : naoLidas;
 
   // "Ver como" (STC-790): as notificações são as da pessoa, só para ver.
@@ -41,7 +49,7 @@ export function NotificacoesMenu() {
   }
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={aberto} onOpenChange={setAberto}>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
@@ -110,7 +118,9 @@ export function NotificacoesMenu() {
         </div>
         <DropdownMenuSeparator />
 
-        {notificacoesExibidas.length === 0 ? (
+        {mostrarTodas && carregandoTodas ? (
+          <p className="px-2 py-6 text-center text-sm text-muted-foreground">Carregando…</p>
+        ) : notificacoesExibidas.length === 0 ? (
           <p className="px-2 py-6 text-center text-sm text-muted-foreground">
             {mostrarTodas ? "Nenhuma notificação por aqui." : "Nenhuma notificação não lida."}
           </p>

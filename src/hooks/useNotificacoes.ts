@@ -27,15 +27,21 @@ const INTERVALO_POLL_MS = 10_000;
 // itens antigos já lidos -- NotificacoesMenu usa esse "naoLidas" (já
 // buscado pra alimentar o sino) como visão padrão, sem precisar de mais
 // nenhuma chamada.
-export function useNotificacoes() {
+//
+// A lista completa só é buscada (e atualizada) com `todas`: o menu aberto
+// na aba "Todas" (STC-1114). Fechado, o sino só precisa das não lidas, e
+// cada página saía com as duas chamadas a cada 10 s.
+export function useNotificacoes({ todas = false }: { todas?: boolean } = {}) {
   const { mutate: mutateGlobal } = useSWRConfig();
   const {
     data: lista,
     isLoading,
     error,
-  } = useSWR<RespostaPaginada<Notificacao>>(CHAVE_LISTA, () => listarNotificacoes(), {
-    refreshInterval: INTERVALO_POLL_MS,
-  });
+  } = useSWR<RespostaPaginada<Notificacao>>(
+    todas ? CHAVE_LISTA : null,
+    () => listarNotificacoes(),
+    { refreshInterval: INTERVALO_POLL_MS },
+  );
   const { data: naoLidas } = useSWR<RespostaPaginada<Notificacao>>(
     CHAVE_CONTAGEM,
     () => listarNotificacoes({ lida: false }),

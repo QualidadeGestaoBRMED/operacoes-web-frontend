@@ -74,4 +74,34 @@ describe("NotificacoesMenu", () => {
     expect(marcarComoLida).not.toHaveBeenCalled();
     expect(push).toHaveBeenCalledWith(NOTIFICACAO.link);
   });
+
+  it("fechado ou em Não lidas, não busca a lista completa; em Todas, busca (STC-1114)", async () => {
+    render(<NotificacoesMenu />);
+    expect(vi.mocked(useNotificacoes)).toHaveBeenLastCalledWith({ todas: false });
+
+    const user = await abrirMenu();
+    expect(vi.mocked(useNotificacoes)).toHaveBeenLastCalledWith({ todas: false });
+
+    await user.click(screen.getByRole("tab", { name: "Todas" }));
+    expect(vi.mocked(useNotificacoes)).toHaveBeenLastCalledWith({ todas: true });
+
+    await user.keyboard("{Escape}");
+    expect(vi.mocked(useNotificacoes)).toHaveBeenLastCalledWith({ todas: false });
+  });
+
+  it("em Todas, mostra que está carregando até a lista chegar", async () => {
+    vi.mocked(useNotificacoes).mockReturnValue({
+      notificacoes: [],
+      naoLidas: [NOTIFICACAO],
+      naoLidasCount: 1,
+      isLoading: true,
+      marcarComoLida,
+      marcarTodasComoLidas,
+    } as unknown as ReturnType<typeof useNotificacoes>);
+    render(<NotificacoesMenu />);
+    const user = await abrirMenu();
+    await user.click(screen.getByRole("tab", { name: "Todas" }));
+    expect(screen.getByText("Carregando…")).toBeInTheDocument();
+    expect(screen.queryByText("Nenhuma notificação por aqui.")).not.toBeInTheDocument();
+  });
 });
