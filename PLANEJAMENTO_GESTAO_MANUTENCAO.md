@@ -463,11 +463,11 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 
 ### Como ficou na STC-1113 (Nova sala e Editar sala em janela)
 
-- **"Nova sala" e "Editar sala" abrem numa janela** (`ModalSala`, em `unidades/FormSala.tsx`), como "Nova ronda": a lista de salas continua atrás. A janela tem o título e uma linha de contexto em cima, a lista de equipamentos sugeridos rolando no meio e Cancelar e Cadastrar/Salvar fixos embaixo. O formulário recomeça a cada abertura, e o título não troca durante a animação de fechar.
+- **"Nova sala" e "Editar sala" abrem numa janela** (`ModalSala`, em `unidades/FormSala.tsx`), como "Nova ronda": a lista de salas continua atrás. A janela tem o título e uma linha de contexto em cima, a lista de equipamentos sugeridos rolando no meio e Cancelar e Cadastrar/Salvar fixos embaixo. O formulário recomeça a cada abertura, e o título não troca durante a animação de fechar. Salvando, a janela não fecha por nenhum caminho (sem o X, Esc e toque fora ignorados): fechar e cadastrar de novo com o primeiro pedido a caminho criaria a sala duas vezes (o nome não é único na unidade).
 - **Nome e Tipo de sala lado a lado** no computador, com a mesma altura; um embaixo do outro no celular. Embaixo do Tipo, a ajuda: na sala nova, "os equipamentos padrão do tipo entram sugeridos e podem ser ajustados antes de cadastrar"; na edição, que trocar o tipo não muda os equipamentos.
 - **Atalho "Marcar na planta":** com planta na unidade, o aviso "Sala cadastrada" oferece o botão (10 s na tela). Ele leva à aba Planta, já no Editar planta marcando a sala nova (`PaginaUnidade` guarda a sala e passa `salaParaMarcar` à `VisaoPlanta`). Sem planta, o aviso fica só com o texto; quem só vê a unidade não entra em edição.
 - **Conferido no localhost** como coordenador de Niterói: janela, cadastro, aviso e planta marcando a sala nova (a sala de teste foi desativada depois).
-- **Testes:** "Nova sala e Editar sala em janela (STC-1113)" em `AbaSalasEquipamentos.test.tsx` (4) e o atalho em `VisaoPlanta.test.tsx` (2).
+- **Testes:** "Nova sala e Editar sala em janela (STC-1113)" em `AbaSalasEquipamentos.test.tsx` (5) e o atalho em `VisaoPlanta.test.tsx` (2).
 
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
