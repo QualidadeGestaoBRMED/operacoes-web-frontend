@@ -454,6 +454,8 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
   - A linha da ronda abre e fecha (`aria-expanded`); dentro, as ocorrências dela que passaram nos filtros, com "Mostrando N de M pelos filtros." quando o filtro esconde parte. O clique abre o Detalhe, como antes; a ocorrência fora da ronda abre o Detalhe direto.
   - O link do card no Gestor de Demandas (`?ronda=`) abre com a ronda já aberta.
   - Ordenável por data, unidade, situação (quantas em aberto) e prazo; sem ordenação, a mais recente primeiro. Rodapé com "N rondas · N fora da ronda".
+  - Prazo do card vencido, com algo ainda em aberto, em vermelho (e "vencido" para o leitor de tela).
+  - As canceladas não entram no total da ronda (vem assim do backend): com o filtro que as mostra, o resumo acrescenta "· N cancelada(s)" e o "Mostrando N de M" compara só as não canceladas.
   - No celular, em cartões que abrem as ocorrências da ronda, sem rolagem lateral.
 - Agrupamento e contagens em funções puras (`agruparPorRonda`, `pendenciasDaRonda`, `ordenarGrupos` em `lib/ocorrenciasManutencao.ts`).
 - **Testes:** `ocorrenciasManutencao.test.ts` (agrupamento, contagens e ordenação) e "Por ronda (STC-1161)" em `PainelOcorrencias.test.tsx` (7). Os testes da lista por ocorrência abrem com `visao=ocorrencia`.
