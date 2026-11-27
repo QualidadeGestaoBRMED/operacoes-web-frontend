@@ -447,6 +447,20 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - **Não conformidades na tela da ronda:** depois de a ronda começar, a seção "Não conformidades" lista as ocorrências dela (`?ronda=`), as pendentes primeiro, em vermelho, cada uma com "Concluir" (o mesmo `FormConclusao` do Detalhe da Ocorrência: serviço feito e foto, com a validação de quem gere quando ligada). Esperando validação e concluídas aparecem sem a ação. Quem gere tem o atalho "Abrir em Ocorrências". O card da ronda no Gestor de Demandas se atualiza pelo backend.
 - **Conferido no localhost (iPhone 13, técnico de teste):** finalizar a Recepção sem ler o QR de novo, ver as duas salas que faltam com a próxima marcada, abrir a ronda de 24/11 pelas Rondas realizadas e concluir a não conformidade dela; o cartão passou a "Nada pendente".
 
+### Como ficou na STC-1161 (ocorrências agrupadas por ronda)
+
+- **"Por ronda" é a visão padrão da tela de Ocorrências** (pedido da Nathalya na semanal de 25/11), com os campos `ronda` e `prazo_do_card` da STC-1160. A alternância "Por ronda" / "Por ocorrência" fica ao lado do "Nova ocorrência" e vai para a URL (`?visao=`). O atalho do equipamento (`?equipamento=`, Recorrência) abre "Por ocorrência", que é a lista de antes.
+- **`VisaoPorRonda`**: uma linha por ronda (data, unidade, "Ronda de {quem fez}", "N não conformidades", situação e prazo do card) e uma por ocorrência fora da ronda ("Fora da ronda · {descrição}", com o status e o prazo do card próprio). A situação da ronda vem das contagens da ronda inteira: "N em aberto" em vermelho (abertas menos as que esperam validação), "N falta validar" em violeta, ou "Tudo resolvido".
+  - A linha da ronda abre e fecha (`aria-expanded`); dentro, as ocorrências dela que passaram nos filtros, com "Mostrando N de M pelos filtros." quando o filtro esconde parte. O clique abre o Detalhe, como antes; a ocorrência fora da ronda abre o Detalhe direto.
+  - O link do card no Gestor de Demandas (`?ronda=`) abre com a ronda já aberta.
+  - Ordenável por data, unidade, situação (quantas em aberto) e prazo; sem ordenação, a mais recente primeiro. Rodapé com "N rondas · N fora da ronda".
+  - Prazo do card vencido, com algo ainda em aberto, em vermelho (e "vencido" para o leitor de tela).
+  - As canceladas não entram no total da ronda (vem assim do backend): com o filtro que as mostra, o resumo acrescenta "· N cancelada(s)" e o "Mostrando N de M" compara só as não canceladas.
+  - No celular, em cartões que abrem as ocorrências da ronda, sem rolagem lateral.
+- Agrupamento e contagens em funções puras (`agruparPorRonda`, `pendenciasDaRonda`, `ordenarGrupos` em `lib/ocorrenciasManutencao.ts`).
+- **Testes:** `ocorrenciasManutencao.test.ts` (agrupamento, contagens e ordenação) e "Por ronda (STC-1161)" em `PainelOcorrencias.test.tsx` (7). Os testes da lista por ocorrência abrem com `visao=ocorrencia`.
+- **Conferido no localhost** como coordenador, no computador e no celular (iPhone 13), com a ronda de 24/11 de Niterói e uma ocorrência fora da ronda.
+
 ## Pacote P6 — Prestador (STC-1045) · 26/11
 
 - **Parâmetros › Prestadores** (só Admin): cadastro, unidades atendidas, gerar ou redefinir senha (mostrada uma vez, para o Admin repassar ao coordenador).

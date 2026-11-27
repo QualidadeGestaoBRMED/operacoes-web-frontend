@@ -24,6 +24,7 @@ import { useIndicadoresManutencao, useOcorrencias } from "@/hooks/useOcorrencias
 import { ROTULO_CATEGORIA, tempoLegivel } from "@/lib/gestaoManutencao";
 import { formatarDataISO } from "@/lib/gestaoRH";
 import {
+  chaveDaRonda,
   ORDEM_CLASSIFICACAO_OCORRENCIA,
   ORDEM_STATUS_OCORRENCIA,
   ordenarOcorrencias,
@@ -47,8 +48,10 @@ import { DetalheOcorrencia } from "./DetalheOcorrencia";
 import { ModalCancelarOcorrencia } from "./ModalCancelarOcorrencia";
 import { ModalNovaOcorrencia } from "./ModalNovaOcorrencia";
 import { TabelaOcorrencias } from "./TabelaOcorrencias";
+import { VisaoPorRonda } from "./VisaoPorRonda";
 
 const TODOS = "todos";
+type Visao = "ronda" | "ocorrencia";
 /** Status "em aberto": tudo que ainda não foi Concluída nem Cancelada. */
 const EM_ABERTO = "abertas";
 const PERIODO_MAXIMO_DIAS = 366;
@@ -330,6 +333,15 @@ export function PainelOcorrencias() {
   // Equipamento: só pelo atalho da Recorrência, sem seletor próprio.
   const equipamento = numeroDaUrl(searchParams.get("equipamento"));
   const ocorrenciaNaUrl = numeroDaUrl(searchParams.get("ocorrencia"));
+  // Por ronda (STC-1161) é o padrão; o atalho do equipamento (Recorrência)
+  // é sobre o equipamento e abre por ocorrência.
+  const visaoPadrao: Visao = equipamento !== null ? "ocorrencia" : "ronda";
+  const visao: Visao =
+    searchParams.get("visao") === "ocorrencia"
+      ? "ocorrencia"
+      : searchParams.get("visao") === "ronda"
+        ? "ronda"
+        : visaoPadrao;
   // A URL muda depois de um instante (router.replace): o detalhe fecha na
   // hora do clique, sem ficar aberto atrás do cancelamento até a URL mudar.
   const [detalheFechado, setDetalheFechado] = useState<number | null>(null);
@@ -713,17 +725,41 @@ export function PainelOcorrencias() {
                 Limpar filtros
               </button>
             )}
+            {/* A visão e o Nova ocorrência juntos, à direita: quebram de linha juntos. */}
+            <div className="flex w-full flex-wrap items-center gap-3 sm:ml-auto sm:w-auto">
+            <div role="group" aria-label="Ver as ocorrências" className="flex rounded-md bg-muted p-0.5">
+              {(
+                [
+                  ["ronda", "Por ronda"],
+                  ["ocorrencia", "Por ocorrência"],
+                ] as const
+              ).map(([valor, rotulo]) => (
+                <button
+                  key={valor}
+                  type="button"
+                  aria-pressed={visao === valor}
+                  onClick={() => mudarNaUrl("visao", valor === visaoPadrao ? null : valor)}
+                  className={cn(
+                    "rounded-md px-3 py-1 text-[12.5px] font-medium text-muted-foreground outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                    visao === valor && "bg-card font-semibold text-foreground shadow-xs",
+                  )}
+                >
+                  {rotulo}
+                </button>
+              ))}
+            </div>
             {unidadesDaNova.length > 0 && (
               <Button
                 type="button"
                 size="sm"
-                className="h-8 w-full sm:ml-auto sm:w-auto"
+                className="h-8 w-full sm:w-auto"
                 onClick={() => setNovaAberta(true)}
               >
                 <Plus aria-hidden className="size-4" />
                 Nova ocorrência
               </Button>
             )}
+            </div>
             {erroPeriodo && ronda === null && (
               <p role="alert" className="w-full text-[12.5px] text-destructive">
                 {erroPeriodo}
@@ -748,6 +784,18 @@ export function PainelOcorrencias() {
             </div>
           )}
 
+          {visao === "ronda" ? (
+            <VisaoPorRonda
+              key={ronda ?? "todas"}
+              ocorrencias={linhas}
+              carregandoPrimeiraVez={carregandoPrimeiraVez}
+              atualizando={atualizando}
+              onAbrir={(ocorrencia) => mudarNaUrl("ocorrencia", String(ocorrencia.id))}
+              abertaDeInicio={ronda !== null ? chaveDaRonda(ronda) : null}
+              ehMobile={ehMobile}
+              vazio={vazio}
+            />
+          ) : (
           <TabelaOcorrencias
             ocorrencias={linhas}
             carregandoPrimeiraVez={carregandoPrimeiraVez}
@@ -760,6 +808,7 @@ export function PainelOcorrencias() {
             maxHeight={maxHeight}
             vazio={vazio}
           />
+          )}
         </>
       )}
 

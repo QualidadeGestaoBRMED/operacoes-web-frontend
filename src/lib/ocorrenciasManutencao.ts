@@ -8,6 +8,7 @@ import type {
   OrigemOcorrencia,
   PrioridadeOcorrencia,
   StatusOcorrencia,
+  RondaDaOcorrencia,
 } from "@/types/gestaoManutencao";
 
 const OCORRENCIAS_URL = "/modulos/gestao-manutencao/ocorrencias/";
@@ -114,6 +115,97 @@ export function ordenarOcorrencias(
       ORDEM_CLASSIFICACAO_OCORRENCIA.indexOf(ocorrencia.classificacao_tratativa),
     status: (ocorrencia) => ORDEM_STATUS_OCORRENCIA.indexOf(ocorrencia.status),
     responsavel: (ocorrencia) => ocorrencia.responsavel?.nome ?? null,
+  });
+}
+
+// ── Agrupadas por ronda (STC-1161) ─────────────────────────────────────
+
+/** Uma entrada da lista "Por ronda": a ronda com as ocorrências dela que
+ * passaram nos filtros, ou a ocorrência fora da ronda, que tem card próprio. */
+export type GrupoDeOcorrencias =
+  | {
+      tipo: "ronda";
+      chave: string;
+      ronda: RondaDaOcorrencia;
+      unidade: Ocorrencia["unidade"];
+      /** As da ronda que passaram nos filtros; as contagens são da ronda inteira. */
+      ocorrencias: Ocorrencia[];
+      prazo: string | null;
+    }
+  | { tipo: "avulsa"; chave: string; ocorrencia: Ocorrencia; prazo: string | null };
+
+export function chaveDaRonda(ronda: number): string {
+  return `ronda-${ronda}`;
+}
+
+/** Agrupa na ordem em que as ocorrências chegam (a primeira de cada ronda
+ * define a posição dela). */
+export function agruparPorRonda(ocorrencias: Ocorrencia[]): GrupoDeOcorrencias[] {
+  const grupos: GrupoDeOcorrencias[] = [];
+  const daRonda = new Map<number, Extract<GrupoDeOcorrencias, { tipo: "ronda" }>>();
+  for (const ocorrencia of ocorrencias) {
+    // `!`: tolera a resposta sem o campo (backend anterior à STC-1160).
+    if (!ocorrencia.ronda) {
+      grupos.push({
+        tipo: "avulsa",
+        chave: `ocorrencia-${ocorrencia.id}`,
+        ocorrencia,
+        prazo: ocorrencia.prazo_do_card,
+      });
+      continue;
+    }
+    const existente = daRonda.get(ocorrencia.ronda.id);
+    if (existente) {
+      existente.ocorrencias.push(ocorrencia);
+      continue;
+    }
+    const grupo = {
+      tipo: "ronda" as const,
+      chave: chaveDaRonda(ocorrencia.ronda.id),
+      ronda: ocorrencia.ronda,
+      unidade: ocorrencia.unidade,
+      ocorrencias: [ocorrencia],
+      prazo: ocorrencia.prazo_do_card,
+    };
+    daRonda.set(ocorrencia.ronda.id, grupo);
+    grupos.push(grupo);
+  }
+  return grupos;
+}
+
+/** As contagens da ronda para a tela: `em aberto` sem as que só esperam a
+ * validação, que vêm à parte. */
+export function pendenciasDaRonda(ronda: RondaDaOcorrencia) {
+  const { total, abertas, aguardando_validacao: faltaValidar } = ronda.ocorrencias;
+  return { total, emAberto: Math.max(abertas - faltaValidar, 0), faltaValidar };
+}
+
+/** Quantas ainda pedem ação do técnico: na ronda, as em aberto; fora dela, 1 ou 0. */
+export function emAbertoNoGrupo(grupo: GrupoDeOcorrencias): number {
+  if (grupo.tipo === "ronda") return pendenciasDaRonda(grupo.ronda).emAberto;
+  const { status } = grupo.ocorrencia;
+  return STATUS_FINAIS_OCORRENCIA.includes(status) || status === "aguardando_validacao" ? 0 : 1;
+}
+
+export function dataDoGrupo(grupo: GrupoDeOcorrencias): string {
+  return grupo.tipo === "ronda" ? grupo.ronda.data_prevista : grupo.ocorrencia.aberta_em.slice(0, 10);
+}
+
+export type CampoOrdenavelGrupos = "data" | "unidade" | "situacao" | "prazo";
+
+/** Sem ordenação escolhida, a mais recente primeiro. */
+export function ordenarGrupos(
+  grupos: GrupoDeOcorrencias[],
+  ordenacao: Ordenacao<CampoOrdenavelGrupos> | null,
+): GrupoDeOcorrencias[] {
+  return ordenarPor(grupos, ordenacao ?? { campo: "data", direcao: "desc" }, {
+    data: dataDoGrupo,
+    unidade: (grupo) =>
+      (grupo.tipo === "ronda" ? grupo.unidade : grupo.ocorrencia.unidade).nome.toLocaleLowerCase(
+        "pt-BR",
+      ),
+    situacao: emAbertoNoGrupo,
+    prazo: (grupo) => grupo.prazo,
   });
 }
 
