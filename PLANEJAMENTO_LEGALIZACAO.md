@@ -585,3 +585,29 @@ Requisito já confirmado, não uma ideia nova (RN22, `Requisitos Funcionais.md`/
 - No formulário do tipo de documento (Catálogo), logo abaixo de "Setor de apoio", a caixa "Avisar no vencimento também o setor de apoio e o setor Legalização" (`avisar_setor_apoio_e_legalizacao`, STC-1142). Tipo novo nasce marcado; tipo existente mostra o valor salvo (a migração do backend deixou desligado onde o setor de apoio não é a Arquitetura).
 - A ajuda diz quem recebe sem a opção (só os responsáveis), quem recebe com ela (o setor de apoio e, nos tipos em que a área responsável é a Legalização, o setor Legalização) e que o setor de apoio passa a ver e comentar os documentos do tipo em todas as unidades. Nos tipos da área Coordenação da Unidade, a caixa só acrescenta o setor de apoio.
 - A mudança aparece no histórico do tipo ("Avisar o setor de apoio e o setor Legalização").
+
+### PDF da Biblioteca no celular (STC-1174)
+
+- **Problema:** no celular, a pré-visualização do PDF na Biblioteca mostrava só o ícone de documento quebrado (visto em 27/11/2026 no Android). O `<iframe>` depende do leitor de PDF do navegador: o Chrome do Android não tem um (`navigator.pdfViewerEnabled` false) e o Safari do iPhone desenha só a primeira página, sem rolagem. No computador, o leitor do navegador desenha o PDF.
+- **Quem desenha:** `navegadorMostraPdfNoIframe` (`lib/leitorDePdf.ts`) decide depois de montar: sem leitor de PDF ou com tela de toque (`pointer: coarse`), a Biblioteca troca o `<iframe>` por `PaginasDoPdf`; no computador, segue o `<iframe>` de sempre. Até decidir, nenhum dos dois aparece.
+- **`PaginasDoPdf`** (`components/legalizacao/PaginasDoPdf.tsx`): desenha as páginas com o pdf.js (`pdfjs-dist` 5.6.205, fixado; a 6.x pede Node 22, e o ambiente local está no 20). Uma página embaixo da outra, na largura do painel, com rolagem.
+  - **Carregamento:** `next/dynamic` sem SSR; o pdf.js e o worker só baixam quando um PDF é aberto no celular. Build de produção: a Biblioteca segue com 7,87 kB (192 kB no primeiro carregamento); o pdf.js fica num pedaço separado (~120 kB comprimido) e o worker num arquivo próprio (`pdf.worker.min.mjs`, ~360 kB comprimido).
+  - **CSP:** o worker é aberto pelo endereço do arquivo (`GlobalWorkerOptions.workerSrc = new URL(..., import.meta.url)`), que o `script-src 'self'` libera. `new Worker(new URL(...))` faria o Turbopack embrulhar o worker numa URL `blob:`, bloqueada pela CSP (achado no localhost). `isEvalSupported: false` e `useWasm: false`: a CSP não libera eval nem WebAssembly.
+  - **Memória:** cada página é desenhada quando chega a uma altura do painel (IntersectionObserver com o próprio painel como raiz) e apagada ao se afastar; densidade de pixels até 2x. Um PDF longo não acumula páginas na memória do celular.
+  - **Falha:** PDF que não abre ou não baixa mostra "Não foi possível mostrar o documento aqui." e, com R2, o link "Abrir documento" numa aba nova.
+- **De onde vêm os bytes** (`fontePdf` em `useEvidenciaVigentePreview`): com R2, `fetch` da URL assinada direto do bucket (o `connect-src` já libera o bucket); sem R2 (dev, E2E), o Blob já baixado pelo proxy, que vai junto no cache do preview (a CSP não deixa buscar a Blob URL com `fetch`).
+- **Configuração no Cloudflare (manual, antes do deploy em produção e no staging):** a política de CORS do bucket de anexos precisa liberar `GET` para os mesmos domínios do `PUT` (hoje só `PUT`, `backend/docs/UPLOAD_DIRETO.md`). Sem isso, o `fetch` da URL assinada é bloqueado e o celular cai no "Abrir documento"; o computador não é afetado.
+
+  ```json
+  [
+    {
+      "AllowedOrigins": ["https://<domínio do frontend>"],
+      "AllowedMethods": ["PUT", "GET"],
+      "AllowedHeaders": ["Content-Type", "Content-Disposition"],
+      "MaxAgeSeconds": 3600
+    }
+  ]
+  ```
+
+- **Conferido:** celular emulado (Pixel 7) no localhost e no build de produção (`next start`, cópia separada), com um PDF real de 3 páginas: worker carregado sem bloqueio da CSP, as 3 páginas desenhadas, a próxima pronta antes de aparecer e a primeira liberada ao rolar até o fim. Arquivo de teste falso (não é PDF) cai no aviso de falha.
+- **Testes:** `lib/leitorDePdf.test.ts` (4: computador, Chrome do Android, navegador sem leitor, iPhone), `PaginasDoPdf.test.tsx` (5: URL assinada, Blob do proxy, falha com o link, painel como raiz da observação, PDF liberado ao sair) e "PDF no celular (STC-1174)" em `BibliotecaDocumentos.test.tsx` (2: com R2 pela URL, sem R2 pelo Blob, sem `<iframe>`).
