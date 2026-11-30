@@ -14,6 +14,8 @@ vi.mock("pdfjs-dist", () => ({
 
 import PaginasDoPdf from "./PaginasDoPdf";
 
+const opcoesObservadas: IntersectionObserverInit[] = [];
+
 const URL_ASSINADA = "https://conta.r2.cloudflarestorage.com/atlas/a.pdf?X-Amz-Signature=1";
 
 beforeAll(() => {
@@ -21,7 +23,12 @@ beforeAll(() => {
   // desenhada assim que observada.
   globalThis.Worker ??= class {} as unknown as typeof Worker;
   globalThis.IntersectionObserver = class {
-    constructor(private aviso: IntersectionObserverCallback) {}
+    constructor(
+      private aviso: IntersectionObserverCallback,
+      opcoes: IntersectionObserverInit = {},
+    ) {
+      opcoesObservadas.push(opcoes);
+    }
     observe(alvo: Element) {
       this.aviso(
         [{ isIntersecting: true, target: alvo } as IntersectionObserverEntry],
@@ -63,6 +70,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
+  opcoesObservadas.length = 0;
 });
 
 describe("PaginasDoPdf (STC-1174)", () => {
@@ -79,6 +87,18 @@ describe("PaginasDoPdf (STC-1174)", () => {
       expect.objectContaining({ isEvalSupported: false, useWasm: false }),
     );
     await waitFor(() => expect(pdfjs.render).toHaveBeenCalledTimes(2));
+  });
+
+  it("cada página olha a distância até o painel que rola, para ficar pronta antes de aparecer", async () => {
+    render(<PaginasDoPdf fonte={{ url: URL_ASSINADA }} titulo="Pré-visualização de a.pdf" />);
+    const painel = await screen.findByRole("document", { name: "Pré-visualização de a.pdf" });
+    await screen.findByRole("img", { name: "Página 2 de 2" });
+
+    expect(opcoesObservadas.length).toBeGreaterThanOrEqual(2);
+    for (const opcoes of opcoesObservadas) {
+      expect(opcoes.root).toBe(painel);
+      expect(opcoes.rootMargin).toBe("100% 0px");
+    }
   });
 
   it("com o Blob do proxy, usa os bytes sem buscar nada", async () => {
