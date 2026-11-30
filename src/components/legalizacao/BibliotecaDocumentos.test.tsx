@@ -10,6 +10,7 @@ import type {
   TipoDocumentoRegulatorio,
 } from "@/types/legalizacao";
 import { BibliotecaDocumentos } from "./BibliotecaDocumentos";
+import { navegadorMostraPdfNoIframe } from "@/lib/leitorDePdf";
 
 // Mesmo padrão de KanbanBoard.test.tsx -- fora de um Router real do Next,
 // useRouter/usePathname/useSearchParams quebram. useSearchParams como
@@ -24,6 +25,16 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/plataforma");
 vi.mock("@/lib/legalizacao");
 vi.mock("@/hooks/useAuth", () => ({ useAuth: vi.fn() }));
+// O desenho das páginas no celular tem teste próprio (PaginasDoPdf.test.tsx):
+// aqui, só qual caminho a Biblioteca escolhe e com que fonte.
+vi.mock("./PaginasDoPdf", () => ({
+  default: ({ fonte, titulo }: { fonte: { url?: string; blob?: Blob }; titulo: string }) => (
+    <div role="document" aria-label={titulo}>
+      {fonte.url ? `url:${fonte.url}` : fonte.blob ? "blob" : ""}
+    </div>
+  ),
+}));
+vi.mock("@/lib/leitorDePdf", () => ({ navegadorMostraPdfNoIframe: vi.fn(() => true) }));
 
 import { useAuth } from "@/hooks/useAuth";
 import { listarUnidades } from "@/lib/plataforma";
@@ -1020,5 +1031,52 @@ describe("BibliotecaDocumentos -- expandir a pré-visualização (STC-715)", () 
     await screen.findByTitle("Pré-visualização de licenca.pdf");
     expect(screen.getByRole("button", { name: "Reduzir" })).toBeInTheDocument();
     expect(lista()).toHaveClass("sm:hidden");
+  });
+});
+
+describe("BibliotecaDocumentos -- PDF no celular (STC-1174)", () => {
+  const URL_ASSINADA =
+    "https://conta.r2.cloudflarestorage.com/atlas/legalizacao/evidencias/documento_10/a.pdf?X-Amz-Signature=1";
+
+  beforeEach(() => {
+    vi.mocked(navegadorMostraPdfNoIframe).mockReturnValue(false);
+    vi.mocked(listarDocumentosLegalizacao).mockResolvedValue([documento()]);
+    vi.mocked(listarEvidenciasVigentes).mockResolvedValue([evidencia()]);
+  });
+
+  afterEach(() => {
+    vi.mocked(navegadorMostraPdfNoIframe).mockReturnValue(true);
+    vi.unstubAllEnvs();
+  });
+
+  async function abrirDocumento() {
+    const user = userEvent.setup();
+    renderTela();
+    await user.click(await screen.findByRole("button", { name: "Alvará de Funcionamento" }));
+  }
+
+  it("com R2, desenha as páginas a partir da URL assinada, sem <iframe>", async () => {
+    vi.stubEnv("NEXT_PUBLIC_R2_URL_BUCKET", "https://conta.r2.cloudflarestorage.com/atlas/");
+    vi.mocked(obterVisualizacaoEvidenciaVigente).mockResolvedValue({
+      modo: "direto",
+      url: URL_ASSINADA,
+    });
+    await abrirDocumento();
+
+    const documentoPdf = await screen.findByRole("document", {
+      name: "Pré-visualização de alvara.pdf",
+    });
+    expect(documentoPdf).toHaveTextContent(`url:${URL_ASSINADA}`);
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(screen.getByRole("link", { name: "Baixar PDF" })).toBeInTheDocument();
+  });
+
+  it("sem R2, desenha as páginas a partir dos bytes já baixados pelo proxy", async () => {
+    await abrirDocumento();
+
+    expect(
+      await screen.findByRole("document", { name: "Pré-visualização de alvara.pdf" }),
+    ).toHaveTextContent("blob");
+    expect(document.querySelector("iframe")).toBeNull();
   });
 });

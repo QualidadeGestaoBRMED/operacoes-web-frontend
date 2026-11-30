@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Download,
@@ -30,6 +31,7 @@ import { useRedeDaLegalizacao } from "@/hooks/useRedeDaLegalizacao";
 import { SeletorRedeLegalizacao } from "./SeletorRedeLegalizacao";
 import { useUnidades } from "@/hooks/useUnidades";
 import { extrairMensagemErro } from "@/lib/erros";
+import { navegadorMostraPdfNoIframe } from "@/lib/leitorDePdf";
 import { urlAbsolutaDaEvidencia } from "@/lib/legalizacao";
 import {
   COR_STATUS_BADGE,
@@ -45,6 +47,12 @@ import type {
   DocumentoUnidade,
   EvidenciaVigente,
 } from "@/types/legalizacao";
+
+// O pdf.js só carrega quando um PDF é aberto no celular (src/lib/leitorDePdf.ts).
+const PaginasDoPdf = dynamic(() => import("./PaginasDoPdf"), {
+  ssr: false,
+  loading: () => <p className="text-sm text-muted-foreground">Carregando...</p>,
+});
 
 // "YYYY-MM-DD" -> "DD/MM/AAAA" -- mesmo formatador local de
 // DetalheDocumentoModal.tsx, não exportado de lá (um recorte de string, não
@@ -219,8 +227,13 @@ export function BibliotecaDocumentos() {
   // em frame-src (src/lib/csp.ts). Sem R2 (dev, E2E), os bytes vêm pelo
   // proxy same-origin /api/media/evidencia-vigente e o <iframe> abre uma
   // Blob URL local, cacheada por documento.
-  const { previewUrl, carregandoPreview, erroPreview, tentarNovamente } =
+  const { previewUrl, fontePdf, carregandoPreview, erroPreview, tentarNovamente } =
     useEvidenciaVigentePreview(documentoSelecionadoId);
+  // STC-1174: no celular, o <iframe> não mostra o PDF; a página desenha as
+  // páginas ela mesma. Decidido depois de montar (o servidor não sabe o
+  // navegador), sem abrir o <iframe> antes.
+  const [pdfNoIframe, setPdfNoIframe] = useState<boolean | null>(null);
+  useEffect(() => setPdfNoIframe(navegadorMostraPdfNoIframe()), []);
 
   // STC-715: pré-visualização expandida na área de conteúdo inteira. Só
   // esconde a lista e a barra de cima (CSS), sem desmontar nada: o <iframe>
@@ -608,13 +621,22 @@ export function BibliotecaDocumentos() {
                     </Button>
                   </div>
                 ) : (
-                  previewUrl && (
-                    <iframe
-                      title={`Pré-visualização de ${evidenciaSelecionada.nome_original}`}
-                      src={previewUrl}
-                      className="size-full border-0"
+                  previewUrl &&
+                  fontePdf &&
+                  (pdfNoIframe === false ? (
+                    <PaginasDoPdf
+                      fonte={fontePdf}
+                      titulo={`Pré-visualização de ${evidenciaSelecionada.nome_original}`}
                     />
-                  )
+                  ) : (
+                    pdfNoIframe && (
+                      <iframe
+                        title={`Pré-visualização de ${evidenciaSelecionada.nome_original}`}
+                        src={previewUrl}
+                        className="size-full border-0"
+                      />
+                    )
+                  ))
                 )}
               </div>
               <div className="border-t border-border px-5 py-3.5">

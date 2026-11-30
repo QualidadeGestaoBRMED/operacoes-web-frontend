@@ -1,7 +1,7 @@
 "use client";
 
 import { isAxiosError } from "axios";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import useSWR, { mutate as mutateGlobal } from "swr";
 import {
   listarEvidenciasLegalizacao,
@@ -9,6 +9,7 @@ import {
 } from "@/lib/legalizacao";
 import { estaNoBucketR2 } from "@/lib/bucketR2";
 import { extrairMensagemErro } from "@/lib/erros";
+import type { FontePdf } from "@/lib/leitorDePdf";
 import { fetchComRenovacao } from "@/lib/renovarSessao";
 import type { EvidenciaRegulatoria } from "@/types/legalizacao";
 
@@ -99,7 +100,7 @@ const VALIDADE_UTIL_URL_DIRETA_MS = 4 * 60 * 1000;
 
 type PreviewEvidencia =
   | { direta: true; url: string; expiraEm: number }
-  | { direta: false; url: string };
+  | { direta: false; url: string; blob: Blob };
 
 async function buscarPreviewEvidenciaVigente(
   documentoId: number,
@@ -120,7 +121,7 @@ async function buscarPreviewEvidenciaVigente(
     // backend ainda sem a rota de visualização (o proxy funciona até 4,5 MB).
     if (!(isAxiosError(erro) && erro.response?.status === 404)) throw erro;
   }
-  return { direta: false, url: await buscarBlobPeloProxy(documentoId) };
+  return { direta: false, ...(await buscarBlobPeloProxy(documentoId)) };
 }
 
 // Sem R2 (dev, E2E): bytes pelo proxy same-origin e Blob URL local.
@@ -142,7 +143,9 @@ async function buscarBlobPeloProxy(documentoId: number) {
   if (!telaAtiva) throw new Error("Biblioteca de Documentos desmontada");
   const blobUrl = URL.createObjectURL(blob);
   registrarPreviewNoCache(documentoId, blobUrl);
-  return blobUrl;
+  // O Blob vai junto para o celular, que desenha o PDF pelos bytes
+  // (PaginasDoPdf): a CSP não deixa buscar a Blob URL com fetch.
+  return { url: blobUrl, blob };
 }
 
 export function useEvidenciaVigentePreview(documentoId: number | null) {
@@ -186,6 +189,17 @@ export function useEvidenciaVigentePreview(documentoId: number | null) {
     if (urlDiretaExpirada) void mutate();
   }, [urlDiretaExpirada, mutate]);
   const previewValido = data && !urlDiretaExpirada ? data : null;
+  // Mesmo objeto enquanto o preview não muda: o celular só rebaixa e
+  // redesenha o PDF quando a fonte troca.
+  const fontePdf = useMemo<FontePdf | null>(
+    () =>
+      previewValido
+        ? previewValido.direta
+          ? { url: previewValido.url }
+          : { blob: previewValido.blob }
+        : null,
+    [previewValido],
+  );
 
   return {
     // #toolbar=0&navpanes=0&scrollbar=0 -- parâmetros que o visualizador de
@@ -195,6 +209,7 @@ export function useEvidenciaVigentePreview(documentoId: number | null) {
     // botão "Baixar PDF" do rodapé e destoando do resto da tela. Adicionado
     // aqui (não guardado no cache) -- revogar precisa da Blob URL crua, sem
     // fragment.
+    fontePdf,
     previewUrl: previewValido
       ? `${previewValido.url}#toolbar=0&navpanes=0&scrollbar=0`
       : null,
