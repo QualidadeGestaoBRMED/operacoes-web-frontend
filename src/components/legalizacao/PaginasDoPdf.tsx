@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist";
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from "pdfjs-dist";
 import { Button } from "@/components/ui/button";
 import type { FontePdf } from "@/lib/leitorDePdf";
 
@@ -10,17 +10,20 @@ import type { FontePdf } from "@/lib/leitorDePdf";
 // memória da 1x, e 2x já deixa o texto nítido no celular.
 const DENSIDADE_MAXIMA = 2;
 
-let pdfjs: Promise<typeof import("pdfjs-dist")> | null = null;
+let pdfjs: Promise<typeof import("pdfjs-dist/legacy/build/pdf.mjs")> | null = null;
 
 /** pdf.js e o worker dele, carregados uma vez e só quando um PDF é aberto
- * no celular: no computador, o leitor do navegador desenha o PDF. */
+ * no celular: no computador, o leitor do navegador desenha o PDF. Versão
+ * legacy: a principal usa `URL.parse` e `Promise.withResolvers` sem
+ * polyfill e não abre em iPhone abaixo do iOS 18 nem em Chrome anterior ao
+ * 126. */
 function carregarPdfjs() {
-  pdfjs ??= import("pdfjs-dist").then((modulo) => {
+  pdfjs ??= import("pdfjs-dist/legacy/build/pdf.mjs").then((modulo) => {
     // Endereço do arquivo do worker, e o pdf.js abre o worker por ele.
     // `new Worker(new URL(...))` aqui faria o bundler embrulhar o worker numa
     // URL blob:, que a CSP (script-src) não libera.
     modulo.GlobalWorkerOptions.workerSrc = new URL(
-      "pdfjs-dist/build/pdf.worker.min.mjs",
+      "pdfjs-dist/legacy/build/pdf.worker.min.mjs",
       import.meta.url,
     ).toString();
     return modulo;
@@ -28,9 +31,9 @@ function carregarPdfjs() {
   return pdfjs;
 }
 
-async function bytesDaFonte(fonte: FontePdf): Promise<ArrayBuffer> {
+async function bytesDaFonte(fonte: FontePdf, sinal: AbortSignal): Promise<ArrayBuffer> {
   if ("blob" in fonte) return fonte.blob.arrayBuffer();
-  const resposta = await fetch(fonte.url);
+  const resposta = await fetch(fonte.url, { signal: sinal });
   if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
   return resposta.arrayBuffer();
 }
@@ -50,16 +53,23 @@ export default function PaginasDoPdf({ fonte, titulo }: { fonte: FontePdf; titul
 
   useEffect(() => {
     let ativo = true;
-    let aberto: PDFDocumentProxy | null = null;
+    // Trocar de documento antes de o anterior abrir: cancela o download e
+    // fecha a tarefa (com o worker dela), mesmo que ela termine depois.
+    const cancelar = new AbortController();
+    let tarefa: PDFDocumentLoadingTask | null = null;
     setDocumento(null);
     setProporcoes([]);
     setFalhou(false);
     (async () => {
-      const [modulo, dados] = await Promise.all([carregarPdfjs(), bytesDaFonte(fonte)]);
+      const [modulo, dados] = await Promise.all([
+        carregarPdfjs(),
+        bytesDaFonte(fonte, cancelar.signal),
+      ]);
+      if (!ativo) return;
       // isEvalSupported false: a CSP não libera eval. useWasm false: nem
       // WebAssembly (os decodificadores em JavaScript cobrem os PDFs comuns).
-      aberto = await modulo.getDocument({ data: dados, isEvalSupported: false, useWasm: false })
-        .promise;
+      tarefa = modulo.getDocument({ data: dados, isEvalSupported: false, useWasm: false });
+      const aberto = await tarefa.promise;
       const alturas: number[] = [];
       for (let numero = 1; numero <= aberto.numPages; numero++) {
         const pagina = await aberto.getPage(numero);
@@ -74,7 +84,8 @@ export default function PaginasDoPdf({ fonte, titulo }: { fonte: FontePdf; titul
     });
     return () => {
       ativo = false;
-      void aberto?.destroy();
+      cancelar.abort();
+      void tarefa?.destroy();
     };
   }, [fonte]);
 
@@ -164,7 +175,7 @@ function Pagina({
     if (!canvas || !perto || largura === 0) return;
     let tarefa: RenderTask | null = null;
     let ativo = true;
-    void documento.getPage(numero).then((pagina) => {
+    documento.getPage(numero).then((pagina) => {
       if (!ativo) return;
       const densidade = Math.min(window.devicePixelRatio || 1, DENSIDADE_MAXIMA);
       const escala = (largura * densidade) / pagina.getViewport({ scale: 1 }).width;
@@ -175,6 +186,8 @@ function Pagina({
       tarefa.promise.catch(() => {
         // Cancelada ao rolar para longe ou ao trocar de documento.
       });
+    }).catch(() => {
+      // Documento já fechado (painel fechado ou outro documento aberto).
     });
     return () => {
       ativo = false;
