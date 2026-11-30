@@ -45,6 +45,8 @@ export default function PaginasDoPdf({ fonte, titulo }: { fonte: FontePdf; titul
   const [documento, setDocumento] = useState<PDFDocumentProxy | null>(null);
   const [proporcoes, setProporcoes] = useState<number[]>([]);
   const [falhou, setFalhou] = useState(false);
+  // A área que rola é o próprio painel: as páginas olham a distância até ela.
+  const [rolagem, setRolagem] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let ativo = true;
@@ -100,6 +102,7 @@ export default function PaginasDoPdf({ fonte, titulo }: { fonte: FontePdf; titul
 
   return (
     <div
+      ref={setRolagem}
       role="document"
       aria-label={titulo}
       className="flex size-full flex-col items-stretch gap-3 self-stretch overflow-y-auto p-3"
@@ -111,6 +114,7 @@ export default function PaginasDoPdf({ fonte, titulo }: { fonte: FontePdf; titul
           numero={indice + 1}
           total={proporcoes.length}
           proporcao={proporcao}
+          rolagem={rolagem}
         />
       ))}
     </div>
@@ -122,11 +126,13 @@ function Pagina({
   numero,
   total,
   proporcao,
+  rolagem,
 }: {
   documento: PDFDocumentProxy;
   numero: number;
   total: number;
   proporcao: number;
+  rolagem: HTMLDivElement | null;
 }) {
   const refQuadro = useRef<HTMLDivElement>(null);
   const refCanvas = useRef<HTMLCanvasElement>(null);
@@ -135,10 +141,12 @@ function Pagina({
 
   useEffect(() => {
     const quadro = refQuadro.current;
-    if (!quadro) return;
+    if (!quadro || !rolagem) return;
+    // Uma altura do painel acima e abaixo: a página fica pronta antes de
+    // aparecer ao rolar.
     const observador = new IntersectionObserver(
       ([entrada]) => setPerto(entrada.isIntersecting),
-      { rootMargin: "100% 0px" },
+      { root: rolagem, rootMargin: "100% 0px" },
     );
     observador.observe(quadro);
     const medidor = new ResizeObserver(([entrada]) =>
@@ -149,7 +157,7 @@ function Pagina({
       observador.disconnect();
       medidor.disconnect();
     };
-  }, []);
+  }, [rolagem]);
 
   useEffect(() => {
     const canvas = refCanvas.current;
