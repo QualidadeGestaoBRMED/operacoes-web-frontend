@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const pdfjs = vi.hoisted(() => ({
@@ -7,7 +7,7 @@ const pdfjs = vi.hoisted(() => ({
   destroy: vi.fn(),
 }));
 
-vi.mock("pdfjs-dist", () => ({
+vi.mock("pdfjs-dist/legacy/build/pdf.mjs", () => ({
   GlobalWorkerOptions: {},
   getDocument: pdfjs.getDocument,
 }));
@@ -52,7 +52,6 @@ beforeAll(() => {
 function pdfDePaginas(quantidade: number) {
   return {
     numPages: quantidade,
-    destroy: pdfjs.destroy,
     getPage: vi.fn(async () => ({
       getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
       render: pdfjs.render.mockReturnValue({ promise: Promise.resolve(), cancel: vi.fn() }),
@@ -61,7 +60,10 @@ function pdfDePaginas(quantidade: number) {
 }
 
 beforeEach(() => {
-  pdfjs.getDocument.mockReturnValue({ promise: Promise.resolve(pdfDePaginas(2)) });
+  pdfjs.getDocument.mockReturnValue({
+    promise: Promise.resolve(pdfDePaginas(2)),
+    destroy: pdfjs.destroy,
+  });
   global.fetch = vi.fn().mockResolvedValue({
     ok: true,
     arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
@@ -82,7 +84,7 @@ describe("PaginasDoPdf (STC-1174)", () => {
     expect(screen.getByRole("document", { name: "Pré-visualização de a.pdf" })).toHaveClass(
       "overflow-y-auto",
     );
-    expect(global.fetch).toHaveBeenCalledWith(URL_ASSINADA);
+    expect(global.fetch).toHaveBeenCalledWith(URL_ASSINADA, expect.anything());
     expect(pdfjs.getDocument).toHaveBeenCalledWith(
       expect.objectContaining({ isEvalSupported: false, useWasm: false }),
     );
@@ -130,5 +132,28 @@ describe("PaginasDoPdf (STC-1174)", () => {
     unmount();
 
     expect(pdfjs.destroy).toHaveBeenCalled();
+  });
+
+  it("trocar de documento antes de o primeiro abrir fecha o primeiro, que não aparece", async () => {
+    let abrirPrimeiro: (pdf: unknown) => void = () => {};
+    const destroiPrimeiro = vi.fn();
+    pdfjs.getDocument
+      .mockReturnValueOnce({
+        promise: new Promise((resolver) => (abrirPrimeiro = resolver)),
+        destroy: destroiPrimeiro,
+      })
+      .mockReturnValueOnce({ promise: Promise.resolve(pdfDePaginas(1)), destroy: vi.fn() });
+    const { rerender } = render(
+      <PaginasDoPdf fonte={{ url: URL_ASSINADA }} titulo="Pré-visualização de a.pdf" />,
+    );
+    await waitFor(() => expect(pdfjs.getDocument).toHaveBeenCalledTimes(1));
+
+    rerender(<PaginasDoPdf fonte={{ url: `${URL_ASSINADA}&b` }} titulo="Pré-visualização de b.pdf" />);
+    expect(destroiPrimeiro).toHaveBeenCalled();
+    expect(await screen.findByRole("img", { name: "Página 1 de 1" })).toBeInTheDocument();
+
+    // O primeiro termina depois: não volta para a tela.
+    await act(async () => abrirPrimeiro(pdfDePaginas(2)));
+    expect(screen.queryByRole("img", { name: "Página 1 de 2" })).not.toBeInTheDocument();
   });
 });
