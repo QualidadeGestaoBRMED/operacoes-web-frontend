@@ -1581,5 +1581,5 @@ Os quatro usam o avatar compartilhado `AvatarUsuario` (STC-746): foto quando exi
 
 ### 7.65 STC-1168 — Nomes dos recursos de RH e Manutenção na página da documentação da API (STC-1166)
 - `LABEL_RECURSO` (`src/lib/openapi.ts`) ganhou o nome escrito dos 24 recursos que caíam no nome automático, sem acento: os 8 da Gestão RH, os 12 da Gestão de Manutenção, "Lotes de renovação", "Acessos", "Notificações no celular" (`push`) e "Usuário logado" (`me`, que a issue não citava).
-- Os 41 recursos com consulta no schema de 01/12 estão num teste (`openapi.test.ts`) que exige nome escrito para todos. O schema vem do backend, outro repositório: recurso novo depois disso aparece num aviso no console em desenvolvimento (`labelRecurso`), e entra na lista do teste junto com o nome.
+- Os 41 recursos com consulta no schema de 01/12 estão num teste (`openapi.test.ts`) que exige nome escrito para todos. O schema vem do backend, outro repositório: recurso novo depois disso aparece num aviso no console em desenvolvimento (`labelRecurso`, uma vez por recurso), e entra na lista do teste junto com o nome.
 - Os atalhos do topo vêm das seções do schema, sem lista fixa: as 6 seções aparecem com a STC-1167 no ar.
