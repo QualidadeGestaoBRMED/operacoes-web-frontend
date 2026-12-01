@@ -731,8 +731,12 @@ describe("VisaoPlanta", () => {
       class {
         constructor(private aviso: () => void) {}
         observe(elemento: HTMLElement) {
-          Object.defineProperty(elemento, "clientWidth", { value: 800, configurable: true });
-          Object.defineProperty(elemento, "clientHeight", { value: 600, configurable: true });
+          Object.defineProperty(elemento, "offsetWidth", { value: 800, configurable: true });
+          Object.defineProperty(elemento, "offsetHeight", { value: 600, configurable: true });
+          // A barra de rolagem (do zoom) ocupa espaço dentro da moldura, mas
+          // não muda a medida da planta.
+          Object.defineProperty(elemento, "clientWidth", { value: 785, configurable: true });
+          Object.defineProperty(elemento, "clientHeight", { value: 585, configurable: true });
           this.aviso();
         }
         disconnect() {}
