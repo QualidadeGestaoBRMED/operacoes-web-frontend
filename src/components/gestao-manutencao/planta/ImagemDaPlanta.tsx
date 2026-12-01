@@ -16,6 +16,16 @@ import { COR_DA_SITUACAO, MarcaAtencao } from "./SeloSituacaoDaSala";
 
 // Distância, em px na tela, que separa um clique de um arraste.
 const ARRASTE_MINIMO_PX = 6;
+// Passo das setas na mira do teclado: 1% da imagem; com Shift, 5%.
+const PASSO_DA_MIRA = 0.01;
+const PASSO_LARGO_DA_MIRA = 0.05;
+
+/** O ponto dentro da planta (0 a 1): o toque na borda arredondada, ou o
+ * arredondamento do zoom, podem dar um pouco fora. */
+function dentroDaPlanta(ponto: PontoNaPlanta): PontoNaPlanta {
+  const limitar = (valor: number) => Math.round(Math.min(Math.max(valor, 0), 1) * 10000) / 10000;
+  return { x: limitar(ponto.x), y: limitar(ponto.y) };
+}
 export const ZOOM_MINIMO = 1;
 /** Folga em volta da planta na moldura, em px (`m-2`); a lista ao lado acompanha. */
 export const FOLGA_DA_PLANTA = 8;
@@ -143,7 +153,8 @@ function SalaPeloNome({
         type="button"
         data-testid={`sala-pelo-nome-${sala.id}`}
         aria-label={editando ? undefined : legenda}
-        tabIndex={editando ? -1 : 0}
+        // Em edição, sem foco e fora do Tab da planta expandida.
+        disabled={editando}
         style={caixa}
         className={cn(
           "absolute -translate-1/2 rounded-md border-2 outline-none",
@@ -321,6 +332,8 @@ export function ImagemDaPlanta({
   const [svgCarregado, setSvgCarregado] = useState<string | null>(null);
   // Sala sob o mouse (com o ponto do ponteiro) ou com foco do teclado (sem
   // ponto: o nome aparece sob o rótulo dela). Só fora da edição.
+  // A mira do teclado na marcação: aparece com o foco na camada do toque.
+  const [mira, setMira] = useState<PontoNaPlanta | null>(null);
   const [apontada, setApontada] = useState<{ salaId: number; ponto: PontoNaPlanta | null } | null>(
     null,
   );
@@ -538,6 +551,17 @@ export function ImagemDaPlanta({
 
   function pontosDa(sala: Sala): PontoNaPlanta[] {
     return sala.area?.pontos ?? [];
+  }
+
+  /** O centro da parte da planta à vista na moldura: com zoom, a mira do
+   * teclado começa onde a pessoa está olhando. */
+  function centroVisivel(): PontoNaPlanta {
+    const imagem = refImagem.current?.getBoundingClientRect();
+    const vista = moldura?.getBoundingClientRect();
+    if (!imagem || !vista || imagem.width === 0 || imagem.height === 0) return { x: 0.5, y: 0.5 };
+    const x = (Math.max(imagem.left, vista.left) + Math.min(imagem.right, vista.right)) / 2;
+    const y = (Math.max(imagem.top, vista.top) + Math.min(imagem.bottom, vista.bottom)) / 2;
+    return dentroDaPlanta(pontoDo({ clientX: x, clientY: y }));
   }
 
   /** Clique, teclado e balão da sala marcada pelo nome: os mesmos da área. */
@@ -869,13 +893,43 @@ export function ImagemDaPlanta({
             <button
               type="button"
               data-testid="camada-do-toque"
-              aria-label={`Toque no nome de ${desenhando.nome} na planta`}
+              aria-label={`Toque no nome de ${desenhando.nome} na planta. Pelo teclado, as setas movem a mira e Enter marca.`}
               className="absolute inset-0 z-20 cursor-crosshair rounded-lg bg-secondary/5 outline-none focus-visible:ring-2 focus-visible:ring-secondary"
               onClick={(evento) => {
-                // O fim de uma pinça não marca a sala.
-                if (emPinca.current) return;
-                onMarcar(pontoDo(evento));
+                // O fim de uma pinça não marca a sala; o clique do teclado
+                // (sem posição) é tratado no Enter, pela mira.
+                if (emPinca.current || evento.detail === 0) return;
+                onMarcar(dentroDaPlanta(pontoDo(evento)));
               }}
+              onFocus={() => setMira((atual) => atual ?? centroVisivel())}
+              onBlur={() => setMira(null)}
+              onKeyDown={(evento) => {
+                if (!mira) return;
+                if (evento.key === "Enter" || evento.key === " ") {
+                  evento.preventDefault();
+                  onMarcar(mira);
+                  return;
+                }
+                const passo = evento.shiftKey ? PASSO_LARGO_DA_MIRA : PASSO_DA_MIRA;
+                const delta = {
+                  ArrowLeft: { x: -passo, y: 0 },
+                  ArrowRight: { x: passo, y: 0 },
+                  ArrowUp: { x: 0, y: -passo },
+                  ArrowDown: { x: 0, y: passo },
+                }[evento.key];
+                if (!delta) return;
+                evento.preventDefault();
+                setMira(dentroDaPlanta({ x: mira.x + delta.x, y: mira.y + delta.y }));
+              }}
+            />
+          )}
+          {desenhando && mira && (
+            // A mira do teclado: onde o Enter marca a sala.
+            <span
+              aria-hidden
+              data-testid="mira-do-teclado"
+              style={emPorcento(mira)}
+              className="pointer-events-none absolute z-30 size-5 -translate-1/2 rounded-full border-2 border-secondary bg-secondary/20 shadow"
             />
           )}
         </div>
