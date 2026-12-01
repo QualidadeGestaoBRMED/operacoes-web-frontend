@@ -103,6 +103,18 @@ describe("ModalEnviarPlanta: conferência das salas no envio (STC-1138)", () => 
     expect(onFechar).toHaveBeenCalled();
   });
 
+  it("salvar sem escolher nada não grava e avisa que a planta entrou sem salas", async () => {
+    const { onConfirmarSalas, onConcluir, user } = renderizar(PLANTA);
+    await enviar(user, "planta.pdf");
+    await user.click(await screen.findByRole("combobox", { name: "Sala do nome COPA" }));
+    await user.click(await screen.findByRole("option", { name: "Ignorar este nome" }));
+    await user.click(screen.getByRole("button", { name: "Salvar sem marcar salas" }));
+
+    expect(onConfirmarSalas).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("Planta enviada sem marcar salas.");
+    expect(onConcluir).toHaveBeenCalledWith(PLANTA, false);
+  });
+
   it("cancelar no meio da conferência remove a planta e não salva sala nenhuma", async () => {
     const { onCancelarEnvio, onConfirmarSalas, onFechar, user } = renderizar(PLANTA);
     await enviar(user, "planta.pdf");
@@ -126,7 +138,9 @@ describe("ModalEnviarPlanta: conferência das salas no envio (STC-1138)", () => 
     const { onConcluir, user } = renderizar({ ...PLANTA, le_salas: false, svg: null });
     await enviar(user, "planta.png");
 
-    expect(await screen.findByText(/as salas são marcadas à mão/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/não tem nomes de sala para ler \(imagem ou PDF sem texto\)/),
+    ).toBeInTheDocument();
     expect(lerSalasDaPlanta).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Marcar as salas" }));
     expect(onConcluir).toHaveBeenCalledWith({ ...PLANTA, le_salas: false, svg: null }, true);

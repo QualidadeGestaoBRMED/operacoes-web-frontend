@@ -179,6 +179,27 @@ describe("ConferenciaDasSalas (STC-1138)", () => {
     expect(screen.getByTestId("nome-na-previa-5-6")).not.toHaveAttribute("data-destaque");
   });
 
+  it("a sala sugerida aparece no seletor mesmo antes da lista de salas chegar", () => {
+    renderizar(COM_SALAS, []);
+    expect(screen.getByRole("combobox", { name: "Sala do nome COPA" })).toHaveTextContent("Copa");
+  });
+
+  it("o foco saindo da lista tira o zoom da prévia", async () => {
+    const { user } = renderizar(COM_SALAS);
+    await user.click(screen.getByRole("checkbox", { name: "Criar a sala DML" }));
+    expect(screen.getByTestId("nome-na-previa-9")).toHaveAttribute("data-destaque", "true");
+    await user.click(screen.getByRole("button", { name: "Cancelar envio" }));
+    expect(screen.getByTestId("previa-da-planta").style.transform).toBe("");
+  });
+
+  it("a prévia usa a imagem da planta, mais leve que o vetor", () => {
+    renderizar(COM_SALAS);
+    expect(screen.getByTestId("previa-da-planta").querySelector("img")).toHaveAttribute(
+      "src",
+      "/media/planta.png",
+    );
+  });
+
   it("cancelar o envio avisa quem chamou", async () => {
     const { onCancelar, user } = renderizar(COM_SALAS);
     await user.click(screen.getByRole("button", { name: "Cancelar envio" }));
