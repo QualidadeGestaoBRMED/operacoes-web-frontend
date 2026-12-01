@@ -291,7 +291,11 @@ export function usePlantas(unidade: number | null) {
     plantas,
     isLoading,
     mensagemErro: error ? extrairMensagemErro(error) : null,
-    recarregar: () => void mutate(),
+    // Promessa: a imagem que falhou espera as URLs novas para carregar de
+    // novo (`ImagemDaPlanta`).
+    recarregar: async () => {
+      await mutate();
+    },
     enviar,
     renomear,
     remover,

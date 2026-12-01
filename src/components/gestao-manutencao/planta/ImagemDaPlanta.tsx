@@ -439,7 +439,8 @@ export function ImagemDaPlanta({
   /** Salva a área ajustada; rejeita se o backend recusar. */
   onAjustar: (sala: Sala, pontos: PontoNaPlanta[]) => Promise<unknown>;
   /** Busca as plantas de novo: a URL assinada da imagem vem com elas. */
-  onRecarregar: () => void;
+  /** Busca as URLs da planta de novo; resolve quando elas chegam. */
+  onRecarregar: () => void | Promise<void>;
 }) {
   const refImagem = useRef<HTMLDivElement>(null);
   const arrasto = useRef<Arrasto | null>(null);
@@ -454,6 +455,12 @@ export function ImagemDaPlanta({
   // sem R2 a URL nunca muda, e numa falha passageira a assinatura ainda vale.
   const [urlComFalha, setUrlComFalha] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
+  // A primeira falha de cada planta busca as URLs de novo sozinha, sem aviso:
+  // a assinatura vence em 1 hora e a lista não é buscada na volta à aba
+  // (STC-1177), então trocar de andar depois de muito tempo cairia na URL
+  // vencida. Só a segunda falha seguida mostra o erro; a imagem que carrega
+  // libera a próxima renovação.
+  const renovouSozinha = useRef<number | null>(null);
   // O SVG que não carregou: a planta fica só com a imagem, sem aviso.
   const [svgComFalha, setSvgComFalha] = useState<string | null>(null);
   // O SVG já carregado: até lá ele fica invisível e a imagem aparece.
@@ -872,7 +879,21 @@ export function ImagemDaPlanta({
             alt={`Planta: ${planta.nome}`}
             draggable={false}
             className="block size-full rounded-lg select-none"
-            onError={() => setUrlComFalha(planta.imagem)}
+            onLoad={() => {
+              renovouSozinha.current = null;
+            }}
+            onError={() => {
+              if (renovouSozinha.current === planta.id) {
+                setUrlComFalha(planta.imagem);
+                return;
+              }
+              renovouSozinha.current = planta.id;
+              // Monta a imagem de novo só com as URLs novas: sem R2 a URL
+              // não muda, e a nova tentativa é a mesma.
+              void Promise.resolve(onRecarregar()).finally(() =>
+                setTentativa((atual) => atual + 1),
+              );
+            }}
           />
           {/* A planta em vetor (do PDF), por cima da imagem e no mesmo tamanho:
               nítida em qualquer zoom. A imagem continua embaixo enquanto o
