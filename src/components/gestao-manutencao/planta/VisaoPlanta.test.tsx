@@ -143,10 +143,18 @@ function naTela(elemento: HTMLElement) {
   vi.spyOn(elemento, "getBoundingClientRect").mockReturnValue({
     left: 0,
     top: 0,
+    right: 1000,
+    bottom: 500,
     width: 1000,
     height: 500,
   } as DOMRect);
-  return (x: number, y: number) => ({ clientX: x * 1000, clientY: y * 500, pointerId: 1 });
+  // `detail: 1`: o clique de um ponteiro (o do teclado vem com 0).
+  return (x: number, y: number) => ({
+    clientX: x * 1000,
+    clientY: y * 500,
+    pointerId: 1,
+    detail: 1,
+  });
 }
 
 function renderizar(dados: Partial<UnidadeManutencaoDetalhe> = {}, salaParaMarcar: Sala | null = null) {
@@ -367,6 +375,51 @@ describe("VisaoPlanta", () => {
     expect(screen.queryByTestId("camada-do-toque")).not.toBeInTheDocument();
   });
 
+  it("pelo teclado: a mira começa no meio, as setas a movem e Enter marca", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const copa = sala(3, "Copa");
+    vi.mocked(listarSalas).mockResolvedValue([copa]);
+    vi.mocked(marcarSalaNaPlanta).mockResolvedValue({ ...copa, planta: 10, rotulo: ROTULO });
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    await user.click(screen.getByRole("button", { name: "Marcar Copa" }));
+    const camada = screen.getByTestId("camada-do-toque");
+    naTela(camada.parentElement!);
+    // A moldura mostra a planta inteira: a mira começa no meio dela.
+    naTela(screen.getByTestId("moldura-da-planta"));
+
+    act(() => camada.focus());
+    const mira = screen.getByTestId("mira-do-teclado");
+    expect(mira.style.left).toBe("50%");
+    await user.keyboard("{ArrowRight}{ArrowRight}{Shift>}{ArrowDown}{/Shift}");
+    const movida = screen.getByTestId("mira-do-teclado");
+    expect(parseFloat(movida.style.left)).toBeCloseTo(52);
+    expect(parseFloat(movida.style.top)).toBeCloseTo(55);
+    await user.keyboard("{Enter}");
+
+    await vi.waitFor(() =>
+      expect(marcarSalaNaPlanta).toHaveBeenCalledWith(3, 10, { x: 0.52, y: 0.55 }),
+    );
+    expect(marcarSalaNaPlanta).toHaveBeenCalledTimes(1);
+  });
+
+  it("toque na borda da planta vai dentro dela", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const copa = sala(3, "Copa");
+    vi.mocked(listarSalas).mockResolvedValue([copa]);
+    vi.mocked(marcarSalaNaPlanta).mockResolvedValue({ ...copa, planta: 10, rotulo: ROTULO });
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    await user.click(screen.getByRole("button", { name: "Marcar Copa" }));
+    const camada = screen.getByTestId("camada-do-toque");
+    fireEvent.click(camada, naTela(camada.parentElement!)(1.002, -0.001));
+    await vi.waitFor(() =>
+      expect(marcarSalaNaPlanta).toHaveBeenCalledWith(3, 10, { x: 1, y: 0 }),
+    );
+  });
+
   it("toque que o backend recusa avisa, e a sala segue fora da planta", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([sala(3, "Copa")]);
@@ -503,6 +556,8 @@ describe("VisaoPlanta", () => {
     await user.click(await screen.findByRole("button", { name: "Editar planta" }));
     const destaque = screen.getByTestId("sala-pelo-nome-1");
     expect(destaque.getAttribute("class")).toContain("pointer-events-none");
+    // Fora do foco e do Tab da planta expandida.
+    expect(destaque).toBeDisabled();
     // Sem a área de toque: o toque é para marcar.
     expect(screen.queryByTestId("toque-1")).not.toBeInTheDocument();
     expect(destaque.getAttribute("class")).toContain("border-dashed");
