@@ -72,7 +72,13 @@ const TIPOS = [
   { id: 2, nome: "Copa" },
 ];
 
-function renderizar(lidas: SalasLidas, salas = SALAS) {
+const TIPOS_CARREGADOS = { carregando: false, erro: null, recarregar: vi.fn() };
+
+function renderizar(
+  lidas: SalasLidas,
+  salas = SALAS,
+  tipos: { carregando: boolean; erro: string | null; recarregar: () => void } = TIPOS_CARREGADOS,
+) {
   const onSalvar = vi.fn();
   const onCancelar = vi.fn();
   render(
@@ -85,6 +91,7 @@ function renderizar(lidas: SalasLidas, salas = SALAS) {
           lidas={lidas}
           salas={salas}
           tiposSala={TIPOS}
+          tipos={tipos}
           salvando={false}
           erro={null}
           onSalvar={onSalvar}
@@ -198,6 +205,28 @@ describe("ConferenciaDasSalas (STC-1138)", () => {
       "src",
       "/media/planta.png",
     );
+  });
+
+  it("tipos de sala chegando: avisa enquanto carrega", () => {
+    renderizar(SEM_SALAS, [], { carregando: true, erro: null, recarregar: vi.fn() });
+    expect(screen.getByText("Carregando os tipos de sala…")).toBeInTheDocument();
+  });
+
+  it("tipos de sala com falha: avisa e deixa tentar de novo", async () => {
+    const recarregar = vi.fn();
+    const { user } = renderizar(SEM_SALAS, [], { carregando: false, erro: "sem rede", recarregar });
+    const alerta = screen.getAllByRole("alert")[0];
+    expect(alerta).toHaveTextContent("Não foi possível carregar os tipos de sala: sem rede");
+    await user.click(within(alerta).getByRole("button", { name: "Tentar de novo" }));
+    expect(recarregar).toHaveBeenCalled();
+  });
+
+  it("com menos movimento no sistema, o zoom e a piscada não animam", async () => {
+    const { user } = renderizar(COM_SALAS);
+    await user.hover(screen.getByText("EXAMES COMPLEMENTARES 01"));
+    expect(screen.getByTestId("previa-da-planta")).toHaveClass("motion-safe:transition-transform");
+    expect(screen.getByTestId("nome-na-previa-5-6")).toHaveClass("motion-safe:animate-pulse");
+    expect(screen.getByTestId("nome-na-previa-5-6")).not.toHaveClass("animate-pulse");
   });
 
   it("cancelar o envio avisa quem chamou", async () => {

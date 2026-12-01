@@ -7,7 +7,12 @@ import { ModalEnviarPlanta } from "./ModalEnviarPlanta";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/useGestaoManutencao", () => ({
-  useTiposSalaManutencao: () => ({ tiposSala: [{ id: 1, nome: "Consultório", ativo: true }] }),
+  useTiposSalaManutencao: () => ({
+    tiposSala: [{ id: 1, nome: "Consultório", ativo: true }],
+    isLoading: false,
+    mensagemErro: null,
+    recarregar: vi.fn(),
+  }),
 }));
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/gestaoManutencao")>()),
@@ -151,6 +156,29 @@ describe("ModalEnviarPlanta: conferência das salas no envio (STC-1138)", () => 
     const { user } = renderizar(PLANTA);
     await enviar(user, "planta.pdf");
     expect(await screen.findByText(/não deu para ler as salas/)).toBeInTheDocument();
+  });
+
+  it("falha ao cancelar: o erro aparece e a conferência continua", async () => {
+    const { onCancelarEnvio, onFechar, user } = renderizar(PLANTA);
+    onCancelarEnvio.mockRejectedValue(
+      Object.assign(new Error("Sem conexão."), { name: "ErroEnvioArquivo" }),
+    );
+    await enviar(user, "planta.pdf");
+    await user.click(await screen.findByRole("button", { name: "Cancelar envio" }));
+
+    expect(await screen.findByText("Sem conexão.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Conferir as salas da planta Térreo" })).toBeInTheDocument();
+    expect(onFechar).not.toHaveBeenCalled();
+  });
+
+  it("outro erro no envio do PDF não mostra como preparar a planta", async () => {
+    const falha = Object.assign(new Error("Sem conexão com o servidor."), {
+      name: "ErroEnvioArquivo",
+    });
+    const { user } = renderizar(falha);
+    await enviar(user, "planta.pdf");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Sem conexão com o servidor.");
+    expect(screen.queryByText("Como preparar a planta para o Atlas")).not.toBeInTheDocument();
   });
 
   it("PDF recusado pelo padrão: o motivo e como preparar a planta", async () => {
