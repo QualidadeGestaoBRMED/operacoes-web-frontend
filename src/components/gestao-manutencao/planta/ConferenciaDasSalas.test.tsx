@@ -178,12 +178,28 @@ describe("ConferenciaDasSalas (STC-1138)", () => {
     expect(previa.style.transform).toBe("");
 
     await user.hover(screen.getByText("EXAMES COMPLEMENTARES 01"));
-    expect(screen.getByTestId("nome-na-previa-5-6")).toHaveAttribute("data-destaque", "true");
+    // O destaque espera o mouse parar na linha.
+    expect(screen.getByTestId("nome-na-previa-5-6")).not.toHaveAttribute("data-destaque");
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("nome-na-previa-5-6")).toHaveAttribute("data-destaque", "true"),
+    );
     expect(previa.style.transformOrigin).toBe("60% 20%");
     expect(previa.style.transform).toContain("scale(4)");
 
     fireEvent.mouseLeave(screen.getByText("EXAMES COMPLEMENTARES 01").closest("li") as Element);
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("nome-na-previa-5-6")).not.toHaveAttribute("data-destaque"),
+    );
+  });
+
+  it("com a lista rolando sob o mouse parado, as linhas que passam não mudam o destaque", async () => {
+    renderizar(COM_SALAS);
+    const linha = screen.getByText("EXAMES COMPLEMENTARES 01").closest("li") as Element;
+    fireEvent.scroll(linha.closest(".overflow-y-auto") as Element);
+    fireEvent.mouseEnter(linha);
+    await new Promise((resolver) => setTimeout(resolver, 250));
     expect(screen.getByTestId("nome-na-previa-5-6")).not.toHaveAttribute("data-destaque");
+    expect(screen.getByTestId("previa-da-planta").style.transform).toBe("");
   });
 
   it("a sala sugerida aparece no seletor mesmo antes da lista de salas chegar", () => {
@@ -225,7 +241,9 @@ describe("ConferenciaDasSalas (STC-1138)", () => {
     const { user } = renderizar(COM_SALAS);
     await user.hover(screen.getByText("EXAMES COMPLEMENTARES 01"));
     expect(screen.getByTestId("previa-da-planta")).toHaveClass("motion-safe:transition-transform");
-    expect(screen.getByTestId("nome-na-previa-5-6")).toHaveClass("motion-safe:animate-pulse");
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("nome-na-previa-5-6")).toHaveClass("motion-safe:animate-pulse"),
+    );
     expect(screen.getByTestId("nome-na-previa-5-6")).not.toHaveClass("animate-pulse");
   });
 
