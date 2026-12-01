@@ -98,10 +98,10 @@ function AreaDeToqueDaSala({
 // sala com problema saltar aos olhos numa planta inteira; a sem inspeção,
 // que é a maioria, fica discreta.
 const PILULA_DA_SITUACAO: Record<SituacaoDaSala, string> = {
-  ocorrencia_aberta: "border-red-600 bg-red-500/55",
-  nao_conforme: "border-amber-600 bg-amber-400/60",
-  conforme: "border-emerald-600 bg-emerald-500/45",
-  sem_inspecao: "border-slate-400 bg-white/40",
+  ocorrencia_aberta: "border-red-600 bg-red-300",
+  nao_conforme: "border-amber-600 bg-amber-300",
+  conforme: "border-emerald-600 bg-emerald-200",
+  sem_inspecao: "border-slate-400 bg-white/90",
 };
 
 type InteracaoDaSala = Pick<
@@ -115,17 +115,69 @@ type InteracaoDaSala = Pick<
   | "onBlur"
 >;
 
+// Largura do nome na pílula, estimada sem medir o texto: a letra de 11,5 px
+// ocupa cerca de 6,6 px; mais a folga e o número no roteiro.
+const LARGURA_DA_LETRA_PX = 6.6;
+const FOLGA_DA_PILULA_PX = 18;
+const LARGURA_DO_NUMERO_PX = 18;
+// Distância vertical a partir da qual duas pílulas não se tocam.
+const ALTURA_DA_PILULA_PX = 24;
+
+function larguraDaPilula(sala: Sala, posicao: number | undefined): number {
+  return (
+    sala.nome.length * LARGURA_DA_LETRA_PX +
+    FOLGA_DA_PILULA_PX +
+    (posicao !== undefined ? LARGURA_DO_NUMERO_PX : 0)
+  );
+}
+
 /**
- * A sala marcada pelo nome (STC-1140): um destaque arredondado sobre o nome
- * escrito na planta, na cor da situação, que acompanha o zoom (em % da
- * imagem), do tamanho do nome (no mínimo 10 px, para ser visto): numa
- * planta cheia, os destaques não cobrem a planta. A área de toque mínima
- * fica em `AreaDeToqueDaSala`, numa camada abaixo de todos os destaques.
- * Clicar abre o painel da sala, como a área.
+ * Quais salas marcadas pelo nome mostram o nome na pílula: a que não
+ * esbarra na pílula de nenhuma vizinha com a planta no tamanho da tela.
+ * Numa planta cheia a 100%, as salas coladas ficam no ponto colorido (com o
+ * número no roteiro) e ganham o nome com o zoom. Sem a medida da tela, todas
+ * mostram.
+ */
+export function salasComNome(
+  salas: Sala[],
+  posicoes: Record<number, number>,
+  tela: { largura: number; altura: number } | null,
+): Set<number> {
+  const marcadas = salas.filter((sala) => sala.rotulo);
+  if (!tela) return new Set(marcadas.map((sala) => sala.id));
+  const caixas = marcadas.map((sala) => ({
+    id: sala.id,
+    x: (sala.rotulo as RotuloNaPlanta).x * tela.largura,
+    y: (sala.rotulo as RotuloNaPlanta).y * tela.altura,
+    largura: larguraDaPilula(sala, posicoes[sala.id]),
+  }));
+  return new Set(
+    caixas
+      .filter((caixa) =>
+        caixas.every(
+          (outra) =>
+            outra === caixa ||
+            Math.abs(outra.y - caixa.y) >= ALTURA_DA_PILULA_PX ||
+            // A vizinha no ponto ocupa pouco: basta não tocar o meio dela.
+            Math.abs(outra.x - caixa.x) >= caixa.largura / 2 + ALTURA_DA_PILULA_PX / 2,
+        ),
+      )
+      .map((caixa) => caixa.id),
+  );
+}
+
+/**
+ * A sala marcada pelo nome (STC-1140): uma pílula sobre o nome escrito na
+ * planta, na cor da situação, com o nome da sala em texto legível (tamanho
+ * fixo na tela, como o rótulo da área) e o número no roteiro. Sem espaço
+ * para o nome (`comNome` falso), fica o ponto colorido com o número; o nome
+ * aparece no balão e com o zoom. A área de toque mínima fica em
+ * `AreaDeToqueDaSala`, numa camada abaixo. Clicar abre o painel da sala.
  */
 function SalaPeloNome({
   sala,
   rotulo,
+  comNome,
   editando,
   marcando,
   destacada,
@@ -136,6 +188,7 @@ function SalaPeloNome({
 }: {
   sala: Sala;
   rotulo: RotuloNaPlanta;
+  comNome: boolean;
   editando: boolean;
   /** A sala que está sendo marcada de novo: some, para não tapar o toque. */
   marcando: boolean;
@@ -146,12 +199,6 @@ function SalaPeloNome({
   interacao: InteracaoDaSala | undefined;
 }) {
   const situacao = sala.situacao ?? "sem_inspecao";
-  const caixa: React.CSSProperties = {
-    left: `${rotulo.x * 100}%`,
-    top: `${rotulo.y * 100}%`,
-    width: `max(${rotulo.largura * 100 + 0.8}%, 18px)`,
-    height: `max(${rotulo.altura * 100 + 0.6}%, 12px)`,
-  };
   const legenda = [
     `${sala.nome}: ${ROTULO_SITUACAO_DA_SALA[situacao]}`,
     naRonda && `ronda de hoje: ${ROTULO_SITUACAO_SALA[naRonda]}`,
@@ -163,12 +210,16 @@ function SalaPeloNome({
       <button
         type="button"
         data-testid={`sala-pelo-nome-${sala.id}`}
+        data-com-nome={comNome || undefined}
         aria-label={editando ? undefined : legenda}
         // Em edição, sem foco e fora do Tab da planta expandida.
         disabled={editando}
-        style={caixa}
+        style={{ left: `${rotulo.x * 100}%`, top: `${rotulo.y * 100}%` }}
         className={cn(
-          "absolute -translate-1/2 rounded-full border-2 outline-none",
+          "absolute flex -translate-1/2 items-center gap-1 rounded-full border-2 text-slate-900 shadow-sm outline-none",
+          comNome
+            ? "h-6 max-w-56 px-1.5 text-[11.5px] leading-none font-semibold whitespace-nowrap"
+            : "size-5 justify-center",
           PILULA_DA_SITUACAO[situacao],
           editando
             ? "pointer-events-none border-dashed"
@@ -180,24 +231,32 @@ function SalaPeloNome({
         {...interacao}
       >
         {posicao !== undefined && (
-          // O número no roteiro colado à esquerda da pílula: em cima do nome,
-          // ele tapava o nome da sala de cima.
           <span
             aria-hidden
             data-testid={`posicao-${sala.id}`}
-            className="absolute top-1/2 right-full mr-0.5 flex size-3.5 -translate-y-1/2 items-center justify-center rounded-full bg-slate-800 text-[9px] leading-none font-bold text-white tabular-nums"
+            className={cn(
+              "flex shrink-0 items-center justify-center rounded-full font-bold tabular-nums",
+              comNome
+                ? "size-4 bg-slate-800 text-[10px] text-white"
+                : "text-[10px] leading-none",
+            )}
           >
             {posicao}
           </span>
         )}
+        {comNome && (
+          <span aria-hidden className="truncate">
+            {sala.nome}
+          </span>
+        )}
       </button>
       {(naRonda || sala.situacao === "nao_conforme") && (
-        // O "!" e o selo da ronda, logo acima do nome.
+        // O "!" e o selo da ronda, logo acima da pílula.
         <span
           aria-hidden
-          style={{ left: `${rotulo.x * 100}%`, top: `${(rotulo.y - rotulo.altura / 2) * 100}%` }}
+          style={{ left: `${rotulo.x * 100}%`, top: `${rotulo.y * 100}%` }}
           className={cn(
-            "pointer-events-none absolute flex -translate-x-1/2 -translate-y-[calc(100%+3px)] items-center gap-0.5",
+            "pointer-events-none absolute flex -translate-x-1/2 -translate-y-[calc(100%+14px)] items-center gap-0.5",
             marcando && "opacity-20",
           )}
         >
@@ -612,6 +671,9 @@ export function ImagemDaPlanta({
     };
   }
 
+  // As salas marcadas pelo nome que têm espaço para mostrar o nome.
+  const comNome = salasComNome(salas, posicoes, tamanho);
+
   // Da maior para a menor: uma sala dentro de outra (o banheiro da suíte)
   // fica por cima, clicável e com a cor e o nome à vista.
   const emOrdemDeDesenho = salas.toSorted(
@@ -896,6 +958,7 @@ export function ImagemDaPlanta({
                 key={sala.id}
                 sala={sala}
                 rotulo={sala.rotulo}
+                comNome={comNome.has(sala.id)}
                 editando={editando}
                 marcando={desenhando?.id === sala.id}
                 destacada={destacada === sala.id}
