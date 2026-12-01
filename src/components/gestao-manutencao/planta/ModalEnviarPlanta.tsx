@@ -175,7 +175,7 @@ export function ModalEnviarPlanta({
             onFechar={fechar}
             onEnviar={onEnviar}
             onEnviando={setEnviando}
-            onEnviado={(planta) => void enviado(planta)}
+            onEnviado={enviado}
           />
         )}
         {aberto && etapa.tipo === "conferencia" && (
@@ -240,11 +240,13 @@ function FormEnviarPlanta({
   onFechar: () => void;
   onEnviar: Parameters<typeof ModalEnviarPlanta>[0]["onEnviar"];
   onEnviando: (enviando: boolean) => void;
-  onEnviado: (planta: PlantaUnidade) => void;
+  /** Depois do envio: lê as salas e passa à etapa seguinte. */
+  onEnviado: (planta: PlantaUnidade) => Promise<void>;
 }) {
   const [nome, setNome] = useState(() => nomeSugeridoDoAndar(plantas));
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [progresso, setProgresso] = useState<number | null>(null);
+  const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const enviando = progresso !== null;
   // Conferidos na hora, antes de subir o arquivo: o backend recusaria depois
@@ -263,8 +265,11 @@ function FormEnviarPlanta({
     try {
       const ordem = plantas.reduce((maior, planta) => Math.max(maior, planta.ordem + 1), 0);
       const planta = await onEnviar({ nome: nome.trim(), ordem }, arquivo, setProgresso);
+      // A leitura das salas é mais uma chamada: o modal segue sem fechar até
+      // a etapa seguinte aparecer, ou a conferência voltaria num modal fechado.
+      setLendo(Boolean(planta.le_salas));
+      await onEnviado(planta);
       onEnviando(false);
-      onEnviado(planta);
     } catch (falha) {
       setErro(extrairMensagemErro(falha));
       setProgresso(null);
@@ -317,9 +322,11 @@ function FormEnviarPlanta({
       </div>
       {enviando && (
         <p className="text-[12.5px] text-muted-foreground" aria-live="polite">
-          {progresso < 1
-            ? `Enviando… ${Math.round(progresso * 100)}%`
-            : "Preparando a planta…"}
+          {lendo
+            ? "Lendo as salas da planta…"
+            : progresso < 1
+              ? `Enviando… ${Math.round(progresso * 100)}%`
+              : "Preparando a planta…"}
         </p>
       )}
       {erro && (
