@@ -190,10 +190,12 @@ export function ConferenciaDasSalas({
   // O mouse só muda o destaque parado numa linha e com a lista parada; o
   // foco do teclado muda na hora.
   const espera = useRef<number | null>(null);
+  const fimDaRolagem = useRef<number | null>(null);
   const rolandoAte = useRef(0);
   useEffect(
     () => () => {
       if (espera.current !== null) window.clearTimeout(espera.current);
+      if (fimDaRolagem.current !== null) window.clearTimeout(fimDaRolagem.current);
     },
     [],
   );
@@ -205,14 +207,31 @@ export function ConferenciaDasSalas({
       setDestaque(valor);
     }, PAUSA_DO_MOUSE_MS);
   }
+  // Onde o mouse está sobre a lista: quando a rolagem para, a linha que
+  // ficou sob ele entra em destaque (o navegador não avisa sem o mouse andar).
+  const mouse = useRef<{ x: number; y: number } | null>(null);
   function aoRolarALista() {
+    // Rolando, a prévia volta à planta inteira: não fica presa num nome que
+    // já saiu da vista.
+    if (Date.now() >= rolandoAte.current) setDestaque(null);
     rolandoAte.current = Date.now() + FIM_DA_ROLAGEM_MS;
     if (espera.current !== null) window.clearTimeout(espera.current);
     espera.current = null;
+    if (fimDaRolagem.current !== null) window.clearTimeout(fimDaRolagem.current);
+    fimDaRolagem.current = window.setTimeout(() => {
+      fimDaRolagem.current = null;
+      setDestaque(linhaSobOMouse());
+    }, FIM_DA_ROLAGEM_MS);
+  }
+  function linhaSobOMouse(): string | null {
+    if (!mouse.current || typeof document.elementFromPoint !== "function") return null;
+    const alvo = document.elementFromPoint(mouse.current.x, mouse.current.y);
+    return alvo?.closest<HTMLElement>("[data-nome-lido]")?.dataset.nomeLido ?? null;
   }
 
   // Passar o mouse ou o foco no nome da lista põe ele em destaque na prévia.
   const destacar = (nome: NomeLido) => ({
+    "data-nome-lido": chave(nome),
     onMouseEnter: () => destacarDepois(chave(nome)),
     onMouseLeave: () => destacarDepois(null),
     onFocusCapture: () => setDestaque(chave(nome)),
@@ -246,6 +265,12 @@ export function ConferenciaDasSalas({
         <div
           className="flex max-h-[60vh] min-h-0 flex-col gap-5 overflow-y-auto pr-1"
           onScroll={aoRolarALista}
+          onMouseMove={(evento) => {
+            mouse.current = { x: evento.clientX, y: evento.clientY };
+          }}
+          onMouseLeave={() => {
+            mouse.current = null;
+          }}
         >
           <section aria-labelledby="conferencia-ligadas" className="flex flex-col gap-2">
             <h3 id="conferencia-ligadas" className="text-[13px] font-semibold">
