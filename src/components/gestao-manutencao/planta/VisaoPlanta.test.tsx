@@ -481,7 +481,7 @@ describe("VisaoPlanta", () => {
 
     const copa = await screen.findByRole("button", { name: "Copa: Ocorrência aberta" });
     expect(copa.tagName).toBe("BUTTON");
-    expect(copa.getAttribute("class")).toContain("bg-red-500/30");
+    expect(copa.getAttribute("class")).toContain("bg-red-500/55");
     // No centro do nome, do tamanho dele, com a área mínima de toque.
     expect(copa.style.left).toBe("25%");
     expect(copa.style.top).toBe("40%");
