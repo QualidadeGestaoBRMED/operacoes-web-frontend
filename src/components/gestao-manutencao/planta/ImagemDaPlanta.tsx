@@ -21,6 +21,16 @@ const ARRASTE_MINIMO_PX = 6;
 const PASSO_DA_MIRA = 0.01;
 const PASSO_LARGO_DA_MIRA = 0.05;
 
+/** Se o foco veio do teclado (Tab), e não de um clique. */
+function focoDoTeclado(elemento: HTMLElement): boolean {
+  try {
+    return elemento.matches(":focus-visible");
+  } catch {
+    // Navegador sem `:focus-visible`: vale como teclado.
+    return true;
+  }
+}
+
 /** O ponto dentro da planta (0 a 1): o toque na borda arredondada, ou o
  * arredondamento do zoom, podem dar um pouco fora. */
 function dentroDaPlanta(ponto: PontoNaPlanta): PontoNaPlanta {
@@ -406,8 +416,14 @@ export function ImagemDaPlanta({
   const [svgCarregado, setSvgCarregado] = useState<string | null>(null);
   // Sala sob o mouse (com o ponto do ponteiro) ou com foco do teclado (sem
   // ponto: o nome aparece sob o rótulo dela). Só fora da edição.
-  // A mira do teclado na marcação: aparece com o foco na camada do toque.
+  // A mira do teclado na marcação: aparece com o foco do teclado na camada
+  // do toque e recomeça a cada sala marcada.
   const [mira, setMira] = useState<PontoNaPlanta | null>(null);
+  const [marcandoAntes, setMarcandoAntes] = useState(desenhando);
+  if (desenhando !== marcandoAntes) {
+    setMarcandoAntes(desenhando);
+    setMira(null);
+  }
   const [apontada, setApontada] = useState<{ salaId: number; ponto: PontoNaPlanta | null } | null>(
     null,
   );
@@ -983,7 +999,12 @@ export function ImagemDaPlanta({
                 if (emPinca.current || evento.detail === 0) return;
                 onMarcar(dentroDaPlanta(pontoDo(evento)));
               }}
-              onFocus={() => setMira((atual) => atual ?? centroVisivel())}
+              onFocus={(evento) => {
+                // Só pelo teclado: o clique do mouse também dá foco à
+                // camada, e a mira apareceria solta no meio da planta.
+                if (!focoDoTeclado(evento.currentTarget)) return;
+                setMira((atual) => atual ?? centroVisivel());
+              }}
               onBlur={() => setMira(null)}
               onKeyDown={(evento) => {
                 if (!mira) return;
