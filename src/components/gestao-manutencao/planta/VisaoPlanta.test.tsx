@@ -39,7 +39,7 @@ import {
   marcarSalaNaPlanta,
   removerPlanta,
 } from "@/lib/gestaoManutencao";
-import { ladoDoBalao, salasComNome } from "./ImagemDaPlanta";
+import { ladoDoBalao, rotulosDasSalas } from "./ImagemDaPlanta";
 
 function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutencaoDetalhe {
   return {
@@ -132,6 +132,31 @@ function salaDaRonda(
     fim: null,
     duracao_suspeita: null,
   };
+}
+
+/** Uma ronda de hoje em andamento na unidade, com estas salas. */
+function comRondaEmAndamento(salas: RondaDetalhe["salas"]) {
+  const ronda = {
+    id: 5,
+    unidade: 1,
+    unidade_nome: "Niterói",
+    origem: "programada",
+    situacao: "em_andamento",
+    data_prevista: "2026-11-17",
+    data_prevista_original: null,
+    remarcada: false,
+    responsavel: { tipo: "usuario", id: 9, nome: "Técnico" },
+    inicio: "2026-11-17T11:12:00Z",
+    fim: null,
+    salas_total: salas.length,
+    salas_finalizadas: 0,
+    salas_duracao_suspeita: null,
+    ocorrencias_abertas: 0,
+    ocorrencias_aguardando_validacao: 0,
+    pode_gerir: true,
+  } satisfies Ronda;
+  vi.mocked(listarRondasDoDia).mockResolvedValue([ronda]);
+  vi.mocked(buscarRonda).mockResolvedValue({ ...ronda, historico: [], card: null, salas });
 }
 
 function deslocada(dx: number) {
@@ -244,11 +269,27 @@ describe("VisaoPlanta", () => {
       sala(3, "Copa", { ordem: 1 }),
       sala(4, "Arquivo", { planta: 10, area: deslocada(0.2), ordem: 3, ativa: false }),
     ]);
+    // O número aparece com a ronda em andamento (STC-1140).
+    comRondaEmAndamento([
+      salaDaRonda(1, "Consultório 1", "pendente"),
+      salaDaRonda(2, "Recepção", "pendente"),
+    ]);
     renderizar({ pode_gerir: false });
-    await screen.findByRole("button", { name: "Recepção: Sem inspeção há 30 dias" });
-    expect(screen.getByTestId("posicao-2")).toHaveTextContent("1");
+    await vi.waitFor(() => expect(screen.getByTestId("posicao-2")).toHaveTextContent("1"));
     expect(screen.getByTestId("posicao-1")).toHaveTextContent("3");
     expect(screen.queryByTestId("posicao-4")).not.toBeInTheDocument();
+  });
+
+  it("sem ronda em andamento, a planta não mostra o número no roteiro (STC-1140)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Consultório 1", { planta: 10, area: AREA, ordem: 0 }),
+      sala(2, "Copa", { planta: 10, rotulo: ROTULO, ordem: 1 }),
+    ]);
+    renderizar({ pode_gerir: false });
+    await screen.findByRole("button", { name: "Copa: Sem inspeção há 30 dias" });
+    expect(screen.queryByTestId("posicao-1")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("posicao-2")).not.toBeInTheDocument();
   });
 
   it("falha ao carregar as salas avisa e oferece tentar de novo (code review do bot)", async () => {
@@ -1121,31 +1162,75 @@ describe("VisaoPlanta", () => {
 
   describe("nome na pílula da sala marcada pelo nome (STC-1140)", () => {
     const rotulo = (x: number, y: number) => ({ x, y, largura: 0.01, altura: 0.005 });
-    const salas = [
+    // Duas salas lado a lado numa fileira (3% da largura entre elas) e uma
+    // isolada.
+    const fileira = [
       sala(1, "EXAME CLÍNICO 01", { planta: 10, rotulo: rotulo(0.3, 0.2) }),
-      sala(2, "EXAME CLÍNICO 02", { planta: 10, rotulo: rotulo(0.33, 0.2) }),
+      sala(2, "EXAMES COMPLEMENTARES 01", { planta: 10, rotulo: rotulo(0.33, 0.2) }),
       sala(3, "COPA", { planta: 10, rotulo: rotulo(0.8, 0.8) }),
       // Marcada por área: fica de fora.
       sala(4, "Recepção", { planta: 10, area: AREA }),
     ];
+    const tela = (largura: number) => ({ largura, altura: largura * 0.6 });
 
-    it("a planta pequena na tela: as salas coladas ficam no ponto, a isolada mostra o nome", () => {
-      expect([...salasComNome(salas, {}, { largura: 1000, altura: 600 })]).toEqual([3]);
+    it("planta pequena na tela: na fileira, ponto; a isolada, o nome numa linha", () => {
+      const rotulos = rotulosDasSalas(fileira, {}, tela(1000));
+      expect([...rotulos.entries()]).toEqual([[3, ["COPA"]]]);
     });
 
-    it("com zoom, as salas coladas ganham espaço e mostram o nome", () => {
-      expect([...salasComNome(salas, {}, { largura: 4000, altura: 2400 })].sort()).toEqual([1, 2, 3]);
+    it("fileira estreita: o nome quebra nas palavras, até 3 linhas, e a palavra longa abrevia", () => {
+      // 72 px entre as duas: cada uma com a sua metade.
+      const rotulos = rotulosDasSalas(fileira, {}, tela(2400));
+      expect(rotulos.get(1)).toEqual(["EXAME", "CLÍNICO", "01"]);
+      expect(rotulos.get(2)).toEqual(["EXAMES", "COMPLEM.", "01"]);
     });
 
-    it("o número no roteiro conta na largura da pílula", () => {
-      // A 2600 px, as duas ficam a 78 px: cabem sem o número, e não com ele.
-      const tela = { largura: 2600, altura: 1560 };
-      expect(salasComNome(salas, {}, tela).has(1)).toBe(true);
-      expect(salasComNome(salas, { 1: 1, 2: 2 }, tela).has(1)).toBe(false);
+    it("com mais espaço, menos linhas; com bastante, uma linha só", () => {
+      expect(rotulosDasSalas(fileira, {}, tela(4000)).get(1)).toEqual(["EXAME CLÍNICO", "01"]);
+      expect(rotulosDasSalas(fileira, {}, tela(6000)).get(1)).toEqual(["EXAME CLÍNICO 01"]);
     });
 
-    it("sem a medida da tela, todas mostram o nome", () => {
-      expect([...salasComNome(salas, {}, null)].sort()).toEqual([1, 2, 3]);
+    it("o número no roteiro (com a ronda) conta na largura", () => {
+      expect(rotulosDasSalas(fileira, {}, tela(4400)).get(1)).toEqual(["EXAME CLÍNICO 01"]);
+      expect(rotulosDasSalas(fileira, { 1: 1, 2: 2 }, tela(4400)).get(1)).toEqual([
+        "EXAME CLÍNICO",
+        "01",
+      ]);
+    });
+
+    it("pílulas vizinhas nunca se tocam, nem na diagonal", () => {
+      const densas = Array.from({ length: 30 }, (_, indice) =>
+        sala(10 + indice, `SALA DE EXAME NÚMERO ${indice}`, {
+          planta: 10,
+          rotulo: rotulo(0.1 + (indice % 10) * 0.05, 0.2 + Math.floor(indice / 10) * 0.04),
+        }),
+      );
+      for (const largura of [1000, 1800, 2600, 4000]) {
+        const medida = tela(largura);
+        const rotulos = rotulosDasSalas(densas, {}, medida);
+        const caixas = [...rotulos.entries()].map(([id, linhas]) => {
+          const sala = densas.find((item) => item.id === id)!;
+          return {
+            x: sala.rotulo!.x * medida.largura,
+            y: sala.rotulo!.y * medida.altura,
+            largura: Math.max(...linhas.map((linha) => linha.length * 6.4)) + 16,
+            altura: linhas.length * 13 + 10,
+          };
+        });
+        for (const a of caixas) {
+          for (const b of caixas) {
+            if (a === b) continue;
+            const tocam =
+              Math.abs(a.x - b.x) < (a.largura + b.largura) / 2 &&
+              Math.abs(a.y - b.y) < (a.altura + b.altura) / 2;
+            expect(tocam).toBe(false);
+          }
+        }
+      }
+    });
+
+    it("sem a medida da tela, todas com o nome numa linha", () => {
+      expect([...rotulosDasSalas(fileira, {}, null).keys()].sort()).toEqual([1, 2, 3]);
     });
   });
 
