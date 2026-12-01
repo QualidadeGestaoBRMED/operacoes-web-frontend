@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   agruparOperacoesPorTag,
   apenasOperacoesDeLeitura,
@@ -268,6 +268,21 @@ describe("nomes dos recursos do schema (STC-1168)", () => {
     expect(labelRecurso("regua-ferias")).toBe("Régua de férias");
     expect(labelRecurso("absenteismo")).toBe("Absenteísmo");
     expect(labelRecurso("lotes-renovacao")).toBe("Lotes de renovação");
+  });
+
+  it("em desenvolvimento, recurso sem nome avisa no console uma vez só", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      labelRecurso("recurso-sem-nome");
+      labelRecurso("recurso-sem-nome");
+      labelRecurso("rondas");
+      expect(aviso).toHaveBeenCalledTimes(1);
+      expect(aviso.mock.calls[0][0]).toContain('"recurso-sem-nome"');
+    } finally {
+      aviso.mockRestore();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("nome automático só para o que não está na lista", () => {
