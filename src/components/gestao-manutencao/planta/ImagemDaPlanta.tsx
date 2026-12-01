@@ -123,13 +123,13 @@ const PILULA_DA_SITUACAO: Record<SituacaoDaSala, string> = {
   sem_inspecao: "border-slate-400 bg-white/90",
 };
 
-// A sala apontada cresce um pouco e ganha um anel na cor escura da situação:
+// A sala apontada cresce um pouco e ganha um halo translúcido na cor da situação:
 // destaca sem trazer outra cor (o azul é da sala em destaque e do foco).
 const ANEL_DA_SITUACAO: Record<SituacaoDaSala, string> = {
-  ocorrencia_aberta: "ring-red-800",
-  nao_conforme: "ring-amber-800",
-  conforme: "ring-emerald-800",
-  sem_inspecao: "ring-slate-700",
+  ocorrencia_aberta: "ring-red-700/40",
+  nao_conforme: "ring-amber-700/40",
+  conforme: "ring-emerald-700/40",
+  sem_inspecao: "ring-slate-600/40",
 };
 
 type InteracaoDaSala = Pick<
@@ -318,9 +318,9 @@ function SalaPeloNome({
           linhas ? PILULA_DA_SITUACAO[situacao] : PONTO_DA_SITUACAO[situacao],
           editando
             ? "pointer-events-none border-dashed"
-            : "cursor-pointer motion-safe:transition-[scale,box-shadow] motion-safe:duration-150 focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1",
+            : "cursor-pointer motion-safe:transition-[scale,box-shadow] motion-safe:duration-200 motion-safe:ease-out focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1",
           apontada &&
-            cn("z-10 shadow-md ring-2", linhas ? "scale-108" : "scale-130", ANEL_DA_SITUACAO[situacao]),
+            cn("z-10 shadow-md ring-3", linhas ? "scale-105" : "scale-115", ANEL_DA_SITUACAO[situacao]),
           destacada && "border-secondary ring-2 ring-secondary",
           marcando && "opacity-20",
         )}
