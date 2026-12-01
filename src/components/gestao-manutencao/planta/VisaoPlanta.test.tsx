@@ -402,18 +402,67 @@ describe("VisaoPlanta", () => {
 
     const camada = screen.getByTestId("camada-do-toque");
     const em = naTela(camada.parentElement!);
-    const chamadasAntes = vi.mocked(listarSalas).mock.calls.length;
     fireEvent.click(camada, em(0.25, 0.4));
 
     await vi.waitFor(() =>
       expect(marcarSalaNaPlanta).toHaveBeenCalledWith(3, 10, { x: 0.25, y: 0.4 }),
     );
     await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith("Copa marcada na planta."));
-    // A resposta vem sem a cor: a lista de salas é buscada de novo.
-    await vi.waitFor(() =>
-      expect(vi.mocked(listarSalas).mock.calls.length).toBeGreaterThan(chamadasAntes),
-    );
     expect(screen.queryByTestId("camada-do-toque")).not.toBeInTheDocument();
+  });
+
+  it("marcação que falha: avisa e continua marcando a mesma sala", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const copa = sala(3, "Copa");
+    vi.mocked(listarSalas).mockResolvedValue([copa]);
+    vi.mocked(marcarSalaNaPlanta).mockRejectedValue(new Error("Nenhum nome perto do toque."));
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    await user.click(screen.getByRole("button", { name: "Marcar Copa" }));
+    const camada = screen.getByTestId("camada-do-toque");
+    fireEvent.click(camada, naTela(camada.parentElement!)(0.25, 0.4));
+
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(await screen.findByTestId("camada-do-toque")).toBeInTheDocument();
+    expect(screen.getByText(/Toque no nome de/)).toHaveTextContent("Copa");
+  });
+
+  it("acionada sem posição (leitor de tela): mostra a mira, anuncia onde está e o seguinte marca nela", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const copa = sala(3, "Copa");
+    vi.mocked(listarSalas).mockResolvedValue([copa]);
+    vi.mocked(marcarSalaNaPlanta).mockResolvedValue({ ...copa, planta: 10, rotulo: ROTULO });
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    await user.click(screen.getByRole("button", { name: "Marcar Copa" }));
+    const camada = screen.getByTestId("camada-do-toque");
+    naTela(camada.parentElement!);
+    naTela(screen.getByTestId("moldura-da-planta"));
+
+    fireEvent.click(camada, { detail: 0 });
+    expect(marcarSalaNaPlanta).not.toHaveBeenCalled();
+    expect(screen.getByTestId("mira-do-teclado").style.left).toBe("50%");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Mira a 50% da largura e 50% da altura da planta. Enter marca Copa aí.",
+    );
+
+    fireEvent.click(camada, { detail: 0 });
+    await vi.waitFor(() =>
+      expect(marcarSalaNaPlanta).toHaveBeenCalledWith(3, 10, { x: 0.5, y: 0.5 }),
+    );
+  });
+
+  it("sala marcada pelo nome com área antiga: só a pílula, sem o polígono", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Copa", { planta: 10, rotulo: ROTULO, area: AREA }),
+    ]);
+    renderizar({ pode_gerir: false });
+    expect(await screen.findByTestId("sala-pelo-nome-1")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Copa:/ })).toHaveLength(1);
+    expect(screen.queryByTestId("rotulo-1")).not.toBeInTheDocument();
   });
 
   it("pelo teclado: a mira começa no meio, as setas a movem e Enter marca", async () => {

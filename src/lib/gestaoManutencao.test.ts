@@ -9,6 +9,7 @@ import {
   nomeSugeridoDoAndar,
   problemaNoArquivoDaPlanta,
   horarioDaRonda,
+  marcarSalaNaPlanta,
   motivosSemRondas,
   ordenarUnidades,
   podeEncerrar,
@@ -19,6 +20,9 @@ import {
   rotuloCurtoDaData,
   textoDaFrequencia,
 } from "./gestaoManutencao";
+import api from "./api";
+
+vi.mock("./api", () => ({ default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
 
 function perfil(dados: Partial<PerfilManutencao>): PerfilManutencao {
   return {
@@ -319,5 +323,18 @@ describe("Nome do equipamento na tela", () => {
       { nome: "Ar-condicionado", quantidade: 2 },
     ]);
     expect(iguaisSemIdentificacao([ar(1), ar(2, " AC-07 ")])).toEqual([]);
+  });
+});
+
+describe("marcarSalaNaPlanta (STC-1140)", () => {
+  it("manda a planta e o ponto tocado e devolve a sala da resposta", async () => {
+    const sala = { id: 3, nome: "Copa", planta: 10, situacao: "conforme" };
+    vi.mocked(api.post).mockResolvedValue({ data: sala });
+    await expect(marcarSalaNaPlanta(3, 10, { x: 0.25, y: 0.4 })).resolves.toBe(sala);
+    expect(api.post).toHaveBeenCalledWith(expect.stringMatching(/\/3\/marcar-na-planta\/$/), {
+      planta: 10,
+      x: 0.25,
+      y: 0.4,
+    });
   });
 });
