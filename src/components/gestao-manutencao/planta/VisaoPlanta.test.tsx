@@ -39,7 +39,7 @@ import {
   marcarSalaNaPlanta,
   removerPlanta,
 } from "@/lib/gestaoManutencao";
-import { ladoDoBalao } from "./ImagemDaPlanta";
+import { ladoDoBalao, salasComNome } from "./ImagemDaPlanta";
 
 function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutencaoDetalhe {
   return {
@@ -481,7 +481,9 @@ describe("VisaoPlanta", () => {
 
     const copa = await screen.findByRole("button", { name: "Copa: Ocorrência aberta" });
     expect(copa.tagName).toBe("BUTTON");
-    expect(copa.getAttribute("class")).toContain("bg-red-500/55");
+    expect(copa.getAttribute("class")).toContain("bg-red-300");
+    // O nome da sala escrito na pílula.
+    expect(copa).toHaveTextContent("Copa");
     // No centro do nome, do tamanho dele, com a área mínima de toque.
     expect(copa.style.left).toBe("25%");
     expect(copa.style.top).toBe("40%");
@@ -1090,6 +1092,36 @@ describe("VisaoPlanta", () => {
         "false",
       );
       expect(screen.queryByRole("dialog", { name: /Planta expandida/ })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("nome na pílula da sala marcada pelo nome (STC-1140)", () => {
+    const rotulo = (x: number, y: number) => ({ x, y, largura: 0.01, altura: 0.005 });
+    const salas = [
+      sala(1, "EXAME CLÍNICO 01", { planta: 10, rotulo: rotulo(0.3, 0.2) }),
+      sala(2, "EXAME CLÍNICO 02", { planta: 10, rotulo: rotulo(0.33, 0.2) }),
+      sala(3, "COPA", { planta: 10, rotulo: rotulo(0.8, 0.8) }),
+      // Marcada por área: fica de fora.
+      sala(4, "Recepção", { planta: 10, area: AREA }),
+    ];
+
+    it("a planta pequena na tela: as salas coladas ficam no ponto, a isolada mostra o nome", () => {
+      expect([...salasComNome(salas, {}, { largura: 1000, altura: 600 })]).toEqual([3]);
+    });
+
+    it("com zoom, as salas coladas ganham espaço e mostram o nome", () => {
+      expect([...salasComNome(salas, {}, { largura: 4000, altura: 2400 })].sort()).toEqual([1, 2, 3]);
+    });
+
+    it("o número no roteiro conta na largura da pílula", () => {
+      // A 2600 px, as duas ficam a 78 px: cabem sem o número, e não com ele.
+      const tela = { largura: 2600, altura: 1560 };
+      expect(salasComNome(salas, {}, tela).has(1)).toBe(true);
+      expect(salasComNome(salas, { 1: 1, 2: 2 }, tela).has(1)).toBe(false);
+    });
+
+    it("sem a medida da tela, todas mostram o nome", () => {
+      expect([...salasComNome(salas, {}, null)].sort()).toEqual([1, 2, 3]);
     });
   });
 
