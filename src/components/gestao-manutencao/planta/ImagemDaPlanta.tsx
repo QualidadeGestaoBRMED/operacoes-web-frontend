@@ -125,69 +125,130 @@ type InteracaoDaSala = Pick<
   | "onBlur"
 >;
 
-// Largura do nome na pílula, estimada sem medir o texto: a letra de 11,5 px
-// ocupa cerca de 6,6 px; mais a folga e o número no roteiro.
-const LARGURA_DA_LETRA_PX = 6.6;
-const FOLGA_DA_PILULA_PX = 18;
-const LARGURA_DO_NUMERO_PX = 18;
-// Distância vertical a partir da qual duas pílulas não se tocam.
-const ALTURA_DA_PILULA_PX = 24;
+// Medidas da pílula, estimadas sem medir o texto: a letra de 11 px ocupa
+// cerca de 6,4 px; mais a folga dos lados e o número no roteiro.
+const LARGURA_DA_LETRA_PX = 6.4;
+const FOLGA_DA_PILULA_PX = 16;
+const LARGURA_DO_NUMERO_PX = 20;
+const ALTURA_DA_LINHA_PX = 13;
+const FOLGA_VERTICAL_PX = 10;
+const LINHAS_MAXIMAS = 3;
+// Espaço entre duas pílulas vizinhas.
+const ENTRE_PILULAS_PX = 4;
+// Largura máxima de uma pílula: a vizinha mais longe que isso não limita.
+const LARGURA_MAXIMA_DA_PILULA_PX = 200;
 
-function larguraDaPilula(sala: Sala, posicao: number | undefined): number {
+function larguraDoTexto(texto: string): number {
+  return texto.length * LARGURA_DA_LETRA_PX;
+}
+
+/** O nome quebrado nas palavras para caber em `largura` px de texto; a
+ * palavra que não cabe sozinha é abreviada com ponto ("COMPLEM."). Nulo se
+ * passar de `LINHAS_MAXIMAS` ou se a abreviação ficar curta demais. */
+function linhasDoNome(nome: string, largura: number): string[] | null {
+  const letras = Math.floor(largura / LARGURA_DA_LETRA_PX);
+  const linhas: string[] = [];
+  for (const inteira of nome.split(/\s+/).filter(Boolean)) {
+    let palavra = inteira;
+    if (palavra.length > letras) {
+      if (letras < 4) return null;
+      palavra = `${palavra.slice(0, letras - 1)}.`;
+    }
+    const ultima = linhas[linhas.length - 1];
+    if (ultima !== undefined && (ultima + " " + palavra).length <= letras) {
+      linhas[linhas.length - 1] = `${ultima} ${palavra}`;
+    } else {
+      linhas.push(palavra);
+    }
+  }
+  return linhas.length > 0 && linhas.length <= LINHAS_MAXIMAS ? linhas : null;
+}
+
+type CaixaDaPilula = { id: number; x: number; y: number; largura: number; altura: number };
+
+function seTocam(a: CaixaDaPilula, b: CaixaDaPilula): boolean {
   return (
-    sala.nome.length * LARGURA_DA_LETRA_PX +
-    FOLGA_DA_PILULA_PX +
-    (posicao !== undefined ? LARGURA_DO_NUMERO_PX : 0)
+    Math.abs(a.x - b.x) < (a.largura + b.largura) / 2 + ENTRE_PILULAS_PX &&
+    Math.abs(a.y - b.y) < (a.altura + b.altura) / 2 + ENTRE_PILULAS_PX
   );
 }
 
 /**
- * Quais salas marcadas pelo nome mostram o nome na pílula: a que não
- * esbarra na pílula de nenhuma vizinha com a planta no tamanho da tela.
- * Numa planta cheia a 100%, as salas coladas ficam no ponto colorido (com o
- * número no roteiro) e ganham o nome com o zoom. Sem a medida da tela, todas
- * mostram.
+ * O nome de cada sala marcada pelo nome na pílula, em linhas, com a planta
+ * no tamanho da tela: numa linha quando há espaço; quebrado nas palavras
+ * (até 3 linhas) na largura que sobra até as vizinhas, nas salas estreitas
+ * das fileiras; sem espaço nenhum, a sala fica fora do mapa (ponto
+ * colorido). Nenhuma pílula toca outra. Sem a medida da tela, todas numa
+ * linha.
  */
-export function salasComNome(
+export function rotulosDasSalas(
   salas: Sala[],
   posicoes: Record<number, number>,
   tela: { largura: number; altura: number } | null,
-): Set<number> {
+): Map<number, string[]> {
   const marcadas = salas.filter((sala) => sala.rotulo);
-  if (!tela) return new Set(marcadas.map((sala) => sala.id));
-  const caixas = marcadas.map((sala) => ({
-    id: sala.id,
+  if (!tela) return new Map(marcadas.map((sala) => [sala.id, [sala.nome]]));
+  const pontos = marcadas.map((sala) => ({
+    sala,
     x: (sala.rotulo as RotuloNaPlanta).x * tela.largura,
     y: (sala.rotulo as RotuloNaPlanta).y * tela.altura,
-    largura: larguraDaPilula(sala, posicoes[sala.id]),
+    numero: posicoes[sala.id] !== undefined ? LARGURA_DO_NUMERO_PX : 0,
   }));
-  return new Set(
-    caixas
-      .filter((caixa) =>
-        caixas.every(
-          (outra) =>
-            outra === caixa ||
-            Math.abs(outra.y - caixa.y) >= ALTURA_DA_PILULA_PX ||
-            // A vizinha no ponto ocupa pouco: basta não tocar o meio dela.
-            Math.abs(outra.x - caixa.x) >= caixa.largura / 2 + ALTURA_DA_PILULA_PX / 2,
-        ),
-      )
-      .map((caixa) => caixa.id),
-  );
+  const linhasPorSala = new Map<number, string[]>();
+  const caixas: CaixaDaPilula[] = [];
+  for (const ponto of pontos) {
+    // Para 1, 2 e 3 linhas: as vizinhas na mesma faixa de altura dividem o
+    // espaço ao meio com esta (cada uma fica com a sua metade).
+    for (let quantas = 1; quantas <= LINHAS_MAXIMAS; quantas++) {
+      const altura = quantas * ALTURA_DA_LINHA_PX + FOLGA_VERTICAL_PX;
+      const largura = Math.min(
+        LARGURA_MAXIMA_DA_PILULA_PX,
+        ...pontos
+          .filter((outro) => outro !== ponto && Math.abs(outro.y - ponto.y) < altura + ENTRE_PILULAS_PX)
+          .map((outro) => Math.abs(outro.x - ponto.x) - ENTRE_PILULAS_PX),
+      );
+      const texto = largura - FOLGA_DA_PILULA_PX - ponto.numero;
+      const linhas =
+        quantas === 1
+          ? larguraDoTexto(ponto.sala.nome) <= texto
+            ? [ponto.sala.nome]
+            : null
+          : linhasDoNome(ponto.sala.nome, texto);
+      if (!linhas || linhas.length > quantas) continue;
+      linhasPorSala.set(ponto.sala.id, linhas);
+      caixas.push({
+        id: ponto.sala.id,
+        x: ponto.x,
+        y: ponto.y,
+        largura: Math.max(...linhas.map(larguraDoTexto)) + FOLGA_DA_PILULA_PX + ponto.numero,
+        altura: linhas.length * ALTURA_DA_LINHA_PX + FOLGA_VERTICAL_PX,
+      });
+      break;
+    }
+  }
+  // Garantia: duas pílulas que ainda se tocam (vizinhas na diagonal), a de
+  // nome maior vira ponto.
+  for (const caixa of caixas.toSorted((a, b) => b.largura * b.altura - a.largura * a.altura)) {
+    if (!linhasPorSala.has(caixa.id)) continue;
+    if (caixas.some((outra) => outra !== caixa && linhasPorSala.has(outra.id) && seTocam(caixa, outra))) {
+      linhasPorSala.delete(caixa.id);
+    }
+  }
+  return linhasPorSala;
 }
 
 /**
  * A sala marcada pelo nome (STC-1140): uma pílula sobre o nome escrito na
  * planta, na cor da situação, com o nome da sala em texto legível (tamanho
- * fixo na tela, como o rótulo da área) e o número no roteiro. Sem espaço
- * para o nome (`comNome` falso), fica o ponto colorido com o número; o nome
- * aparece no balão e com o zoom. A área de toque mínima fica em
+ * fixo na tela, como o rótulo da área), numa linha ou quebrado nas
+ * palavras. O número no roteiro só com a ronda em andamento. Sem espaço
+ * para o nome, fica o ponto colorido; o nome aparece no balão e com o zoom. A área de toque mínima fica em
  * `AreaDeToqueDaSala`, numa camada abaixo. Clicar abre o painel da sala.
  */
 function SalaPeloNome({
   sala,
   rotulo,
-  comNome,
+  linhas,
   editando,
   marcando,
   destacada,
@@ -198,7 +259,8 @@ function SalaPeloNome({
 }: {
   sala: Sala;
   rotulo: RotuloNaPlanta;
-  comNome: boolean;
+  /** O nome em linhas (`rotulosDasSalas`); nulo, o ponto colorido. */
+  linhas: string[] | null;
   editando: boolean;
   /** A sala que está sendo marcada de novo: some, para não tapar o toque. */
   marcando: boolean;
@@ -220,16 +282,19 @@ function SalaPeloNome({
       <button
         type="button"
         data-testid={`sala-pelo-nome-${sala.id}`}
-        data-com-nome={comNome || undefined}
+        data-com-nome={linhas ? true : undefined}
         aria-label={editando ? undefined : legenda}
         // Em edição, sem foco e fora do Tab da planta expandida.
         disabled={editando}
         style={{ left: `${rotulo.x * 100}%`, top: `${rotulo.y * 100}%` }}
         className={cn(
           "absolute flex -translate-1/2 items-center gap-1 rounded-full border-2 text-slate-900 shadow-sm outline-none",
-          comNome
-            ? "h-6 max-w-56 px-1.5 text-[11.5px] leading-none font-semibold whitespace-nowrap"
-            : "size-5 justify-center",
+          linhas
+            ? cn(
+                "gap-1 px-1.5 py-[3px] text-[11px] font-semibold whitespace-nowrap",
+                linhas.length > 1 ? "rounded-lg leading-[13px]" : "leading-none",
+              )
+            : "size-3.5",
           PILULA_DA_SITUACAO[situacao],
           editando
             ? "pointer-events-none border-dashed"
@@ -246,17 +311,19 @@ function SalaPeloNome({
             data-testid={`posicao-${sala.id}`}
             className={cn(
               "flex shrink-0 items-center justify-center rounded-full font-bold tabular-nums",
-              comNome
+              linhas
                 ? "size-4 bg-slate-800 text-[10px] text-white"
-                : "text-[10px] leading-none",
+                : "hidden",
             )}
           >
             {posicao}
           </span>
         )}
-        {comNome && (
-          <span aria-hidden className="truncate">
-            {sala.nome}
+        {linhas && (
+          <span aria-hidden className="flex flex-col items-center text-center">
+            {linhas.map((linha, indice) => (
+              <span key={indice}>{linha}</span>
+            ))}
           </span>
         )}
       </button>
@@ -688,7 +755,11 @@ export function ImagemDaPlanta({
   }
 
   // As salas marcadas pelo nome que têm espaço para mostrar o nome.
-  const comNome = salasComNome(salas, posicoes, tamanho);
+  // O número no roteiro só com a ronda em andamento: fora dela, ele não diz
+  // nada a quem olha a planta e tomava o lugar do nome.
+  const rondaAoVivo = Object.keys(salasDaRonda).length > 0;
+  const posicoesNaTela = rondaAoVivo ? posicoes : {};
+  const rotulos = rotulosDasSalas(salas, posicoesNaTela, tamanho);
 
   // Da maior para a menor: uma sala dentro de outra (o banheiro da suíte)
   // fica por cima, clicável e com a cor e o nome à vista.
@@ -944,12 +1015,12 @@ export function ImagemDaPlanta({
                   {/* Não conforme tratado na hora, sem ocorrência aberta:
                       atenção. */}
                   {sala.situacao === "nao_conforme" && <MarcaAtencao />}
-                  {posicoes[sala.id] !== undefined && (
+                  {posicoesNaTela[sala.id] !== undefined && (
                     <span
                       data-testid={`posicao-${sala.id}`}
                       className="mr-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-slate-800 text-[10px] font-bold text-white tabular-nums"
                     >
-                      {posicoes[sala.id]}
+                      {posicoesNaTela[sala.id]}
                     </span>
                   )}
                   <span className="truncate">{sala.nome}</span>
@@ -974,13 +1045,13 @@ export function ImagemDaPlanta({
                 key={sala.id}
                 sala={sala}
                 rotulo={sala.rotulo}
-                comNome={comNome.has(sala.id)}
+                linhas={rotulos.get(sala.id) ?? null}
                 editando={editando}
                 marcando={desenhando?.id === sala.id}
                 destacada={destacada === sala.id}
                 apontada={!editando && apontada?.salaId === sala.id}
                 naRonda={editando ? undefined : salasDaRonda[sala.id]}
-                posicao={posicoes[sala.id]}
+                posicao={posicoesNaTela[sala.id]}
                 interacao={editando ? undefined : interacaoDa(sala)}
               />
             ) : null,
