@@ -192,14 +192,35 @@ describe("ConferenciaDasSalas (STC-1138)", () => {
     );
   });
 
-  it("com a lista rolando sob o mouse parado, as linhas que passam não mudam o destaque", async () => {
-    renderizar(COM_SALAS);
-    const linha = screen.getByText("EXAMES COMPLEMENTARES 01").closest("li") as Element;
-    fireEvent.scroll(linha.closest(".overflow-y-auto") as Element);
-    fireEvent.mouseEnter(linha);
-    await new Promise((resolver) => setTimeout(resolver, 250));
-    expect(screen.getByTestId("nome-na-previa-5-6")).not.toHaveAttribute("data-destaque");
-    expect(screen.getByTestId("previa-da-planta").style.transform).toBe("");
+  it("rolando a lista com o mouse parado: a prévia volta à planta e, parada a rolagem, mostra a linha sob o mouse", async () => {
+    const { user } = renderizar(COM_SALAS);
+    const primeira = screen.getByText("EXAMES COMPLEMENTARES 01").closest("li") as HTMLElement;
+    const outra = screen.getByText("DML").closest("li") as HTMLElement;
+    await user.hover(primeira);
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("nome-na-previa-5-6")).toHaveAttribute("data-destaque", "true"),
+    );
+    const lista = primeira.closest(".overflow-y-auto") as HTMLElement;
+    fireEvent.mouseMove(lista, { clientX: 700, clientY: 300 });
+    // Depois da rolagem, a linha "DML" é a que fica sob o mouse.
+    const elementFromPoint = vi.fn(() => outra);
+    Object.defineProperty(document, "elementFromPoint", {
+      value: elementFromPoint,
+      configurable: true,
+    });
+    try {
+      fireEvent.scroll(lista);
+      // Rolando: a prévia volta à planta inteira, e a linha que passa não conta.
+      expect(screen.getByTestId("previa-da-planta").style.transform).toBe("");
+      fireEvent.mouseEnter(primeira);
+      await vi.waitFor(() =>
+        expect(screen.getByTestId("nome-na-previa-9")).toHaveAttribute("data-destaque", "true"),
+      );
+      expect(elementFromPoint).toHaveBeenCalledWith(700, 300);
+      expect(screen.getByTestId("nome-na-previa-5-6")).not.toHaveAttribute("data-destaque");
+    } finally {
+      Reflect.deleteProperty(document, "elementFromPoint");
+    }
   });
 
   it("a sala sugerida aparece no seletor mesmo antes da lista de salas chegar", () => {
