@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -24,6 +24,11 @@ import type {
 } from "@/types/gestaoManutencao";
 
 const IGNORAR = "ignorar";
+// O mouse parado este tempo numa linha liga o destaque: passando por várias
+// linhas (ou com a lista rolando sob ele), a prévia não anima a cada uma.
+const PAUSA_DO_MOUSE_MS = 120;
+// Depois do último movimento da rolagem, a lista ainda é tida como rolando.
+const FIM_DA_ROLAGEM_MS = 150;
 // Zoom da prévia no nome em destaque: o nome da sala numa planta inteira
 // fica com poucos pixels na tela.
 const ZOOM_NO_NOME = 4;
@@ -182,10 +187,34 @@ export function ConferenciaDasSalas({
     });
   }
 
+  // O mouse só muda o destaque parado numa linha e com a lista parada; o
+  // foco do teclado muda na hora.
+  const espera = useRef<number | null>(null);
+  const rolandoAte = useRef(0);
+  useEffect(
+    () => () => {
+      if (espera.current !== null) window.clearTimeout(espera.current);
+    },
+    [],
+  );
+  function destacarDepois(valor: string | null) {
+    if (espera.current !== null) window.clearTimeout(espera.current);
+    espera.current = window.setTimeout(() => {
+      espera.current = null;
+      if (Date.now() < rolandoAte.current) return;
+      setDestaque(valor);
+    }, PAUSA_DO_MOUSE_MS);
+  }
+  function aoRolarALista() {
+    rolandoAte.current = Date.now() + FIM_DA_ROLAGEM_MS;
+    if (espera.current !== null) window.clearTimeout(espera.current);
+    espera.current = null;
+  }
+
   // Passar o mouse ou o foco no nome da lista põe ele em destaque na prévia.
   const destacar = (nome: NomeLido) => ({
-    onMouseEnter: () => setDestaque(chave(nome)),
-    onMouseLeave: () => setDestaque(null),
+    onMouseEnter: () => destacarDepois(chave(nome)),
+    onMouseLeave: () => destacarDepois(null),
     onFocusCapture: () => setDestaque(chave(nome)),
     // O foco saiu da linha (Tab adiante): a prévia volta à planta inteira.
     onBlurCapture: (evento: React.FocusEvent<HTMLLIElement>) => {
@@ -214,7 +243,10 @@ export function ConferenciaDasSalas({
           chaveEmDestaque={destaque}
         />
 
-        <div className="flex max-h-[60vh] min-h-0 flex-col gap-5 overflow-y-auto pr-1">
+        <div
+          className="flex max-h-[60vh] min-h-0 flex-col gap-5 overflow-y-auto pr-1"
+          onScroll={aoRolarALista}
+        >
           <section aria-labelledby="conferencia-ligadas" className="flex flex-col gap-2">
             <h3 id="conferencia-ligadas" className="text-[13px] font-semibold">
               Nomes ligados a salas ({lidas.ligadas.length})
@@ -489,7 +521,7 @@ function PreviaDosNomes({
       <div
         data-testid="previa-da-planta"
         // Com "menos movimento" no sistema, o zoom vai direto e o nome não pisca.
-        className="absolute inset-0 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out"
+        className="absolute inset-0 motion-safe:transition-transform motion-safe:duration-[180ms] motion-safe:ease-out"
         style={transformacao}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- planta no R2, endereço temporário */}
