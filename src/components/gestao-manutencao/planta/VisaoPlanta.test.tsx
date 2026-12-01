@@ -253,11 +253,60 @@ describe("VisaoPlanta", () => {
     expect(screen.getByText(/As salas não carregaram/)).toBeInTheDocument();
   });
 
+  // A primeira falha busca as URLs de novo sozinha (a assinatura vence em
+  // 1 hora, STC-1177); a segunda seguida mostra o aviso.
+  const buscasDasPlantas = () => vi.mocked(listarPlantas).mock.calls.length;
+
+  async function falharDuasVezes() {
+    const imagem = await screen.findByAltText("Planta: Térreo");
+    const antes = buscasDasPlantas();
+    fireEvent.error(imagem);
+    await vi.waitFor(() => expect(buscasDasPlantas()).toBe(antes + 1));
+    // A imagem é montada de novo e falha outra vez.
+    await vi.waitFor(() => {
+      fireEvent.error(screen.getByAltText("Planta: Térreo"));
+      expect(screen.getByText(/Não foi possível mostrar a imagem/)).toBeInTheDocument();
+    });
+  }
+
+  it("URL vencida: a primeira falha busca as plantas de novo sozinha, sem aviso (STC-1177)", async () => {
+    vi.mocked(listarPlantas)
+      .mockResolvedValueOnce([TERREO])
+      .mockResolvedValue([{ ...TERREO, imagem: "/media/planta-10-nova.png" }]);
+    vi.mocked(listarSalas).mockResolvedValue([]);
+    renderizar({ pode_gerir: false });
+    fireEvent.error(await screen.findByAltText("Planta: Térreo"));
+
+    expect(screen.queryByText(/Não foi possível mostrar a imagem/)).not.toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(screen.getByAltText("Planta: Térreo")).toHaveAttribute(
+        "src",
+        "/media/planta-10-nova.png",
+      ),
+    );
+    expect(screen.queryByText(/Não foi possível mostrar a imagem/)).not.toBeInTheDocument();
+  });
+
+  it("depois de carregar, uma falha nova volta a renovar sozinha (STC-1177)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([]);
+    renderizar({ pode_gerir: false });
+    const imagem = await screen.findByAltText("Planta: Térreo");
+    const antes = buscasDasPlantas();
+    fireEvent.error(imagem);
+    await vi.waitFor(() => expect(buscasDasPlantas()).toBe(antes + 1));
+    fireEvent.load(screen.getByAltText("Planta: Térreo"));
+
+    fireEvent.error(screen.getByAltText("Planta: Térreo"));
+    await vi.waitFor(() => expect(buscasDasPlantas()).toBe(antes + 2));
+    expect(screen.queryByText(/Não foi possível mostrar a imagem/)).not.toBeInTheDocument();
+  });
+
   it("tentar de novo volta a mostrar a imagem mesmo com a mesma URL (terceira rodada do bot)", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([]);
     renderizar({ pode_gerir: false });
-    fireEvent.error(await screen.findByAltText("Planta: Térreo"));
+    await falharDuasVezes();
     await userEvent.setup().click(screen.getByRole("button", { name: "Tentar novamente" }));
     // Sem R2 a URL é a mesma: a imagem volta a ser pedida, sem o aviso.
     expect(await screen.findByAltText("Planta: Térreo")).toHaveAttribute("src", TERREO.imagem);
@@ -268,7 +317,7 @@ describe("VisaoPlanta", () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([]);
     renderizar({ pode_gerir: false });
-    fireEvent.error(await screen.findByAltText("Planta: Térreo"));
+    await falharDuasVezes();
     expect(screen.getByText(/Não foi possível mostrar a imagem da planta Térreo/)).toBeInTheDocument();
     // A URL assinada vem com as plantas: tentar de novo as busca.
     vi.mocked(listarPlantas).mockResolvedValue([{ ...TERREO, imagem: "/media/planta-10-nova.png" }]);
