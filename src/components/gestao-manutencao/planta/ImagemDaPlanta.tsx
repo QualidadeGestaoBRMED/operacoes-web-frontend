@@ -123,6 +123,15 @@ const PILULA_DA_SITUACAO: Record<SituacaoDaSala, string> = {
   sem_inspecao: "border-slate-400 bg-white/90",
 };
 
+// A sala apontada cresce um pouco e ganha um anel na cor escura da situação:
+// destaca sem trazer outra cor (o azul é da sala em destaque e do foco).
+const ANEL_DA_SITUACAO: Record<SituacaoDaSala, string> = {
+  ocorrencia_aberta: "ring-red-800",
+  nao_conforme: "ring-amber-800",
+  conforme: "ring-emerald-800",
+  sem_inspecao: "ring-slate-700",
+};
+
 type InteracaoDaSala = Pick<
   React.ComponentProps<"button">,
   | "onClick"
@@ -309,8 +318,9 @@ function SalaPeloNome({
           linhas ? PILULA_DA_SITUACAO[situacao] : PONTO_DA_SITUACAO[situacao],
           editando
             ? "pointer-events-none border-dashed"
-            : "cursor-pointer transition-shadow focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1",
-          apontada && "shadow-md ring-2 ring-white",
+            : "cursor-pointer motion-safe:transition-[scale,box-shadow] motion-safe:duration-150 focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1",
+          apontada &&
+            cn("z-10 shadow-md ring-2", linhas ? "scale-108" : "scale-130", ANEL_DA_SITUACAO[situacao]),
           destacada && "border-secondary ring-2 ring-secondary",
           marcando && "opacity-20",
         )}
