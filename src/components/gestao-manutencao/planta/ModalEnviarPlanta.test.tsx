@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -192,5 +192,38 @@ describe("ModalEnviarPlanta: conferência das salas no envio (STC-1138)", () => 
     expect(await screen.findByRole("alert")).toHaveTextContent("O PDF da planta não tem texto.");
     await user.click(screen.getByText("Como preparar a planta para o Atlas"));
     expect(screen.getByText("Um PDF por andar, com uma página só.")).toBeVisible();
+  });
+
+  // As recusas do padrão como o backend escreve hoje (manutencao/plantas.py:
+  // MENSAGEM_VARIAS_PAGINAS, MENSAGEM_SEM_TEXTO e MENSAGEM_DETALHE_DEMAIS).
+  it.each([
+    "A planta em PDF precisa ter uma página só. Envie cada andar num arquivo.",
+    'O PDF da planta não tem texto: os nomes das salas viraram desenho. Exporte a planta direto do programa (AutoCAD ou Revit), sem "Imprimir como PDF", ou envie em PNG ou JPG para marcar as salas à mão.',
+    "A planta tem detalhe demais para o Atlas. Exporte só as paredes, as portas e os nomes das salas.",
+    "A planta tem imagem demais para o Atlas. Exporte só as paredes, as portas e os nomes das salas.",
+  ])("a recusa \"%s\" mostra como preparar a planta", async (mensagem) => {
+    const recusa = Object.assign(new Error(mensagem), { name: "ErroEnvioArquivo" });
+    const { user } = renderizar(recusa);
+    await enviar(user, "planta.pdf");
+    expect(await screen.findByText("Como preparar a planta para o Atlas")).toBeInTheDocument();
+  });
+
+  it("enquanto lê as salas, o modal avisa e não fecha", async () => {
+    let terminarLeitura: (lidas: SalasLidas) => void = () => {};
+    vi.mocked(lerSalasDaPlanta).mockReturnValue(
+      new Promise((resolver) => (terminarLeitura = resolver)),
+    );
+    const { onFechar, user } = renderizar(PLANTA);
+    await enviar(user, "planta.pdf");
+
+    expect(await screen.findByText("Lendo as salas da planta…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(onFechar).not.toHaveBeenCalled();
+
+    await act(async () => terminarLeitura(LIDAS));
+    expect(
+      await screen.findByRole("heading", { name: "Conferir as salas da planta Térreo" }),
+    ).toBeInTheDocument();
   });
 });
