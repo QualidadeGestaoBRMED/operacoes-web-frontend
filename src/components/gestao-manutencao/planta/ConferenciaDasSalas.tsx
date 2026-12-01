@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -24,11 +24,6 @@ import type {
 } from "@/types/gestaoManutencao";
 
 const IGNORAR = "ignorar";
-// O mouse parado este tempo numa linha liga o destaque: passando por várias
-// linhas (ou com a lista rolando sob ele), a prévia não anima a cada uma.
-const PAUSA_DO_MOUSE_MS = 120;
-// Depois do último movimento da rolagem, a lista ainda é tida como rolando.
-const FIM_DA_ROLAGEM_MS = 150;
 // Zoom da prévia no nome em destaque: o nome da sala numa planta inteira
 // fica com poucos pixels na tela.
 const ZOOM_NO_NOME = 4;
@@ -187,58 +182,12 @@ export function ConferenciaDasSalas({
     });
   }
 
-  // O mouse só muda o destaque parado numa linha e com a lista parada; o
-  // foco do teclado muda na hora.
-  const espera = useRef<number | null>(null);
-  const fimDaRolagem = useRef<number | null>(null);
-  const rolandoAte = useRef(0);
-  useEffect(
-    () => () => {
-      if (espera.current !== null) window.clearTimeout(espera.current);
-      if (fimDaRolagem.current !== null) window.clearTimeout(fimDaRolagem.current);
-    },
-    [],
-  );
-  function destacarDepois(valor: string | null) {
-    if (espera.current !== null) window.clearTimeout(espera.current);
-    espera.current = window.setTimeout(() => {
-      espera.current = null;
-      if (Date.now() < rolandoAte.current) return;
-      setDestaque(valor);
-    }, PAUSA_DO_MOUSE_MS);
-  }
-  // Onde o mouse está sobre a lista: quando a rolagem para, a linha que
-  // ficou sob ele entra em destaque (o navegador não avisa sem o mouse andar).
-  const mouse = useRef<{ x: number; y: number } | null>(null);
-  function aoRolarALista() {
-    // Rolando, a prévia volta à planta inteira: não fica presa num nome que
-    // já saiu da vista.
-    if (Date.now() >= rolandoAte.current) setDestaque(null);
-    rolandoAte.current = Date.now() + FIM_DA_ROLAGEM_MS;
-    if (espera.current !== null) window.clearTimeout(espera.current);
-    espera.current = null;
-    if (fimDaRolagem.current !== null) window.clearTimeout(fimDaRolagem.current);
-    fimDaRolagem.current = window.setTimeout(() => {
-      fimDaRolagem.current = null;
-      setDestaque(linhaSobOMouse());
-    }, FIM_DA_ROLAGEM_MS);
-  }
-  function linhaSobOMouse(): string | null {
-    if (!mouse.current || typeof document.elementFromPoint !== "function") return null;
-    const alvo = document.elementFromPoint(mouse.current.x, mouse.current.y);
-    return alvo?.closest<HTMLElement>("[data-nome-lido]")?.dataset.nomeLido ?? null;
-  }
-
-  // Passar o mouse ou o foco no nome da lista põe ele em destaque na prévia.
+  // Clicar no nome da lista (ou chegar nele pelo teclado) põe ele em
+  // destaque na prévia, até outro nome ser escolhido. Passar o mouse não
+  // muda nada: rolando a lista, a prévia não fica animando a cada linha.
   const destacar = (nome: NomeLido) => ({
-    "data-nome-lido": chave(nome),
-    onMouseEnter: () => destacarDepois(chave(nome)),
-    onMouseLeave: () => destacarDepois(null),
+    onClick: () => setDestaque(chave(nome)),
     onFocusCapture: () => setDestaque(chave(nome)),
-    // O foco saiu da linha (Tab adiante): a prévia volta à planta inteira.
-    onBlurCapture: (evento: React.FocusEvent<HTMLLIElement>) => {
-      if (!evento.currentTarget.contains(evento.relatedTarget as Node | null)) setDestaque(null);
-    },
   });
 
   return (
@@ -248,8 +197,8 @@ export function ConferenciaDasSalas({
         <DialogDescription>
           {lidas.ligadas.length} {lidas.ligadas.length === 1 ? "nome ligado" : "nomes ligados"} a
           salas cadastradas e {lidas.novas.length}{" "}
-          {lidas.novas.length === 1 ? "nome novo" : "nomes novos"}. Passe o mouse num nome para ver
-          onde ele está na planta.
+          {lidas.novas.length === 1 ? "nome novo" : "nomes novos"}. Clique num nome para ver onde
+          ele está na planta.
         </DialogDescription>
       </DialogHeader>
 
@@ -262,16 +211,7 @@ export function ConferenciaDasSalas({
           chaveEmDestaque={destaque}
         />
 
-        <div
-          className="flex max-h-[60vh] min-h-0 flex-col gap-5 overflow-y-auto pr-1"
-          onScroll={aoRolarALista}
-          onMouseMove={(evento) => {
-            mouse.current = { x: evento.clientX, y: evento.clientY };
-          }}
-          onMouseLeave={() => {
-            mouse.current = null;
-          }}
-        >
+        <div className="flex max-h-[60vh] min-h-0 flex-col gap-5 overflow-y-auto pr-1">
           <section aria-labelledby="conferencia-ligadas" className="flex flex-col gap-2">
             <h3 id="conferencia-ligadas" className="text-[13px] font-semibold">
               Nomes ligados a salas ({lidas.ligadas.length})
@@ -289,7 +229,7 @@ export function ConferenciaDasSalas({
                       key={chave(nome)}
                       {...destacar(nome)}
                       className={cn(
-                        "flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5",
+                        "flex cursor-pointer items-center gap-2 rounded-md border border-border px-2.5 py-1.5",
                         destaque === chave(nome) && "border-secondary bg-secondary/5",
                       )}
                     >
@@ -402,7 +342,7 @@ export function ConferenciaDasSalas({
                       key={chave(nome)}
                       {...destacar(nome)}
                       className={cn(
-                        "flex flex-col gap-1.5 rounded-md border border-border px-2.5 py-1.5",
+                        "flex cursor-pointer flex-col gap-1.5 rounded-md border border-border px-2.5 py-1.5",
                         destaque === chave(nome) && "border-secondary bg-secondary/5",
                       )}
                     >
