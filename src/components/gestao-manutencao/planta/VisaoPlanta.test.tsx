@@ -1185,6 +1185,12 @@ describe("VisaoPlanta", () => {
       expect(rotulos.get(2)).toEqual(["EXAMES", "COMPLEM.", "01"]);
     });
 
+    it("abreviação com menos de 4 letras não vale: fica o ponto", () => {
+      // 48 px entre as duas: só 4 letras por linha ("EXA.", "CLÍ.").
+      expect(rotulosDasSalas(fileira, {}, tela(1600)).has(1)).toBe(false);
+      expect(rotulosDasSalas(fileira, {}, tela(1600)).has(2)).toBe(false);
+    });
+
     it("com mais espaço, menos linhas; com bastante, uma linha só", () => {
       expect(rotulosDasSalas(fileira, {}, tela(4000)).get(1)).toEqual(["EXAME CLÍNICO", "01"]);
       expect(rotulosDasSalas(fileira, {}, tela(6000)).get(1)).toEqual(["EXAME CLÍNICO 01"]);
