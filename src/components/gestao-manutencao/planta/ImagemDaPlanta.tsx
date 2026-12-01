@@ -107,6 +107,15 @@ function AreaDeToqueDaSala({
 // A pílula da sala marcada pelo nome: fundo mais forte que o da área, para a
 // sala com problema saltar aos olhos numa planta inteira; a sem inspeção,
 // que é a maioria, fica discreta.
+// O ponto da sala sem espaço para o nome: a mesma cor, com borda forte, para
+// não se confundir com os símbolos da própria planta.
+const PONTO_DA_SITUACAO: Record<SituacaoDaSala, string> = {
+  ocorrencia_aberta: "border-red-700 bg-red-400",
+  nao_conforme: "border-amber-700 bg-amber-400",
+  conforme: "border-emerald-700 bg-emerald-400",
+  sem_inspecao: "border-slate-600 bg-slate-300",
+};
+
 const PILULA_DA_SITUACAO: Record<SituacaoDaSala, string> = {
   ocorrencia_aberta: "border-red-600 bg-red-300",
   nao_conforme: "border-amber-600 bg-amber-300",
@@ -151,7 +160,9 @@ function linhasDoNome(nome: string, largura: number): string[] | null {
   for (const inteira of nome.split(/\s+/).filter(Boolean)) {
     let palavra = inteira;
     if (palavra.length > letras) {
-      if (letras < 4) return null;
+      // Pelo menos 4 letras antes do ponto ("CLÍN.", não "CLÍ."): menos que
+      // isso, adivinha-se mais do que se lê, e fica o ponto colorido.
+      if (letras < 5) return null;
       palavra = `${palavra.slice(0, letras - 1)}.`;
     }
     const ultima = linhas[linhas.length - 1];
@@ -294,8 +305,8 @@ function SalaPeloNome({
                 "gap-1 px-1.5 py-[3px] text-[11px] font-semibold whitespace-nowrap",
                 linhas.length > 1 ? "rounded-lg leading-[13px]" : "leading-none",
               )
-            : "size-3.5",
-          PILULA_DA_SITUACAO[situacao],
+            : "size-3",
+          linhas ? PILULA_DA_SITUACAO[situacao] : PONTO_DA_SITUACAO[situacao],
           editando
             ? "pointer-events-none border-dashed"
             : "cursor-pointer transition-shadow focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1",
