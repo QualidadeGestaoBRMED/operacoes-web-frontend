@@ -428,6 +428,26 @@ describe("VisaoPlanta", () => {
     expect(screen.getByText(/Toque no nome de/)).toHaveTextContent("Copa");
   });
 
+  it("marcação que falha depois de concluir a edição não reabre a marcação", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const copa = sala(3, "Copa");
+    vi.mocked(listarSalas).mockResolvedValue([copa]);
+    let falhar: (erro: Error) => void = () => {};
+    vi.mocked(marcarSalaNaPlanta).mockReturnValue(new Promise((_, rejeitar) => (falhar = rejeitar)));
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    await user.click(screen.getByRole("button", { name: "Marcar Copa" }));
+    const camada = screen.getByTestId("camada-do-toque");
+    fireEvent.click(camada, naTela(camada.parentElement!)(0.25, 0.4));
+    await user.click(screen.getByRole("button", { name: "Concluir edição" }));
+
+    await act(async () => falhar(new Error("Nenhum nome perto do toque.")));
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(screen.queryByTestId("camada-do-toque")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Editar planta" })).toBeInTheDocument();
+  });
+
   it("acionada sem posição (leitor de tela): mostra a mira, anuncia onde está e o seguinte marca nela", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     const copa = sala(3, "Copa");
