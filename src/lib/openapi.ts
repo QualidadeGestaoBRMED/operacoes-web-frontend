@@ -101,10 +101,19 @@ export function recursoDoPath(path: string): string {
   return segmentos[indice] ?? path;
 }
 
+// Recursos já avisados no console: o nome é calculado a cada desenho da
+// página (navegação e conteúdo), e o aviso sairia a cada um.
+const SEM_NOME_AVISADOS = new Set<string>();
+
 export function labelRecurso(recurso: string): string {
-  if (!temNomeEscrito(recurso) && process.env.NODE_ENV === "development") {
+  if (
+    !temNomeEscrito(recurso) &&
+    process.env.NODE_ENV === "development" &&
+    !SEM_NOME_AVISADOS.has(recurso)
+  ) {
     // Recurso novo no schema: o nome automático sai sem acento. O teste
     // tem a lista do schema até 01/12; o que entrou depois aparece aqui.
+    SEM_NOME_AVISADOS.add(recurso);
     console.warn(`Documentação da API: recurso "${recurso}" sem nome em LABEL_RECURSO.`);
   }
   return (
