@@ -181,7 +181,8 @@ function ModalRenomearAndar({
 /**
  * Visão Planta da página da unidade (STC-1098): um andar por vez, com as
  * salas pintadas pela situação; clicar abre o painel da sala. Quem gere a
- * unidade edita: envia a planta de cada andar e desenha a área das salas.
+ * unidade edita: envia a planta de cada andar e marca cada sala pelo nome
+ * dela na planta (STC-1140).
  */
 export function VisaoPlanta({
   unidade,
@@ -207,6 +208,7 @@ export function VisaoPlanta({
   const {
     salas,
     desenhar,
+    marcarNaPlanta,
     mensagemErro: erroDasSalas,
     recarregar: recarregarSalas,
   } = useSalasManutencao(unidade.id);
@@ -303,20 +305,12 @@ export function VisaoPlanta({
     return () => window.removeEventListener("keydown", cancelar);
   }, [desenhando]);
 
-  async function marcar(sala: Sala, pontos: PontoNaPlanta[]) {
+  async function marcar(sala: Sala, ponto: PontoNaPlanta) {
     if (!planta) return;
     setDesenhando(null);
     try {
-      await desenhar(sala.id, planta.id, { pontos });
+      await marcarNaPlanta(sala.id, planta.id, ponto);
       toast.success(`${sala.nome} marcada na planta.`);
-    } catch (falha) {
-      toast.error(extrairMensagemErro(falha));
-    }
-  }
-
-  async function ajustar(sala: Sala, pontos: PontoNaPlanta[]) {
-    try {
-      await desenhar(sala.id, sala.planta, { pontos });
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
     }
@@ -612,8 +606,7 @@ export function VisaoPlanta({
               onAlturaNaTela={setAlturaDaPlanta}
               centralizada={expandida}
               onAbrir={(sala) => setSalaAberta(sala.id)}
-              onMarcar={(pontos) => desenhando && void marcar(desenhando, pontos)}
-              onAjustar={ajustar}
+              onMarcar={(ponto) => desenhando && void marcar(desenhando, ponto)}
               onZoom={setZoom}
               salasDaRonda={salasDaRonda}
               posicoes={posicoes}

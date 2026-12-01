@@ -1,41 +1,21 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ROTULO_SITUACAO_DA_SALA, ROTULO_SITUACAO_SALA } from "@/lib/gestaoManutencao";
-import {
-  CANTOS_MAXIMOS,
-  areaDoPoligono,
-  CANTOS_MINIMOS,
-  moverCanto,
-  moverPoligono,
-  pontoDoRotulo,
-  pontoNaImagem,
-  problemaNoContorno,
-  retanguloEntrePontos,
-  tamanhoQueCabe,
-} from "@/lib/poligono";
+import { areaDoPoligono, CANTOS_MINIMOS, pontoDoRotulo, tamanhoQueCabe } from "@/lib/poligono";
 import { cn } from "@/lib/utils";
 import type {
   PlantaUnidade,
   PontoNaPlanta,
+  RotuloNaPlanta,
   Sala,
   SituacaoSalaDaRonda,
 } from "@/types/gestaoManutencao";
 import { COR_DA_SITUACAO, MarcaAtencao } from "./SeloSituacaoDaSala";
 
-// Distância, em px na tela, que separa um clique de um arraste e que conta
-// como "no primeiro canto" para fechar o contorno.
+// Distância, em px na tela, que separa um clique de um arraste.
 const ARRASTE_MINIMO_PX = 6;
-const PERTO_DO_PRIMEIRO_PX = 14;
-// No toque o dedo cobre mais que o ponteiro do mouse.
-const PERTO_DO_PRIMEIRO_NO_TOQUE_PX = 24;
-// Passo das setas: 1% da imagem; com Shift, 5%.
-const PASSO_DO_TECLADO = 0.01;
-const PASSO_LARGO_DO_TECLADO = 0.05;
-// Ajuste pelo teclado: salva depois de uma pausa nas setas, não a cada tecla.
-const PAUSA_PARA_SALVAR_MS = 600;
 export const ZOOM_MINIMO = 1;
 /** Folga em volta da planta na moldura, em px (`m-2`); a lista ao lado acompanha. */
 export const FOLGA_DA_PLANTA = 8;
@@ -58,266 +38,160 @@ function emPorcento(ponto: PontoNaPlanta): React.CSSProperties {
   return { left: `${ponto.x * 100}%`, top: `${ponto.y * 100}%` };
 }
 
-function passoDaSeta(evento: React.KeyboardEvent): PontoNaPlanta | null {
-  const passo = evento.shiftKey ? PASSO_LARGO_DO_TECLADO : PASSO_DO_TECLADO;
-  switch (evento.key) {
-    case "ArrowLeft":
-      return { x: -passo, y: 0 };
-    case "ArrowRight":
-      return { x: passo, y: 0 };
-    case "ArrowUp":
-      return { x: 0, y: -passo };
-    case "ArrowDown":
-      return { x: 0, y: passo };
-    default:
-      return null;
-  }
-}
-
 /** Os cantos em coordenadas do SVG (o tamanho da imagem em pixels). */
 function emCoordenadas(pontos: PontoNaPlanta[], planta: PlantaUnidade): string {
   return pontos.map((p) => `${p.x * planta.largura},${p.y * planta.altura}`).join(" ");
 }
 
-type Arrasto = {
-  salaId: number;
-  /** Índice do canto arrastado; nulo arrasta a área inteira. */
-  canto: number | null;
-  inicio: PontoNaPlanta;
-  pontosIniciais: PontoNaPlanta[];
-  /** Os cantos depois do último movimento; nulo se ainda não moveu. */
-  pontos: PontoNaPlanta[] | null;
-};
+/** Onde a sala está na planta: o centro do nome marcado (STC-1140) ou o
+ * ponto do rótulo da área desenhada. Nula na sala sem marcação. */
+function centroDaSala(sala: Sala): PontoNaPlanta | null {
+  if (sala.rotulo) return { x: sala.rotulo.x, y: sala.rotulo.y };
+  const pontos = sala.area?.pontos ?? [];
+  return pontos.length >= CANTOS_MINIMOS ? pontoDoRotulo(pontos) : null;
+}
 
 /**
- * Marcação de uma sala: clicar em cada canto e fechar no primeiro (ou com
- * Enter); arrastar marca um retângulo de 4 cantos. Pelo teclado, as setas
- * levam o cursor, Enter marca o canto e, de novo sem mover, fecha o
- * contorno; Backspace desfaz o último canto. Esc cancela (na tela).
+ * A área de toque invisível da sala marcada pelo nome, centrada no nome: no
+ * mínimo 24 px com o mouse e 40 px no toque, para o nome pequeno (banheiro,
+ * DML) ser fácil de acertar. Fica numa camada abaixo de todos os destaques:
+ * tocar num destaque acerta sempre a sala dele, e a folga em volta fica com
+ * a sala mais perto.
  */
-function CamadaDeMarcacao({
+function AreaDeToqueDaSala({
   sala,
-  planta,
-  pontoDo,
-  tamanhoNaTela,
-  emPinca,
-  onMarcar,
+  rotulo,
+  onAbrir,
 }: {
   sala: Sala;
-  planta: PlantaUnidade;
-  pontoDo: (evento: { clientX: number; clientY: number }) => PontoNaPlanta;
-  tamanhoNaTela: () => { largura: number; altura: number };
-  /** Dois dedos na tela: o toque é zoom, não canto. */
-  emPinca: () => boolean;
-  onMarcar: (pontos: PontoNaPlanta[]) => void;
+  rotulo: RotuloNaPlanta;
+  onAbrir: (sala: Sala) => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [cantos, setCantos] = useState<PontoNaPlanta[]>([]);
-  // Onde o próximo canto cai: o mouse sobre a planta ou o cursor das setas.
-  const [cursor, setCursor] = useState<PontoNaPlanta | null>(null);
-  const [cursorDoTeclado, setCursorDoTeclado] = useState(false);
-  const [retangulo, setRetangulo] = useState<PontoNaPlanta[] | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
-  const [anuncio, setAnuncio] = useState("");
-  const pressionado = useRef<{
-    ponto: PontoNaPlanta;
-    x: number;
-    y: number;
-    pelo: string;
-  } | null>(null);
-
-  // A camada recebe o foco: Enter, setas e Backspace valem de imediato.
-  useEffect(() => {
-    ref.current?.focus();
-  }, []);
-
-  function distanciaPx(a: PontoNaPlanta, b: PontoNaPlanta): number {
-    const { largura, altura } = tamanhoNaTela();
-    return Math.hypot((a.x - b.x) * largura, (a.y - b.y) * altura);
-  }
-
-  function fechar(pontos: PontoNaPlanta[]) {
-    const problema = problemaNoContorno(pontos);
-    if (problema) {
-      setAviso(problema);
-      return;
-    }
-    onMarcar(pontos);
-  }
-
-  function acrescentar(ponto: PontoNaPlanta) {
-    const novo = pontoNaImagem(ponto);
-    const ultimo = cantos.at(-1);
-    if (ultimo && ultimo.x === novo.x && ultimo.y === novo.y) return;
-    const proximos = [...cantos, novo];
-    setAviso(null);
-    if (proximos.length >= CANTOS_MAXIMOS) {
-      fechar(proximos);
-      return;
-    }
-    setCantos(proximos);
-    setAnuncio(`Canto ${proximos.length} marcado.`);
-  }
-
-  function aoSoltar(evento: React.PointerEvent) {
-    const inicio = pressionado.current;
-    pressionado.current = null;
-    if (!inicio) return;
-    if (emPinca()) {
-      setRetangulo(null);
-      return;
-    }
-    if (retangulo) {
-      setRetangulo(null);
-      fechar(retangulo);
-      return;
-    }
-    const ponto = pontoDo(evento);
-    const primeiro = cantos[0];
-    if (
-      primeiro &&
-      cantos.length >= CANTOS_MINIMOS &&
-      distanciaPx(ponto, primeiro) <=
-        (inicio.pelo === "mouse" ? PERTO_DO_PRIMEIRO_PX : PERTO_DO_PRIMEIRO_NO_TOQUE_PX)
-    ) {
-      fechar(cantos);
-      return;
-    }
-    acrescentar(ponto);
-  }
-
-  function aoTeclar(evento: React.KeyboardEvent) {
-    const passo = passoDaSeta(evento);
-    if (passo) {
-      evento.preventDefault();
-      const de = cursor ?? cantos.at(-1) ?? { x: 0.5, y: 0.5 };
-      setCursor(pontoNaImagem({ x: de.x + passo.x, y: de.y + passo.y }));
-      setCursorDoTeclado(true);
-      return;
-    }
-    if (evento.key === "Enter") {
-      evento.preventDefault();
-      // Enter sem mover o cursor desde o último canto fecha o contorno.
-      if (!cursorDoTeclado && cantos.length >= CANTOS_MINIMOS) {
-        fechar(cantos);
-        return;
-      }
-      acrescentar(cursor ?? { x: 0.5, y: 0.5 });
-      setCursorDoTeclado(false);
-      return;
-    }
-    if (evento.key === "Backspace" && cantos.length > 0) {
-      evento.preventDefault();
-      setCantos(cantos.slice(0, -1));
-      setAviso(null);
-      setAnuncio(`Canto ${cantos.length} desfeito.`);
-    }
-  }
-
-  const fechavel = cantos.length >= CANTOS_MINIMOS;
-  const desenho = retangulo ?? cantos;
-
   return (
-    <div
-      ref={ref}
-      data-testid="camada-de-desenho"
-      role="application"
-      tabIndex={0}
-      aria-label={`Marcar ${sala.nome}: clique em cada canto da sala, ou leve o cursor com as setas e tecle Enter em cada canto. Enter de novo, sem mover, fecha o contorno; Backspace desfaz o último canto; Esc cancela.`}
-      className="absolute inset-0 cursor-crosshair touch-none outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-inset"
-      onKeyDown={aoTeclar}
-      onPointerDown={(evento) => {
-        // Botão direito (menu do navegador) não marca canto.
-        if (evento.button !== 0) return;
-        evento.currentTarget.setPointerCapture?.(evento.pointerId);
-        pressionado.current = {
-          ponto: pontoDo(evento),
-          x: evento.clientX,
-          y: evento.clientY,
-          pelo: evento.pointerType,
-        };
+    <span
+      aria-hidden
+      data-testid={`toque-${sala.id}`}
+      style={{
+        left: `${rotulo.x * 100}%`,
+        top: `${rotulo.y * 100}%`,
+        width: `${rotulo.largura * 100}%`,
+        height: `${rotulo.altura * 100}%`,
       }}
-      onPointerMove={(evento) => {
-        const ponto = pontoDo(evento);
-        if (evento.pointerType === "mouse") {
-          setCursor(ponto);
-          setCursorDoTeclado(false);
-        }
-        const inicio = pressionado.current;
-        // O arraste só marca retângulo antes do primeiro canto.
-        if (
-          inicio &&
-          !emPinca() &&
-          cantos.length === 0 &&
-          Math.hypot(evento.clientX - inicio.x, evento.clientY - inicio.y) > ARRASTE_MINIMO_PX
-        ) {
-          setRetangulo(retanguloEntrePontos(inicio.ponto, ponto, 0));
-        }
-      }}
-      onPointerUp={aoSoltar}
-      onPointerLeave={(evento) => {
-        if (evento.pointerType === "mouse" && !cursorDoTeclado) setCursor(null);
-      }}
-      // Toque interrompido pelo sistema: nada fica preso esperando um soltar.
-      onPointerCancel={() => {
-        pressionado.current = null;
-        setRetangulo(null);
-      }}
-    >
-      <svg
-        aria-hidden
-        className="pointer-events-none absolute inset-0 size-full overflow-visible"
-        viewBox={`0 0 ${planta.largura} ${planta.altura}`}
-        preserveAspectRatio="none"
-      >
-        {desenho.length > 0 && (
-          <polyline
-            points={emCoordenadas(
-              retangulo ? [...retangulo, retangulo[0]] : cursor ? [...cantos, cursor] : cantos,
-              planta,
-            )}
-            vectorEffect="non-scaling-stroke"
-            className="fill-secondary/15 stroke-secondary [stroke-dasharray:6_4] [stroke-width:2]"
-          />
-        )}
-      </svg>
-      {!retangulo &&
-        cantos.map((canto, indice) => (
-          <span
-            key={indice}
-            aria-hidden
-            style={emPorcento(canto)}
-            className={cn(
-              "pointer-events-none absolute size-2.5 -translate-1/2 rounded-full border-2 border-white bg-secondary shadow",
-              indice === 0 && fechavel && "size-4 ring-2 ring-secondary/50",
-            )}
-          />
-        ))}
-      {cursorDoTeclado && cursor && (
-        <span
-          aria-hidden
-          style={emPorcento(cursor)}
-          className="pointer-events-none absolute size-5 -translate-1/2 rounded-full border-2 border-secondary bg-white/40"
-        />
-      )}
-      {aviso && (
-        <p
-          role="alert"
-          className="absolute top-2 left-1/2 -translate-x-1/2 rounded-md bg-destructive px-2.5 py-1 text-[12px] font-medium whitespace-nowrap text-white shadow"
-        >
-          {aviso}
-        </p>
-      )}
-      <span aria-live="polite" className="sr-only">
-        {anuncio}
-      </span>
-    </div>
+      className="absolute min-h-6 min-w-6 -translate-1/2 cursor-pointer pointer-coarse:min-h-10 pointer-coarse:min-w-10"
+      onClick={() => onAbrir(sala)}
+    />
   );
 }
 
-// Tamanho máximo do balão com o nome (`max-w-56` mais o afastamento do
-// ponteiro) e a altura dele, em px: abaixo disso até a borda, abre para o
-// outro lado.
+type InteracaoDaSala = Pick<
+  React.ComponentProps<"button">,
+  | "onClick"
+  | "onPointerDown"
+  | "onPointerCancel"
+  | "onPointerMove"
+  | "onPointerLeave"
+  | "onFocus"
+  | "onBlur"
+>;
+
+/**
+ * A sala marcada pelo nome (STC-1140): um destaque arredondado sobre o nome
+ * escrito na planta, na cor da situação, que acompanha o zoom (em % da
+ * imagem), do tamanho do nome (no mínimo 10 px, para ser visto): numa
+ * planta cheia, os destaques não cobrem a planta. A área de toque mínima
+ * fica em `AreaDeToqueDaSala`, numa camada abaixo de todos os destaques.
+ * Clicar abre o painel da sala, como a área.
+ */
+function SalaPeloNome({
+  sala,
+  rotulo,
+  editando,
+  marcando,
+  destacada,
+  apontada,
+  naRonda,
+  posicao,
+  interacao,
+}: {
+  sala: Sala;
+  rotulo: RotuloNaPlanta;
+  editando: boolean;
+  /** A sala que está sendo marcada de novo: some, para não tapar o toque. */
+  marcando: boolean;
+  destacada: boolean;
+  apontada: boolean;
+  naRonda: SituacaoSalaDaRonda | undefined;
+  posicao: number | undefined;
+  interacao: InteracaoDaSala | undefined;
+}) {
+  const situacao = sala.situacao ?? "sem_inspecao";
+  const caixa: React.CSSProperties = {
+    left: `${rotulo.x * 100}%`,
+    top: `${rotulo.y * 100}%`,
+    width: `max(${rotulo.largura * 100 + 0.6}%, 10px)`,
+    height: `max(${rotulo.altura * 100 + 0.6}%, 10px)`,
+  };
+  const legenda = [
+    `${sala.nome}: ${ROTULO_SITUACAO_DA_SALA[situacao]}`,
+    naRonda && `ronda de hoje: ${ROTULO_SITUACAO_SALA[naRonda]}`,
+  ]
+    .filter(Boolean)
+    .join("; ");
+  return (
+    <>
+      <button
+        type="button"
+        data-testid={`sala-pelo-nome-${sala.id}`}
+        aria-label={editando ? undefined : legenda}
+        tabIndex={editando ? -1 : 0}
+        style={caixa}
+        className={cn(
+          "absolute -translate-1/2 rounded-md border-2 outline-none",
+          COR_DA_SITUACAO[situacao].area,
+          editando
+            ? "pointer-events-none border-dashed"
+            : "cursor-pointer transition-shadow focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1",
+          apontada && cn(COR_DA_SITUACAO[situacao].destaque, "shadow-md"),
+          destacada && "border-secondary ring-2 ring-secondary",
+          marcando && "opacity-20",
+        )}
+        {...interacao}
+      />
+      {(naRonda || posicao !== undefined || sala.situacao === "nao_conforme") && (
+        // O selo da ronda e o número no roteiro, logo acima do nome.
+        <span
+          aria-hidden
+          style={{ left: `${rotulo.x * 100}%`, top: `${(rotulo.y - rotulo.altura / 2) * 100}%` }}
+          className={cn(
+            "pointer-events-none absolute flex -translate-x-1/2 -translate-y-[calc(100%+3px)] items-center gap-0.5",
+            marcando && "opacity-20",
+          )}
+        >
+          {sala.situacao === "nao_conforme" && <MarcaAtencao />}
+          {posicao !== undefined && (
+            <span
+              data-testid={`posicao-${sala.id}`}
+              className="flex size-4 shrink-0 items-center justify-center rounded-full bg-slate-800 text-[10px] font-bold text-white tabular-nums"
+            >
+              {posicao}
+            </span>
+          )}
+          {naRonda && (
+            <span
+              className={cn(
+                "rounded-full px-1.5 text-[11px] leading-4 font-semibold whitespace-nowrap shadow-sm",
+                SELO_DA_RONDA[naRonda] ?? SELO_DA_RONDA_PADRAO,
+              )}
+            >
+              {ROTULO_SITUACAO_SALA[naRonda]}
+            </span>
+          )}
+        </span>
+      )}
+    </>
+  );
+}
+
 const LARGURA_DO_BALAO_PX = 236;
 const ALTURA_DO_BALAO_PX = 80;
 
@@ -346,21 +220,19 @@ export function ladoDoBalao(
 function NomeDaSalaApontada({
   apontada,
   salas,
-  pontosDa,
   tamanho,
 }: {
   apontada: { salaId: number; ponto: PontoNaPlanta | null } | null;
   salas: Sala[];
-  pontosDa: (sala: Sala) => PontoNaPlanta[];
   /** A planta na tela, em px. */
   tamanho: { largura: number; altura: number } | null;
 }) {
   const sala = apontada ? salas.find((item) => item.id === apontada.salaId) : undefined;
   if (!apontada || !sala) return null;
-  const pontos = pontosDa(sala);
-  if (pontos.length < CANTOS_MINIMOS) return null;
+  const centro = centroDaSala(sala);
+  if (!centro) return null;
   const doTeclado = apontada.ponto === null;
-  const ponto = apontada.ponto ?? pontoDoRotulo(pontos);
+  const ponto = apontada.ponto ?? centro;
   const situacao = sala.situacao ?? "sem_inspecao";
   const lado = ladoDoBalao(ponto, tamanho);
   return (
@@ -386,15 +258,13 @@ function NomeDaSalaApontada({
 }
 
 /**
- * A imagem da planta com as salas por cima, cada uma no polígono dela
- * (coordenadas relativas, 0 a 1), pintada pela situação; o clique vale só
- * dentro da área. Em 100%, a planta inteira cabe na moldura, que ocupa o
- * espaço livre da página; no zoom (botões ou pinça com dois dedos), a
- * planta é arrastada pela rolagem, pelo mouse ou pelos dedos. Em Editar
- * planta, arrastar um canto move só ele e arrastar o meio move a área
- * inteira, salvando ao soltar; pelo teclado, Tab passa pelos cantos e as
- * setas os movem. No celular, editando, um dedo ajusta e dois dedos dão
- * zoom e arrastam a planta.
+ * A imagem da planta com as salas por cima, pintadas pela situação: a
+ * sala marcada pelo nome (STC-1140) num destaque sobre o nome escrito, e a
+ * marcada antes por área no polígono dela (coordenadas relativas, 0 a 1),
+ * até ser marcada de novo. Em 100%, a planta inteira cabe na moldura, que
+ * ocupa o espaço livre da página; no zoom (botões ou pinça com dois dedos),
+ * a planta é arrastada pela rolagem, pelo mouse ou pelos dedos. Em Editar
+ * planta, marcando uma sala, o toque na planta vai para `onMarcar`.
  */
 export function ImagemDaPlanta({
   planta,
@@ -404,7 +274,6 @@ export function ImagemDaPlanta({
   editando,
   onAbrir,
   onMarcar,
-  onAjustar,
   onZoom,
   onRecarregar,
   salasDaRonda = {},
@@ -435,20 +304,12 @@ export function ImagemDaPlanta({
   desenhando: Sala | null;
   editando: boolean;
   onAbrir: (sala: Sala) => void;
-  onMarcar: (pontos: PontoNaPlanta[]) => void;
-  /** Salva a área ajustada; rejeita se o backend recusar. */
-  onAjustar: (sala: Sala, pontos: PontoNaPlanta[]) => Promise<unknown>;
+  /** O toque na planta marcando a sala `desenhando` pelo nome (STC-1140). */
+  onMarcar: (ponto: PontoNaPlanta) => void;
   /** Busca as plantas de novo: a URL assinada da imagem vem com elas. */
   onRecarregar: () => void;
 }) {
   const refImagem = useRef<HTMLDivElement>(null);
-  const arrasto = useRef<Arrasto | null>(null);
-  const temporizador = useRef<number | null>(null);
-  // Ajuste pelo teclado esperando a pausa para salvar.
-  const pendente = useRef<{ sala: Sala; pontos: PontoNaPlanta[] } | null>(null);
-  const salvarAgora = useRef<(sala: Sala, pontos: PontoNaPlanta[]) => void>(() => {});
-  // A área em ajuste, mostrada no lugar da salva até o backend responder.
-  const [ajuste, setAjuste] = useState<{ salaId: number; pontos: PontoNaPlanta[] } | null>(null);
   // A URL que não carregou (assinatura vencida, bucket fora da CSP, rede).
   // Tentar de novo limpa a falha e monta a imagem outra vez (`tentativa`):
   // sem R2 a URL nunca muda, e numa falha passageira a assinatura ainda vale.
@@ -485,15 +346,6 @@ export function ImagemDaPlanta({
   const engolirClique = useRef(false);
   const zoomAtual = useRef(zoom);
   zoomAtual.current = zoom;
-
-  // Saindo da tela com um ajuste pelo teclado na espera: salva já.
-  useEffect(
-    () => () => {
-      if (temporizador.current !== null) window.clearTimeout(temporizador.current);
-      if (pendente.current) salvarAgora.current(pendente.current.sala, pendente.current.pontos);
-    },
-    [],
-  );
 
   useEffect(() => {
     if (!moldura || typeof ResizeObserver === "undefined") return;
@@ -584,8 +436,6 @@ export function ImagemDaPlanta({
       if (evento.touches.length !== 2) return;
       evento.preventDefault();
       emPinca.current = true;
-      arrasto.current = null;
-      setAjuste(null);
       const { distancia, mx, my } = distanciaEMeio(evento);
       const fixo = ancoraEm(mx, my);
       pinca.current = fixo ? { distancia, zoom: zoomAtual.current, fx: fixo.fx, fy: fixo.fy } : null;
@@ -686,94 +536,39 @@ export function ImagemDaPlanta({
     };
   }
 
-  function tamanhoNaTela() {
-    const caixa = refImagem.current?.getBoundingClientRect();
-    return { largura: caixa?.width ?? 0, altura: caixa?.height ?? 0 };
-  }
-
   function pontosDa(sala: Sala): PontoNaPlanta[] {
-    if (ajuste?.salaId === sala.id) return ajuste.pontos;
     return sala.area?.pontos ?? [];
   }
 
-  async function salvar(sala: Sala, pontos: PontoNaPlanta[]) {
-    const problema = problemaNoContorno(pontos);
-    if (problema) {
-      toast.error(problema);
-      setAjuste(null);
-      return;
-    }
-    try {
-      await onAjustar(sala, pontos);
-    } finally {
-      // Outro ajuste pode ter começado enquanto este salvava.
-      setAjuste((atual) => (atual?.salaId === sala.id && atual.pontos === pontos ? null : atual));
-    }
-  }
-
-  salvarAgora.current = (sala, pontos) => void salvar(sala, pontos);
-
-  function comecarArrasto(evento: React.PointerEvent, sala: Sala, canto: number | null) {
-    if (evento.button !== 0) return;
-    evento.stopPropagation();
-    evento.currentTarget.setPointerCapture?.(evento.pointerId);
-    arrasto.current = {
-      salaId: sala.id,
-      canto,
-      inicio: pontoDo(evento),
-      pontosIniciais: pontosDa(sala),
-      pontos: null,
+  /** Clique, teclado e balão da sala marcada pelo nome: os mesmos da área. */
+  function interacaoDa(sala: Sala): InteracaoDaSala {
+    return {
+      onClick: () => {
+        ponteiroNaSala.current = null;
+        onAbrir(sala);
+      },
+      onPointerDown: (evento) => {
+        ponteiroNaSala.current = evento.pointerType;
+      },
+      onPointerCancel: () => {
+        ponteiroNaSala.current = null;
+      },
+      onPointerMove: (evento) => {
+        if (evento.pointerType !== "mouse") return;
+        setApontada({ salaId: sala.id, ponto: pontoDo(evento) });
+      },
+      onPointerLeave: () => setApontada((atual) => (atual?.salaId === sala.id ? null : atual)),
+      onFocus: () => {
+        const ponteiro = ponteiroNaSala.current;
+        if (ponteiro !== null && ponteiro !== "mouse") return;
+        setApontada((atual) =>
+          atual?.salaId === sala.id && atual.ponto ? atual : { salaId: sala.id, ponto: null },
+        );
+      },
+      onBlur: () => setApontada((atual) => (atual?.salaId === sala.id ? null : atual)),
     };
   }
 
-  function aoMoverArrasto(evento: React.PointerEvent) {
-    const atual = arrasto.current;
-    if (!atual) return;
-    const ponto = pontoDo(evento);
-    const pontos =
-      atual.canto === null
-        ? moverPoligono(atual.pontosIniciais, ponto.x - atual.inicio.x, ponto.y - atual.inicio.y)
-        : moverCanto(atual.pontosIniciais, atual.canto, ponto);
-    atual.pontos = pontos;
-    setAjuste({ salaId: atual.salaId, pontos });
-  }
-
-  function aoSoltarArrasto() {
-    const atual = arrasto.current;
-    arrasto.current = null;
-    if (!atual) return;
-    const sala = salas.find((item) => item.id === atual.salaId);
-    if (!atual.pontos || !sala) {
-      setAjuste(null);
-      return;
-    }
-    void salvar(sala, atual.pontos);
-  }
-
-  function aoTeclarNoCanto(evento: React.KeyboardEvent, sala: Sala, indice: number) {
-    const passo = passoDaSeta(evento);
-    if (!passo) return;
-    evento.preventDefault();
-    const pontos = pontosDa(sala);
-    const novos = moverCanto(pontos, indice, {
-      x: pontos[indice].x + passo.x,
-      y: pontos[indice].y + passo.y,
-    });
-    if (temporizador.current !== null) window.clearTimeout(temporizador.current);
-    // Passou para o canto de outra sala: a anterior salva já, sem se perder.
-    if (pendente.current && pendente.current.sala.id !== sala.id) {
-      void salvar(pendente.current.sala, pendente.current.pontos);
-    }
-    setAjuste({ salaId: sala.id, pontos: novos });
-    pendente.current = { sala, pontos: novos };
-    temporizador.current = window.setTimeout(() => {
-      temporizador.current = null;
-      pendente.current = null;
-      void salvar(sala, novos);
-    }, PAUSA_PARA_SALVAR_MS);
-  }
-
-  const ajustando = editando && !desenhando;
   // Da maior para a menor: uma sala dentro de outra (o banheiro da suíte)
   // fica por cima, clicável e com a cor e o nome à vista.
   const emOrdemDeDesenho = salas.toSorted(
@@ -785,8 +580,7 @@ export function ImagemDaPlanta({
     // Arraste anterior que não gerou clique (soltou fora da janela): o
     // próximo clique vale.
     engolirClique.current = false;
-    if (zoom <= ZOOM_MINIMO || desenhando || evento.pointerType !== "mouse" || evento.button !== 0)
-      return;
+    if (zoom <= ZOOM_MINIMO || evento.pointerType !== "mouse" || evento.button !== 0) return;
     arrastePelaTela.current = {
       x: evento.clientX,
       y: evento.clientY,
@@ -799,7 +593,7 @@ export function ImagemDaPlanta({
 
   function aoMoverNaMoldura(evento: React.PointerEvent<HTMLDivElement>) {
     const atual = arrastePelaTela.current;
-    if (!atual || arrasto.current) return;
+    if (!atual) return;
     const dx = evento.clientX - atual.x;
     const dy = evento.clientY - atual.y;
     if (!atual.moveu && Math.hypot(dx, dy) <= ARRASTE_MINIMO_PX) return;
@@ -828,7 +622,7 @@ export function ImagemDaPlanta({
           // Sem seleção de texto: arrastando a planta, a seleção rolava a
           // moldura para o lado do mouse e brigava com o arraste.
           "scrollbar-discreta absolute inset-0 flex overflow-auto select-none",
-          zoom > ZOOM_MINIMO && !desenhando && "cursor-grab active:cursor-grabbing",
+          zoom > ZOOM_MINIMO && "cursor-grab active:cursor-grabbing",
         )}
         onPointerDown={aoPressionarNaMoldura}
         onPointerMove={aoMoverNaMoldura}
@@ -858,12 +652,6 @@ export function ImagemDaPlanta({
               ? { width: tamanho.largura, height: tamanho.altura }
               : { width: `${zoom * 100}%` }
           }
-          onPointerMove={aoMoverArrasto}
-          onPointerUp={aoSoltarArrasto}
-          onPointerCancel={() => {
-            arrasto.current = null;
-            setAjuste(null);
-          }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- URL assinada do R2, fora do otimizador do Next */}
           <img
@@ -894,10 +682,8 @@ export function ImagemDaPlanta({
               onError={() => setSvgComFalha(planta.svg ?? null)}
             />
           )}
-          {/* Editando, o toque de um dedo é do ajuste: o celular não aplica
-              `touch-action` num polígono, só no SVG inteiro. */}
           <svg
-            className={cn("absolute inset-0 size-full overflow-visible", ajustando && "touch-none")}
+            className="absolute inset-0 size-full overflow-visible"
             viewBox={`0 0 ${planta.largura} ${planta.altura}`}
             preserveAspectRatio="none"
           >
@@ -974,13 +760,11 @@ export function ImagemDaPlanta({
                         }
                   }
                   onPointerDown={
-                    ajustando
-                      ? (evento) => comecarArrasto(evento, sala, null)
-                      : editando
-                        ? undefined
-                        : (evento) => {
-                            ponteiroNaSala.current = evento.pointerType;
-                          }
+                    editando
+                      ? undefined
+                      : (evento) => {
+                          ponteiroNaSala.current = evento.pointerType;
+                        }
                   }
                   onPointerCancel={
                     editando
@@ -998,7 +782,6 @@ export function ImagemDaPlanta({
                     !editando &&
                       apontada?.salaId === sala.id &&
                       cn(COR_DA_SITUACAO[situacao].destaque, "[stroke-width:3]"),
-                    ajustando && "cursor-move touch-none",
                     desenhando?.id === sala.id && "opacity-30",
                     destacada === sala.id && "stroke-secondary [stroke-dasharray:none] [stroke-width:4]",
                   )}
@@ -1053,35 +836,46 @@ export function ImagemDaPlanta({
               </span>
             );
           })}
-          {!editando && (
-            <NomeDaSalaApontada apontada={apontada} salas={salas} pontosDa={pontosDa} tamanho={tamanho} />
-          )}
-          {/* Os cantos numa lista só, na ordem das salas e não na do desenho:
-              a ordem do desenho muda enquanto um canto é ajustado, e o botão
-              com foco seria remontado (o foco cairia para o início). */}
-          {ajustando &&
-            salas.flatMap((sala) =>
-              pontosDa(sala).map((canto, indice) => (
-                <button
-                  key={`${sala.id}-${indice}`}
-                  type="button"
-                  aria-label={`Canto ${indice + 1} de ${sala.nome}: mova com as setas`}
-                  style={emPorcento(canto)}
-                  onPointerDown={(evento) => comecarArrasto(evento, sala, indice)}
-                  onKeyDown={(evento) => aoTeclarNoCanto(evento, sala, indice)}
-                  className="absolute size-3.5 -translate-1/2 cursor-grab touch-none rounded-full border-2 border-white bg-secondary shadow outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1 active:cursor-grabbing pointer-coarse:size-6"
+          {!editando &&
+            salas.map((sala) =>
+              sala.rotulo ? (
+                <AreaDeToqueDaSala
+                  key={sala.id}
+                  sala={sala}
+                  rotulo={sala.rotulo}
+                  onAbrir={onAbrir}
                 />
-              )),
+              ) : null,
             )}
+          {salas.map((sala) =>
+            sala.rotulo ? (
+              <SalaPeloNome
+                key={sala.id}
+                sala={sala}
+                rotulo={sala.rotulo}
+                editando={editando}
+                marcando={desenhando?.id === sala.id}
+                destacada={destacada === sala.id}
+                apontada={!editando && apontada?.salaId === sala.id}
+                naRonda={editando ? undefined : salasDaRonda[sala.id]}
+                posicao={posicoes[sala.id]}
+                interacao={editando ? undefined : interacaoDa(sala)}
+              />
+            ) : null,
+          )}
+          {!editando && <NomeDaSalaApontada apontada={apontada} salas={salas} tamanho={tamanho} />}
+          {/* Em Editar planta, marcando uma sala: o toque no nome dela. */}
           {desenhando && (
-            <CamadaDeMarcacao
-              key={desenhando.id}
-              sala={desenhando}
-              planta={planta}
-              pontoDo={pontoDo}
-              tamanhoNaTela={tamanhoNaTela}
-              emPinca={() => emPinca.current}
-              onMarcar={onMarcar}
+            <button
+              type="button"
+              data-testid="camada-do-toque"
+              aria-label={`Toque no nome de ${desenhando.nome} na planta`}
+              className="absolute inset-0 z-20 cursor-crosshair rounded-lg bg-secondary/5 outline-none focus-visible:ring-2 focus-visible:ring-secondary"
+              onClick={(evento) => {
+                // O fim de uma pinça não marca a sala.
+                if (emPinca.current) return;
+                onMarcar(pontoDo(evento));
+              }}
             />
           )}
         </div>

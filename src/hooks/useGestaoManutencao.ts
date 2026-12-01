@@ -36,6 +36,7 @@ import {
   listarUnidadesManutencao,
   reemitirQrCode,
   removerPlanta,
+  marcarSalaNaPlanta,
   confirmarSalasDaPlanta,
   remarcarRonda,
   salvarPerfilManutencao,
@@ -211,6 +212,19 @@ export function useSalasManutencao(unidade: number | null) {
     return sala;
   }
 
+  /** Marca a sala pelo nome com um toque na planta (STC-1140). A resposta
+   * vem sem a cor da sala: a lista de novo a traz. */
+  async function marcarNaPlanta(
+    id: number,
+    planta: number,
+    ponto: Parameters<typeof marcarSalaNaPlanta>[2],
+  ) {
+    const sala = await marcarSalaNaPlanta(id, planta, ponto);
+    await trocar(sala);
+    void mutate();
+    return sala;
+  }
+
   async function reemitir(id: number) {
     const sala = await reemitirQrCode(id);
     await trocar(sala);
@@ -230,6 +244,7 @@ export function useSalasManutencao(unidade: number | null) {
     atualizar,
     reordenar,
     desenhar,
+    marcarNaPlanta,
     reemitir,
   };
 }
