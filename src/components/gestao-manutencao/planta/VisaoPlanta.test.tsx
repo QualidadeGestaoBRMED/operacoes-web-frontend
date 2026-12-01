@@ -646,7 +646,19 @@ describe("VisaoPlanta", () => {
     expect(balao.style.left).toBe("25%");
   });
 
-  it("sala dentro de outra fica por cima, mesmo vindo antes no nome", async () => {
+  it("o mouse sobre a sala pelo nome: cresce, fica por cima e ganha o anel na cor da situação", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([sala(1, "Copa", { planta: 10, rotulo: ROTULO })]);
+    renderizar({ pode_gerir: false });
+    const copa = await screen.findByRole("button", { name: "Copa: Sem inspeção há 30 dias" });
+    expect(copa).not.toHaveClass("ring-slate-700");
+    act(() => copa.focus());
+    expect(copa).toHaveClass("z-10", "ring-2", "ring-slate-700");
+    expect(copa).not.toHaveClass("ring-white");
+    expect(copa.className).toMatch(/scale-1(08|30)/);
+  });
+
+    it("sala dentro de outra fica por cima, mesmo vindo antes no nome", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     const suite = {
       pontos: [
