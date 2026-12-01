@@ -213,7 +213,7 @@ export function useSalasManutencao(unidade: number | null) {
   }
 
   /** Marca a sala pelo nome com um toque na planta (STC-1140). A resposta
-   * vem sem a cor da sala: a lista de novo a traz. */
+   * já vem com a cor da sala (`situacao`), como no PATCH. */
   async function marcarNaPlanta(
     id: number,
     planta: number,
@@ -221,7 +221,6 @@ export function useSalasManutencao(unidade: number | null) {
   ) {
     const sala = await marcarSalaNaPlanta(id, planta, ponto);
     await trocar(sala);
-    void mutate();
     return sala;
   }
 

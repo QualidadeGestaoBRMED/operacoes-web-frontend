@@ -1013,7 +1013,8 @@ export function ImagemDaPlanta({
           >
             {emOrdemDeDesenho.map((sala) => {
               const pontos = pontosDa(sala);
-              if (pontos.length < CANTOS_MINIMOS) return null;
+              // Marcada pelo nome, a sala é só a pílula, mesmo com área antiga.
+              if (sala.rotulo || pontos.length < CANTOS_MINIMOS) return null;
               const situacao = sala.situacao ?? "sem_inspecao";
               return (
                 <polygon
@@ -1108,7 +1109,7 @@ export function ImagemDaPlanta({
           </svg>
           {emOrdemDeDesenho.map((sala) => {
             const pontos = pontosDa(sala);
-            if (pontos.length < CANTOS_MINIMOS) return null;
+            if (sala.rotulo || pontos.length < CANTOS_MINIMOS) return null;
             const naRonda = editando ? undefined : salasDaRonda[sala.id];
             return (
               <span
@@ -1189,12 +1190,19 @@ export function ImagemDaPlanta({
             <button
               type="button"
               data-testid="camada-do-toque"
-              aria-label={`Toque no nome de ${desenhando.nome} na planta. Pelo teclado, as setas movem a mira e Enter marca.`}
+              aria-label={`Toque no nome de ${desenhando.nome} na planta. Pelo teclado, Enter mostra a mira, as setas a movem e Enter marca.`}
               className="absolute inset-0 z-20 cursor-crosshair rounded-lg bg-secondary/5 outline-none focus-visible:ring-2 focus-visible:ring-secondary"
               onClick={(evento) => {
-                // O fim de uma pinça não marca a sala; o clique do teclado
-                // (sem posição) é tratado no Enter, pela mira.
-                if (emPinca.current || evento.detail === 0) return;
+                // O fim de uma pinça não marca a sala.
+                if (emPinca.current) return;
+                // Acionado sem posição (leitor de tela, ou foco que não
+                // mostrou a mira): o primeiro aciona a mira no meio da parte
+                // à vista, o seguinte marca nela.
+                if (evento.detail === 0) {
+                  if (mira) onMarcar(mira);
+                  else setMira(centroVisivel());
+                  return;
+                }
                 onMarcar(dentroDaPlanta(pontoDo(evento)));
               }}
               onFocus={(evento) => {
@@ -1223,6 +1231,13 @@ export function ImagemDaPlanta({
                 setMira(dentroDaPlanta({ x: mira.x + delta.x, y: mira.y + delta.y }));
               }}
             />
+          )}
+          {desenhando && (
+            <span role="status" className="sr-only" data-testid="posicao-da-mira">
+              {mira
+                ? `Mira a ${Math.round(mira.x * 100)}% da largura e ${Math.round(mira.y * 100)}% da altura da planta. Enter marca ${desenhando.nome} aí.`
+                : ""}
+            </span>
           )}
           {desenhando && mira && (
             // A mira do teclado: onde o Enter marca a sala.

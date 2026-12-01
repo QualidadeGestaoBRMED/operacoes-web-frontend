@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   MapPinned,
   Maximize2,
@@ -216,6 +216,10 @@ export function VisaoPlanta({
   const [zoom, setZoom] = useState(1);
   const [salaAberta, setSalaAberta] = useState<number | null>(null);
   const [editando, setEditando] = useState(false);
+  const editandoAgora = useRef(editando);
+  useEffect(() => {
+    editandoAgora.current = editando;
+  });
   const [desenhando, setDesenhando] = useState<Sala | null>(null);
   const [enviarAberto, setEnviarAberto] = useState(false);
   const [renomeando, setRenomeando] = useState<PlantaUnidade | null>(null);
@@ -313,6 +317,9 @@ export function VisaoPlanta({
       toast.success(`${sala.nome} marcada na planta.`);
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
+      // Continua marcando a mesma sala, é só tocar de novo; se a edição
+      // foi concluída ou outra sala escolhida enquanto isso, fica como está.
+      if (editandoAgora.current) setDesenhando((atual) => atual ?? sala);
     }
   }
 
