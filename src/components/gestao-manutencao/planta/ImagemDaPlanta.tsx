@@ -373,10 +373,14 @@ export function ImagemDaPlanta({
   // ao lado, por exemplo): medido antes da pintura, para a planta e a lista
   // não aparecerem um frame no tamanho antigo. O ResizeObserver cobre o que
   // muda sem renderizar (a janela).
+  // Pelo tamanho da caixa, com as barras de rolagem: medida pelo espaço
+  // de dentro (`clientWidth`), a barra que aparece no zoom encolhia o
+  // espaço, a planta era recalculada menor, a barra sumia e a medida voltava,
+  // sem parar ("Maximum update depth exceeded" na planta expandida a 150%).
   function medirMoldura() {
     if (!moldura || typeof ResizeObserver === "undefined") return;
-    const largura = moldura.clientWidth;
-    const altura = moldura.clientHeight;
+    const largura = moldura.offsetWidth;
+    const altura = moldura.offsetHeight;
     // Aba escondida (as abas ficam montadas): sem medida, fica a anterior.
     if (largura === 0 || altura === 0) return;
     setEspaco((atual) =>
