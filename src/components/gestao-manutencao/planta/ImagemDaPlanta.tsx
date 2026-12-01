@@ -10,6 +10,7 @@ import type {
   PontoNaPlanta,
   RotuloNaPlanta,
   Sala,
+  SituacaoDaSala,
   SituacaoSalaDaRonda,
 } from "@/types/gestaoManutencao";
 import { COR_DA_SITUACAO, MarcaAtencao } from "./SeloSituacaoDaSala";
@@ -93,6 +94,16 @@ function AreaDeToqueDaSala({
   );
 }
 
+// A pílula da sala marcada pelo nome: fundo mais forte que o da área, para a
+// sala com problema saltar aos olhos numa planta inteira; a sem inspeção,
+// que é a maioria, fica discreta.
+const PILULA_DA_SITUACAO: Record<SituacaoDaSala, string> = {
+  ocorrencia_aberta: "border-red-600 bg-red-500/55",
+  nao_conforme: "border-amber-600 bg-amber-400/60",
+  conforme: "border-emerald-600 bg-emerald-500/45",
+  sem_inspecao: "border-slate-400 bg-white/40",
+};
+
 type InteracaoDaSala = Pick<
   React.ComponentProps<"button">,
   | "onClick"
@@ -138,8 +149,8 @@ function SalaPeloNome({
   const caixa: React.CSSProperties = {
     left: `${rotulo.x * 100}%`,
     top: `${rotulo.y * 100}%`,
-    width: `max(${rotulo.largura * 100 + 0.6}%, 10px)`,
-    height: `max(${rotulo.altura * 100 + 0.6}%, 10px)`,
+    width: `max(${rotulo.largura * 100 + 0.8}%, 18px)`,
+    height: `max(${rotulo.altura * 100 + 0.6}%, 12px)`,
   };
   const legenda = [
     `${sala.nome}: ${ROTULO_SITUACAO_DA_SALA[situacao]}`,
@@ -157,19 +168,31 @@ function SalaPeloNome({
         disabled={editando}
         style={caixa}
         className={cn(
-          "absolute -translate-1/2 rounded-md border-2 outline-none",
-          COR_DA_SITUACAO[situacao].area,
+          "absolute -translate-1/2 rounded-full border-2 outline-none",
+          PILULA_DA_SITUACAO[situacao],
           editando
             ? "pointer-events-none border-dashed"
             : "cursor-pointer transition-shadow focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1",
-          apontada && cn(COR_DA_SITUACAO[situacao].destaque, "shadow-md"),
+          apontada && "shadow-md ring-2 ring-white",
           destacada && "border-secondary ring-2 ring-secondary",
           marcando && "opacity-20",
         )}
         {...interacao}
-      />
-      {(naRonda || posicao !== undefined || sala.situacao === "nao_conforme") && (
-        // O selo da ronda e o número no roteiro, logo acima do nome.
+      >
+        {posicao !== undefined && (
+          // O número no roteiro colado à esquerda da pílula: em cima do nome,
+          // ele tapava o nome da sala de cima.
+          <span
+            aria-hidden
+            data-testid={`posicao-${sala.id}`}
+            className="absolute top-1/2 right-full mr-0.5 flex size-3.5 -translate-y-1/2 items-center justify-center rounded-full bg-slate-800 text-[9px] leading-none font-bold text-white tabular-nums"
+          >
+            {posicao}
+          </span>
+        )}
+      </button>
+      {(naRonda || sala.situacao === "nao_conforme") && (
+        // O "!" e o selo da ronda, logo acima do nome.
         <span
           aria-hidden
           style={{ left: `${rotulo.x * 100}%`, top: `${(rotulo.y - rotulo.altura / 2) * 100}%` }}
@@ -179,14 +202,6 @@ function SalaPeloNome({
           )}
         >
           {sala.situacao === "nao_conforme" && <MarcaAtencao />}
-          {posicao !== undefined && (
-            <span
-              data-testid={`posicao-${sala.id}`}
-              className="flex size-4 shrink-0 items-center justify-center rounded-full bg-slate-800 text-[10px] font-bold text-white tabular-nums"
-            >
-              {posicao}
-            </span>
-          )}
           {naRonda && (
             <span
               className={cn(
