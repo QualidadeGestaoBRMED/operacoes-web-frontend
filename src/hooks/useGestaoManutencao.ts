@@ -36,6 +36,7 @@ import {
   listarUnidadesManutencao,
   reemitirQrCode,
   removerPlanta,
+  confirmarSalasDaPlanta,
   remarcarRonda,
   salvarPerfilManutencao,
   alterarPrestador,
@@ -62,6 +63,7 @@ import type {
   TipoEquipamentoPayload,
   TipoSala,
   TipoSalaPayload,
+  EscolhaDoNome,
 } from "@/types/gestaoManutencao";
 
 const CHAVE_UNIDADES = "gestao-manutencao-unidades";
@@ -265,6 +267,18 @@ export function usePlantas(unidade: number | null) {
     if (unidade !== null) void mutateGlobal([CHAVE_SALAS, unidade]);
   }
 
+  /** Confirma as salas lidas da planta (STC-1138): salas ligadas e criadas. */
+  async function confirmarSalas(id: number, escolhas: EscolhaDoNome[]) {
+    const lidas = await confirmarSalasDaPlanta(id, escolhas);
+    if (unidade !== null) {
+      void mutateGlobal([CHAVE_SALAS, unidade]);
+      // Sala nova muda o "Sem sala ativa" da unidade.
+      void mutateGlobal(CHAVE_UNIDADES);
+      void mutateGlobal([CHAVE_UNIDADE, unidade]);
+    }
+    return lidas;
+  }
+
   const plantas = data?.toSorted((a, b) => a.ordem - b.ordem || a.id - b.id);
 
   return {
@@ -275,6 +289,7 @@ export function usePlantas(unidade: number | null) {
     enviar,
     renomear,
     remover,
+    confirmarSalas,
   };
 }
 
