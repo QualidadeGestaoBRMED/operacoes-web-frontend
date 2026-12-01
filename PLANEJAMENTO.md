@@ -1580,6 +1580,6 @@ Os quatro usam o avatar compartilhado `AvatarUsuario` (STC-746): foto quando exi
 - **Testes:** `providers.test.tsx` (sessão buscada uma vez, com um `BroadcastChannel` que segue a regra do navegador: sem o patch, 2 buscas) e `NotificacoesMenu.test.tsx` (lista completa só com o menu aberto em "Todas", e o "Carregando…"). Conferido no Chromium que o aviso por um canal novo chega à própria aba e pelo mesmo canal não. ESLint e tsc sem erros.
 
 ### 7.65 STC-1168 — Nomes dos recursos de RH e Manutenção na página da documentação da API (STC-1166)
-- `LABEL_RECURSO` (`src/lib/openapi.ts`) ganhou o nome escrito dos 20 recursos que caíam no nome automático, sem acento: os 8 da Gestão RH, os 12 da Gestão de Manutenção, "Lotes de renovação", "Acessos", "Notificações no celular" (`push`) e "Usuário logado" (`me`, que a issue não citava).
+- `LABEL_RECURSO` (`src/lib/openapi.ts`) ganhou o nome escrito dos 24 recursos que caíam no nome automático, sem acento: os 8 da Gestão RH, os 12 da Gestão de Manutenção, "Lotes de renovação", "Acessos", "Notificações no celular" (`push`) e "Usuário logado" (`me`, que a issue não citava).
 - Os 41 recursos com consulta no schema de 01/12 estão num teste (`openapi.test.ts`) que exige nome escrito para todos. O schema vem do backend, outro repositório: recurso novo depois disso aparece num aviso no console em desenvolvimento (`labelRecurso`), e entra na lista do teste junto com o nome.
 - Os atalhos do topo vêm das seções do schema, sem lista fixa: as 6 seções aparecem com a STC-1167 no ar.
