@@ -36,6 +36,7 @@
 | STC-1045 Aba Prestadores e login do prestador pelo QR Code | P6 | Feito (26/11) |
 | STC-1048 Cartões de indicadores, filtro de duração suspeita e aba Recorrência | P7 | ✅ Mergeada (PR #188) |
 | STC-1147 Prioridade no Detalhe, ocorrências na ronda e no equipamento e foto obrigatória no Já corrigi | Melhoria | Em andamento (backend STC-1146 mergeado) |
+| STC-1138 Conferência das salas lidas no envio da planta | Planta (STC-1135) | Concluída na branch (backend STC-1136 mergeado) |
 
 ---
 
@@ -294,6 +295,22 @@ Semanal de 18/11: a Gestão de Manutenção passa a ser submenu de "Arquitetura"
 - O grupo abre sozinho numa tela da Manutenção, inclusive nos Parâmetros (rota fora de `/modulos`). Dentro do grupo, o módulo vai sem ícone, com a seta e o recuo mais estreitos, como os subitens, para "Gestão de Manutenção" caber inteiro. Análise de falhas: na primeira versão o texto cabia com folga zero (cortaria em outra renderização de fonte); agora são 153 px de texto em 171 px de espaço, e cabe mesmo com o texto 2% mais largo (medido no navegador).
 - O celular não muda: a barra inferior continua com "Manutenção" e as abas Rondas, Unidades e Parâmetros.
 - Testes (`Sidebar.test.tsx`, 4): abrir os dois níveis, abrir sozinho na tela de Unidades e nos Parâmetros, e Arquitetura "em breve" sem a Manutenção.
+
+### Como ficou na STC-1138 (conferência das salas lidas no envio da planta)
+
+Envio da planta em etapas, no mesmo modal (`planta/ModalEnviarPlanta.tsx`); a conferência em `planta/ConferenciaDasSalas.tsx`. Rotas da STC-1136: `plantas/{id}/salas-lidas/` (GET e POST).
+
+- **PDF:** depois do envio, a conferência abre no modal largo. À esquerda, a prévia da planta com cada nome lido marcado (verde: ligado a uma sala; âmbar: sala nova; cinza: ignorado); passar o mouse ou o foco num nome da lista dá zoom nele na prévia e faz ele piscar. À direita:
+  - **Nomes ligados a salas:** já com a sala sugerida; dá para trocar a sala ou ignorar o nome;
+  - **Nomes novos:** marcar para criar, com o nome (o texto da planta, editável) e o tipo da sala; "Criar todas" e "Tipo para todas" para o primeiro envio. Na unidade sem salas, os nomes novos já vêm marcados; nas outras, desmarcados. O nome repetido diz de qual sala é o mesmo nome;
+  - **Salas sem nome na planta:** para marcar à mão depois, com as já marcadas nesta planta indicadas.
+- Não salva com a mesma sala em dois nomes, sala nova sem tipo ou sem nome; o botão diz quantas salas vão ser salvas. Salvar confirma, atualiza a lista de salas e a unidade, e avisa quantas ficaram marcadas e quantas faltam marcar à mão.
+- **Cancelar envio** remove a planta recém-enviada (critério "cancelar no meio não salva planta nenhuma"). Na conferência, o Esc, o clique fora e o X não fecham: a planta já está gravada.
+- **Imagem (PNG e JPG), ou falha ao ler as salas:** a etapa diz que as salas são marcadas à mão, com "Marcar as salas" (abre o Editar planta) ou "Depois".
+- **PDF recusado pelo padrão (STC-1164):** a mensagem do motivo e "Como preparar a planta para o Atlas", com as regras do padrão. O guia de uma página citado na STC-1135 ainda não existe; as regras ficam no próprio modal.
+- **Conferido no localhost (01/12)** com o PDF do Passeio 42 na unidade de teste (Copa, Consultório 1 e Recepção cadastradas): 2 nomes ligados (Recepção, Copa) e 63 novos; o destaque com zoom acha o nome na prévia; cancelar removeu a planta.
+- **Depende da STC-1140 para ir ao ar:** a sala confirmada fica marcada pelo nome (`rotulo`) e sem a área; até a STC-1140, a planta da unidade não desenha a sala marcada pelo nome. As duas chegam ao usuário juntas.
+- **Testes:** `ConferenciaDasSalas.test.tsx` (8) e `ModalEnviarPlanta.test.tsx` (6): sugestões e escolhas de partida, ignorar, a mesma sala em dois nomes, unidade sem salas com o tipo para todas, sala nova sem nome, destaque com zoom, cancelar; PDF conferido e salvo, cancelar remove a planta, Esc não fecha, imagem e falha na leitura vão para a marcação à mão, recusa com o padrão. `VisaoPlanta.test.tsx`: o envio de imagem passa pela etapa da marcação à mão.
 
 ### Como ficou na STC-1124
 
