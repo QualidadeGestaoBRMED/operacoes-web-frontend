@@ -388,6 +388,11 @@ describe("VisaoPlanta", () => {
     naTela(camada.parentElement!);
     // A moldura mostra a planta inteira: a mira começa no meio dela.
     naTela(screen.getByTestId("moldura-da-planta"));
+    // O foco veio do teclado (Tab): o jsdom não marca `:focus-visible`.
+    const matches = camada.matches.bind(camada);
+    vi.spyOn(camada, "matches").mockImplementation((seletor) =>
+      seletor === ":focus-visible" ? true : matches(seletor),
+    );
 
     act(() => camada.focus());
     const mira = screen.getByTestId("mira-do-teclado");
@@ -402,6 +407,25 @@ describe("VisaoPlanta", () => {
       expect(marcarSalaNaPlanta).toHaveBeenCalledWith(3, 10, { x: 0.52, y: 0.55 }),
     );
     expect(marcarSalaNaPlanta).toHaveBeenCalledTimes(1);
+  });
+
+  it("o clique do mouse não mostra a mira do teclado, e ela recomeça a cada sala", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    const copa = sala(3, "Copa");
+    vi.mocked(listarSalas).mockResolvedValue([copa, sala(4, "DML")]);
+    vi.mocked(marcarSalaNaPlanta).mockResolvedValue({ ...copa, planta: 10, rotulo: ROTULO });
+    renderizar();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Editar planta" }));
+    await user.click(screen.getByRole("button", { name: "Marcar Copa" }));
+    const camada = screen.getByTestId("camada-do-toque");
+    // Foco do clique (não do teclado).
+    act(() => camada.focus());
+    expect(screen.queryByTestId("mira-do-teclado")).not.toBeInTheDocument();
+    fireEvent.click(camada, naTela(camada.parentElement!)(0.25, 0.4));
+    await vi.waitFor(() => expect(marcarSalaNaPlanta).toHaveBeenCalled());
+    await user.click(await screen.findByRole("button", { name: "Marcar DML" }));
+    expect(screen.queryByTestId("mira-do-teclado")).not.toBeInTheDocument();
   });
 
   it("toque na borda da planta vai dentro dela", async () => {
