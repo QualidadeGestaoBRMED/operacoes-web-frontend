@@ -237,9 +237,15 @@ export function useSalasManutencao(unidade: number | null) {
 /** Plantas da unidade, uma por andar, em ordem (STC-1098). */
 export function usePlantas(unidade: number | null) {
   const { mutate: mutateGlobal } = useSWRConfig();
+  // Sem nova busca na volta à aba nem na volta da conexão: as URLs da
+  // imagem e do SVG vêm assinadas e mudam a cada busca, e o navegador
+  // baixaria a planta inteira de novo (cerca de 6 MB no Centro), no 4G do
+  // técnico. A planta quase nunca muda; envio, edição e remoção já
+  // atualizam a lista, e abrir a tela de novo ainda busca.
   const { data, error, isLoading, mutate } = useSWR(
     unidade === null ? null : [CHAVE_PLANTAS, unidade],
     () => listarPlantas(unidade as number),
+    { revalidateOnFocus: false, revalidateOnReconnect: false },
   );
 
   async function enviar(
