@@ -309,8 +309,16 @@ Envio da planta em etapas, no mesmo modal (`planta/ModalEnviarPlanta.tsx`); a co
 - **Imagem (PNG e JPG), ou falha ao ler as salas:** a etapa diz que as salas são marcadas à mão, com "Marcar as salas" (abre o Editar planta) ou "Depois".
 - **PDF recusado pelo padrão (STC-1164):** a mensagem do motivo e "Como preparar a planta para o Atlas", com as regras do padrão. O guia de uma página citado na STC-1135 ainda não existe; as regras ficam no próprio modal.
 - **Conferido no localhost (01/12)** com o PDF do Passeio 42 na unidade de teste (Copa, Consultório 1 e Recepção cadastradas): 2 nomes ligados (Recepção, Copa) e 63 novos; o destaque com zoom acha o nome na prévia; cancelar removeu a planta.
+- **Análise de falhas:**
+  - **Sala sugerida em branco no seletor:** as opções vinham só da lista de salas da página, que pode não ter chegado ou estar desatualizada. Agora entram também as salas sugeridas pelo backend.
+  - **"Enviada como imagem" num PDF:** o PDF cuja leitura de nomes falhou caía na etapa da marcação à mão com essa frase. Agora: "Esta planta não tem nomes de sala para ler (imagem ou PDF sem texto)".
+  - **"0 salas marcadas" ao salvar sem escolher nada:** agora "Planta enviada sem marcar salas.", e nada vai ao backend.
+  - **Zoom preso depois do teclado:** o foco ligava o destaque e nada o desligava; o foco saindo da linha volta a prévia à planta inteira.
+  - **Prévia pelo SVG:** o arquivo mais pesado (4 a 7 MB no Passeio 42) e sem troca para o PNG se falhasse. A prévia usa o PNG, que cobre o zoom de 4 vezes.
+  - Conferido sem mudança: cancelar na unidade sem planta volta à tela vazia; erro ao salvar ou ao cancelar fica na conferência; o Esc de um seletor aberto fecha só o seletor; tipos de sala desativados ficam de fora; o texto visível não usa travessão.
+  - Fica de fora: conferir de novo uma planta já enviada (hoje, só reenviando o PDF). Se fizer falta, um "Conferir salas" no Editar planta, numa issue à parte.
 - **Depende da STC-1140 para ir ao ar:** a sala confirmada fica marcada pelo nome (`rotulo`) e sem a área; até a STC-1140, a planta da unidade não desenha a sala marcada pelo nome. As duas chegam ao usuário juntas.
-- **Testes:** `ConferenciaDasSalas.test.tsx` (8) e `ModalEnviarPlanta.test.tsx` (6): sugestões e escolhas de partida, ignorar, a mesma sala em dois nomes, unidade sem salas com o tipo para todas, sala nova sem nome, destaque com zoom, cancelar; PDF conferido e salvo, cancelar remove a planta, Esc não fecha, imagem e falha na leitura vão para a marcação à mão, recusa com o padrão. `VisaoPlanta.test.tsx`: o envio de imagem passa pela etapa da marcação à mão.
+- **Testes:** `ConferenciaDasSalas.test.tsx` (11) e `ModalEnviarPlanta.test.tsx` (7): sugestões e escolhas de partida, ignorar, a mesma sala em dois nomes, unidade sem salas com o tipo para todas, sala nova sem nome, destaque com zoom e o foco saindo da lista, sala sugerida antes da lista chegar, prévia pelo PNG, cancelar; PDF conferido e salvo, salvar sem escolher nada, cancelar remove a planta, Esc não fecha, imagem e falha na leitura vão para a marcação à mão, recusa com o padrão. `VisaoPlanta.test.tsx`: o envio de imagem passa pela etapa da marcação à mão.
 
 ### Como ficou na STC-1124
 
