@@ -59,7 +59,37 @@ const LABEL_RECURSO: Record<string, string> = {
   setores: "Setores",
   unidades: "Unidades",
   usuarios: "Usuários",
+  acessos: "Acessos",
+  push: "Notificações no celular",
+  me: "Usuário logado",
+  "lotes-renovacao": "Lotes de renovação",
+  // Gestão RH (STC-1168).
+  absenteismo: "Absenteísmo",
+  colaboradores: "Colaboradores",
+  equipes: "Equipes",
+  ferias: "Férias",
+  "horas-extras": "Horas extras",
+  importacoes: "Importações",
+  parametros: "Parâmetros",
+  "regua-ferias": "Régua de férias",
+  // Gestão de Manutenção (STC-1168).
+  indicadores: "Indicadores",
+  "inspecoes-sala": "Inspeções de sala",
+  ocorrencias: "Ocorrências",
+  plantas: "Plantas",
+  prestadores: "Prestadores",
+  recorrencia: "Recorrência",
+  rondas: "Rondas",
+  salas: "Salas",
+  "tipos-equipamento": "Tipos de equipamento",
+  "tipos-sala": "Tipos de sala",
+  "unidades-manutencao": "Unidades de manutenção",
 };
+
+/** Se o recurso tem nome escrito em `LABEL_RECURSO`, e não o automático. */
+export function temNomeEscrito(recurso: string): boolean {
+  return Object.hasOwn(LABEL_RECURSO, recurso);
+}
 
 // 1º segmento literal depois do prefixo de módulo -- "/api/modulos/<slug>/
 // <recurso>/..." ou "/api/<slug>/<recurso>/...". Não tenta ser genérico
@@ -72,6 +102,11 @@ export function recursoDoPath(path: string): string {
 }
 
 export function labelRecurso(recurso: string): string {
+  if (!temNomeEscrito(recurso) && process.env.NODE_ENV === "development") {
+    // Recurso novo no schema: o nome automático sai sem acento. O teste
+    // tem a lista do schema até 01/12; o que entrou depois aparece aqui.
+    console.warn(`Documentação da API: recurso "${recurso}" sem nome em LABEL_RECURSO.`);
+  }
   return (
     LABEL_RECURSO[recurso] ??
     recurso
