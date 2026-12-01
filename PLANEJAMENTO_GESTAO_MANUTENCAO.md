@@ -564,3 +564,7 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 
 - Ronda completa em Android e iPhone com QR impresso, câmera e conexão móvel; os três controles ligados e desligados; acesso do prestador; medição manual da abertura da sala e do envio de fotos.
 - Piloto na unidade Rio de Janeiro, Centro, com o coordenador, os profissionais e a Nathalya.
+
+### Como ficou na STC-1177 (planta sem baixar de novo, revisão da STC-1135)
+- `usePlantas` não busca a lista de novo na volta à aba nem na volta da conexão (`revalidateOnFocus` e `revalidateOnReconnect` desligados). As URLs da imagem e do SVG vêm assinadas do R2 e mudam a cada busca: cada volta ao Atlas no celular baixava a planta inteira de novo (cerca de 6 MB no Centro) e a camada nítida piscava. Abrir a tela de novo continua buscando, porque as URLs assinadas vencem em 1 hora. Envio, edição e remoção já atualizam a lista.
+- Teste: `useGestaoManutencao.intervalos.test.tsx`.
