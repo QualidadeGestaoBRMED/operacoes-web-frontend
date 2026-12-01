@@ -37,6 +37,7 @@
 | STC-1048 Cartões de indicadores, filtro de duração suspeita e aba Recorrência | P7 | ✅ Mergeada (PR #188) |
 | STC-1147 Prioridade no Detalhe, ocorrências na ronda e no equipamento e foto obrigatória no Já corrigi | Melhoria | Em andamento (backend STC-1146 mergeado) |
 | STC-1138 Conferência das salas lidas no envio da planta | Planta (STC-1135) | Concluída na branch (backend STC-1136 mergeado) |
+| STC-1140 Sala marcada pelo nome na planta, no lugar da área desenhada | Planta (STC-1135) | Concluída na branch (backend STC-1176) |
 
 ---
 
@@ -296,6 +297,17 @@ Semanal de 18/11: a Gestão de Manutenção passa a ser submenu de "Arquitetura"
 - O celular não muda: a barra inferior continua com "Manutenção" e as abas Rondas, Unidades e Parâmetros.
 - Testes (`Sidebar.test.tsx`, 4): abrir os dois níveis, abrir sozinho na tela de Unidades e nos Parâmetros, e Arquitetura "em breve" sem a Manutenção.
 
+### Como ficou na STC-1140 (sala marcada pelo nome na planta)
+
+A sala na planta passa a ser o nome dela, destacado (`Sala.rotulo`, da conferência da STC-1138 ou do toque da STC-1176). Tudo em `planta/ImagemDaPlanta.tsx`, que serve à planta da unidade e à ronda em andamento.
+
+- **Sala marcada pelo nome** (`SalaPeloNome`): um destaque arredondado sobre o nome escrito, na cor da situação (a mesma legenda), em % da imagem: acompanha o zoom. O destaque tem o tamanho do nome (no mínimo 10 px, para ser visto); com o número no roteiro, o "!" do não conforme e o selo da ronda logo acima. Clique, teclado (Enter), balão do mouse e do foco iguais aos da área.
+- **Área de toque** (`AreaDeToqueDaSala`): invisível, centrada no nome, no mínimo 24 px com o mouse e 40 px no toque, numa camada **abaixo de todos os destaques**: tocar num destaque acerta sempre a sala dele, e a folga em volta fica com a sala mais perto. Na primeira versão, os 40 px eram o próprio destaque e, numa planta cheia (o Passeio 42, com 65 salas), os quadrados cobriam a planta e um tapava o outro.
+- **Marcar à mão** (Editar planta): escolher a sala ("Marcar" ou "Marcar de novo") e tocar no nome dela na planta (`camada-do-toque`); a rota da STC-1176 leva o toque ao nome escrito mais perto (planta em PDF) ou fica no ponto (imagem). Depois de marcar, a lista de salas é buscada de novo (a resposta vem sem a cor). O fim de uma pinça não marca; Esc cancela.
+- **Sai a ferramenta de desenhar a área:** sem desenhar cantos, arrastar retângulo, ajustar cantos ou mover a área (o componente `CamadaDeMarcacao` e o ajuste pelo teclado saíram). As salas marcadas antes por área continuam no polígono, clicáveis, até serem marcadas de novo; "Tirar da planta" segue igual.
+- **Conferido no localhost (01/12)** com o Passeio 42 e as 65 salas da conferência, no computador e no celular (Pixel 7): os 65 destaques sobre os nomes, a planta legível; no celular, com zoom de 300%, tocar no DML abre o painel do DML.
+- **Testes** (`VisaoPlanta.test.tsx`): marcar com um toque (a rota, o aviso e a lista de novo), toque recusado, Esc cancela, o atalho da sala nova (STC-1113), sala pelo nome na cor da situação abrindo o painel e com a área de toque abaixo do destaque, a folga em volta do nome pequeno abrindo a sala, número no roteiro e selo da ronda, editando tracejada e sem clique (e apagada ao marcar de novo), o foco do teclado com o balão. Saíram os testes do desenho e do ajuste da área.
+
 ### Como ficou na STC-1138 (conferência das salas lidas no envio da planta)
 
 Envio da planta em etapas, no mesmo modal (`planta/ModalEnviarPlanta.tsx`); a conferência em `planta/ConferenciaDasSalas.tsx`. Rotas da STC-1136: `plantas/{id}/salas-lidas/` (GET e POST).
@@ -321,7 +333,7 @@ Envio da planta em etapas, no mesmo modal (`planta/ModalEnviarPlanta.tsx`); a co
   - Corrigido: o "Como preparar a planta" aparecia em qualquer erro com PDF (rede, tamanho); os tipos de sala não tinham carregando nem erro (agora "Carregando os tipos de sala…" e a falha com "Tentar de novo"); a prévia ignorava o "menos movimento" do sistema (zoom e piscada só com `motion-safe:`).
   - Corrigido (segunda rodada): o modal fechava durante a leitura das salas, depois do envio. Com "Cancelar", X e Esc liberados, quem fechasse ali via a conferência da planta anterior na próxima abertura. Agora o envio só termina depois da leitura, com "Lendo as salas da planta…", e o modal não fecha nesse meio. As três recusas do padrão, como o backend escreve hoje, têm teste (o bloco "Como preparar" depende do texto: o backend não devolve um código).
   - Sem ação: o link para o guia (o guia ainda não existe; as regras ficam no modal até ele existir) e o cancelar por remoção da planta (decisão da STC-1136: fechar a aba no meio deixa a planta sem salas conferidas, como a planta em imagem, e quem gere a remove).
-- **Depende da STC-1140 para ir ao ar:** a sala confirmada fica marcada pelo nome (`rotulo`) e sem a área; até a STC-1140, a planta da unidade não desenha a sala marcada pelo nome. As duas chegam ao usuário juntas.
+- **Depende da STC-1140 para ir ao ar (feita):** a sala confirmada fica marcada pelo nome (`rotulo`) e sem a área; até a STC-1140, a planta da unidade não desenha a sala marcada pelo nome. As duas chegam ao usuário juntas.
 - **Testes:** `ConferenciaDasSalas.test.tsx` (14) e `ModalEnviarPlanta.test.tsx` (14): sugestões e escolhas de partida, ignorar, a mesma sala em dois nomes, unidade sem salas com o tipo para todas, sala nova sem nome, destaque com zoom e o foco saindo da lista, sala sugerida antes da lista chegar, prévia pelo PNG, cancelar; PDF conferido e salvo, salvar sem escolher nada, cancelar remove a planta, Esc não fecha, imagem e falha na leitura vão para a marcação à mão, recusa com o padrão. `VisaoPlanta.test.tsx`: o envio de imagem passa pela etapa da marcação à mão.
 
 ### Como ficou na STC-1124
