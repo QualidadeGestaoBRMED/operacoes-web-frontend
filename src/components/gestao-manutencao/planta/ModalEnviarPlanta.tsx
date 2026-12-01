@@ -39,6 +39,11 @@ const PADRAO_DA_PLANTA = [
   "Sem carimbo, legendas, tabelas, mobiliário, cotas e hachuras.",
 ];
 
+// As recusas do padrão no envio (manutencao/plantas.py): várias páginas,
+// sem texto e detalhe ou imagem demais. Outro erro (rede, tamanho) não tem
+// a ver com o padrão.
+const RECUSA_DO_PADRAO = /página só|não tem texto|demais para o Atlas/;
+
 type Etapa =
   | { tipo: "envio" }
   | { tipo: "conferencia"; planta: PlantaUnidade; lidas: SalasLidas }
@@ -81,7 +86,12 @@ export function ModalEnviarPlanta({
   const [enviando, setEnviando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const { tiposSala } = useTiposSalaManutencao(aberto && etapa.tipo === "conferencia");
+  const {
+    tiposSala,
+    isLoading: carregandoTipos,
+    mensagemErro: erroDosTipos,
+    recarregar: recarregarTipos,
+  } = useTiposSalaManutencao(aberto && etapa.tipo === "conferencia");
 
   function fechar() {
     setEtapa({ tipo: "envio" });
@@ -174,6 +184,11 @@ export function ModalEnviarPlanta({
             lidas={etapa.lidas}
             salas={salas.filter((sala) => sala.ativa)}
             tiposSala={(tiposSala ?? []).filter((tipo) => tipo.ativo)}
+            tipos={{
+              carregando: carregandoTipos,
+              erro: erroDosTipos,
+              recarregar: recarregarTipos,
+            }}
             salvando={salvando}
             erro={erro}
             onSalvar={(escolhas) => void salvar(escolhas)}
@@ -313,7 +328,7 @@ function FormEnviarPlanta({
         </p>
       )}
       {/* PDF recusado: o padrão que a planta precisa seguir. */}
-      {erro && arquivo?.name.toLowerCase().endsWith(".pdf") && (
+      {erro && RECUSA_DO_PADRAO.test(erro) && (
         <details className="rounded-md border border-border bg-muted/40 px-3 py-2 text-[12.5px]">
           <summary className="cursor-pointer font-medium">
             Como preparar a planta para o Atlas

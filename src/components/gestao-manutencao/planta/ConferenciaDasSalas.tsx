@@ -121,6 +121,7 @@ export function ConferenciaDasSalas({
   lidas,
   salas,
   tiposSala,
+  tipos,
   salvando,
   erro,
   onSalvar,
@@ -131,6 +132,8 @@ export function ConferenciaDasSalas({
   /** As salas ativas da unidade, para trocar a sala de um nome. */
   salas: Pick<Sala, "id" | "nome">[];
   tiposSala: Pick<TipoSala, "id" | "nome">[];
+  /** A lista de tipos de sala ainda chegando, ou com falha: as salas novas dependem dela. */
+  tipos: { carregando: boolean; erro: string | null; recarregar: () => void };
   salvando: boolean;
   erro: string | null;
   onSalvar: (escolhas: EscolhaDoNome[]) => void;
@@ -305,6 +308,28 @@ export function ConferenciaDasSalas({
                 </div>
               )}
             </div>
+            {lidas.novas.length > 0 && tipos.carregando && (
+              <p className="text-[12.5px] text-muted-foreground" aria-live="polite">
+                Carregando os tipos de sala…
+              </p>
+            )}
+            {lidas.novas.length > 0 && tipos.erro && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-2 text-[12.5px] text-destructive"
+              >
+                <span>Não foi possível carregar os tipos de sala: {tipos.erro}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 shrink-0"
+                  onClick={tipos.recarregar}
+                >
+                  Tentar de novo
+                </Button>
+              </div>
+            )}
             {lidas.novas.length === 0 ? (
               <p className="text-[12.5px] text-muted-foreground">
                 Todos os nomes da planta já são salas cadastradas.
@@ -463,7 +488,8 @@ function PreviaDosNomes({
     >
       <div
         data-testid="previa-da-planta"
-        className="absolute inset-0 transition-transform duration-300 ease-out"
+        // Com "menos movimento" no sistema, o zoom vai direto e o nome não pisca.
+        className="absolute inset-0 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out"
         style={transformacao}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- planta no R2, endereço temporário */}
@@ -485,7 +511,7 @@ function PreviaDosNomes({
                 acao === "ligar" && "bg-emerald-500/25 ring-emerald-600",
                 acao === "criar" && "bg-amber-400/30 ring-amber-600",
                 acao === "ignorar" && "ring-slate-400/60",
-                emDestaque && "z-10 animate-pulse bg-secondary/30 ring-2 ring-secondary",
+                emDestaque && "z-10 bg-secondary/30 ring-2 ring-secondary motion-safe:animate-pulse",
               )}
               style={{
                 left: `${(nome.rotulo.x - nome.rotulo.largura / 2) * 100}%`,
