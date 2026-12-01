@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ROTULO_SITUACAO_DA_SALA, ROTULO_SITUACAO_SALA } from "@/lib/gestaoManutencao";
 import { areaDoPoligono, CANTOS_MINIMOS, pontoDoRotulo, tamanhoQueCabe } from "@/lib/poligono";
@@ -131,6 +131,10 @@ const ANEL_DA_SITUACAO: Record<SituacaoDaSala, string> = {
   conforme: "ring-emerald-700/40",
   sem_inspecao: "ring-slate-600/40",
 };
+
+const SEM_POSICOES: Record<number, number> = {};
+
+type Apontada = { salaId: number; ponto: PontoNaPlanta | null };
 
 type InteracaoDaSala = Pick<
   React.ComponentProps<"button">,
@@ -265,6 +269,71 @@ export function rotulosDasSalas(
  * para o nome, fica o ponto colorido; o nome aparece no balão e com o zoom. A área de toque mínima fica em
  * `AreaDeToqueDaSala`, numa camada abaixo. Clicar abre o painel da sala.
  */
+const AreaDeToqueDaSalaMemorizada = memo(AreaDeToqueDaSala);
+
+/** A fração da imagem da planta sob o ponteiro. */
+function pontoNaImagem(
+  imagem: HTMLElement | null,
+  evento: { clientX: number; clientY: number },
+): PontoNaPlanta {
+  const caixa = imagem?.getBoundingClientRect();
+  if (!caixa || caixa.width === 0 || caixa.height === 0) return { x: 0, y: 0 };
+  return {
+    x: (evento.clientX - caixa.left) / caixa.width,
+    y: (evento.clientY - caixa.top) / caixa.height,
+  };
+}
+
+/** O que os eventos das salas leem e mudam: só refs e o setState, estáveis. */
+type ControleDoApontar = {
+  imagem: React.RefObject<HTMLDivElement | null>;
+  apontada: React.RefObject<Apontada | null>;
+  moverBalao: React.RefObject<((ponto: PontoNaPlanta) => void) | null>;
+  ponteiroNaSala: React.RefObject<string | null>;
+  abrir: React.RefObject<(sala: Sala) => void>;
+  setApontada: React.Dispatch<React.SetStateAction<Apontada | null>>;
+};
+
+function apontarSalaComMouse(controle: ControleDoApontar, sala: Sala, evento: React.PointerEvent) {
+  if (evento.pointerType !== "mouse") return;
+  const ponto = pontoNaImagem(controle.imagem.current, evento);
+  const atual = controle.apontada.current;
+  const mover = controle.moverBalao.current;
+  if (atual?.salaId === sala.id && atual.ponto && mover) mover(ponto);
+  else controle.setApontada({ salaId: sala.id, ponto });
+}
+
+/**
+ * Clique, teclado e balão da sala marcada pelo nome: os mesmos da área. Os
+ * mesmos objetos a cada renderização, para a pílula memorizada não
+ * re-renderizar com o mouse andando.
+ */
+function interacaoDaSala(controle: ControleDoApontar, sala: Sala): InteracaoDaSala {
+  const { ponteiroNaSala, setApontada } = controle;
+  return {
+    onClick: () => {
+      ponteiroNaSala.current = null;
+      controle.abrir.current(sala);
+    },
+    onPointerDown: (evento) => {
+      ponteiroNaSala.current = evento.pointerType;
+    },
+    onPointerCancel: () => {
+      ponteiroNaSala.current = null;
+    },
+    onPointerMove: (evento) => apontarSalaComMouse(controle, sala, evento),
+    onPointerLeave: () => setApontada((atual) => (atual?.salaId === sala.id ? null : atual)),
+    onFocus: () => {
+      const ponteiro = ponteiroNaSala.current;
+      if (ponteiro !== null && ponteiro !== "mouse") return;
+      setApontada((atual) =>
+        atual?.salaId === sala.id && atual.ponto ? atual : { salaId: sala.id, ponto: null },
+      );
+    },
+    onBlur: () => setApontada((atual) => (atual?.salaId === sala.id ? null : atual)),
+  };
+}
+
 function SalaPeloNome({
   sala,
   rotulo,
@@ -318,7 +387,7 @@ function SalaPeloNome({
           linhas ? PILULA_DA_SITUACAO[situacao] : PONTO_DA_SITUACAO[situacao],
           editando
             ? "pointer-events-none border-dashed"
-            : "cursor-pointer motion-safe:transition-[scale,box-shadow] motion-safe:duration-200 motion-safe:ease-out focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1",
+            : "cursor-pointer motion-safe:transition-[scale,box-shadow] motion-safe:duration-[120ms] motion-safe:ease-out focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1",
           apontada &&
             cn("z-10 shadow-md ring-3", linhas ? "scale-105" : "scale-115", ANEL_DA_SITUACAO[situacao]),
           destacada && "border-secondary ring-2 ring-secondary",
@@ -375,6 +444,8 @@ function SalaPeloNome({
   );
 }
 
+const SalaPeloNomeMemorizada = memo(SalaPeloNome);
+
 const LARGURA_DO_BALAO_PX = 236;
 const ALTURA_DO_BALAO_PX = 80;
 
@@ -404,18 +475,39 @@ function NomeDaSalaApontada({
   apontada,
   salas,
   tamanho,
+  mover,
 }: {
-  apontada: { salaId: number; ponto: PontoNaPlanta | null } | null;
+  apontada: Apontada | null;
   salas: Sala[];
   /** A planta na tela, em px. */
   tamanho: { largura: number; altura: number } | null;
+  /**
+   * Preenchido aqui: move o balão com o mouse dentro da mesma sala sem
+   * re-renderizar a planta inteira a cada movimento.
+   */
+  mover: React.RefObject<((ponto: PontoNaPlanta) => void) | null>;
 }) {
+  // O ponto movido vale só para a sala apontada quando ele foi movido.
+  const [movido, setMovido] = useState<{ de: Apontada; ponto: PontoNaPlanta } | null>(null);
+  const apontadaAgora = useRef(apontada);
+  useLayoutEffect(() => {
+    apontadaAgora.current = apontada;
+  });
+  useEffect(() => {
+    mover.current = (ponto) => {
+      const de = apontadaAgora.current;
+      if (de) setMovido({ de, ponto });
+    };
+    return () => {
+      mover.current = null;
+    };
+  }, [mover]);
   const sala = apontada ? salas.find((item) => item.id === apontada.salaId) : undefined;
   if (!apontada || !sala) return null;
   const centro = centroDaSala(sala);
   if (!centro) return null;
   const doTeclado = apontada.ponto === null;
-  const ponto = apontada.ponto ?? centro;
+  const ponto = (movido?.de === apontada ? movido.ponto : apontada.ponto) ?? centro;
   const situacao = sala.situacao ?? "sem_inspecao";
   const lado = ladoDoBalao(ponto, tamanho);
   return (
@@ -460,7 +552,7 @@ export function ImagemDaPlanta({
   onZoom,
   onRecarregar,
   salasDaRonda = {},
-  posicoes = {},
+  posicoes = SEM_POSICOES,
   destacada = null,
   onAlturaNaTela,
   centralizada = false,
@@ -512,9 +604,17 @@ export function ImagemDaPlanta({
     setMarcandoAntes(desenhando);
     setMira(null);
   }
-  const [apontada, setApontada] = useState<{ salaId: number; ponto: PontoNaPlanta | null } | null>(
+  const [apontada, setApontada] = useState<Apontada | null>(
     null,
   );
+  // A apontada da última renderização, para o mouse saber se continua na
+  // mesma sala; e o que move o balão (preenchido por NomeDaSalaApontada).
+  // Atualizada no commit: um render descartado não vale.
+  const apontadaAgora = useRef(apontada);
+  useLayoutEffect(() => {
+    apontadaAgora.current = apontada;
+  });
+  const moverBalao = useRef<((ponto: PontoNaPlanta) => void) | null>(null);
   // Ponteiro que acabou de pressionar uma sala: o toque também dá foco (o
   // `mousedown` de compatibilidade vem depois do `pointerup`), e esse foco
   // não liga o balão. Limpo no clique, que vem depois do foco.
@@ -684,9 +784,17 @@ export function ImagemDaPlanta({
         planta,
       )
     : null;
-  const tamanho = cabe
-    ? { largura: Math.floor(cabe.largura * zoom), altura: Math.floor(cabe.altura * zoom) }
-    : null;
+  // O mesmo objeto enquanto a medida não muda: os rótulos das salas são
+  // memorizados por ele.
+  const larguraDaImagem = cabe ? Math.floor(cabe.largura * zoom) : null;
+  const alturaDaImagem = cabe ? Math.floor(cabe.altura * zoom) : null;
+  const tamanho = useMemo(
+    () =>
+      larguraDaImagem !== null && alturaDaImagem !== null
+        ? { largura: larguraDaImagem, altura: alturaDaImagem }
+        : null,
+    [larguraDaImagem, alturaDaImagem],
+  );
 
   // A caixa da planta na tela (sem o contorno de 1 px em volta): inteira
   // em 100%, a moldura toda quando o zoom passa dela.
@@ -699,6 +807,49 @@ export function ImagemDaPlanta({
     onAlturaNaTela?.(alturaNaTela);
   }, [alturaNaTela, onAlturaNaTela]);
 
+  // As salas marcadas pelo nome que têm espaço para mostrar o nome.
+  // O número no roteiro só com a ronda em andamento: fora dela, ele não diz
+  // nada a quem olha a planta e tomava o lugar do nome.
+  const rondaAoVivo = Object.keys(salasDaRonda).length > 0;
+  const posicoesNaTela = rondaAoVivo ? posicoes : SEM_POSICOES;
+  // Memorizado: o mouse sobre a planta re-renderiza a cada movimento.
+  const rotulos = useMemo(
+    () => rotulosDasSalas(salas, posicoesNaTela, tamanho),
+    [salas, posicoesNaTela, tamanho],
+  );
+
+  // Os eventos de cada sala, os mesmos enquanto as salas não mudam: com o
+  // mouse passando de uma sala a outra, só as duas re-renderizam.
+  const onAbrirAgora = useRef(onAbrir);
+  useLayoutEffect(() => {
+    onAbrirAgora.current = onAbrir;
+  });
+  const controleDoApontar = useMemo<ControleDoApontar>(
+    () => ({
+      imagem: refImagem,
+      apontada: apontadaAgora,
+      moverBalao,
+      ponteiroNaSala,
+      abrir: onAbrirAgora,
+      setApontada,
+    }),
+    [],
+  );
+  const abrirSala = useMemo(() => (sala: Sala) => onAbrirAgora.current(sala), []);
+  const interacoes = useMemo(
+    () => new Map(salas.map((sala) => [sala.id, interacaoDaSala(controleDoApontar, sala)])),
+    [salas, controleDoApontar],
+  );
+
+  // Da maior para a menor: uma sala dentro de outra (o banheiro da suíte)
+  // fica por cima, clicável e com a cor e o nome à vista.
+  const emOrdemDeDesenho = useMemo(
+    () =>
+      salas.toSorted(
+        (a, b) => areaDoPoligono(b.area?.pontos ?? []) - areaDoPoligono(a.area?.pontos ?? []),
+      ),
+    [salas],
+  );
   if (urlComFalha === planta.imagem) {
     return (
       <div
@@ -723,12 +874,7 @@ export function ImagemDaPlanta({
   }
 
   function pontoDo(evento: { clientX: number; clientY: number }): PontoNaPlanta {
-    const caixa = refImagem.current?.getBoundingClientRect();
-    if (!caixa || caixa.width === 0 || caixa.height === 0) return { x: 0, y: 0 };
-    return {
-      x: (evento.clientX - caixa.left) / caixa.width,
-      y: (evento.clientY - caixa.top) / caixa.height,
-    };
+    return pontoNaImagem(refImagem.current, evento);
   }
 
   function pontosDa(sala: Sala): PontoNaPlanta[] {
@@ -746,47 +892,12 @@ export function ImagemDaPlanta({
     return dentroDaPlanta(pontoDo({ clientX: x, clientY: y }));
   }
 
-  /** Clique, teclado e balão da sala marcada pelo nome: os mesmos da área. */
-  function interacaoDa(sala: Sala): InteracaoDaSala {
-    return {
-      onClick: () => {
-        ponteiroNaSala.current = null;
-        onAbrir(sala);
-      },
-      onPointerDown: (evento) => {
-        ponteiroNaSala.current = evento.pointerType;
-      },
-      onPointerCancel: () => {
-        ponteiroNaSala.current = null;
-      },
-      onPointerMove: (evento) => {
-        if (evento.pointerType !== "mouse") return;
-        setApontada({ salaId: sala.id, ponto: pontoDo(evento) });
-      },
-      onPointerLeave: () => setApontada((atual) => (atual?.salaId === sala.id ? null : atual)),
-      onFocus: () => {
-        const ponteiro = ponteiroNaSala.current;
-        if (ponteiro !== null && ponteiro !== "mouse") return;
-        setApontada((atual) =>
-          atual?.salaId === sala.id && atual.ponto ? atual : { salaId: sala.id, ponto: null },
-        );
-      },
-      onBlur: () => setApontada((atual) => (atual?.salaId === sala.id ? null : atual)),
-    };
+  // Mouse andando dentro da sala já apontada: só o balão se move; trocar
+  // de sala re-renderiza o destaque (só as duas salas, memorizadas).
+  function apontarComMouse(sala: Sala, evento: React.PointerEvent) {
+    apontarSalaComMouse(controleDoApontar, sala, evento);
   }
 
-  // As salas marcadas pelo nome que têm espaço para mostrar o nome.
-  // O número no roteiro só com a ronda em andamento: fora dela, ele não diz
-  // nada a quem olha a planta e tomava o lugar do nome.
-  const rondaAoVivo = Object.keys(salasDaRonda).length > 0;
-  const posicoesNaTela = rondaAoVivo ? posicoes : {};
-  const rotulos = rotulosDasSalas(salas, posicoesNaTela, tamanho);
-
-  // Da maior para a menor: uma sala dentro de outra (o banheiro da suíte)
-  // fica por cima, clicável e com a cor e o nome à vista.
-  const emOrdemDeDesenho = salas.toSorted(
-    (a, b) => areaDoPoligono(pontosDa(b)) - areaDoPoligono(pontosDa(a)),
-  );
   // Com zoom, arrastar com o mouse leva às partes da planta. O ponteiro só é
   // capturado depois que anda: um clique simples continua abrindo a sala.
   function aoPressionarNaMoldura(evento: React.PointerEvent<HTMLDivElement>) {
@@ -930,14 +1041,7 @@ export function ImagemDaPlanta({
                           onAbrir(sala);
                         }
                   }
-                  onPointerMove={
-                    editando
-                      ? undefined
-                      : (evento) => {
-                          if (evento.pointerType !== "mouse") return;
-                          setApontada({ salaId: sala.id, ponto: pontoDo(evento) });
-                        }
-                  }
+                  onPointerMove={editando ? undefined : (evento) => apontarComMouse(sala, evento)}
                   onPointerLeave={
                     editando
                       ? undefined
@@ -1052,17 +1156,17 @@ export function ImagemDaPlanta({
           {!editando &&
             salas.map((sala) =>
               sala.rotulo ? (
-                <AreaDeToqueDaSala
+                <AreaDeToqueDaSalaMemorizada
                   key={sala.id}
                   sala={sala}
                   rotulo={sala.rotulo}
-                  onAbrir={onAbrir}
+                  onAbrir={abrirSala}
                 />
               ) : null,
             )}
           {salas.map((sala) =>
             sala.rotulo ? (
-              <SalaPeloNome
+              <SalaPeloNomeMemorizada
                 key={sala.id}
                 sala={sala}
                 rotulo={sala.rotulo}
@@ -1073,11 +1177,13 @@ export function ImagemDaPlanta({
                 apontada={!editando && apontada?.salaId === sala.id}
                 naRonda={editando ? undefined : salasDaRonda[sala.id]}
                 posicao={posicoesNaTela[sala.id]}
-                interacao={editando ? undefined : interacaoDa(sala)}
+                interacao={editando ? undefined : interacoes.get(sala.id)}
               />
             ) : null,
           )}
-          {!editando && <NomeDaSalaApontada apontada={apontada} salas={salas} tamanho={tamanho} />}
+          {!editando && (
+            <NomeDaSalaApontada apontada={apontada} salas={salas} tamanho={tamanho} mover={moverBalao} />
+          )}
           {/* Em Editar planta, marcando uma sala: o toque no nome dela. */}
           {desenhando && (
             <button
