@@ -973,6 +973,9 @@ describe("VisaoPlanta", () => {
       expect(nome).toHaveTextContent("Ocorrência aberta");
       expect(nome).toHaveTextContent("Clique para ver os detalhes");
       expect(nome).toHaveStyle({ left: "20%", top: "20%" });
+      // Andando dentro da mesma sala, o balão acompanha o mouse.
+      fireEvent.pointerMove(consultorio, { ...em(0.3, 0.25), pointerType: "mouse" });
+      expect(screen.getByTestId("nome-da-sala-apontada")).toHaveStyle({ left: "30%", top: "25%" });
       // A outra sala continua normal.
       expect(
         screen.getByRole("button", { name: "Recepção: Conforme" }).getAttribute("class"),
