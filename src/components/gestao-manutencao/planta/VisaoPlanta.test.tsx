@@ -1103,6 +1103,8 @@ describe("VisaoPlanta", () => {
         new File(["x"], "planta.png", { type: "image/png" }),
       );
       await user.click(screen.getByRole("button", { name: "Enviar" }));
+      // Planta em imagem: as salas são marcadas à mão, agora ou depois (STC-1138).
+      await user.click(await screen.findByRole("button", { name: "Depois" }));
       expect(await screen.findByRole("button", { name: "Expandir a planta" })).toHaveAttribute(
         "aria-pressed",
         "false",

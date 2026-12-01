@@ -14,6 +14,8 @@ import type {
   RespostaGravada,
   ResultadoDoItem,
   PlantaUnidade,
+  SalasLidas,
+  EscolhaDoNome,
   SituacaoDaSala,
   CategoriaEquipamento,
   Equipamento,
@@ -219,6 +221,21 @@ export function enviarPlanta(
       },
     },
   );
+}
+
+/** Salas lidas da planta pelo nome (STC-1136). */
+export async function lerSalasDaPlanta(id: number): Promise<SalasLidas> {
+  const { data } = await api.get<SalasLidas>(`${PLANTAS_URL}${id}/salas-lidas/`);
+  return data;
+}
+
+/** Liga os nomes escolhidos às salas ou cria as salas novas; devolve a leitura de novo. */
+export async function confirmarSalasDaPlanta(
+  id: number,
+  escolhas: EscolhaDoNome[],
+): Promise<SalasLidas> {
+  const { data } = await api.post<SalasLidas>(`${PLANTAS_URL}${id}/salas-lidas/`, { escolhas });
+  return data;
 }
 
 export async function atualizarPlanta(

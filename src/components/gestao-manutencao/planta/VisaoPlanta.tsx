@@ -194,9 +194,16 @@ export function VisaoPlanta({
   salaParaMarcar?: Sala | null;
 }) {
   const podeGerir = unidade.pode_gerir;
-  const { plantas, isLoading, mensagemErro, recarregar, enviar, renomear, remover } = usePlantas(
-    unidade.id,
-  );
+  const {
+    plantas,
+    isLoading,
+    mensagemErro,
+    recarregar,
+    enviar,
+    renomear,
+    remover,
+    confirmarSalas,
+  } = usePlantas(unidade.id);
   const {
     salas,
     desenhar,
@@ -358,14 +365,23 @@ export function VisaoPlanta({
     <ModalEnviarPlanta
       aberto={enviarAberto}
       plantas={plantas}
+      salas={salas ?? []}
       onFechar={() => setEnviarAberto(false)}
       onEnviar={async (andar, arquivo, aoProgredir) => {
         const nova = await enviar(andar, arquivo, aoProgredir);
         setAndarId(nova.id);
-        setEditando(true);
         // Planta pequena: vai ficar borrada no zoom (STC-1123).
         if (nova.aviso) toast.warning(nova.aviso, { duration: 10_000 });
         return nova;
+      }}
+      onConfirmarSalas={confirmarSalas}
+      onCancelarEnvio={async (id) => {
+        await remover(id);
+        setAndarId(null);
+      }}
+      onConcluir={(nova, marcarAMao) => {
+        setAndarId(nova.id);
+        if (marcarAMao) setEditando(true);
       }}
     />
   );

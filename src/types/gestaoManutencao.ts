@@ -85,6 +85,11 @@ export interface Sala {
   /** Planta do andar onde a sala foi desenhada; nula fora da planta. */
   planta: number | null;
   area: AreaNaPlanta | null;
+  /**
+   * O nome da sala marcado na planta (STC-1136), no lugar da área: ponto no
+   * centro e tamanho, relativos à imagem. Desenhar a área o substitui.
+   */
+  rotulo?: RotuloNaPlanta | null;
   /** Nula logo depois de criada; a lista seguinte traz a cor. */
   situacao: SituacaoDaSala | null;
   ultima_inspecao: { id: number; fim: string } | null;
@@ -110,10 +115,47 @@ export interface PlantaUnidade {
   svg?: string | null;
   /** No envio: planta pequena, que vai ficar borrada no zoom (STC-1123). */
   aviso?: string | null;
+  /** Se a planta tem texto para ler as salas pelo nome (STC-1136): a enviada em PDF. */
+  le_salas?: boolean;
   largura: number;
   altura: number;
   created_at: string;
 }
+
+/** O nome da sala na planta: ponto no centro e tamanho, de 0 a 1 (STC-1136). */
+export interface RotuloNaPlanta {
+  x: number;
+  y: number;
+  largura: number;
+  altura: number;
+}
+
+export interface SalaResumida {
+  id: number;
+  nome: string;
+  /** Já marcada nesta planta, pelo nome ou pela área desenhada. */
+  marcada: boolean;
+}
+
+/** Um nome lido na planta; `linhas` é o que a confirmação devolve. */
+export interface NomeLido {
+  linhas: number[];
+  texto: string;
+  rotulo: RotuloNaPlanta;
+}
+
+/** Salas lidas da planta pelo nome, comparadas com as salas ativas (STC-1136). */
+export interface SalasLidas {
+  le_salas: boolean;
+  ligadas: (NomeLido & { sala: SalaResumida })[];
+  novas: (NomeLido & { mesmo_nome_de: SalaResumida | null })[];
+  sem_nome: SalaResumida[];
+}
+
+/** O que fazer com um nome lido; o que não vai na confirmação é ignorado. */
+export type EscolhaDoNome =
+  | { linhas: number[]; acao: "ligar"; sala: number }
+  | { linhas: number[]; acao: "criar"; tipo_sala: number; nome?: string };
 
 // ── Inspeção da sala pelo QR Code (STC-1036, STC-1037, STC-1038) ─────────
 
