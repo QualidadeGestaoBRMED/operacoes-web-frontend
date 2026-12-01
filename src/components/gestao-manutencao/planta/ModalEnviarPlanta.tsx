@@ -94,7 +94,8 @@ export function ModalEnviarPlanta({
       setEtapa({
         tipo: "a_mao",
         planta,
-        motivo: "A planta foi enviada como imagem: as salas são marcadas à mão, tocando na planta.",
+        motivo:
+          "Esta planta não tem nomes de sala para ler (imagem ou PDF sem texto): as salas são marcadas à mão.",
       });
       return;
     }
@@ -120,8 +121,10 @@ export function ModalEnviarPlanta({
       const ligadas = lidas.ligadas.filter((nome) => nome.sala.marcada).length;
       const aMarcar = lidas.sem_nome.filter((sala) => !sala.marcada).length;
       toast.success(
-        `${ligadas} ${ligadas === 1 ? "sala marcada" : "salas marcadas"} pelo nome na planta.` +
-          (aMarcar ? ` ${aMarcar} para marcar à mão.` : ""),
+        escolhas.length === 0
+          ? "Planta enviada sem marcar salas."
+          : `${ligadas} ${ligadas === 1 ? "sala marcada" : "salas marcadas"} pelo nome na planta.` +
+              (aMarcar ? ` ${aMarcar} para marcar à mão.` : ""),
       );
       onConcluir(etapa.planta, false);
       fechar();

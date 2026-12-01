@@ -144,7 +144,16 @@ export function ConferenciaDasSalas({
   // ser salvo quando os problemas forem resolvidos.
   const escolhidas = Object.values(escolhas).filter((escolha) => escolha.acao !== "ignorar").length;
   const novasMarcadas = lidas.novas.filter((nome) => escolhas[chave(nome)].acao === "criar");
-  const salasEmOrdem = salas.toSorted((a, b) => a.nome.localeCompare(b.nome));
+  // As salas da página mais as sugeridas: a lista da página pode ainda não
+  // ter chegado ou estar desatualizada, e a sugerida some do seletor.
+  const salasEmOrdem = [
+    ...new Map(
+      [...salas, ...lidas.ligadas.map((nome) => nome.sala)].map((sala) => [
+        sala.id,
+        { id: sala.id, nome: sala.nome },
+      ]),
+    ).values(),
+  ].toSorted((a, b) => a.nome.localeCompare(b.nome));
   const todos = [...lidas.ligadas, ...lidas.novas];
   const emDestaque = todos.find((nome) => chave(nome) === destaque) ?? null;
 
@@ -175,6 +184,10 @@ export function ConferenciaDasSalas({
     onMouseEnter: () => setDestaque(chave(nome)),
     onMouseLeave: () => setDestaque(null),
     onFocusCapture: () => setDestaque(chave(nome)),
+    // O foco saiu da linha (Tab adiante): a prévia volta à planta inteira.
+    onBlurCapture: (evento: React.FocusEvent<HTMLLIElement>) => {
+      if (!evento.currentTarget.contains(evento.relatedTarget as Node | null)) setDestaque(null);
+    },
   });
 
   return (
@@ -455,7 +468,7 @@ function PreviaDosNomes({
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- planta no R2, endereço temporário */}
         <img
-          src={planta.svg ?? planta.imagem}
+          src={planta.imagem}
           alt=""
           className="absolute inset-0 size-full bg-white object-contain"
         />
