@@ -461,6 +461,15 @@ export function ImagemDaPlanta({
   // vencida. Só a segunda falha seguida mostra o erro; a imagem que carrega
   // libera a próxima renovação.
   const renovouSozinha = useRef<number | null>(null);
+  // O mesmo para o SVG, que vem do mesmo R2 com o mesmo prazo: a primeira
+  // falha busca as URLs de novo (se a imagem já não buscou), e a falha
+  // seguida deixa a planta só com a imagem.
+  const svgRenovouSozinho = useRef<number | null>(null);
+  // Busca as URLs da planta de novo; uma falha dessa busca (sem rede) não
+  // vira erro solto: a imagem falha de novo e mostra o aviso.
+  function buscarUrlsDeNovo() {
+    return Promise.resolve(onRecarregar()).catch(() => {});
+  }
   // O SVG que não carregou: a planta fica só com a imagem, sem aviso.
   const [svgComFalha, setSvgComFalha] = useState<string | null>(null);
   // O SVG já carregado: até lá ele fica invisível e a imagem aparece.
@@ -675,7 +684,7 @@ export function ImagemDaPlanta({
           onClick={() => {
             setUrlComFalha(null);
             setTentativa((atual) => atual + 1);
-            onRecarregar();
+            void buscarUrlsDeNovo();
           }}
         >
           Tentar novamente
@@ -890,9 +899,7 @@ export function ImagemDaPlanta({
               renovouSozinha.current = planta.id;
               // Monta a imagem de novo só com as URLs novas: sem R2 a URL
               // não muda, e a nova tentativa é a mesma.
-              void Promise.resolve(onRecarregar()).finally(() =>
-                setTentativa((atual) => atual + 1),
-              );
+              void buscarUrlsDeNovo().then(() => setTentativa((atual) => atual + 1));
             }}
           />
           {/* A planta em vetor (do PDF), por cima da imagem e no mesmo tamanho:
@@ -911,8 +918,17 @@ export function ImagemDaPlanta({
                 "pointer-events-none absolute inset-0 block size-full rounded-lg bg-white select-none",
                 svgCarregado !== planta.svg && "opacity-0",
               )}
-              onLoad={() => setSvgCarregado(planta.svg ?? null)}
-              onError={() => setSvgComFalha(planta.svg ?? null)}
+              onLoad={() => {
+                svgRenovouSozinho.current = null;
+                setSvgCarregado(planta.svg ?? null);
+              }}
+              onError={() => {
+                setSvgComFalha(planta.svg ?? null);
+                if (svgRenovouSozinho.current === planta.id) return;
+                svgRenovouSozinho.current = planta.id;
+                // A imagem que também falhou já está buscando as URLs novas.
+                if (renovouSozinha.current !== planta.id) void buscarUrlsDeNovo();
+              }}
             />
           )}
           {/* Editando, o toque de um dedo é do ajuste: o celular não aplica
