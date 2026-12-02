@@ -9,7 +9,7 @@ import type {
   Sala,
   UnidadeManutencaoDetalhe,
 } from "@/types/gestaoManutencao";
-import { VisaoPlanta } from "./VisaoPlanta";
+import { VisaoPlanta, intervaloDasRondasDoDia } from "./VisaoPlanta";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
@@ -1452,5 +1452,17 @@ describe("VisaoPlanta", () => {
       // Sem medida, pela posição.
       expect(ladoDoBalao({ x: 0.75, y: 0.5 }, null)).toEqual({ esquerda: true, acima: false });
     });
+  });
+});
+
+
+describe("intervalo da lista de rondas do dia na planta (STC-1180)", () => {
+  const ronda = (situacao: Ronda["situacao"]) => ({ situacao }) as Ronda;
+
+  it("20 s com ronda em andamento; 2 minutos sem ela", () => {
+    expect(intervaloDasRondasDoDia([ronda("prevista"), ronda("em_andamento")])).toBe(20_000);
+    expect(intervaloDasRondasDoDia([ronda("prevista"), ronda("realizada")])).toBe(120_000);
+    expect(intervaloDasRondasDoDia([])).toBe(120_000);
+    expect(intervaloDasRondasDoDia(undefined)).toBe(120_000);
   });
 });
