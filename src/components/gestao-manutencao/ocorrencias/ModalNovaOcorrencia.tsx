@@ -42,6 +42,7 @@ import type {
   ReferenciaManutencao,
 } from "@/types/gestaoManutencao";
 import { useModoPrestador } from "../inspecao/ModoPrestador";
+import { useAvisoDeEnvio } from "@/hooks/useAvisoDeEnvio";
 
 const NENHUM = "nenhum";
 
@@ -80,10 +81,22 @@ export function ModalNovaOcorrencia({
   onFechar: () => void;
   onRegistrada?: () => void;
 }) {
+  // Sem fechar durante o envio (STC-1180).
+  const [enviandoNoModal, setEnviandoNoModal] = useState(false);
   return (
-    <Dialog open={origem !== null} onOpenChange={(proximo) => !proximo && onFechar()}>
+    <Dialog
+      open={origem !== null}
+      onOpenChange={(proximo) => !proximo && !enviandoNoModal && onFechar()}
+    >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        {origem && <Formulario origem={origem} onFechar={onFechar} onRegistrada={onRegistrada} />}
+        {origem && (
+          <Formulario
+            origem={origem}
+            onFechar={onFechar}
+            onRegistrada={onRegistrada}
+            onEnviando={setEnviandoNoModal}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -93,10 +106,12 @@ function Formulario({
   origem,
   onFechar,
   onRegistrada,
+  onEnviando,
 }: {
   origem: OrigemDaNovaOcorrencia;
   onFechar: () => void;
   onRegistrada?: () => void;
+  onEnviando?: (enviando: boolean) => void;
 }) {
   const { registrar } = useAcoesDaOcorrencia();
   const abertas = origem.tipo === "ronda" ? origem.abertas : [];
@@ -117,6 +132,7 @@ function Formulario({
   const [servico, setServico] = useState("");
   const [fotosConclusao, setFotosConclusao] = useState<File[]>([]);
   const [enviando, setEnviando] = useState(false);
+  useAvisoDeEnvio(enviando, onEnviando);
   const [erro, setErro] = useState<string | null>(null);
 
   const { salas } = useSalasManutencao(

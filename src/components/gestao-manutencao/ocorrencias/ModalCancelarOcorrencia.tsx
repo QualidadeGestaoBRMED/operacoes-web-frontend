@@ -17,6 +17,7 @@ import { useAcoesDaOcorrencia } from "@/hooks/useOcorrenciasManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import { localDaOcorrencia } from "@/lib/ocorrenciasManutencao";
 import type { Ocorrencia } from "@/types/gestaoManutencao";
+import { useAvisoDeEnvio } from "@/hooks/useAvisoDeEnvio";
 
 /** Cancelar a ocorrência, com justificativa: só quem gere a manutenção da unidade. */
 export function ModalCancelarOcorrencia({
@@ -26,11 +27,21 @@ export function ModalCancelarOcorrencia({
   ocorrencia: Ocorrencia | null;
   onFechar: () => void;
 }) {
+  // Sem fechar durante o envio (STC-1180).
+  const [enviandoNoModal, setEnviandoNoModal] = useState(false);
   return (
-    <Dialog open={ocorrencia !== null} onOpenChange={(proximo) => !proximo && onFechar()}>
+    <Dialog
+      open={ocorrencia !== null}
+      onOpenChange={(proximo) => !proximo && !enviandoNoModal && onFechar()}
+    >
       <DialogContent className="sm:max-w-md">
         {ocorrencia && (
-          <ConfirmarCancelamento key={ocorrencia.id} ocorrencia={ocorrencia} onFechar={onFechar} />
+          <ConfirmarCancelamento
+            key={ocorrencia.id}
+            ocorrencia={ocorrencia}
+            onFechar={onFechar}
+            onEnviando={setEnviandoNoModal}
+          />
         )}
       </DialogContent>
     </Dialog>
@@ -40,13 +51,16 @@ export function ModalCancelarOcorrencia({
 function ConfirmarCancelamento({
   ocorrencia,
   onFechar,
+  onEnviando,
 }: {
   ocorrencia: Ocorrencia;
   onFechar: () => void;
+  onEnviando?: (enviando: boolean) => void;
 }) {
   const { cancelar } = useAcoesDaOcorrencia();
   const [justificativa, setJustificativa] = useState("");
   const [enviando, setEnviando] = useState(false);
+  useAvisoDeEnvio(enviando, onEnviando);
   const [erro, setErro] = useState<string | null>(null);
 
   async function confirmar() {

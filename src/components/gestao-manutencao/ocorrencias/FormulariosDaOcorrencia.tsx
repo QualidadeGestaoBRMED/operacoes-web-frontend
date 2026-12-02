@@ -30,6 +30,7 @@ import type {
   OcorrenciaDetalhe,
   StatusOcorrencia,
 } from "@/types/gestaoManutencao";
+import { useAvisoDeEnvio } from "@/hooks/useAvisoDeEnvio";
 
 const NENHUM = "nenhum";
 
@@ -66,8 +67,9 @@ function Rodape({
   );
 }
 
-function useEnvio(onConcluido: () => void) {
+function useEnvio(onConcluido: () => void, onEnviando?: (enviando: boolean) => void) {
   const [enviando, setEnviando] = useState(false);
+  useAvisoDeEnvio(enviando, onEnviando);
   const [erro, setErro] = useState<string | null>(null);
   async function enviar(acao: () => Promise<unknown>, sucesso: string) {
     setEnviando(true);
@@ -100,14 +102,17 @@ function Erro({ erro }: { erro: string | null }) {
 export function FormTratativa({
   ocorrencia,
   onVoltar,
+  onEnviando,
 }: {
   ocorrencia: OcorrenciaDetalhe;
   onVoltar: () => void;
+  /** Avisa o modal: ele não fecha durante o envio (STC-1180). */
+  onEnviando?: (enviando: boolean) => void;
 }) {
   const { atualizar } = useAcoesDaOcorrencia();
   const { unidade } = useUnidadeManutencao(ocorrencia.unidade.id);
   const opcoes = unidade?.opcoes_de_responsavel ?? null;
-  const { enviando, erro, enviar } = useEnvio(onVoltar);
+  const { enviando, erro, enviar } = useEnvio(onVoltar, onEnviando);
 
   const [status, setStatus] = useState<StatusOcorrencia>(ocorrencia.status);
   const [classificacao, setClassificacao] = useState<ClassificacaoOcorrencia>(
@@ -320,12 +325,15 @@ export function FormTratativa({
 export function FormConclusao({
   ocorrencia,
   onVoltar,
+  onEnviando,
 }: {
   ocorrencia: OcorrenciaDetalhe;
   onVoltar: () => void;
+  /** Avisa o modal: ele não fecha durante o envio (STC-1180). */
+  onEnviando?: (enviando: boolean) => void;
 }) {
   const { concluir } = useAcoesDaOcorrencia();
-  const { enviando, erro, enviar } = useEnvio(onVoltar);
+  const { enviando, erro, enviar } = useEnvio(onVoltar, onEnviando);
   const [servico, setServico] = useState("");
   const [fotos, setFotos] = useState<File[]>([]);
   // A foto que já está na ocorrência conta; sem ela, avisa antes de enviar.
@@ -383,12 +391,15 @@ export function FormConclusao({
 export function FormValidacao({
   ocorrencia,
   onVoltar,
+  onEnviando,
 }: {
   ocorrencia: OcorrenciaDetalhe;
   onVoltar: () => void;
+  /** Avisa o modal: ele não fecha durante o envio (STC-1180). */
+  onEnviando?: (enviando: boolean) => void;
 }) {
   const { validar } = useAcoesDaOcorrencia();
-  const { enviando, erro, enviar } = useEnvio(onVoltar);
+  const { enviando, erro, enviar } = useEnvio(onVoltar, onEnviando);
   const [justificativa, setJustificativa] = useState("");
   return (
     <div className="flex flex-col gap-4">

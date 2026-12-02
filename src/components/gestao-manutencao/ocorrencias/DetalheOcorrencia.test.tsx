@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useParametrosManutencao, useUnidadeManutencao } from "@/hooks/useGestaoManutencao";
@@ -81,7 +81,9 @@ function renderizar(ocorrencia: OcorrenciaDetalhe) {
     mensagemErro: null,
     recarregar: vi.fn(),
   });
-  render(<DetalheOcorrencia ocorrenciaId={ocorrencia.id} onFechar={vi.fn()} onCancelar={vi.fn()} />);
+  const onFechar = vi.fn();
+  render(<DetalheOcorrencia ocorrenciaId={ocorrencia.id} onFechar={onFechar} onCancelar={vi.fn()} />);
+  return { onFechar };
 }
 
 beforeEach(() => {
@@ -276,6 +278,35 @@ describe("DetalheOcorrencia (STC-1043)", () => {
       expect(screen.getByText("Foto do serviço feito (obrigatória)")).toBeInTheDocument();
       expect(screen.getByRole("status")).toHaveTextContent("Tire a foto do serviço feito para concluir.");
       expect(screen.getAllByRole("button", { name: "Concluir" }).at(-1)).toBeDisabled();
+    });
+
+    it("durante a conclusão o modal não fecha; se falhar, o erro aparece com o texto preenchido (STC-1180)", async () => {
+      const user = userEvent.setup();
+      let falhar: (erro: Error) => void = () => {};
+      const concluir = vi.fn(() => new Promise((_, rejeitar) => (falhar = rejeitar)));
+      vi.mocked(useAcoesDaOcorrencia).mockReturnValue({
+        registrar: vi.fn(),
+        atualizar,
+        concluir,
+        validar: vi.fn(),
+        cancelar: vi.fn(),
+      } as unknown as ReturnType<typeof useAcoesDaOcorrencia>);
+      const { onFechar } = renderizar(detalhe({ pode_concluir: true }));
+
+      await user.click(screen.getByRole("button", { name: /Concluir/ }));
+      await user.type(screen.getByLabelText("O que foi feito?"), "Troquei a dobradiça");
+      await user.click(screen.getAllByRole("button", { name: "Concluir" }).at(-1)!);
+      expect(concluir).toHaveBeenCalled();
+
+      await user.keyboard("{Escape}");
+      await user.click(screen.getByRole("button", { name: "Close" }));
+      expect(onFechar).not.toHaveBeenCalled();
+
+      await act(async () => falhar(Object.assign(new Error("Sem conexão."), { name: "ErroEnvioArquivo" })));
+      expect(await screen.findByText(/Sem conexão/)).toBeInTheDocument();
+      expect(screen.getByLabelText("O que foi feito?")).toHaveValue("Troquei a dobradiça");
+      await user.keyboard("{Escape}");
+      expect(onFechar).toHaveBeenCalled();
     });
 
     it("enquanto os parâmetros carregam, concluir espera (code review)", async () => {

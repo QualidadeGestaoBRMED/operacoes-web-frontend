@@ -17,6 +17,7 @@ import { extrairMensagemErro } from "@/lib/erros";
 import { formatarDataISO } from "@/lib/gestaoRH";
 import { ROTULO_SITUACAO_RONDA, situacaoAoEncerrar } from "@/lib/gestaoManutencao";
 import type { Ronda, SalaDaRonda } from "@/types/gestaoManutencao";
+import { useAvisoDeEnvio } from "@/hooks/useAvisoDeEnvio";
 
 function ListaDeSalas({ titulo, salas }: { titulo: string; salas: SalaDaRonda[] }) {
   if (salas.length === 0) return null;
@@ -48,22 +49,43 @@ export function ModalEncerrarRonda({
   ronda: Ronda | null;
   onFechar: () => void;
 }) {
+  // Sem fechar durante o envio (STC-1180).
+  const [enviandoNoModal, setEnviandoNoModal] = useState(false);
   return (
-    <Dialog open={ronda !== null} onOpenChange={(proximo) => !proximo && onFechar()}>
+    <Dialog
+      open={ronda !== null}
+      onOpenChange={(proximo) => !proximo && !enviandoNoModal && onFechar()}
+    >
       <DialogContent className="sm:max-w-md">
-        {ronda && <ConfirmarEncerramento key={ronda.id} ronda={ronda} onFechar={onFechar} />}
+        {ronda && (
+          <ConfirmarEncerramento
+            key={ronda.id}
+            ronda={ronda}
+            onFechar={onFechar}
+            onEnviando={setEnviandoNoModal}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function ConfirmarEncerramento({ ronda, onFechar }: { ronda: Ronda; onFechar: () => void }) {
+function ConfirmarEncerramento({
+  ronda,
+  onFechar,
+  onEnviando,
+}: {
+  ronda: Ronda;
+  onFechar: () => void;
+  onEnviando?: (enviando: boolean) => void;
+}) {
   // O detalhe pode vir do cache (gravado depois da última ação) enquanto a
   // API responde: até a resposta chegar, a prévia das salas pode estar velha
   // e o botão espera.
   const { ronda: detalhe, mensagemErro, recarregar, validando } = useRonda(ronda.id);
   const { encerrar } = useAcoesDaRonda();
   const [encerrando, setEncerrando] = useState(false);
+  useAvisoDeEnvio(encerrando, onEnviando);
   const [erro, setErro] = useState<string | null>(null);
 
   const salas = detalhe?.salas ?? [];

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAcoesDaOcorrencia } from "@/hooks/useOcorrenciasManutencao";
@@ -74,6 +74,31 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
         classificacao_tratativa: "depende_material",
       }),
     );
+  });
+
+  it("durante o envio o modal não fecha; se falhar, o erro aparece com o formulário preenchido (STC-1180)", async () => {
+    const user = userEvent.setup();
+    let falhar: (erro: Error) => void = () => {};
+    registrar.mockReturnValue(new Promise((_, rejeitar) => (falhar = rejeitar)));
+    const onFechar = vi.fn();
+    render(<ModalNovaOcorrencia origem={daRonda} onFechar={onFechar} />);
+    await user.type(screen.getByLabelText("O que está errado?"), "Pingando na maca");
+    await user.click(screen.getByRole("combobox", { name: "Como resolver?" }));
+    await user.click(await screen.findByRole("option", { name: "Depende de material" }));
+    await user.click(screen.getByRole("button", { name: "Registrar" }));
+
+    // Esc e o X durante o envio: nada fecha.
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(onFechar).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Voltar" })).toBeDisabled();
+
+    await act(async () => falhar(Object.assign(new Error("Sem conexão."), { name: "ErroEnvioArquivo" })));
+    expect(await screen.findByText(/Sem conexão/)).toBeInTheDocument();
+    expect(screen.getByLabelText("O que está errado?")).toHaveValue("Pingando na maca");
+    // Terminado o envio, o modal volta a fechar.
+    await user.keyboard("{Escape}");
+    expect(onFechar).toHaveBeenCalled();
   });
 
   it("equipamento com problema aberto: vincula a constatação em vez de abrir outra", async () => {
