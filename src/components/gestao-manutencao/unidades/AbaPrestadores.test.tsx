@@ -155,6 +155,29 @@ describe("AbaPrestadores (STC-1045)", () => {
     expect(await screen.findByRole("heading", { name: "Gerar senha" })).toBeInTheDocument();
   });
 
+  it("durante o cadastro, Esc não fecha o modal e o erro aparece nele (STC-1180)", async () => {
+    let falhar: (motivo: Error) => void = () => {};
+    vi.mocked(criarPrestador).mockReturnValue(
+      new Promise((_, rejeitar) => {
+        falhar = rejeitar;
+      }),
+    );
+    const usuario = userEvent.setup();
+    renderizar();
+    await usuario.click(await screen.findByRole("button", { name: "Novo prestador" }));
+    await usuario.type(screen.getByLabelText("Nome"), "Nova Ltda");
+    await usuario.click(screen.getByRole("button", { name: "Cadastrar" }));
+
+    await usuario.keyboard("{Escape}");
+    expect(screen.getByRole("heading", { name: "Novo prestador" })).toBeInTheDocument();
+
+    falhar(new Error("Network Error"));
+    expect(await screen.findByText(/Não foi possível completar a operação/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Nome")).toHaveValue("Nova Ltda");
+    await usuario.keyboard("{Escape}");
+    expect(screen.queryByRole("heading", { name: "Novo prestador" })).not.toBeInTheDocument();
+  });
+
   it("a senha gerada aparece uma vez, com o código", async () => {
     vi.mocked(gerarSenhaDoPrestador).mockResolvedValue("STFF2QWS");
     const usuario = userEvent.setup();
