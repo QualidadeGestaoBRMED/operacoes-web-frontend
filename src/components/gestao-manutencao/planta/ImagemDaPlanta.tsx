@@ -105,9 +105,11 @@ function AreaDeToqueDaSala({
   );
 }
 
-// A pílula da sala marcada pelo nome: fundo mais forte que o da área, para a
-// sala com problema saltar aos olhos numa planta inteira; a sem inspeção,
-// que é a maioria, fica discreta.
+// A pílula da sala marcada pelo nome, translúcida para não tapar a planta
+// (paredes e portas aparecem através dela): a sala com problema continua
+// saltando aos olhos pela cor; a sem inspeção, que é a maioria, fica quase
+// só o texto. Apontada (mouse, toque ou foco) ou em destaque, fica sólida
+// (PILULA_SOLIDA). O texto fica sempre com a cor cheia, para ler.
 // O ponto da sala sem espaço para o nome: a mesma cor, com borda forte, para
 // não se confundir com os símbolos da própria planta.
 const PONTO_DA_SITUACAO: Record<SituacaoDaSala, string> = {
@@ -118,10 +120,17 @@ const PONTO_DA_SITUACAO: Record<SituacaoDaSala, string> = {
 };
 
 const PILULA_DA_SITUACAO: Record<SituacaoDaSala, string> = {
+  ocorrencia_aberta: "border-red-600/70 bg-red-300/60",
+  nao_conforme: "border-amber-600/70 bg-amber-300/60",
+  conforme: "border-emerald-600/60 bg-emerald-200/50",
+  sem_inspecao: "border-slate-400/40 bg-white/45",
+};
+
+const PILULA_SOLIDA: Record<SituacaoDaSala, string> = {
   ocorrencia_aberta: "border-red-600 bg-red-300",
   nao_conforme: "border-amber-600 bg-amber-300",
   conforme: "border-emerald-600 bg-emerald-200",
-  sem_inspecao: "border-slate-400 bg-white/90",
+  sem_inspecao: "border-slate-400 bg-white",
 };
 
 // A sala apontada cresce um pouco e ganha um halo translúcido na cor da situação:
@@ -378,17 +387,19 @@ function SalaPeloNome({
         disabled={editando}
         style={{ left: `${rotulo.x * 100}%`, top: `${rotulo.y * 100}%` }}
         className={cn(
-          "absolute flex -translate-1/2 items-center gap-1 rounded-full border-2 text-slate-900 shadow-sm outline-none",
+          "absolute flex -translate-1/2 items-center gap-1 rounded-full border-2 text-slate-900 outline-none",
           linhas
             ? cn(
                 "gap-1 px-1.5 py-[3px] text-[11px] font-semibold whitespace-nowrap",
                 linhas.length > 1 ? "rounded-lg leading-[13px]" : "leading-none",
               )
             : "size-3",
-          linhas ? PILULA_DA_SITUACAO[situacao] : PONTO_DA_SITUACAO[situacao],
+          linhas
+            ? (apontada || destacada ? PILULA_SOLIDA : PILULA_DA_SITUACAO)[situacao]
+            : cn("shadow-sm", PONTO_DA_SITUACAO[situacao]),
           editando
             ? "pointer-events-none border-dashed"
-            : "cursor-pointer motion-safe:transition-[scale,box-shadow] motion-safe:duration-[120ms] motion-safe:ease-out focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1",
+            : "cursor-pointer motion-safe:transition-[scale,box-shadow,background-color,border-color] motion-safe:duration-[120ms] motion-safe:ease-out focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1",
           apontada &&
             cn("z-10 shadow-md ring-3", linhas ? "scale-105" : "scale-115", ANEL_DA_SITUACAO[situacao]),
           destacada && "border-secondary ring-2 ring-secondary",

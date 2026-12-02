@@ -34,8 +34,11 @@ function Secao({
 }) {
   return (
     <section className="flex flex-col gap-1">
-      {/* Fixo no topo da rolagem enquanto a lista da seção passa. */}
-      <h3 className="sticky top-0 z-10 bg-white px-1 py-1 text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
+      {/* Fixo no topo da rolagem enquanto a lista da seção passa. Sobe até a
+          borda da rolagem (-top-1.5, o pt-1.5 da lista) para cobrir a faixa
+          de cima, onde os nomes passavam por trás; o -mt-1.5 com o pt-2.5
+          mantém o mesmo lugar fora da rolagem. */}
+      <h3 className="sticky -top-1.5 z-10 -mt-1.5 bg-white px-1 pt-2.5 pb-1 text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase">
         {titulo} ({quantidade})
       </h3>
       {children}
