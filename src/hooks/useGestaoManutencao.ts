@@ -58,6 +58,7 @@ import type {
   Prestador,
   PrestadorPayload,
   RemarcarRondaPayload,
+  Ronda,
   RondaDetalhe,
   Sala,
   TipoEquipamento,
@@ -479,12 +480,13 @@ export function useRondas(filtro: FiltroRondas) {
 
 /**
  * Rondas da unidade no dia; só busca com os dois escolhidos. Com
- * `atualizarACada` (ms), busca de novo nesse intervalo com a aba visível.
+ * `atualizarACada` (ms), busca de novo nesse intervalo com a aba visível;
+ * como função, o intervalo sai das rondas da última busca.
  */
 export function useRondasDoDia(
   unidade: number | null,
   data: string | null,
-  opcoes: { atualizarACada?: number } = {},
+  opcoes: { atualizarACada?: number | ((rondas: Ronda[] | undefined) => number) } = {},
 ) {
   const { data: rondas, error } = useSWR(
     unidade === null || !data ? null : [CHAVE_RONDAS, "dia", unidade, data],

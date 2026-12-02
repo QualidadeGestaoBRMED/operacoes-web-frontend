@@ -52,6 +52,7 @@ import { cn } from "@/lib/utils";
 import type {
   PlantaUnidade,
   PontoNaPlanta,
+  Ronda,
   Sala,
   SituacaoDaSala,
   SituacaoSalaDaRonda,
@@ -69,6 +70,17 @@ const FOCAVEIS =
 
 // Ronda em andamento na planta: busca de novo a cada 20 s com a aba visível.
 const ATUALIZAR_RONDA_MS = 20_000;
+// Sem ronda em andamento hoje, a lista do dia é buscada bem mais devagar
+// (STC-1180): só para perceber a ronda que comece ou seja criada no dia. O
+// coordenador costuma deixar a planta aberta o dia todo.
+const ATUALIZAR_SEM_RONDA_MS = 120_000;
+
+/** O intervalo da lista de rondas do dia: depressa só com ronda em andamento. */
+export function intervaloDasRondasDoDia(rondas: Ronda[] | undefined): number {
+  return rondas?.some((ronda) => ronda.situacao === "em_andamento")
+    ? ATUALIZAR_RONDA_MS
+    : ATUALIZAR_SEM_RONDA_MS;
+}
 
 // Passo dos botões de zoom: 10%. A pinça passa por qualquer valor; o botão
 // leva ao próximo múltiplo de 10% (de 137%, para 140% ou 130%).
@@ -240,7 +252,7 @@ export function VisaoPlanta({
 
   // A ronda de hoje em andamento na unidade: a faixa e o selo de cada sala.
   const hoje = useHojeDasRondas();
-  const { rondas } = useRondasDoDia(unidade.id, hoje, { atualizarACada: ATUALIZAR_RONDA_MS });
+  const { rondas } = useRondasDoDia(unidade.id, hoje, { atualizarACada: intervaloDasRondasDoDia });
   const emAndamento = rondas?.find((item) => item.situacao === "em_andamento") ?? null;
   const { ronda } = useRonda(emAndamento?.id ?? null, { atualizarACada: ATUALIZAR_RONDA_MS });
   const rondaAoVivo = emAndamento && ronda?.id === emAndamento.id ? ronda : emAndamento;
