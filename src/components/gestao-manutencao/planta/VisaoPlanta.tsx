@@ -155,8 +155,9 @@ function ModalRenomearAndar({
     }
   }
 
+  // Sem fechar durante o envio (STC-1180).
   return (
-    <Dialog open={planta !== null} onOpenChange={(aberto) => !aberto && onFechar()}>
+    <Dialog open={planta !== null} onOpenChange={(aberto) => !aberto && !salvando && onFechar()}>
       <DialogContent className="sm:max-w-sm">
         <form onSubmit={salvar} className="flex flex-col gap-4">
           <DialogHeader>
@@ -177,7 +178,7 @@ function ModalRenomearAndar({
             </p>
           )}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onFechar}>
+            <Button type="button" variant="outline" onClick={onFechar} disabled={salvando}>
               Cancelar
             </Button>
             <Button type="submit" disabled={salvando || nome.trim() === ""}>

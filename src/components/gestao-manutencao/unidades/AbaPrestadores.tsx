@@ -27,6 +27,7 @@ import { usePrestadores } from "@/hooks/useGestaoManutencao";
 import { cnpjValido, formatarCnpj } from "@/lib/cnpj";
 import { extrairMensagemErro } from "@/lib/erros";
 import { ordenarPor, proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
+import { useAvisoDeEnvio } from "@/hooks/useAvisoDeEnvio";
 import { cn } from "@/lib/utils";
 import type { Prestador, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
 
@@ -70,15 +71,19 @@ function FormPrestador({
   inicial,
   onSalvar,
   onFechar,
+  onEnviando,
 }: {
   inicial: Prestador | null;
   onSalvar: (dados: { nome: string; cnpj: string; contato: string }) => Promise<void>;
   onFechar: () => void;
+  /** Avisa o modal: ele não fecha durante o envio (STC-1180). */
+  onEnviando?: (enviando: boolean) => void;
 }) {
   const [nome, setNome] = useState(inicial?.nome ?? "");
   const [cnpj, setCnpj] = useState(() => formatarCnpj(inicial?.cnpj ?? ""));
   const [contato, setContato] = useState(inicial?.contato ?? "");
   const [enviando, setEnviando] = useState(false);
+  useAvisoDeEnvio(enviando, onEnviando);
   const [erro, setErro] = useState<string | null>(null);
 
   async function salvar(evento: React.FormEvent) {
@@ -270,6 +275,8 @@ export function AbaPrestadores({
     usePrestadores(true);
   const [ordenacao, setOrdenacao] = useState<Ordenacao<Campo> | null>(null);
   const [edicao, setEdicao] = useState<Edicao | null>(null);
+  // Sem fechar durante o envio (STC-1180).
+  const [enviandoNoModal, setEnviandoNoModal] = useState(false);
   const [senhaDe, setSenhaDe] = useState<Prestador | null>(null);
   const [confirmacao, setConfirmacao] = useState<Confirmacao | null>(null);
   const [agindo, setAgindo] = useState(false);
@@ -559,7 +566,10 @@ export function AbaPrestadores({
         </Button>
       )}
 
-      <Dialog open={edicao !== null} onOpenChange={(aberto) => !aberto && setEdicao(null)}>
+      <Dialog
+        open={edicao !== null}
+        onOpenChange={(aberto) => !aberto && !enviandoNoModal && setEdicao(null)}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{edicao?.tipo === "editar" ? "Editar prestador" : "Novo prestador"}</DialogTitle>
@@ -575,6 +585,7 @@ export function AbaPrestadores({
               inicial={edicao.tipo === "editar" ? edicao.prestador : null}
               onSalvar={salvar}
               onFechar={() => setEdicao(null)}
+              onEnviando={setEnviandoNoModal}
             />
           )}
         </DialogContent>
