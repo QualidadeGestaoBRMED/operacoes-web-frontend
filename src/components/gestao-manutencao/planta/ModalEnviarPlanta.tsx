@@ -252,7 +252,9 @@ function FormEnviarPlanta({
   // Conferidos na hora, antes de subir o arquivo: o backend recusaria depois
   // do envio inteiro.
   const problemaNoArquivo = arquivo ? problemaNoArquivoDaPlanta(arquivo) : null;
-  const repetido = andarRepetido(nome, plantas);
+  // Só antes de enviar: enviada, a planta nova entra na lista de plantas e
+  // não pode contar como o andar repetido dela mesma.
+  const repetido = progresso === null && andarRepetido(nome, plantas);
   const pronto =
     nome.trim() !== "" && arquivo !== null && !problemaNoArquivo && !repetido && !enviando;
 

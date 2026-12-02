@@ -182,15 +182,12 @@ export function ConferenciaDasSalas({
     });
   }
 
-  // Passar o mouse ou o foco no nome da lista põe ele em destaque na prévia.
+  // Clicar no nome da lista (ou chegar nele pelo teclado) põe ele em
+  // destaque na prévia, até outro nome ser escolhido. Passar o mouse não
+  // muda nada: rolando a lista, a prévia não fica animando a cada linha.
   const destacar = (nome: NomeLido) => ({
-    onMouseEnter: () => setDestaque(chave(nome)),
-    onMouseLeave: () => setDestaque(null),
+    onClick: () => setDestaque(chave(nome)),
     onFocusCapture: () => setDestaque(chave(nome)),
-    // O foco saiu da linha (Tab adiante): a prévia volta à planta inteira.
-    onBlurCapture: (evento: React.FocusEvent<HTMLLIElement>) => {
-      if (!evento.currentTarget.contains(evento.relatedTarget as Node | null)) setDestaque(null);
-    },
   });
 
   return (
@@ -200,8 +197,8 @@ export function ConferenciaDasSalas({
         <DialogDescription>
           {lidas.ligadas.length} {lidas.ligadas.length === 1 ? "nome ligado" : "nomes ligados"} a
           salas cadastradas e {lidas.novas.length}{" "}
-          {lidas.novas.length === 1 ? "nome novo" : "nomes novos"}. Passe o mouse num nome para ver
-          onde ele está na planta.
+          {lidas.novas.length === 1 ? "nome novo" : "nomes novos"}. Clique num nome para ver onde
+          ele está na planta.
         </DialogDescription>
       </DialogHeader>
 
@@ -232,7 +229,7 @@ export function ConferenciaDasSalas({
                       key={chave(nome)}
                       {...destacar(nome)}
                       className={cn(
-                        "flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5",
+                        "flex cursor-pointer items-center gap-2 rounded-md border border-border px-2.5 py-1.5",
                         destaque === chave(nome) && "border-secondary bg-secondary/5",
                       )}
                     >
@@ -345,7 +342,7 @@ export function ConferenciaDasSalas({
                       key={chave(nome)}
                       {...destacar(nome)}
                       className={cn(
-                        "flex flex-col gap-1.5 rounded-md border border-border px-2.5 py-1.5",
+                        "flex cursor-pointer flex-col gap-1.5 rounded-md border border-border px-2.5 py-1.5",
                         destaque === chave(nome) && "border-secondary bg-secondary/5",
                       )}
                     >
@@ -489,7 +486,7 @@ function PreviaDosNomes({
       <div
         data-testid="previa-da-planta"
         // Com "menos movimento" no sistema, o zoom vai direto e o nome não pisca.
-        className="absolute inset-0 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-out"
+        className="absolute inset-0 motion-safe:transition-transform motion-safe:duration-[180ms] motion-safe:ease-out"
         style={transformacao}
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- planta no R2, endereço temporário */}

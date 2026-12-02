@@ -80,11 +80,11 @@ export function PainelDeEdicao({
           Marcando {desenhando.nome}
         </span>
         <p>
-          Clique em cada canto de <strong>{desenhando.nome}</strong> e, para fechar, no primeiro
-          canto ou Enter. Arrastar marca um retângulo.
+          Toque no nome de <strong>{desenhando.nome}</strong> na planta. Sem o nome escrito, toque
+          no meio da sala.
         </p>
         <p className="text-[12px] text-muted-foreground">
-          Backspace desfaz o último canto; Esc cancela.
+          Na planta em PDF, o toque vai para o nome mais perto. Esc cancela.
         </p>
         <Button type="button" size="sm" variant="outline" className="w-fit" onClick={onCancelar}>
           Cancelar
@@ -128,8 +128,8 @@ export function PainelDeEdicao({
         <div className="flex flex-col gap-0.5 px-1">
           <h2 className="text-[13px] font-semibold text-foreground">Salas</h2>
           <p className="text-[12px] text-muted-foreground">
-            Escolha uma sala e marque os cantos dela na planta. Para ajustar uma sala marcada,
-            arraste um canto ou o meio da área.
+            Escolha uma sala e toque no nome dela na planta. Para corrigir uma sala marcada, use
+            Marcar de novo.
           </p>
         </div>
         {salas.length >= SALAS_PARA_BUSCAR && (
@@ -215,7 +215,7 @@ export function PainelDeEdicao({
                     <DropdownMenuContent align="end">
                       <DropdownMenuItem onSelect={() => onMarcar(sala)}>
                         <PencilRuler aria-hidden className="size-3.5" />
-                        Redesenhar
+                        Marcar de novo
                       </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => onTirar(sala)}>
                         <Undo2 aria-hidden className="size-3.5" />

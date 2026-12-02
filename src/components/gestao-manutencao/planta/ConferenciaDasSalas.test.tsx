@@ -172,31 +172,31 @@ describe("ConferenciaDasSalas (STC-1138)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Toda sala nova precisa de um nome.");
   });
 
-  it("passar pelo nome na lista põe ele em destaque na prévia, com zoom nele", async () => {
+  it("clicar no nome da lista põe ele em destaque na prévia, com zoom nele; passar o mouse não", async () => {
     const { user } = renderizar(COM_SALAS);
     const previa = screen.getByTestId("previa-da-planta");
+    const linha = screen.getByText("EXAMES COMPLEMENTARES 01").closest("li") as HTMLElement;
+    expect(linha).toHaveClass("cursor-pointer");
+
+    await user.hover(linha);
+    expect(screen.getByTestId("nome-na-previa-5-6")).not.toHaveAttribute("data-destaque");
     expect(previa.style.transform).toBe("");
 
-    await user.hover(screen.getByText("EXAMES COMPLEMENTARES 01"));
+    await user.click(screen.getByText("EXAMES COMPLEMENTARES 01"));
     expect(screen.getByTestId("nome-na-previa-5-6")).toHaveAttribute("data-destaque", "true");
     expect(previa.style.transformOrigin).toBe("60% 20%");
     expect(previa.style.transform).toContain("scale(4)");
 
-    fireEvent.mouseLeave(screen.getByText("EXAMES COMPLEMENTARES 01").closest("li") as Element);
+    // Fica até outro nome ser escolhido, mesmo com o mouse saindo.
+    fireEvent.mouseLeave(linha);
+    expect(screen.getByTestId("nome-na-previa-5-6")).toHaveAttribute("data-destaque", "true");
+    await user.click(screen.getByText("DML"));
+    expect(screen.getByTestId("nome-na-previa-9")).toHaveAttribute("data-destaque", "true");
     expect(screen.getByTestId("nome-na-previa-5-6")).not.toHaveAttribute("data-destaque");
   });
-
   it("a sala sugerida aparece no seletor mesmo antes da lista de salas chegar", () => {
     renderizar(COM_SALAS, []);
     expect(screen.getByRole("combobox", { name: "Sala do nome COPA" })).toHaveTextContent("Copa");
-  });
-
-  it("o foco saindo da lista tira o zoom da prévia", async () => {
-    const { user } = renderizar(COM_SALAS);
-    await user.click(screen.getByRole("checkbox", { name: "Criar a sala DML" }));
-    expect(screen.getByTestId("nome-na-previa-9")).toHaveAttribute("data-destaque", "true");
-    await user.click(screen.getByRole("button", { name: "Cancelar envio" }));
-    expect(screen.getByTestId("previa-da-planta").style.transform).toBe("");
   });
 
   it("a prévia usa a imagem da planta, mais leve que o vetor", () => {
@@ -223,7 +223,7 @@ describe("ConferenciaDasSalas (STC-1138)", () => {
 
   it("com menos movimento no sistema, o zoom e a piscada não animam", async () => {
     const { user } = renderizar(COM_SALAS);
-    await user.hover(screen.getByText("EXAMES COMPLEMENTARES 01"));
+    await user.click(screen.getByText("EXAMES COMPLEMENTARES 01"));
     expect(screen.getByTestId("previa-da-planta")).toHaveClass("motion-safe:transition-transform");
     expect(screen.getByTestId("nome-na-previa-5-6")).toHaveClass("motion-safe:animate-pulse");
     expect(screen.getByTestId("nome-na-previa-5-6")).not.toHaveClass("animate-pulse");

@@ -64,7 +64,7 @@ const SALA = {
   ordem: 0,
 };
 
-function renderizar(planta: PlantaUnidade | Error) {
+function renderizar(planta: PlantaUnidade | Error, plantas: PlantaUnidade[] = []) {
   const props = {
     onFechar: vi.fn(),
     onEnviar: vi.fn(() => (planta instanceof Error ? Promise.reject(planta) : Promise.resolve(planta))),
@@ -75,8 +75,13 @@ function renderizar(planta: PlantaUnidade | Error) {
     onCancelarEnvio: vi.fn().mockResolvedValue(undefined),
     onConcluir: vi.fn(),
   };
-  render(<ModalEnviarPlanta aberto plantas={[]} salas={[SALA]} {...props} />);
-  return { ...props, user: userEvent.setup() };
+  const { rerender } = render(
+    <ModalEnviarPlanta aberto plantas={plantas} salas={[SALA]} {...props} />,
+  );
+  // A tela que abriu o modal põe a planta enviada na lista de plantas.
+  const comPlantas = (novas: PlantaUnidade[]) =>
+    rerender(<ModalEnviarPlanta aberto plantas={novas} salas={[SALA]} {...props} />);
+  return { ...props, comPlantas, user: userEvent.setup() };
 }
 
 async function enviar(user: ReturnType<typeof userEvent.setup>, arquivo: string) {
@@ -90,6 +95,17 @@ beforeEach(() => {
 });
 
 describe("ModalEnviarPlanta: conferência das salas no envio (STC-1138)", () => {
+  it("andar repetido antes de enviar: avisa e não deixa enviar", async () => {
+    const { onEnviar, user } = renderizar(PLANTA, [PLANTA]);
+    const andar = screen.getByLabelText("Andar");
+    await user.clear(andar);
+    await user.type(andar, "Térreo");
+    expect(screen.getByText("Esta unidade já tem a planta Térreo.")).toBeInTheDocument();
+    await user.upload(screen.getByLabelText("Arquivo"), new File(["x"], "planta.pdf"));
+    expect(screen.getByRole("button", { name: "Enviar" })).toBeDisabled();
+    expect(onEnviar).not.toHaveBeenCalled();
+  });
+
   it("PDF: depois do envio, confere as salas e salva", async () => {
     const { onConfirmarSalas, onConcluir, onFechar, user } = renderizar(PLANTA);
     await enviar(user, "planta.pdf");
@@ -213,11 +229,14 @@ describe("ModalEnviarPlanta: conferência das salas no envio (STC-1138)", () => 
     vi.mocked(lerSalasDaPlanta).mockReturnValue(
       new Promise((resolver) => (terminarLeitura = resolver)),
     );
-    const { onFechar, user } = renderizar(PLANTA);
+    const { comPlantas, onFechar, user } = renderizar(PLANTA);
     await enviar(user, "planta.pdf");
 
     expect(await screen.findByText("Lendo as salas da planta…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+    // A planta enviada entra na lista: não é o andar repetido dela mesma.
+    comPlantas([PLANTA]);
+    expect(screen.queryByText(/Esta unidade já tem a planta/)).not.toBeInTheDocument();
     await user.keyboard("{Escape}");
     expect(onFechar).not.toHaveBeenCalled();
 

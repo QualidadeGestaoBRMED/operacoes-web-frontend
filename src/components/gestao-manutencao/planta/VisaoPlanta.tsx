@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   MapPinned,
   Maximize2,
@@ -181,7 +181,8 @@ function ModalRenomearAndar({
 /**
  * Visão Planta da página da unidade (STC-1098): um andar por vez, com as
  * salas pintadas pela situação; clicar abre o painel da sala. Quem gere a
- * unidade edita: envia a planta de cada andar e desenha a área das salas.
+ * unidade edita: envia a planta de cada andar e marca cada sala pelo nome
+ * dela na planta (STC-1140).
  */
 export function VisaoPlanta({
   unidade,
@@ -207,6 +208,7 @@ export function VisaoPlanta({
   const {
     salas,
     desenhar,
+    marcarNaPlanta,
     mensagemErro: erroDasSalas,
     recarregar: recarregarSalas,
   } = useSalasManutencao(unidade.id);
@@ -214,6 +216,10 @@ export function VisaoPlanta({
   const [zoom, setZoom] = useState(1);
   const [salaAberta, setSalaAberta] = useState<number | null>(null);
   const [editando, setEditando] = useState(false);
+  const editandoAgora = useRef(editando);
+  useEffect(() => {
+    editandoAgora.current = editando;
+  });
   const [desenhando, setDesenhando] = useState<Sala | null>(null);
   const [enviarAberto, setEnviarAberto] = useState(false);
   const [renomeando, setRenomeando] = useState<PlantaUnidade | null>(null);
@@ -303,22 +309,17 @@ export function VisaoPlanta({
     return () => window.removeEventListener("keydown", cancelar);
   }, [desenhando]);
 
-  async function marcar(sala: Sala, pontos: PontoNaPlanta[]) {
+  async function marcar(sala: Sala, ponto: PontoNaPlanta) {
     if (!planta) return;
     setDesenhando(null);
     try {
-      await desenhar(sala.id, planta.id, { pontos });
+      await marcarNaPlanta(sala.id, planta.id, ponto);
       toast.success(`${sala.nome} marcada na planta.`);
     } catch (falha) {
       toast.error(extrairMensagemErro(falha));
-    }
-  }
-
-  async function ajustar(sala: Sala, pontos: PontoNaPlanta[]) {
-    try {
-      await desenhar(sala.id, sala.planta, { pontos });
-    } catch (falha) {
-      toast.error(extrairMensagemErro(falha));
+      // Continua marcando a mesma sala, é só tocar de novo; se a edição
+      // foi concluída ou outra sala escolhida enquanto isso, fica como está.
+      if (editandoAgora.current) setDesenhando((atual) => atual ?? sala);
     }
   }
 
@@ -612,8 +613,7 @@ export function VisaoPlanta({
               onAlturaNaTela={setAlturaDaPlanta}
               centralizada={expandida}
               onAbrir={(sala) => setSalaAberta(sala.id)}
-              onMarcar={(pontos) => desenhando && void marcar(desenhando, pontos)}
-              onAjustar={ajustar}
+              onMarcar={(ponto) => desenhando && void marcar(desenhando, ponto)}
               onZoom={setZoom}
               salasDaRonda={salasDaRonda}
               posicoes={posicoes}

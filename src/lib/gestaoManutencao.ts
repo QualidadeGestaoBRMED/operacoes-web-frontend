@@ -7,6 +7,7 @@ import { ordenarPor, type Ordenacao } from "./ordenacao";
 import { enviarArquivo, type AoProgredir } from "./uploadDireto";
 import type {
   AreaNaPlanta,
+  PontoNaPlanta,
   Prestador,
   PrestadorPayload,
   InspecaoSala,
@@ -248,6 +249,21 @@ export async function atualizarPlanta(
 
 export async function removerPlanta(id: number): Promise<void> {
   await api.delete(`${PLANTAS_URL}${id}/`);
+}
+
+/** Marca a sala pelo nome com um toque na planta (STC-1176): na planta em
+ * PDF, o backend leva o ponto ao nome escrito mais perto. */
+export async function marcarSalaNaPlanta(
+  sala: number,
+  planta: number,
+  ponto: PontoNaPlanta,
+): Promise<Sala> {
+  const { data } = await api.post<Sala>(`${SALAS_URL}${sala}/marcar-na-planta/`, {
+    planta,
+    x: ponto.x,
+    y: ponto.y,
+  });
+  return data;
 }
 
 export async function desenharSala(
