@@ -583,7 +583,8 @@ export function ImagemDaPlanta({
   /** O toque na planta marcando a sala `desenhando` pelo nome (STC-1140). */
   onMarcar: (ponto: PontoNaPlanta) => void;
   /** Busca as plantas de novo: a URL assinada da imagem vem com elas. */
-  onRecarregar: () => void;
+  /** Busca as URLs da planta de novo; resolve quando elas chegam. */
+  onRecarregar: () => void | Promise<void>;
 }) {
   const refImagem = useRef<HTMLDivElement>(null);
   // A URL que não carregou (assinatura vencida, bucket fora da CSP, rede).
@@ -591,6 +592,27 @@ export function ImagemDaPlanta({
   // sem R2 a URL nunca muda, e numa falha passageira a assinatura ainda vale.
   const [urlComFalha, setUrlComFalha] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
+  // A primeira falha de cada planta busca as URLs de novo sozinha, sem aviso:
+  // a assinatura vence em 1 hora e a lista não é buscada na volta à aba
+  // (STC-1177), então trocar de andar depois de muito tempo cairia na URL
+  // vencida. Só a segunda falha seguida mostra o erro; a imagem que carrega
+  // libera a próxima renovação.
+  const renovouSozinha = useRef<number | null>(null);
+  // O mesmo para o SVG, que vem do mesmo R2 com o mesmo prazo: a primeira
+  // falha busca as URLs de novo (se a imagem já não buscou), e a falha
+  // seguida deixa a planta só com a imagem.
+  const svgRenovouSozinho = useRef<number | null>(null);
+  // Cada vez que o andar muda, a planta ganha de novo a renovação: a marca
+  // de uma falha antiga não pode levar direto ao aviso na volta a ela.
+  useEffect(() => {
+    renovouSozinha.current = null;
+    svgRenovouSozinho.current = null;
+  }, [planta.id]);
+  // Busca as URLs da planta de novo; uma falha dessa busca (sem rede) não
+  // vira erro solto: a imagem falha de novo e mostra o aviso.
+  function buscarUrlsDeNovo() {
+    return Promise.resolve(onRecarregar()).catch(() => {});
+  }
   // O SVG que não carregou: a planta fica só com a imagem, sem aviso.
   const [svgComFalha, setSvgComFalha] = useState<string | null>(null);
   // O SVG já carregado: até lá ele fica invisível e a imagem aparece.
@@ -892,7 +914,7 @@ export function ImagemDaPlanta({
           onClick={() => {
             setUrlComFalha(null);
             setTentativa((atual) => atual + 1);
-            onRecarregar();
+            void buscarUrlsDeNovo();
           }}
         >
           Tentar novamente
@@ -1012,7 +1034,19 @@ export function ImagemDaPlanta({
             alt={`Planta: ${planta.nome}`}
             draggable={false}
             className="block size-full rounded-lg select-none"
-            onError={() => setUrlComFalha(planta.imagem)}
+            onLoad={() => {
+              renovouSozinha.current = null;
+            }}
+            onError={() => {
+              if (renovouSozinha.current === planta.id) {
+                setUrlComFalha(planta.imagem);
+                return;
+              }
+              renovouSozinha.current = planta.id;
+              // Monta a imagem de novo só com as URLs novas: sem R2 a URL
+              // não muda, e a nova tentativa é a mesma.
+              void buscarUrlsDeNovo().then(() => setTentativa((atual) => atual + 1));
+            }}
           />
           {/* A planta em vetor (do PDF), por cima da imagem e no mesmo tamanho:
               nítida em qualquer zoom. A imagem continua embaixo enquanto o
@@ -1030,8 +1064,17 @@ export function ImagemDaPlanta({
                 "pointer-events-none absolute inset-0 block size-full rounded-lg bg-white select-none",
                 svgCarregado !== planta.svg && "opacity-0",
               )}
-              onLoad={() => setSvgCarregado(planta.svg ?? null)}
-              onError={() => setSvgComFalha(planta.svg ?? null)}
+              onLoad={() => {
+                svgRenovouSozinho.current = null;
+                setSvgCarregado(planta.svg ?? null);
+              }}
+              onError={() => {
+                setSvgComFalha(planta.svg ?? null);
+                if (svgRenovouSozinho.current === planta.id) return;
+                svgRenovouSozinho.current = planta.id;
+                // A imagem que também falhou já está buscando as URLs novas.
+                if (renovouSozinha.current !== planta.id) void buscarUrlsDeNovo();
+              }}
             />
           )}
           <svg
