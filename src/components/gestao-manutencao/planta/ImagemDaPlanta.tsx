@@ -465,6 +465,12 @@ export function ImagemDaPlanta({
   // falha busca as URLs de novo (se a imagem já não buscou), e a falha
   // seguida deixa a planta só com a imagem.
   const svgRenovouSozinho = useRef<number | null>(null);
+  // Cada vez que o andar muda, a planta ganha de novo a renovação: a marca
+  // de uma falha antiga não pode levar direto ao aviso na volta a ela.
+  useEffect(() => {
+    renovouSozinha.current = null;
+    svgRenovouSozinho.current = null;
+  }, [planta.id]);
   // Busca as URLs da planta de novo; uma falha dessa busca (sem rede) não
   // vira erro solto: a imagem falha de novo e mostra o aviso.
   function buscarUrlsDeNovo() {
