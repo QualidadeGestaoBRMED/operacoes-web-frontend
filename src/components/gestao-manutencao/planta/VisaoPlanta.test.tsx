@@ -302,6 +302,25 @@ describe("VisaoPlanta", () => {
     expect(screen.queryByText(/Não foi possível mostrar a imagem/)).not.toBeInTheDocument();
   });
 
+  it("trocar de andar e voltar dá à planta uma nova renovação (STC-1177)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO, PRIMEIRO]);
+    vi.mocked(listarSalas).mockResolvedValue([]);
+    renderizar({ pode_gerir: false });
+    const user = userEvent.setup();
+    // Térreo: a primeira falha renova, e a imagem não chega a carregar.
+    const antes = buscasDasPlantas();
+    fireEvent.error(await screen.findByAltText("Planta: Térreo"));
+    await vi.waitFor(() => expect(buscasDasPlantas()).toBe(antes + 1));
+    // 1º andar também sem carregar (nenhuma imagem limpa a marca), e volta.
+    await user.click(screen.getByRole("button", { name: "1º andar" }));
+    await screen.findByAltText("Planta: 1º andar");
+    await user.click(screen.getByRole("button", { name: "Térreo" }));
+
+    fireEvent.error(await screen.findByAltText("Planta: Térreo"));
+    await vi.waitFor(() => expect(buscasDasPlantas()).toBe(antes + 2));
+    expect(screen.queryByText(/Não foi possível mostrar a imagem/)).not.toBeInTheDocument();
+  });
+
   it("tentar de novo volta a mostrar a imagem mesmo com a mesma URL (terceira rodada do bot)", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([]);
