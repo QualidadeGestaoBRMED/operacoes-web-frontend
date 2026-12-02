@@ -247,6 +247,8 @@ export function DetalheOcorrencia({
   // A aba fica guardada: quem salva uma ação a partir do Histórico volta a ele.
   const [aba, setAba] = useState("dados");
   const [modoDaOcorrencia, setModoDaOcorrencia] = useState(ocorrenciaId);
+  // Sem fechar durante o envio de um formulário (STC-1180).
+  const [enviandoNoModal, setEnviandoNoModal] = useState(false);
   if (modoDaOcorrencia !== ocorrenciaId) {
     setModoDaOcorrencia(ocorrenciaId);
     setModo("ver");
@@ -258,7 +260,10 @@ export function DetalheOcorrencia({
     validar: "Validar a conclusão",
   } as const;
   return (
-    <Dialog open={ocorrenciaId !== null} onOpenChange={(proximo) => !proximo && onFechar()}>
+    <Dialog
+      open={ocorrenciaId !== null}
+      onOpenChange={(proximo) => !proximo && !enviandoNoModal && onFechar()}
+    >
       <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
         {carregando || (!ocorrencia && !mensagemErro) ? (
           <div className="flex flex-col gap-3 p-6">
@@ -306,13 +311,25 @@ export function DetalheOcorrencia({
               <div className="scrollbar-discreta min-h-0 overflow-y-auto px-6 py-4">
                 <h3 className="mb-3 text-[14px] font-semibold">{TITULO_DO_MODO[modo]}</h3>
                 {modo === "tratativa" && (
-                  <FormTratativa ocorrencia={ocorrencia} onVoltar={() => setModo("ver")} />
+                  <FormTratativa
+                    ocorrencia={ocorrencia}
+                    onVoltar={() => setModo("ver")}
+                    onEnviando={setEnviandoNoModal}
+                  />
                 )}
                 {modo === "concluir" && (
-                  <FormConclusao ocorrencia={ocorrencia} onVoltar={() => setModo("ver")} />
+                  <FormConclusao
+                    ocorrencia={ocorrencia}
+                    onVoltar={() => setModo("ver")}
+                    onEnviando={setEnviandoNoModal}
+                  />
                 )}
                 {modo === "validar" && (
-                  <FormValidacao ocorrencia={ocorrencia} onVoltar={() => setModo("ver")} />
+                  <FormValidacao
+                    ocorrencia={ocorrencia}
+                    onVoltar={() => setModo("ver")}
+                    onEnviando={setEnviandoNoModal}
+                  />
                 )}
               </div>
             )}

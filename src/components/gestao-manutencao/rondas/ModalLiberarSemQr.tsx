@@ -16,20 +16,24 @@ import { Textarea } from "@/components/ui/textarea";
 import { extrairMensagemErro } from "@/lib/erros";
 import { liberarSalaSemQr } from "@/lib/gestaoManutencao";
 import type { RondaDetalhe, SalaDaRonda } from "@/types/gestaoManutencao";
+import { useAvisoDeEnvio } from "@/hooks/useAvisoDeEnvio";
 
 function Formulario({
   ronda,
   sala,
   onFechar,
   onLiberada,
+  onEnviando,
 }: {
   ronda: RondaDetalhe;
   sala: SalaDaRonda;
   onFechar: () => void;
   onLiberada: (ronda: RondaDetalhe) => void;
+  onEnviando?: (enviando: boolean) => void;
 }) {
   const [justificativa, setJustificativa] = useState("");
   const [enviando, setEnviando] = useState(false);
+  useAvisoDeEnvio(enviando, onEnviando);
   const [erro, setErro] = useState<string | null>(null);
 
   async function liberar(evento: React.FormEvent) {
@@ -99,8 +103,10 @@ export function ModalLiberarSemQr({
   onFechar: () => void;
   onLiberada: (ronda: RondaDetalhe) => void;
 }) {
+  // Sem fechar durante o envio (STC-1180).
+  const [enviandoNoModal, setEnviandoNoModal] = useState(false);
   return (
-    <Dialog open={sala !== null} onOpenChange={(aberto) => !aberto && onFechar()}>
+    <Dialog open={sala !== null} onOpenChange={(aberto) => !aberto && !enviandoNoModal && onFechar()}>
       <DialogContent className="sm:max-w-md">
         {sala && (
           <Formulario
@@ -109,6 +115,7 @@ export function ModalLiberarSemQr({
             sala={sala}
             onFechar={onFechar}
             onLiberada={onLiberada}
+            onEnviando={setEnviandoNoModal}
           />
         )}
       </DialogContent>

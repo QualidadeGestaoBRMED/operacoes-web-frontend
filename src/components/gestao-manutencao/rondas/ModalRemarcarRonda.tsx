@@ -24,6 +24,7 @@ import {
   valorDoResponsavel,
   type ValorResponsavel,
 } from "./CampoResponsavel";
+import { useAvisoDeEnvio } from "@/hooks/useAvisoDeEnvio";
 
 /**
  * Data e/ou responsável de uma ronda Prevista ou Não realizada, por quem
@@ -37,16 +38,36 @@ export function ModalRemarcarRonda({
   ronda: Ronda | null;
   onFechar: () => void;
 }) {
+  // Sem fechar durante o envio (STC-1180).
+  const [enviandoNoModal, setEnviandoNoModal] = useState(false);
   return (
-    <Dialog open={ronda !== null} onOpenChange={(proximo) => !proximo && onFechar()}>
+    <Dialog
+      open={ronda !== null}
+      onOpenChange={(proximo) => !proximo && !enviandoNoModal && onFechar()}
+    >
       <DialogContent className="sm:max-w-md">
-        {ronda && <FormRemarcar key={ronda.id} ronda={ronda} onFechar={onFechar} />}
+        {ronda && (
+          <FormRemarcar
+            key={ronda.id}
+            ronda={ronda}
+            onFechar={onFechar}
+            onEnviando={setEnviandoNoModal}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function FormRemarcar({ ronda, onFechar }: { ronda: Ronda; onFechar: () => void }) {
+function FormRemarcar({
+  ronda,
+  onFechar,
+  onEnviando,
+}: {
+  ronda: Ronda;
+  onFechar: () => void;
+  onEnviando?: (enviando: boolean) => void;
+}) {
   const { remarcar } = useAcoesDaRonda();
   const hoje = hojeDasRondas();
   const responsavelAtual = valorDoResponsavel(ronda.responsavel.tipo, ronda.responsavel.id);
@@ -56,6 +77,7 @@ function FormRemarcar({ ronda, onFechar }: { ronda: Ronda; onFechar: () => void 
   const [data, setData] = useState(precisaDeData ? "" : ronda.data_prevista);
   const [responsavel, setResponsavel] = useState<ValorResponsavel>(responsavelAtual);
   const [salvando, setSalvando] = useState(false);
+  useAvisoDeEnvio(salvando, onEnviando);
   const [erro, setErro] = useState<string | null>(null);
 
   const dataNoPassado = Boolean(data) && data < hoje;

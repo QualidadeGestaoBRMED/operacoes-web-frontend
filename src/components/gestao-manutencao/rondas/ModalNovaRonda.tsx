@@ -31,6 +31,7 @@ import {
   valorDoResponsavel,
   type ValorResponsavel,
 } from "./CampoResponsavel";
+import { useAvisoDeEnvio } from "@/hooks/useAvisoDeEnvio";
 
 function responsavelDoPerfil(unidade: UnidadeManutencao | undefined): ValorResponsavel {
   const perfil = unidade?.perfil;
@@ -78,8 +79,10 @@ export function ModalNovaRonda({
   /** Se a ronda criada aparece na lista com o período e os filtros atuais. */
   estaNaVista?: (data: string, unidade: number, responsavel: ValorResponsavel) => boolean;
 }) {
+  // Sem fechar durante o envio (STC-1180).
+  const [enviandoNoModal, setEnviandoNoModal] = useState(false);
   return (
-    <Dialog open={aberto} onOpenChange={(proximo) => !proximo && onFechar()}>
+    <Dialog open={aberto} onOpenChange={(proximo) => !proximo && !enviandoNoModal && onFechar()}>
       <DialogContent className="sm:max-w-md">
         {/* Montado a cada abertura: o formulário recomeça vazio. */}
         {aberto && (
@@ -88,6 +91,7 @@ export function ModalNovaRonda({
             unidadeInicial={unidadeInicial}
             estaNaVista={estaNaVista}
             onFechar={onFechar}
+            onEnviando={setEnviandoNoModal}
           />
         )}
       </DialogContent>
@@ -100,11 +104,13 @@ function FormNovaRonda({
   unidadeInicial,
   estaNaVista,
   onFechar,
+  onEnviando,
 }: {
   unidades: UnidadeManutencao[];
   unidadeInicial: number | null;
   estaNaVista?: (data: string, unidade: number, responsavel: ValorResponsavel) => boolean;
   onFechar: () => void;
+  onEnviando?: (enviando: boolean) => void;
 }) {
   const { criar } = useAcoesDaRonda();
   const hoje = hojeDasRondas();
@@ -115,6 +121,7 @@ function FormNovaRonda({
   const [data, setData] = useState(hoje);
   const [responsavel, setResponsavel] = useState<ValorResponsavel>(responsavelDoPerfil(inicial));
   const [salvando, setSalvando] = useState(false);
+  useAvisoDeEnvio(salvando, onEnviando);
   const [erro, setErro] = useState<string | null>(null);
 
   function escolherUnidade(valor: string) {
