@@ -810,6 +810,17 @@ describe("VisaoPlanta", () => {
     expect(copa.className).toMatch(/scale-1(05|15)/);
   });
 
+  it("o nome da sala fica translúcido na planta e sólido quando apontado (STC-1180)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([sala(1, "Copa", { planta: 10, rotulo: ROTULO })]);
+    renderizar({ pode_gerir: false });
+    const copa = await screen.findByRole("button", { name: "Copa: Sem inspeção há 30 dias" });
+    expect(copa).toHaveClass("bg-white/45", "border-slate-400/40");
+    act(() => copa.focus());
+    expect(copa).toHaveClass("bg-white", "border-slate-400");
+    expect(copa).not.toHaveClass("bg-white/45");
+  });
+
     it("sala dentro de outra fica por cima, mesmo vindo antes no nome", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     const suite = {
