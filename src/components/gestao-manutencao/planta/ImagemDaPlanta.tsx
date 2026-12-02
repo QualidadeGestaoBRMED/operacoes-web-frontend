@@ -82,11 +82,12 @@ function centroDaSala(sala: Sala): PontoNaPlanta | null {
 function AreaDeToqueDaSala({
   sala,
   rotulo,
-  onAbrir,
+  onToque,
 }: {
   sala: Sala;
   rotulo: RotuloNaPlanta;
-  onAbrir: (sala: Sala) => void;
+  /** Recebe o ponto tocado: nas fileiras densas, as áreas se sobrepõem. */
+  onToque: (sala: Sala, evento: React.MouseEvent) => void;
 }) {
   return (
     <span
@@ -99,7 +100,7 @@ function AreaDeToqueDaSala({
         height: `${rotulo.altura * 100}%`,
       }}
       className="absolute min-h-6 min-w-6 -translate-1/2 cursor-pointer pointer-coarse:min-h-10 pointer-coarse:min-w-10"
-      onClick={() => onAbrir(sala)}
+      onClick={(evento) => onToque(sala, evento)}
     />
   );
 }
@@ -835,7 +836,34 @@ export function ImagemDaPlanta({
     }),
     [],
   );
-  const abrirSala = useMemo(() => (sala: Sala) => onAbrirAgora.current(sala), []);
+  // Nas fileiras densas (salas de exame lado a lado), as áreas de toque de
+  // 40 px se sobrepõem no celular, e o toque ficaria com a sala desenhada por
+  // último. A área abre a sala com o nome mais perto do ponto tocado.
+  const salasAgora = useRef(salas);
+  useLayoutEffect(() => {
+    salasAgora.current = salas;
+  });
+  const tocarArea = useMemo(
+    () => (sala: Sala, evento: React.MouseEvent) => {
+      const caixa = refImagem.current?.getBoundingClientRect();
+      let escolhida = sala;
+      if (caixa && caixa.width > 0 && caixa.height > 0) {
+        let menor = Number.POSITIVE_INFINITY;
+        for (const outra of salasAgora.current) {
+          if (!outra.rotulo) continue;
+          const dx = caixa.left + outra.rotulo.x * caixa.width - evento.clientX;
+          const dy = caixa.top + outra.rotulo.y * caixa.height - evento.clientY;
+          const distancia = dx * dx + dy * dy;
+          if (distancia < menor) {
+            menor = distancia;
+            escolhida = outra;
+          }
+        }
+      }
+      onAbrirAgora.current(escolhida);
+    },
+    [],
+  );
   const interacoes = useMemo(
     () => new Map(salas.map((sala) => [sala.id, interacaoDaSala(controleDoApontar, sala)])),
     [salas, controleDoApontar],
@@ -1161,7 +1189,7 @@ export function ImagemDaPlanta({
                   key={sala.id}
                   sala={sala}
                   rotulo={sala.rotulo}
-                  onAbrir={abrirSala}
+                  onToque={tocarArea}
                 />
               ) : null,
             )}
