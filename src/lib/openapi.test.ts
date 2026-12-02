@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   agruparOperacoesPorTag,
   apenasOperacoesDeLeitura,
   cabecalhosRecursoParaLista,
   corpoDaOperacao,
   labelRecurso,
+  temNomeEscrito,
   nomeDoRef,
   operacoesComCabecalhoDeRecurso,
   recursoDoPath,
@@ -239,6 +240,55 @@ describe("labelRecurso", () => {
 
   it("humaniza (capitaliza + troca hífen por espaço) quando desconhecido", () => {
     expect(labelRecurso("novo-recurso")).toBe("Novo Recurso");
+  });
+});
+
+// Os recursos com consulta (GET) no schema da API em 01/12/2026 (STC-1168),
+// com a regra de `recursoDoPath`. Recurso novo no backend entra aqui junto
+// com o nome dele em LABEL_RECURSO; até lá, a página avisa no console em
+// desenvolvimento.
+const RECURSOS_DO_SCHEMA = [
+  "absenteismo", "acessos", "alertas", "categorias", "colaboradores", "dashboard",
+  "demandas", "documentos", "equipes", "etiquetas", "ferias", "horas-extras",
+  "importacoes", "indicadores", "inspecoes-sala", "lotes-renovacao", "me", "modulos",
+  "notificacoes", "ocorrencias", "parametros", "perfis", "permissoes-usuario", "plantas",
+  "prestadores", "processos-renovacao", "push", "recorrencia", "regras", "regua-ferias",
+  "resumo", "rondas", "salas", "setores", "tipos-documento", "tipos-equipamento",
+  "tipos-gestao", "tipos-sala", "unidades", "unidades-manutencao", "usuarios",
+];
+
+describe("nomes dos recursos do schema (STC-1168)", () => {
+  it("todo recurso do schema tem nome escrito, nenhum no automático", () => {
+    expect(RECURSOS_DO_SCHEMA.filter((recurso) => !temNomeEscrito(recurso))).toEqual([]);
+  });
+
+  it("os nomes de RH e Manutenção com acento", () => {
+    expect(labelRecurso("inspecoes-sala")).toBe("Inspeções de sala");
+    expect(labelRecurso("unidades-manutencao")).toBe("Unidades de manutenção");
+    expect(labelRecurso("regua-ferias")).toBe("Régua de férias");
+    expect(labelRecurso("absenteismo")).toBe("Absenteísmo");
+    expect(labelRecurso("lotes-renovacao")).toBe("Lotes de renovação");
+  });
+
+  it("em desenvolvimento, recurso sem nome avisa no console uma vez só", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      labelRecurso("recurso-sem-nome");
+      labelRecurso("recurso-sem-nome");
+      labelRecurso("rondas");
+      expect(aviso).toHaveBeenCalledTimes(1);
+      expect(aviso.mock.calls[0][0]).toContain('"recurso-sem-nome"');
+    } finally {
+      aviso.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("nome automático só para o que não está na lista", () => {
+    expect(temNomeEscrito("novo-recurso")).toBe(false);
+    // Herdado de Object não conta como nome escrito.
+    expect(temNomeEscrito("toString")).toBe(false);
   });
 });
 
