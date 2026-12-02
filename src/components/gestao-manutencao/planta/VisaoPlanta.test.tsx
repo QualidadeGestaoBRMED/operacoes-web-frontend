@@ -1066,6 +1066,41 @@ describe("VisaoPlanta", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
+    it("SVG com URL vencida: busca as URLs de novo e carrega o novo; a falha seguida não busca mais (STC-1177)", async () => {
+      vi.mocked(listarPlantas)
+        .mockResolvedValueOnce([{ ...TERREO, svg: "/media/planta-10.svg" }])
+        .mockResolvedValue([{ ...TERREO, svg: "/media/planta-10-nova.svg" }]);
+      vi.mocked(listarSalas).mockResolvedValue([]);
+      renderizar({ pode_gerir: false });
+      const vetor = await screen.findByTestId("planta-em-vetor");
+      const antes = vi.mocked(listarPlantas).mock.calls.length;
+      fireEvent.error(vetor);
+
+      const novo = await screen.findByTestId("planta-em-vetor");
+      expect(novo).toHaveAttribute("src", "/media/planta-10-nova.svg");
+      expect(vi.mocked(listarPlantas).mock.calls.length).toBe(antes + 1);
+      fireEvent.error(novo);
+      expect(screen.queryByTestId("planta-em-vetor")).not.toBeInTheDocument();
+      expect(vi.mocked(listarPlantas).mock.calls.length).toBe(antes + 1);
+      expect(screen.getByAltText("Planta: Térreo")).toBeInTheDocument();
+    });
+
+    it("renovação sem rede: sem erro solto, e a falha seguida mostra o aviso (STC-1177)", async () => {
+      vi.mocked(listarPlantas)
+        .mockResolvedValueOnce([TERREO])
+        .mockRejectedValue(new Error("sem rede"));
+      vi.mocked(listarSalas).mockResolvedValue([]);
+      renderizar({ pode_gerir: false });
+      const antes = vi.mocked(listarPlantas).mock.calls.length;
+      fireEvent.error(await screen.findByAltText("Planta: Térreo"));
+      await vi.waitFor(() => expect(vi.mocked(listarPlantas).mock.calls.length).toBe(antes + 1));
+      // A imagem é montada de novo depois da busca que falhou, e falha outra vez.
+      await vi.waitFor(() => {
+        fireEvent.error(screen.getByAltText("Planta: Térreo"));
+        expect(screen.getByText(/Não foi possível mostrar a imagem/)).toBeInTheDocument();
+      });
+    });
+
     it("planta sem vetor: só a imagem", async () => {
       vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
       vi.mocked(listarSalas).mockResolvedValue([]);
