@@ -634,6 +634,21 @@ describe("VisaoPlanta", () => {
     expect(within(painel).getByText("Copa")).toBeInTheDocument();
   });
 
+  it("salas lado a lado: a folga do toque abre a sala do nome mais perto, não a de cima", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    // Duas salas de exame coladas: as áreas de toque se sobrepõem.
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Exame 1", { planta: 10, rotulo: { x: 0.5, y: 0.4, largura: 0.01, altura: 0.01 } }),
+      sala(2, "Exame 2", { planta: 10, rotulo: { x: 0.52, y: 0.4, largura: 0.01, altura: 0.01 } }),
+    ]);
+    renderizar({ pode_gerir: false });
+    // O toque cai na área da Exame 2 (desenhada por último), mais perto da 1.
+    const toque = await screen.findByTestId("toque-2");
+    const em = naTela(toque.parentElement!);
+    fireEvent.click(toque, em(0.505, 0.4));
+    expect(within(await screen.findByRole("dialog")).getByText("Exame 1")).toBeInTheDocument();
+  });
+
   it("tocar na folga em volta do nome pequeno também abre a sala", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([sala(1, "DML", { planta: 10, rotulo: ROTULO })]);
