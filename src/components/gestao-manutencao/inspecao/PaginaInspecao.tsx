@@ -24,6 +24,7 @@ import {
   ModalNovaOcorrencia,
   type OrigemDaNovaOcorrencia,
 } from "@/components/gestao-manutencao/ocorrencias/ModalNovaOcorrencia";
+import { BarraDosItens } from "./BarraDosItens";
 import { ConsultaDaInspecao } from "./ConsultaDaInspecao";
 import { FotoDeInicio } from "./FotoDeInicio";
 import { useModoPrestador } from "./ModoPrestador";
@@ -209,6 +210,15 @@ export function PaginaInspecao({ id }: { id: number }) {
   // O mesmo nome da aba Salas: iguais sem identificação, numerados na ordem da sala.
   const nomes = nomesDosEquipamentos(inspecao.equipamentos);
   const tudoRespondido = inspecao.itens_sem_resposta === 0 && respostas.pendentes === 0;
+  // A resposta de cada item, na ordem da página, para a barra do rodapé.
+  const resultadosDosItens = grupos.flatMap((grupo) =>
+    grupo.equipamentos.flatMap((equipamento) =>
+      equipamento.itens.map((item) => {
+        const local = respostas.local(equipamento.id, item.id);
+        return local?.estado === "erro" ? item.resultado : (local?.resultado ?? item.resultado);
+      }),
+    ),
+  );
 
   async function finalizar() {
     setFinalizando(true);
@@ -371,6 +381,7 @@ export function PaginaInspecao({ id }: { id: number }) {
                           return (
                             <RespostaDoItem
                               key={item.id}
+                              ancora={`item-${chave}`}
                               item={item}
                               local={local}
                               editavel={execucao}
@@ -424,25 +435,36 @@ export function PaginaInspecao({ id }: { id: number }) {
                   : `${respostas.pendentes} respostas aguardando a conexão.`}
               </p>
             )}
-            {!tudoRespondido ? (
-              <p className="text-[13px] text-muted-foreground" aria-live="polite">
-                {inspecao.itens_sem_resposta === 0
-                  ? // Todos respondidos no servidor, com uma troca a caminho.
-                    "Salvando as respostas…"
-                  : inspecao.itens_sem_resposta === 1
+            {!tudoRespondido && inspecao.itens_sem_resposta > 0 ? (
+              <BarraDosItens
+                resultados={resultadosDosItens}
+                texto={
+                  inspecao.itens_sem_resposta === 1
                     ? "Falta 1 item."
-                    : `Faltam ${inspecao.itens_sem_resposta} itens.`}
-              </p>
+                    : `Faltam ${inspecao.itens_sem_resposta} itens.`
+                }
+              />
+            ) : !tudoRespondido ? (
+              <>
+                <BarraDosItens resultados={resultadosDosItens} />
+                <p className="text-[13px] text-muted-foreground" aria-live="polite">
+                  {/* Todos respondidos no servidor, com uma troca a caminho. */}
+                  Salvando as respostas…
+                </p>
+              </>
             ) : (
-              <Button
-                type="button"
-                className="h-12 w-full text-[15px]"
-                disabled={finalizando}
-                onClick={() => void finalizar()}
-              >
-                <CheckCircle2 aria-hidden />
-                Finalizar inspeção da sala
-              </Button>
+              <>
+                <BarraDosItens resultados={resultadosDosItens} />
+                <Button
+                  type="button"
+                  className="h-12 w-full text-[15px]"
+                  disabled={finalizando}
+                  onClick={() => void finalizar()}
+                >
+                  <CheckCircle2 aria-hidden />
+                  Finalizar inspeção da sala
+                </Button>
+              </>
             )}
           </div>
         </footer>
