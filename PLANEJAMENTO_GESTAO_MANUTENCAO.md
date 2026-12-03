@@ -618,3 +618,4 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Inspeções já gravadas com "Não se aplica" continuam na consulta, no resumo e na marca cinza ao lado do item.
 - Ajuda: o artigo da ronda orienta o item que não dá para conferir (equipamento fora da sala ou quebrado) a ser registrado como Não conforme com a descrição, até o Conforme ganhar foto e observação (sub-issues dos pedidos da Nathalya e da foto nos Conformes).
 - Testes: execução só com os dois botões; a resposta guardada no aparelho de uma visita anterior passou a usar Conforme.
+- Análise de falhas: numa inspeção em andamento no deploy, o item já respondido "Não se aplica" deixava os dois botões apagados, como se o outro estivesse escolhido. Agora nenhum fica apagado; o item mostra a marca cinza, segue contado como respondido e o técnico pode trocar para Conforme ou Não conforme.
