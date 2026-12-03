@@ -152,6 +152,30 @@ afterEach(() => {
 });
 
 describe("PaginaInspecao", () => {
+  it("barra do rodapé: um trecho por item, marca dos pendentes e o botão que leva ao próximo", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    vi.mocked(responderItem).mockResolvedValue(gravada(100, "conforme", 1));
+    const rolar = vi.fn();
+    Element.prototype.scrollIntoView = rolar;
+    renderizar();
+    const user = userEvent.setup();
+
+    await screen.findByRole("heading", { name: "Consultório 1" });
+    expect(screen.getAllByTestId("trecho-da-barra")).toHaveLength(2);
+    expect(screen.getAllByTestId("item-sem-resposta")).toHaveLength(2);
+
+    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
+    await screen.findByText("Falta 1 item.");
+    expect(screen.getAllByTestId("item-sem-resposta")).toHaveLength(1);
+    expect(screen.getAllByTestId("trecho-da-barra")[0]).toHaveClass("bg-emerald-600");
+
+    await user.click(screen.getByRole("button", { name: /Ir para o próximo/ }));
+    expect(rolar).toHaveBeenCalledTimes(1);
+    const pendente = rolar.mock.contexts[0] as HTMLElement;
+    expect(pendente).toHaveAttribute("data-sem-resposta");
+    expect(pendente).toHaveClass("ring-amber-400");
+  });
+
   it("execução: equipamentos por categoria, resposta a cada toque e contagem", async () => {
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
     vi.mocked(responderItem).mockResolvedValue(gravada(100, "conforme", 1));
