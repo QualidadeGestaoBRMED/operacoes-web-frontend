@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders } from "axios";
 import { SWRConfig } from "swr";
@@ -178,7 +178,11 @@ describe("PaginaInspecao", () => {
     await screen.findByRole("heading", { name: "Consultório 1" });
     expect(screen.queryByRole("dialog", { name: "Como responder" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Como responder" }));
-    expect(screen.getByRole("dialog", { name: "Como responder" })).toBeInTheDocument();
+    const deNovo = screen.getByRole("dialog", { name: "Como responder" });
+    // O foco vai para o balão e, ao fechar, volta ao Como responder.
+    expect(within(deNovo).getByRole("button", { name: "Próximo" })).toHaveFocus();
+    await user.click(within(deNovo).getByRole("button", { name: "Pular a demonstração" }));
+    expect(screen.getByRole("button", { name: "Como responder" })).toHaveFocus();
   });
 
   it("cada item tem só Conforme e Não conforme, sem o Não se aplica", async () => {
@@ -200,7 +204,7 @@ describe("PaginaInspecao", () => {
       expect(botao).toHaveAttribute("aria-pressed", "false");
       expect(botao).not.toHaveClass("opacity-60");
     }
-    expect(screen.getByText("Falta 1 item.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item.");
   });
 
   it("resposta ainda a caminho do servidor já conta na tela: sem item pendente, sem Ir para o próximo (análise de falhas)", async () => {
@@ -212,7 +216,7 @@ describe("PaginaInspecao", () => {
     await screen.findByRole("heading", { name: "Consultório 1" });
 
     await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
-    expect(screen.getByText("Falta 1 item.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item.");
     await user.click(within(grupoDoItem("Sem ruído")).getByRole("button", { name: "Conforme" }));
     expect(screen.queryByText(/Falta/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Ir para o próximo/ })).not.toBeInTheDocument();
@@ -255,7 +259,7 @@ describe("PaginaInspecao", () => {
     expect(screen.getAllByTestId("item-sem-resposta")).toHaveLength(2);
 
     await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
-    await screen.findByText("Falta 1 item.");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item."));
     expect(screen.getAllByTestId("item-sem-resposta")).toHaveLength(1);
     expect(screen.getAllByTestId("trecho-da-barra")[0]).toHaveClass("bg-emerald-600");
 
@@ -274,7 +278,7 @@ describe("PaginaInspecao", () => {
 
     expect(await screen.findByRole("heading", { name: "Consultório 1" })).toBeInTheDocument();
     expect(screen.getByText(/Infraestrutura/)).toBeInTheDocument();
-    expect(screen.getByText("Faltam 2 itens.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Faltam 2 itens.");
 
     await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
     expect(responderItem).toHaveBeenCalledWith(7, {
@@ -282,7 +286,7 @@ describe("PaginaInspecao", () => {
       item_verificacao: 100,
       resultado: "conforme",
     });
-    expect(await screen.findByText("Falta 1 item.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item."));
     expect(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -320,7 +324,7 @@ describe("PaginaInspecao", () => {
     await act(async () => {
       window.dispatchEvent(new Event("online"));
     });
-    expect(await screen.findByText("Falta 1 item.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item."));
     expect(screen.queryByText(/aguardando a conexão/)).not.toBeInTheDocument();
     expect(window.localStorage.getItem("atlas.manutencao.respostas.7")).toBeNull();
   });
@@ -340,7 +344,7 @@ describe("PaginaInspecao", () => {
         resultado: "conforme",
       }),
     );
-    expect(await screen.findByText("Falta 1 item.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item."));
   });
 
   it("recusa do servidor não fica na fila: mostra o motivo", async () => {

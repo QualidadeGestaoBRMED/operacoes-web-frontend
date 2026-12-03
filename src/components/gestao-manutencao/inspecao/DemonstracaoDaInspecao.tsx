@@ -108,9 +108,17 @@ export function DemonstracaoDaInspecao({ onFechar }: { onFechar: () => void }) {
   const [ponto, setPonto] = useState<Ponto | null>(null);
   const raiz = useRef<HTMLDivElement>(null);
 
+  // Isola a página e leva o foco para o balão; ao fechar, o foco volta a
+  // quem estava com ele (o "Como responder", quando aberta por ele).
   useEffect(() => {
     if (!raiz.current) return;
-    return isolar(raiz.current);
+    const anterior = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const desfazer = isolar(raiz.current);
+    raiz.current.querySelector<HTMLElement>("[data-avancar]")?.focus();
+    return () => {
+      desfazer();
+      if (anterior?.isConnected) anterior.focus();
+    };
   }, []);
 
   const fechar = useCallback(() => {
@@ -225,7 +233,7 @@ export function DemonstracaoDaInspecao({ onFechar }: { onFechar: () => void }) {
               />
             ))}
           </div>
-          <Button type="button" size="sm" onClick={avancar}>
+          <Button type="button" size="sm" data-avancar="" onClick={avancar}>
             {ultimo ? "Entendi" : "Próximo"}
           </Button>
         </div>

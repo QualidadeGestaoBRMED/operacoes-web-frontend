@@ -49,20 +49,27 @@ export function BarraDosItens({
   if (!texto) return trechos;
 
   return (
-    <button
-      type="button"
-      data-barra-dos-itens=""
-      onClick={() => irParaOProximoSemResposta()}
-      className="flex w-full flex-col gap-1.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2"
-    >
-      {trechos}
-      <span className="flex items-center justify-between gap-2 text-[13px]" aria-live="polite">
-        <span className="text-muted-foreground">{texto}</span>
-        <span className="inline-flex items-center gap-1 font-semibold text-primary">
-          Ir para o próximo
-          <ArrowDown aria-hidden className="size-4" />
+    <>
+      <button
+        type="button"
+        data-barra-dos-itens=""
+        onClick={() => irParaOProximoSemResposta()}
+        className="flex w-full flex-col gap-1.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2"
+      >
+        {trechos}
+        <span className="flex items-center justify-between gap-2 text-[13px]">
+          <span className="text-muted-foreground">{texto}</span>
+          <span className="inline-flex items-center gap-1 font-semibold text-primary">
+            Ir para o próximo
+            <ArrowDown aria-hidden className="size-4" />
+          </span>
         </span>
+      </button>
+      {/* O que falta, anunciado pelo leitor de tela quando muda. Fica fora do
+          botão: dentro dele, a região viva é ignorada ou lida duas vezes. */}
+      <span role="status" className="sr-only">
+        {texto}
       </span>
-    </button>
+    </>
   );
 }

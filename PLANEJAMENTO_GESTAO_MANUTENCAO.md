@@ -612,6 +612,10 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
   - A demonstração em cartão ocupava cerca de 40% da altura do celular e ficava aberta enquanto a pessoa respondia; virou o destaque nos elementos reais, que só aparece por três toques.
   - Textos corrigidos: a Correção imediata é o que dá para resolver na hora (sem o "Já corrigi", ela também vira card); a dica do perfil fala só da frequência, porque a troca de responsável vale também para a ronda de hoje (o artigo da Ajuda dizia o contrário); o aviso do Encerrar ronda diz o efeito ("não podem mais ser feitas nesta ronda") em vez de um conselho, porque a gestão também encerra pela lista de rondas.
 - Testes: barra e marca dos itens sem resposta, demonstração (primeira vez, passos, "Como responder", espera da foto) e o aviso das salas que faltam ao encerrar.
+- **Code review:**
+  - A demonstração leva o foco para o botão do balão ao abrir e o devolve a quem estava com ele ao fechar (o "Como responder", quando aberta por ele).
+  - A contagem do rodapé ("Faltam N itens") é anunciada por uma região de status fora do botão; o texto visível continua no botão, como parte do nome dele.
+  - Sem ação: as telas do prestador não têm o (?) porque ele não tem conta no Atlas e a Ajuda fica atrás do login; como ele entra está em "Prestadores da unidade", para quem passa o código e a senha. O destaque do item com `classList` funciona porque a classe do item é fixa.
 
 ### Como ficou na STC-1188 (inspeção sem o "Não se aplica")
 - Par da STC-1187 (backend), decisão de 03/12/2026 antes do piloto: o "Não se aplica" virava a saída de quem não queria conferir o item. Na execução, cada item tem só **Conforme** e **Não conforme**, em duas colunas; a demonstração fala só de verde e vermelho.
