@@ -190,6 +190,19 @@ describe("PaginaInspecao", () => {
     expect(screen.queryByRole("button", { name: "Não se aplica" })).not.toBeInTheDocument();
   });
 
+  it("resposta antiga Não se aplica na execução: nenhum botão apagado e o item conta como respondido (análise de falhas)", async () => {
+    const comAntiga = inspecao();
+    comAntiga.equipamentos[0].itens[0].resultado = "nao_se_aplica";
+    vi.mocked(buscarInspecao).mockResolvedValue({ ...comAntiga, itens_sem_resposta: 1 });
+    renderizar();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+    for (const botao of within(grupoDoItem("Filtro limpo")).getAllByRole("button")) {
+      expect(botao).toHaveAttribute("aria-pressed", "false");
+      expect(botao).not.toHaveClass("opacity-60");
+    }
+    expect(screen.getByText("Falta 1 item.")).toBeInTheDocument();
+  });
+
   it("resposta ainda a caminho do servidor já conta na tela: sem item pendente, sem Ir para o próximo (análise de falhas)", async () => {
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
     // O servidor não responde: as respostas ficam só neste aparelho.
