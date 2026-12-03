@@ -222,6 +222,10 @@ export function PaginaInspecao({ id }: { id: number }) {
       }),
     ),
   );
+  // Os que faltam neste aparelho: a resposta guardada sem conexão já conta
+  // como dada (o servidor só fica sabendo quando ela chegar), para o "Ir para
+  // o próximo" nunca apontar para um item que já não está pendente na tela.
+  const faltamNaTela = resultadosDosItens.filter((resultado) => !resultado).length;
 
   async function finalizar() {
     setFinalizando(true);
@@ -451,22 +455,26 @@ export function PaginaInspecao({ id }: { id: number }) {
                   : `${respostas.pendentes} respostas aguardando a conexão.`}
               </p>
             )}
-            {!tudoRespondido && inspecao.itens_sem_resposta > 0 ? (
+            {demonstracao.aberta && !naoConforme && (
+              // Dentro do rodapé, logo acima da barra que ela explica: no
+              // celular, nada flutua por cima do rodapé nem da barra do Atlas.
+              <DemonstracaoDaInspecao onFechar={demonstracao.fechar} />
+            )}
+            {!tudoRespondido && faltamNaTela > 0 ? (
               <BarraDosItens
                 resultados={resultadosDosItens}
-                texto={
-                  inspecao.itens_sem_resposta === 1
-                    ? "Falta 1 item."
-                    : `Faltam ${inspecao.itens_sem_resposta} itens.`
-                }
+                texto={faltamNaTela === 1 ? "Falta 1 item." : `Faltam ${faltamNaTela} itens.`}
               />
             ) : !tudoRespondido ? (
               <>
                 <BarraDosItens resultados={resultadosDosItens} />
-                <p className="text-[13px] text-muted-foreground" aria-live="polite">
-                  {/* Todos respondidos no servidor, com uma troca a caminho. */}
-                  Salvando as respostas…
-                </p>
+                {/* Tudo respondido na tela, com resposta a caminho do
+                    servidor; sem conexão, o aviso acima já diz quantas. */}
+                {!respostas.semConexao && (
+                  <p className="text-[13px] text-muted-foreground" aria-live="polite">
+                    Salvando as respostas…
+                  </p>
+                )}
               </>
             ) : (
               <>
@@ -485,7 +493,6 @@ export function PaginaInspecao({ id }: { id: number }) {
           </div>
         </footer>
       )}
-      <DemonstracaoDaInspecao aberta={demonstracao.aberta && !naoConforme} onFechar={demonstracao.fechar} />
       <ModalNovaOcorrencia
         origem={naoConforme}
         onFechar={() => setNaoConforme(null)}

@@ -100,22 +100,12 @@ const PASSOS: { figura: ReactNode; texto: string }[] = [
 /**
  * Três passos curtos, com figura e uma mão animada, na primeira inspeção do
  * aparelho: responder pela cor, o vermelho abre o problema, a barra leva ao
- * que falta. Não bloqueia a tela (dá para responder com ela aberta); "Como
- * responder" a abre de novo.
+ * que falta. Fica no rodapé, sem bloquear a tela (dá para responder com ela
+ * aberta); "Como responder" a abre de novo.
  */
-export function DemonstracaoDaInspecao({
-  aberta,
-  onFechar,
-}: {
-  aberta: boolean;
-  onFechar: () => void;
-}) {
+export function DemonstracaoDaInspecao({ onFechar }: { onFechar: () => void }) {
+  // Montada a cada abertura: começa sempre do primeiro passo.
   const [passo, setPasso] = useState(0);
-  useEffect(() => {
-    if (aberta) setPasso(0);
-  }, [aberta]);
-
-  if (!aberta) return null;
   const atual = PASSOS[passo];
   const ultimo = passo === PASSOS.length - 1;
 
@@ -128,7 +118,7 @@ export function DemonstracaoDaInspecao({
     <section
       role="dialog"
       aria-label="Como responder"
-      className="fixed inset-x-3 bottom-24 z-30 mx-auto flex max-w-sm flex-col items-center gap-3 rounded-xl border border-border bg-card p-4 shadow-lg"
+      className="mx-auto flex w-full max-w-sm flex-col items-center gap-3 rounded-xl border border-border bg-card p-4 shadow-md"
     >
       <div className="flex h-16 items-center justify-center">{atual.figura}</div>
       <p className="text-center text-[14px] leading-snug text-foreground">{atual.texto}</p>
