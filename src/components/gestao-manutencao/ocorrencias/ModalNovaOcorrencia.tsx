@@ -379,7 +379,7 @@ function Formulario({
                 </SelectContent>
               </Select>
               <p className="text-[12px] text-muted-foreground">
-                Correção imediata: você resolve agora. Nas outras, a coordenação acompanha o conserto.
+                Correção imediata: dá para resolver na hora, sem esperar orçamento, material ou terceiro.
               </p>
             </div>
             <div role="group" aria-labelledby="nova-ocorrencia-foto" className="flex flex-col gap-1.5">

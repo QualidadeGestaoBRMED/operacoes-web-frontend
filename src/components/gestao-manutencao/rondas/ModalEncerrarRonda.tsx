@@ -167,7 +167,7 @@ function ConfirmarEncerramento({
                     : `Faltam ${pendentes.length + emInspecao.length} salas`}
                 </span>
                 <span className="text-[12.5px] text-amber-900/80">
-                  Encerre só depois de passar por todas as salas.
+                  Se encerrar agora, elas não podem mais ser feitas nesta ronda.
                 </span>
               </div>
             </div>
