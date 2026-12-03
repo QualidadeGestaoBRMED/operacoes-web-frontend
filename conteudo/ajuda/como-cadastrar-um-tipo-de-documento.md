@@ -25,6 +25,7 @@ Quem pode cadastrar e editar tipos: o Setor de Legalização, em qualquer rede, 
    - **Área responsável**: quem cuida do documento, a **Legalização** ou a **coordenação da unidade** (em Operações Especiais, o **Ponto focal**).
    - **Usado em**: a rede do tipo, **Rede própria**, **Operações Especiais** ou **As duas redes**. Só aparecem as redes em que você pode cadastrar.
    - **Setor de apoio**: opcional. Pessoas desse setor também podem ser escolhidas como responsáveis pelos documentos deste tipo.
+   - **Avisar no vencimento também o setor de apoio e o setor Legalização**: já vem marcado. Com ele, o alerta de vencimento chega também às pessoas do setor de apoio e, nos tipos em que a área responsável é a Legalização, ao Setor de Legalização. O setor de apoio passa a ver e comentar os documentos deste tipo em todas as unidades. Sem ele, o alerta vai só para os responsáveis do documento.
 4. Em **Exigências**, marque o que o documento precisa ter: **Exige validade** e **Exige evidência** já vêm marcados; marque **Exige protocolo** se a renovação sempre passa por um órgão.
 5. Marque **Permite múltiplas instâncias** quando a unidade tem vários documentos do mesmo tipo, um para cada item (ex.: a calibração de cada equipamento). Isso libera o cadastro em lote.
 6. Clique em **Cadastrar tipo de documento**. Aparece o aviso "Tipo de documento cadastrado." e o tipo entra na tabela, como **Ativo**.
@@ -35,7 +36,7 @@ A antecedência do alerta (padrão de 60 dias) não fica neste formulário. Para
 
 Na tabela **Tipos de documento**, em cada linha:
 
-- **Editar**: muda o nome, a categoria, a área, a rede (**Usado em**), o setor de apoio e as exigências. O código não muda. Um tipo que já tem documentos numa rede não pode deixar de valer para ela.
+- **Editar**: muda o nome, a categoria, a área, a rede (**Usado em**), o setor de apoio, o aviso no vencimento e as exigências. O código não muda. Um tipo que já tem documentos numa rede não pode deixar de valer para ela.
 - **Histórico**: mostra quem mudou o quê e quando.
 - **Desativar**: o tipo deixa de aparecer no cadastro de documentos. Os documentos que já existem continuam. Para voltar, use **Ativar**.
 

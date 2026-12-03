@@ -1,14 +1,15 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders } from "axios";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type {
   InspecaoSala,
   RespostaGravada,
   RondaDetalhe,
   SalaDaRonda,
 } from "@/types/gestaoManutencao";
+import { CHAVE_DEMONSTRACAO_VISTA } from "./DemonstracaoDaInspecao";
 import { ModoPrestador } from "./ModoPrestador";
 import { PaginaInspecao } from "./PaginaInspecao";
 
@@ -144,6 +145,8 @@ function grupoDoItem(descricao: string) {
 
 beforeEach(() => {
   window.localStorage.clear();
+  // A demonstração bloqueia a tela: só os testes dela a deixam abrir.
+  window.localStorage.setItem(CHAVE_DEMONSTRACAO_VISTA, "1");
   vi.mocked(responderItem).mockReset();
 });
 
@@ -152,6 +155,99 @@ afterEach(() => {
 });
 
 describe("PaginaInspecao", () => {
+  it("demonstração: aparece na primeira inspeção do aparelho, anda pelos passos e volta pelo Como responder", async () => {
+    window.localStorage.removeItem(CHAVE_DEMONSTRACAO_VISTA);
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    const { unmount } = renderizar();
+    const user = userEvent.setup();
+
+    const demonstracao = await screen.findByRole("dialog", { name: "Como responder" });
+    expect(within(demonstracao).getByText(/Verde: está certo/)).toBeInTheDocument();
+    // Bloqueia a tela por trás: nenhum botão de resposta fica acessível.
+    expect(screen.queryByRole("button", { name: "Conforme" })).not.toBeInTheDocument();
+    await user.click(within(demonstracao).getByRole("button", { name: "Próximo" }));
+    expect(within(demonstracao).getByText(/O vermelho abre o registro do problema/)).toBeInTheDocument();
+    await user.click(within(demonstracao).getByRole("button", { name: "Próximo" }));
+    await user.click(within(demonstracao).getByRole("button", { name: "Entendi" }));
+    expect(screen.queryByRole("dialog", { name: "Como responder" })).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(CHAVE_DEMONSTRACAO_VISTA)).toBe("1");
+
+    // Já vista neste aparelho: não abre sozinha, só pelo botão.
+    unmount();
+    renderizar();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+    expect(screen.queryByRole("dialog", { name: "Como responder" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Como responder" }));
+    const deNovo = screen.getByRole("dialog", { name: "Como responder" });
+    // O foco vai para o balão e, ao fechar, volta ao Como responder.
+    expect(within(deNovo).getByRole("button", { name: "Próximo" })).toHaveFocus();
+    await user.click(within(deNovo).getByRole("button", { name: "Pular a demonstração" }));
+    expect(screen.getByRole("button", { name: "Como responder" })).toHaveFocus();
+  });
+
+  it("resposta ainda a caminho do servidor já conta na tela: sem item pendente, sem Ir para o próximo (análise de falhas)", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    // O servidor não responde: as respostas ficam só neste aparelho.
+    vi.mocked(responderItem).mockReturnValue(new Promise(() => {}));
+    renderizar();
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+
+    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item.");
+    await user.click(within(grupoDoItem("Sem ruído")).getByRole("button", { name: "Conforme" }));
+    expect(screen.queryByText(/Falta/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Ir para o próximo/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Finalizar/ })).not.toBeInTheDocument();
+  });
+
+  it("demonstração: o X pula e marca como vista", async () => {
+    window.localStorage.removeItem(CHAVE_DEMONSTRACAO_VISTA);
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    renderizar();
+    const user = userEvent.setup();
+    const demonstracao = await screen.findByRole("dialog", { name: "Como responder" });
+    await user.click(within(demonstracao).getByRole("button", { name: "Pular a demonstração" }));
+    expect(screen.queryByRole("dialog", { name: "Como responder" })).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(CHAVE_DEMONSTRACAO_VISTA)).toBe("1");
+  });
+
+  it("demonstração espera a foto de início", async () => {
+    window.localStorage.removeItem(CHAVE_DEMONSTRACAO_VISTA);
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao({ falta_foto_inicio: true }));
+    renderizar();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+    expect(screen.queryByRole("dialog", { name: "Como responder" })).not.toBeInTheDocument();
+  });
+
+  it("barra do rodapé: um trecho por item, marca dos pendentes e o botão que leva ao próximo", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    vi.mocked(responderItem).mockResolvedValue(gravada(100, "conforme", 1));
+    const rolar = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = rolar;
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+    renderizar();
+    const user = userEvent.setup();
+
+    await screen.findByRole("heading", { name: "Consultório 1" });
+    expect(screen.getAllByTestId("trecho-da-barra")).toHaveLength(2);
+    expect(screen.getAllByTestId("item-sem-resposta")).toHaveLength(2);
+
+    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item."));
+    expect(screen.getAllByTestId("item-sem-resposta")).toHaveLength(1);
+    expect(screen.getAllByTestId("trecho-da-barra")[0]).toHaveClass("bg-emerald-600");
+
+    await user.click(screen.getByRole("button", { name: /Ir para o próximo/ }));
+    expect(rolar).toHaveBeenCalledTimes(1);
+    const pendente = rolar.mock.contexts[0] as HTMLElement;
+    expect(pendente).toHaveAttribute("data-sem-resposta");
+    expect(pendente).toHaveClass("ring-amber-400");
+  });
+
   it("execução: equipamentos por categoria, resposta a cada toque e contagem", async () => {
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
     vi.mocked(responderItem).mockResolvedValue(gravada(100, "conforme", 1));
@@ -160,7 +256,7 @@ describe("PaginaInspecao", () => {
 
     expect(await screen.findByRole("heading", { name: "Consultório 1" })).toBeInTheDocument();
     expect(screen.getByText(/Infraestrutura/)).toBeInTheDocument();
-    expect(screen.getByText("Faltam 2 itens.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Faltam 2 itens.");
 
     await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
     expect(responderItem).toHaveBeenCalledWith(7, {
@@ -168,7 +264,7 @@ describe("PaginaInspecao", () => {
       item_verificacao: 100,
       resultado: "conforme",
     });
-    expect(await screen.findByText("Falta 1 item.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item."));
     expect(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -206,7 +302,7 @@ describe("PaginaInspecao", () => {
     await act(async () => {
       window.dispatchEvent(new Event("online"));
     });
-    expect(await screen.findByText("Falta 1 item.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item."));
     expect(screen.queryByText(/aguardando a conexão/)).not.toBeInTheDocument();
     expect(window.localStorage.getItem("atlas.manutencao.respostas.7")).toBeNull();
   });
@@ -226,7 +322,7 @@ describe("PaginaInspecao", () => {
         resultado: "nao_se_aplica",
       }),
     );
-    expect(await screen.findByText("Falta 1 item.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item."));
   });
 
   it("recusa do servidor não fica na fila: mostra o motivo", async () => {

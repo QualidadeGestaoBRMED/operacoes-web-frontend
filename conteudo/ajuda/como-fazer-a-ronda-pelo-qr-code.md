@@ -1,0 +1,74 @@
+---
+titulo: Como fazer a ronda pelo QR Code
+resumo: Leia o QR Code da porta, tire a foto, responda os itens e finalize cada sala.
+modulo: gestao-manutencao
+telas: [/modulos/gestao-manutencao/*]
+ordem: 2
+icone: celular
+---
+## Antes de começar
+
+- Use o celular, com internet e a câmera funcionando.
+- Cada sala tem uma etiqueta com QR Code na porta. É por ela que você começa a sala.
+- A ordem das salas na tela da ronda é só uma sugestão: pode começar por qualquer uma.
+
+## Ler o QR Code da sala
+
+1. Abra a câmera do celular e aponte para o QR Code da porta.
+2. Toque no link que aparece. A página da sala abre no Atlas.
+3. Se o Atlas pedir, entre com a sua conta. Depois de entrar, ele volta para a sala.
+4. Em **O que você vai fazer nesta sala?**, toque em **Iniciar inspeção da sala**.
+
+A hora de início é a do toque. Leia o QR Code só quando estiver na sala.
+
+Se você não tem ronda hoje naquela unidade, o botão é **Fazer a inspeção da sala**. Ele começa uma ronda a mais, fora da programação.
+
+## Tirar a foto da sala
+
+Às vezes o Atlas pede uma foto antes dos itens: "Antes de responder, tire uma foto da sala como ela está agora."
+
+1. Toque em **Tirar foto**. A câmera abre.
+2. Tire a foto. Os itens aparecem depois que ela é enviada.
+
+Se aparecer **Escolher da galeria**, também dá para usar uma foto já tirada. Quando o botão não aparece, as fotos são só pela câmera.
+
+## Responder os itens
+
+Os equipamentos e a estrutura da sala aparecem por grupo (Infraestrutura, Mobiliário, Outros). Em cada item, toque numa resposta. Cada uma tem a sua cor:
+
+- **Conforme** (verde): está tudo certo.
+- **Não conforme** (vermelho): tem problema. O Atlas abre na hora o registro do problema. Veja [Como registrar um problema](/ajuda/como-registrar-um-problema).
+- **Não se aplica** (cinza): o item não vale para esta sala.
+
+Cada toque já fica salvo. Para trocar uma resposta, toque em outra. O item sem resposta tem um círculo pontilhado ao lado do nome; o respondido ganha a cor da resposta.
+
+Embaixo, uma barra mostra todos os itens da sala, cada um na cor da resposta, e quantos faltam. Toque em **Ir para o próximo** para a tela rolar até o próximo item sem resposta, que pisca por um instante.
+
+Na primeira inspeção no celular, o Atlas mostra em três passos como responder, destacando na tela os botões de resposta e a barra. Para ver de novo, toque em **Como responder**, no alto da sala.
+
+Sem internet, a resposta fica guardada no celular, com o aviso "Sem conexão". Ela é enviada sozinha quando a conexão voltar, e a sala só pode ser finalizada depois disso.
+
+## Finalizar a sala
+
+1. Com todos os itens respondidos, toque em **Finalizar inspeção da sala**, no pé da tela.
+2. O Atlas mostra quantas salas faltam e qual é a próxima.
+3. Vá até a próxima sala e leia o QR Code da porta.
+
+Para conferir o que respondeu, toque em **Rever as respostas**.
+
+Ler de novo o QR Code de uma sala que você deixou pela metade leva de volta a ela, no ponto em que parou.
+
+## Fechar a ronda
+
+Quando todas as salas estiverem feitas, o Atlas avisa. Toque em **Ver a ronda** e depois em **Encerrar ronda**. Veja mais em [Como ver as suas rondas](/ajuda/como-ver-as-suas-rondas).
+
+## Sala sem QR Code
+
+Se a etiqueta de uma sala sumiu ou estragou, peça a quem gere a unidade para liberar a sala sem QR Code. Depois de liberada, ela mostra o botão **Iniciar inspeção** na própria tela da ronda.
+
+## Mensagens que podem aparecer
+
+- **QR Code não reconhecido**: a etiqueta não é de uma sala do Atlas ou foi trocada por uma nova. Peça a etiqueta atual a quem gere a unidade.
+- **Sala de uma unidade que você não acessa**: se a sala deveria estar na sua ronda, fale com quem gere a manutenção da unidade.
+- **Esta sala já foi feita na ronda de hoje**: a sala já foi finalizada. Dá para ver a última inspeção ou registrar um problema.
+- **Esta sala está desativada e não entra na ronda.**

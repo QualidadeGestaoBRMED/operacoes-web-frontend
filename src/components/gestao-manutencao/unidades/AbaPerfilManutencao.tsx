@@ -290,6 +290,9 @@ export function AbaPerfilManutencao({
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="perfil-frequencia">Frequência das rondas</Label>
+          <p className="text-[12px] text-muted-foreground">
+            A nova frequência vale a partir de amanhã. A ronda de hoje continua.
+          </p>
           <Select
             value={rascunho.tipoFrequencia}
             onValueChange={(valor) => atualizar({ tipoFrequencia: valor as TipoFrequencia })}

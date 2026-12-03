@@ -14,7 +14,7 @@ O Atlas avalia o absenteísmo sozinho, depois da importação do VR Pontomais: n
 
 - Título: "Absenteísmo crítico", o nome do colaborador e o período.
 - Prioridade **Alta**, com prazo de 3 dias úteis.
-- Responsável: a coordenação da unidade (em Operações Especiais, o Ponto focal). Se a unidade não tiver coordenação, o card vai para os Admins da rede, com a mesma notificação.
+- Responsável: a coordenação da unidade (em Operações Especiais, o Ponto focal). Se a unidade não tiver coordenação, o card vai para o Admin da rede (o Admin Operações, na rede própria; o Admin Operações Especiais, em Operações Especiais), com a mesma notificação. Se a rede não tiver Admin ativo, o card fica sem responsável.
 - É **confidencial**: só os responsáveis e quem administra a rede veem.
 - Não dá para editar o card: ele é concluído pelo próprio Gestão RH.
 
@@ -47,5 +47,5 @@ No alerta, **Conversa** e **Anexos** abrem a conversa com o RH e os arquivos do 
 
 ## Os avisos
 
-- **No sino**: "Nova demanda de RH", quando o card é criado, para os responsáveis; "Demanda de RH sob sua coordenação" (ou "sob sua responsabilidade", para os Admins), para quem passa a ser responsável depois; e os comentários novos na conversa.
+- **No sino**: "Nova demanda de RH", quando o card é criado, para os responsáveis; "Demanda de RH sob sua coordenação" (ou "sob sua responsabilidade", para o Admin da rede), para quem passa a ser responsável depois; e os comentários novos na conversa.
 - **Por e-mail**: todo dia, por volta das 3h15, cada responsável com card em aberto recebe um resumo, com os cards novos primeiro. O e-mail chega até o card ser concluído. Por ser confidencial, ele traz o nome do colaborador abreviado e não mostra o percentual: o link leva ao detalhe no Atlas.

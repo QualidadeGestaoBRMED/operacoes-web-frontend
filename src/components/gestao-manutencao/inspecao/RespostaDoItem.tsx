@@ -7,11 +7,35 @@ import { ROTULO_RESULTADO } from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
 import type { ItemDaInspecao, ResultadoDoItem } from "@/types/gestaoManutencao";
 
-const OPCOES: { resultado: ResultadoDoItem; Icone: LucideIcon; marcado: string }[] = [
-  { resultado: "conforme", Icone: Check, marcado: "border-emerald-600 bg-emerald-600 text-white" },
-  { resultado: "nao_conforme", Icone: X, marcado: "border-red-600 bg-red-600 text-white" },
-  { resultado: "nao_se_aplica", Icone: Minus, marcado: "border-slate-600 bg-slate-600 text-white" },
+// Cada resposta com a própria cor mesmo antes do toque (verde, vermelho,
+// cinza): dá para responder pela cor e pelo ícone, sem ler o texto.
+const OPCOES: { resultado: ResultadoDoItem; Icone: LucideIcon; marcado: string; livre: string }[] = [
+  {
+    resultado: "conforme",
+    Icone: Check,
+    marcado: "border-emerald-600 bg-emerald-600 text-white",
+    livre: "border-emerald-600/35 bg-emerald-600/8 text-emerald-800 hover:bg-emerald-600/15",
+  },
+  {
+    resultado: "nao_conforme",
+    Icone: X,
+    marcado: "border-red-600 bg-red-600 text-white",
+    livre: "border-red-600/35 bg-red-600/7 text-red-700 hover:bg-red-600/14",
+  },
+  {
+    resultado: "nao_se_aplica",
+    Icone: Minus,
+    marcado: "border-slate-600 bg-slate-600 text-white",
+    livre: "border-slate-500/35 bg-slate-500/8 text-slate-700 hover:bg-slate-500/15",
+  },
 ];
+
+/** A marca ao lado do item: pontilhada sem resposta, na cor da resposta com ela. */
+const MARCA_DO_RESULTADO: Record<ResultadoDoItem, { Icone: LucideIcon; cor: string }> = {
+  conforme: { Icone: Check, cor: "bg-emerald-600 text-white" },
+  nao_conforme: { Icone: X, cor: "bg-red-600 text-white" },
+  nao_se_aplica: { Icone: Minus, cor: "bg-slate-600 text-white" },
+};
 
 export const COR_DO_RESULTADO: Record<ResultadoDoItem, string> = {
   conforme: "bg-emerald-600/12 text-emerald-800",
@@ -25,6 +49,7 @@ export const COR_DO_RESULTADO: Record<ResultadoDoItem, string> = {
  * em consulta, só o resultado.
  */
 export function RespostaDoItem({
+  ancora,
   item,
   local,
   editavel,
@@ -32,6 +57,8 @@ export function RespostaDoItem({
   onResponder,
   acao,
 }: {
+  /** O id do item na página, para a barra do rodapé levar até ele. */
+  ancora?: string;
   item: ItemDaInspecao;
   /** A resposta deste aparelho ainda não confirmada pelo servidor. */
   local: RespostaLocal | undefined;
@@ -43,37 +70,65 @@ export function RespostaDoItem({
   acao?: ReactNode;
 }) {
   const resultado = local?.estado === "erro" ? item.resultado : (local?.resultado ?? item.resultado);
+  const marca = resultado ? MARCA_DO_RESULTADO[resultado] : null;
 
   return (
-    <li className="flex flex-col gap-2 py-3">
-      <div className="flex flex-col gap-0.5">
-        <p className="text-[14px] font-medium text-foreground">{item.descricao}</p>
-        {item.criterio_conformidade && (
-          <p className="text-[12.5px] text-muted-foreground">{item.criterio_conformidade}</p>
-        )}
+    <li
+      id={ancora}
+      data-sem-resposta={editavel && !resultado ? "" : undefined}
+      className="flex scroll-mt-24 scroll-mb-40 flex-col gap-2 rounded-md py-3 transition-shadow"
+    >
+      <div className="flex items-start gap-2">
+        {editavel &&
+          (marca ? (
+            <span
+              aria-hidden
+              className={cn("mt-px flex size-5 shrink-0 items-center justify-center rounded-full", marca.cor)}
+            >
+              <marca.Icone className="size-3.5" strokeWidth={3} />
+            </span>
+          ) : (
+            <span
+              aria-hidden
+              data-testid="item-sem-resposta"
+              className="mt-px size-5 shrink-0 rounded-full border-2 border-dashed border-muted-foreground/45"
+            />
+          ))}
+        <div className="flex flex-col gap-0.5">
+          <p className="text-[14px] font-medium text-foreground">{item.descricao}</p>
+          {item.criterio_conformidade && (
+            <p className="text-[12.5px] text-muted-foreground">{item.criterio_conformidade}</p>
+          )}
+        </div>
       </div>
 
       {editavel ? (
         // Botões de alternar num grupo (e não radio): cada um entra no Tab e
         // responde ao toque, sem a navegação por setas que o radio promete.
-        <div role="group" aria-label={item.descricao} className="grid grid-cols-3 gap-2">
-          {OPCOES.map(({ resultado: opcao, Icone, marcado }) => (
+        <div
+          role="group"
+          aria-label={item.descricao}
+          data-respostas-do-item=""
+          className="grid grid-cols-3 gap-2"
+        >
+          {OPCOES.map(({ resultado: opcao, Icone, marcado, livre }) => (
             <button
               key={opcao}
               type="button"
+              data-resultado={opcao}
               aria-pressed={resultado === opcao}
               disabled={bloqueado}
               onClick={() => onResponder(opcao)}
               className={cn(
                 // Ícone em cima e texto embaixo: "Não conforme" cabe inteiro
                 // no celular, sem cortar.
-                "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-md border px-1 py-1.5 text-[12.5px] leading-tight font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1 disabled:opacity-50",
-                resultado === opcao
-                  ? marcado
-                  : "border-border bg-background text-foreground hover:bg-muted",
+                "flex min-h-16 flex-col items-center justify-center gap-1 rounded-md border px-1 py-1.5 text-[12.5px] leading-tight font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1 disabled:opacity-50",
+                resultado === opcao ? marcado : livre,
+                // Respondido com outra opção: esta fica mais apagada.
+                resultado && resultado !== opcao && "opacity-60",
               )}
             >
-              <Icone aria-hidden className="size-4 shrink-0" />
+              <Icone aria-hidden className="size-6 shrink-0" strokeWidth={2.5} />
               <span className="text-center">{ROTULO_RESULTADO[opcao]}</span>
             </button>
           ))}

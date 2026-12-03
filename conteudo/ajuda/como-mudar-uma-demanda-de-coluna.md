@@ -58,4 +58,4 @@ Ao concluir, o card passa a mostrar "concluída em" e a data. Toda mudança fica
 
 ## Cards que não mudam de coluna
 
-Os cards criados pelo Atlas (a renovação de um documento da Legalização, o absenteísmo crítico do Gestão RH) andam sozinhos. Se você arrastar um deles, o Atlas avisa que a demanda é controlada automaticamente e o card volta. Clique no card para abrir o assunto no módulo de origem.
+Os cards criados pelo Atlas (a renovação de um documento da Legalização, o absenteísmo crítico do Gestão RH, as não conformidades do Gestão de Manutenção) andam sozinhos. Se você arrastar um deles, o Atlas avisa que a demanda é controlada automaticamente e o card volta. Clique no card para abrir o assunto no módulo de origem.

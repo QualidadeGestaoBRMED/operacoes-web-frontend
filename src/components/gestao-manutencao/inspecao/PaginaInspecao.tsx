@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, CheckCircle2, CloudOff, Plus } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, CirclePlay, CloudOff, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,7 +24,9 @@ import {
   ModalNovaOcorrencia,
   type OrigemDaNovaOcorrencia,
 } from "@/components/gestao-manutencao/ocorrencias/ModalNovaOcorrencia";
+import { BarraDosItens } from "./BarraDosItens";
 import { ConsultaDaInspecao } from "./ConsultaDaInspecao";
+import { DemonstracaoDaInspecao, useDemonstracaoDaInspecao } from "./DemonstracaoDaInspecao";
 import { FotoDeInicio } from "./FotoDeInicio";
 import { useModoPrestador } from "./ModoPrestador";
 import { RespostaDoItem } from "./RespostaDoItem";
@@ -176,6 +178,8 @@ export function PaginaInspecao({ id }: { id: number }) {
   // Itens Não conforme já registrados ou vinculados nesta tela: o vínculo a
   // uma ocorrência de outro item não aparece em ocorrencias_abertas.
   const [registrados, setRegistrados] = useState<Set<string>>(() => new Set());
+  // Na primeira inspeção do aparelho, quando já dá para responder.
+  const demonstracao = useDemonstracaoDaInspecao(execucao && !inspecao?.falta_foto_inicio);
 
   if (mensagemErro && !inspecao) {
     return (
@@ -209,6 +213,19 @@ export function PaginaInspecao({ id }: { id: number }) {
   // O mesmo nome da aba Salas: iguais sem identificação, numerados na ordem da sala.
   const nomes = nomesDosEquipamentos(inspecao.equipamentos);
   const tudoRespondido = inspecao.itens_sem_resposta === 0 && respostas.pendentes === 0;
+  // A resposta de cada item, na ordem da página, para a barra do rodapé.
+  const resultadosDosItens = grupos.flatMap((grupo) =>
+    grupo.equipamentos.flatMap((equipamento) =>
+      equipamento.itens.map((item) => {
+        const local = respostas.local(equipamento.id, item.id);
+        return local?.estado === "erro" ? item.resultado : (local?.resultado ?? item.resultado);
+      }),
+    ),
+  );
+  // Os que faltam neste aparelho: a resposta guardada sem conexão já conta
+  // como dada (o servidor só fica sabendo quando ela chegar), para o "Ir para
+  // o próximo" nunca apontar para um item que já não está pendente na tela.
+  const faltamNaTela = resultadosDosItens.filter((resultado) => !resultado).length;
 
   async function finalizar() {
     setFinalizando(true);
@@ -254,6 +271,19 @@ export function PaginaInspecao({ id }: { id: number }) {
             inspecao={inspecao}
             onEnviada={(atualizada) => void mutate(atualizada, { revalidate: false })}
           />
+        )}
+
+        {execucao && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="-my-2 w-fit px-1 text-primary"
+            onClick={demonstracao.abrir}
+          >
+            <CirclePlay aria-hidden className="size-4" />
+            Como responder
+          </Button>
         )}
 
         {!execucao && !prestador && (
@@ -371,6 +401,7 @@ export function PaginaInspecao({ id }: { id: number }) {
                           return (
                             <RespostaDoItem
                               key={item.id}
+                              ancora={`item-${chave}`}
                               item={item}
                               local={local}
                               editavel={execucao}
@@ -424,29 +455,40 @@ export function PaginaInspecao({ id }: { id: number }) {
                   : `${respostas.pendentes} respostas aguardando a conexão.`}
               </p>
             )}
-            {!tudoRespondido ? (
-              <p className="text-[13px] text-muted-foreground" aria-live="polite">
-                {inspecao.itens_sem_resposta === 0
-                  ? // Todos respondidos no servidor, com uma troca a caminho.
-                    "Salvando as respostas…"
-                  : inspecao.itens_sem_resposta === 1
-                    ? "Falta 1 item."
-                    : `Faltam ${inspecao.itens_sem_resposta} itens.`}
-              </p>
+            {!tudoRespondido && faltamNaTela > 0 ? (
+              <BarraDosItens
+                resultados={resultadosDosItens}
+                texto={faltamNaTela === 1 ? "Falta 1 item." : `Faltam ${faltamNaTela} itens.`}
+              />
+            ) : !tudoRespondido ? (
+              <>
+                <BarraDosItens resultados={resultadosDosItens} />
+                {/* Tudo respondido na tela, com resposta a caminho do
+                    servidor; sem conexão, o aviso acima já diz quantas. */}
+                {!respostas.semConexao && (
+                  <p className="text-[13px] text-muted-foreground" aria-live="polite">
+                    Salvando as respostas…
+                  </p>
+                )}
+              </>
             ) : (
-              <Button
-                type="button"
-                className="h-12 w-full text-[15px]"
-                disabled={finalizando}
-                onClick={() => void finalizar()}
-              >
-                <CheckCircle2 aria-hidden />
-                Finalizar inspeção da sala
-              </Button>
+              <>
+                <BarraDosItens resultados={resultadosDosItens} />
+                <Button
+                  type="button"
+                  className="h-12 w-full text-[15px]"
+                  disabled={finalizando}
+                  onClick={() => void finalizar()}
+                >
+                  <CheckCircle2 aria-hidden />
+                  Finalizar inspeção da sala
+                </Button>
+              </>
             )}
           </div>
         </footer>
       )}
+      {demonstracao.aberta && !naoConforme && <DemonstracaoDaInspecao onFechar={demonstracao.fechar} />}
       <ModalNovaOcorrencia
         origem={naoConforme}
         onFechar={() => setNaoConforme(null)}

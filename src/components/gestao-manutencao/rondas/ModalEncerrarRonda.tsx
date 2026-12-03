@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +19,16 @@ import { formatarDataISO } from "@/lib/gestaoRH";
 import { ROTULO_SITUACAO_RONDA, situacaoAoEncerrar } from "@/lib/gestaoManutencao";
 import type { Ronda, SalaDaRonda } from "@/types/gestaoManutencao";
 import { useAvisoDeEnvio } from "@/hooks/useAvisoDeEnvio";
+import { BarraEmTrechos, TRECHO_VAZIO } from "../BarraEmTrechos";
+
+/** A cor de cada sala na barra: feita, começada ou ainda não. */
+const COR_DA_SALA: Record<SalaDaRonda["situacao"], string> = {
+  finalizada: "bg-emerald-600",
+  em_inspecao: "bg-amber-500",
+  pendente: TRECHO_VAZIO,
+  interrompida: "bg-amber-500",
+  nao_inspecionada: "bg-red-600",
+};
 
 function ListaDeSalas({ titulo, salas }: { titulo: string; salas: SalaDaRonda[] }) {
   if (salas.length === 0) return null;
@@ -141,6 +152,27 @@ function ConfirmarEncerramento({
         </p>
       ) : (
         <div className="flex flex-col gap-3">
+          {(pendentes.length > 0 || emInspecao.length > 0) && (
+            // Antes da lista, o aviso que se lê de longe: quantas salas
+            // faltam, em número grande.
+            <div
+              role="note"
+              className="flex items-center gap-3 rounded-md border border-amber-600/40 bg-amber-500/10 p-3"
+            >
+              <TriangleAlert aria-hidden className="size-7 shrink-0 text-amber-700" />
+              <div className="flex flex-col">
+                <span className="text-[15px] font-bold text-amber-900">
+                  {pendentes.length + emInspecao.length === 1
+                    ? "Falta 1 sala"
+                    : `Faltam ${pendentes.length + emInspecao.length} salas`}
+                </span>
+                <span className="text-[12.5px] text-amber-900/80">
+                  Se encerrar agora, elas não podem mais ser feitas nesta ronda.
+                </span>
+              </div>
+            </div>
+          )}
+          <BarraEmTrechos cores={salas.map((sala) => COR_DA_SALA[sala.situacao])} />
           <p className="text-[13px] text-foreground">
             {finalizadas} de {salas.length} {salas.length === 1 ? "sala finalizada" : "salas finalizadas"}.
             A ronda fica <strong>{ROTULO_SITUACAO_RONDA[resultado]}</strong>.

@@ -33,7 +33,7 @@ Quem recebe uma demanda é avisado no sino ("Você foi adicionado como responsá
 ## Quem pode ser escolhido
 
 - Em demandas **Operacional** (sem unidade): quem administra a rede.
-- Em demandas com **unidade**: quem é daquela unidade ou administra a rede dela.
+- Em demandas com **unidade**: quem é daquela unidade ou administra a rede dela. Quem administra a rede também pode escolher a coordenação de outra unidade da mesma rede (o Coordenador da Unidade ou, em Operações Especiais, o Ponto focal).
 
 O perfil Admin Q&G não aparece na lista: ele acompanha a qualidade, não executa demandas.
 

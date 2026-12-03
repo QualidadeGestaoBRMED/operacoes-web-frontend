@@ -16,7 +16,7 @@ Todo aviso da Legalização começa com um **alerta** no documento. O Atlas veri
 
 O alerta fica **pendente** até o documento voltar para **Regular** (com a renovação concluída), ser marcado como **Não aplicável** ou ser desativado. Começar a renovação não encerra o alerta: ele só sai quando a renovação termina.
 
-Os alertas chegam a quem cuida do documento: os **responsáveis** dele e, na tela, a coordenação da unidade e quem administra a rede.
+Os alertas chegam a quem cuida do documento: os **responsáveis** dele e, na tela, a coordenação da unidade e quem administra a rede. Quando o tipo de documento pede o aviso no vencimento, chegam também às pessoas do setor de apoio do tipo e, nos tipos da Legalização, ao Setor de Legalização (veja "Como cadastrar um tipo de documento").
 
 ## O aviso ao entrar
 
@@ -26,7 +26,7 @@ Enquanto houver alerta pendente, o Atlas mostra a janela de documentos pendentes
 
 ![E-mail Resumo diário de alertas regulatórios, com a lista de documentos, a unidade e a situação Vencido ou Em atenção](/ajuda/como-a-legalizacao-avisa-email.webp)
 
-Por volta das **3h15**, cada responsável recebe **um** e-mail com os seus documentos pendentes daquele dia. Cada documento entra:
+Por volta das **3h15**, cada responsável (e, quando o tipo pede, o setor de apoio e o Setor de Legalização) recebe **um** e-mail com os seus documentos pendentes daquele dia. Cada documento entra:
 
 - no dia em que o alerta é criado;
 - depois, a cada 10 dias, quando faltam 60, 50, 40, 30 ou 20 dias para vencer;
@@ -45,7 +45,7 @@ No e-mail, os urgentes vêm primeiro, destacados em vermelho. Cada linha mostra 
 
 No sino, no alto da tela, a Legalização avisa:
 
-- **Alerta gerado** para um documento, para os responsáveis dele.
+- **Alerta gerado** para um documento, para os responsáveis dele e, quando o tipo pede, para o setor de apoio e o Setor de Legalização.
 - **Movimentação de profissional** reportada, para os responsáveis.
 - **Renovação concluída**, para quem cuidou da renovação (individual ou em lote).
 - **Comentário novo** num documento, para os responsáveis, quem cuida da renovação e quem já comentou.
