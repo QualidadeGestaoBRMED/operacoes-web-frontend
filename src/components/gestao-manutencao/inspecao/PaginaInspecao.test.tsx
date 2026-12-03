@@ -145,6 +145,8 @@ function grupoDoItem(descricao: string) {
 
 beforeEach(() => {
   window.localStorage.clear();
+  // A demonstração bloqueia a tela: só os testes dela a deixam abrir.
+  window.localStorage.setItem(CHAVE_DEMONSTRACAO_VISTA, "1");
   vi.mocked(responderItem).mockReset();
 });
 
@@ -154,12 +156,15 @@ afterEach(() => {
 
 describe("PaginaInspecao", () => {
   it("demonstração: aparece na primeira inspeção do aparelho, anda pelos passos e volta pelo Como responder", async () => {
+    window.localStorage.removeItem(CHAVE_DEMONSTRACAO_VISTA);
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
     const { unmount } = renderizar();
     const user = userEvent.setup();
 
     const demonstracao = await screen.findByRole("dialog", { name: "Como responder" });
     expect(within(demonstracao).getByText(/Verde: está certo/)).toBeInTheDocument();
+    // Bloqueia a tela por trás: nenhum botão de resposta fica acessível.
+    expect(screen.queryByRole("button", { name: "Conforme" })).not.toBeInTheDocument();
     await user.click(within(demonstracao).getByRole("button", { name: "Próximo" }));
     expect(within(demonstracao).getByText(/O vermelho abre o registro do problema/)).toBeInTheDocument();
     await user.click(within(demonstracao).getByRole("button", { name: "Próximo" }));
@@ -192,7 +197,19 @@ describe("PaginaInspecao", () => {
     expect(screen.queryByRole("button", { name: /Finalizar/ })).not.toBeInTheDocument();
   });
 
+  it("demonstração: o X pula e marca como vista", async () => {
+    window.localStorage.removeItem(CHAVE_DEMONSTRACAO_VISTA);
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    renderizar();
+    const user = userEvent.setup();
+    const demonstracao = await screen.findByRole("dialog", { name: "Como responder" });
+    await user.click(within(demonstracao).getByRole("button", { name: "Pular a demonstração" }));
+    expect(screen.queryByRole("dialog", { name: "Como responder" })).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(CHAVE_DEMONSTRACAO_VISTA)).toBe("1");
+  });
+
   it("demonstração espera a foto de início", async () => {
+    window.localStorage.removeItem(CHAVE_DEMONSTRACAO_VISTA);
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao({ falta_foto_inicio: true }));
     renderizar();
     await screen.findByRole("heading", { name: "Consultório 1" });
