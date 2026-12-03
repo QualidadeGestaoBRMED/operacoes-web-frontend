@@ -1,6 +1,6 @@
 # Operações Web Frontend
 
-Frontend Next.js da Plataforma Web de Operações (Atlas) — módulos Gestão de Demandas e Legalização.
+Frontend Next.js da Plataforma Web de Operações (Atlas): módulos Gestão de Demandas (MP001), Legalização (MP002), Gestão RH (MP003) e Gestão de Manutenção (MP004).
 
 ## Desenvolvimento local
 
@@ -39,7 +39,10 @@ npm run build      # build de produção
 npm run lint       # eslint
 npm run test       # vitest run
 npm run test:watch # vitest em modo watch
+npx playwright test # E2E (sobe backend em :8001 e frontend em :3100, separados do dev)
 ```
+
+O `postinstall` aplica os patches de `patches/` (`patch-package`).
 
 ## Sessão e erros
 
@@ -57,7 +60,13 @@ Com R2 no backend, anexos e evidências vão do navegador direto para o bucket, 
 
 Sem R2 (dev, E2E), o backend indica o envio multipart e a pré-visualização pelo proxy `/api/media/evidencia-vigente`, como antes.
 
+## Conteúdo
+
+`conteudo/ajuda/` e `conteudo/novidades/` guardam, em Markdown com front matter, os artigos da Central de Ajuda e as entradas de Novidades exibidas na plataforma.
+
 ## Documentação
 
 - [`PLANEJAMENTO.md`](PLANEJAMENTO.md) — planejamento técnico detalhado do módulo Gestão de Demandas, pacote por pacote, com o estado real de cada issue.
 - [`PLANEJAMENTO_LEGALIZACAO.md`](PLANEJAMENTO_LEGALIZACAO.md) — mesmo formato, módulo Legalização (MP002).
+- [`PLANEJAMENTO_GESTAO_RH.md`](PLANEJAMENTO_GESTAO_RH.md) · módulo Gestão RH (MP003).
+- [`PLANEJAMENTO_GESTAO_MANUTENCAO.md`](PLANEJAMENTO_GESTAO_MANUTENCAO.md) · módulo Gestão de Manutenção (MP004).
