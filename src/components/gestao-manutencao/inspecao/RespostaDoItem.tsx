@@ -7,8 +7,10 @@ import { ROTULO_RESULTADO } from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
 import type { ItemDaInspecao, ResultadoDoItem } from "@/types/gestaoManutencao";
 
-// Cada resposta com a própria cor mesmo antes do toque (verde, vermelho,
-// cinza): dá para responder pela cor e pelo ícone, sem ler o texto.
+// As duas respostas da inspeção, cada uma com a própria cor mesmo antes do
+// toque (verde, vermelho): dá para responder pela cor e pelo ícone, sem ler o
+// texto. O "Não se aplica" não é mais resposta; só aparece nas inspeções
+// antigas, na consulta e na marca ao lado do item.
 const OPCOES: { resultado: ResultadoDoItem; Icone: LucideIcon; marcado: string; livre: string }[] = [
   {
     resultado: "conforme",
@@ -21,12 +23,6 @@ const OPCOES: { resultado: ResultadoDoItem; Icone: LucideIcon; marcado: string; 
     Icone: X,
     marcado: "border-red-600 bg-red-600 text-white",
     livre: "border-red-600/35 bg-red-600/7 text-red-700 hover:bg-red-600/14",
-  },
-  {
-    resultado: "nao_se_aplica",
-    Icone: Minus,
-    marcado: "border-slate-600 bg-slate-600 text-white",
-    livre: "border-slate-500/35 bg-slate-500/8 text-slate-700 hover:bg-slate-500/15",
   },
 ];
 
@@ -109,7 +105,7 @@ export function RespostaDoItem({
           role="group"
           aria-label={item.descricao}
           data-respostas-do-item=""
-          className="grid grid-cols-3 gap-2"
+          className="grid grid-cols-2 gap-2"
         >
           {OPCOES.map(({ resultado: opcao, Icone, marcado, livre }) => (
             <button

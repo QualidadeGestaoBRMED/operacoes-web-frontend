@@ -40,7 +40,7 @@ const PASSOS: {
     alvo: "[data-respostas-do-item]",
     clique: { em: '[data-respostas-do-item] [data-resultado="conforme"]', x: 0.8, y: 0.82 },
     rolar: true,
-    texto: "Toque numa resposta em cada item. Verde: está certo. Vermelho: tem problema. Cinza: não se aplica.",
+    texto: "Toque numa resposta em cada item. Verde: está certo. Vermelho: tem problema.",
   },
   {
     alvo: '[data-respostas-do-item] [data-resultado="nao_conforme"]',
