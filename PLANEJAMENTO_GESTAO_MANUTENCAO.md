@@ -612,3 +612,9 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
   - A demonstração em cartão ocupava cerca de 40% da altura do celular e ficava aberta enquanto a pessoa respondia; virou o destaque nos elementos reais, que só aparece por três toques.
   - Textos corrigidos: a Correção imediata é o que dá para resolver na hora (sem o "Já corrigi", ela também vira card); a dica do perfil fala só da frequência, porque a troca de responsável vale também para a ronda de hoje (o artigo da Ajuda dizia o contrário); o aviso do Encerrar ronda diz o efeito ("não podem mais ser feitas nesta ronda") em vez de um conselho, porque a gestão também encerra pela lista de rondas.
 - Testes: barra e marca dos itens sem resposta, demonstração (primeira vez, passos, "Como responder", espera da foto) e o aviso das salas que faltam ao encerrar.
+
+### Como ficou na STC-1188 (inspeção sem o "Não se aplica")
+- Par da STC-1187 (backend), decisão de 03/12/2026 antes do piloto: o "Não se aplica" virava a saída de quem não queria conferir o item. Na execução, cada item tem só **Conforme** e **Não conforme**, em duas colunas; a demonstração fala só de verde e vermelho.
+- Inspeções antigas com "Não se aplica" (só nos ambientes de teste) continuam na consulta, no resumo e na marca cinza ao lado do item.
+- Ajuda: o artigo da ronda orienta o item que não dá para conferir (equipamento fora da sala ou quebrado) a ser registrado como Não conforme com a descrição, até o Conforme ganhar foto e observação (sub-issues dos pedidos da Nathalya e da foto nos Conformes).
+- Testes: execução só com os dois botões; a resposta guardada no aparelho de uma visita anterior passou a usar Conforme.

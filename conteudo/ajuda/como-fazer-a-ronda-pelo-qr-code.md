@@ -34,11 +34,12 @@ Se aparecer **Escolher da galeria**, também dá para usar uma foto já tirada. 
 
 ## Responder os itens
 
-Os equipamentos e a estrutura da sala aparecem por grupo (Infraestrutura, Mobiliário, Outros). Em cada item, toque numa resposta. Cada uma tem a sua cor:
+Os equipamentos e a estrutura da sala aparecem por grupo (Infraestrutura, Mobiliário, Outros). Em cada item, toque numa das duas respostas. Cada uma tem a sua cor:
 
 - **Conforme** (verde): está tudo certo.
 - **Não conforme** (vermelho): tem problema. O Atlas abre na hora o registro do problema. Veja [Como registrar um problema](/ajuda/como-registrar-um-problema).
-- **Não se aplica** (cinza): o item não vale para esta sala.
+
+Não dá para conferir o item, porque o equipamento não está na sala ou está quebrado? Marque **Não conforme** e escreva o que aconteceu, por exemplo "maca levada para conserto". A coordenação fica sabendo e decide o que fazer.
 
 Cada toque já fica salvo. Para trocar uma resposta, toque em outra. O item sem resposta tem um círculo pontilhado ao lado do nome; o respondido ganha a cor da resposta.
 
