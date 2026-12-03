@@ -1,6 +1,6 @@
 ---
 titulo: Os cards que o Atlas cria sozinho
-resumo: Os cards de renovação e de absenteísmo, que andam sozinhos.
+resumo: Os cards de renovação, de absenteísmo e de manutenção, que andam sozinhos.
 modulo: gestao-demandas
 telas: [/modulos/gestao-demandas]
 ordem: 6
@@ -37,7 +37,17 @@ Se você arrastar um deles, o Atlas avisa "Esta demanda é controlada automatica
 - **Como anda**: é concluído quando o responsável registra o tratamento no Gestão RH, ou sozinho, se uma nova importação mostrar que o colaborador saiu da faixa crítica ou se ele for desligado.
 - **Ao clicar**: abre o colaborador no Painel de Absenteísmo, já no período e no alerta. É lá que a coordenação conversa com o RH e anexa o documento da ação tomada, como uma carta de advertência (veja "Como tratar um card de absenteísmo crítico").
 
+## Não conformidade (Gestão de Manutenção)
+
+- **Quando aparece**: quando um item é registrado como não conforme numa ronda, ou quando alguém registra um problema fora da ronda. As não conformidades da mesma ronda entram num card só, que lista a sala, o equipamento, o item e a descrição de cada uma. O que foi corrigido na hora (**Já corrigi**) não entra.
+- **Título**: "Manutenção · Não conformidades da ronda de" e a data, ou "Manutenção · Corretiva:" e o começo da descrição, no problema fora da ronda.
+- **Onde**: na aba **Unidades**, com a unidade da ronda, o setor Manutenção, prioridade **Média** e prazo de 5 dias úteis. Os responsáveis são a coordenação da unidade (a principal) e a equipe de Arquitetura.
+- **Como anda**: acompanha as ocorrências. Fica no **Backlog** enquanto todas estão abertas, vai para **Em Andamento** quando alguma começa a ser tratada e para **Concluído** quando todas estão concluídas ou canceladas. Uma ocorrência nova na mesma ronda reabre o card.
+- **O que dá para fazer na demanda**: comentar e anexar. Quem gere a manutenção da unidade também pode adiar o prazo, ali ou na tela de Ocorrências.
+- **Ao clicar**: abre as ocorrências da ronda (ou a ocorrência, no problema fora da ronda) no Gestão de Manutenção, onde elas são tratadas (veja "Como tratar uma ocorrência").
+
 ## Quem aparece como solicitante
 
 - No card de renovação, quem pediu é quem iniciou a renovação, que também é o responsável.
 - No card de absenteísmo crítico, quem pediu é o próprio Atlas, que aparece como **Atlas (automático)**.
+- No card de manutenção, quem pediu é quem registrou a primeira não conformidade. Se foi um prestador terceirizado, aparece **Atlas (automático)**.
