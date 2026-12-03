@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, CheckCircle2, CloudOff, Plus } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, CirclePlay, CloudOff, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,6 +26,7 @@ import {
 } from "@/components/gestao-manutencao/ocorrencias/ModalNovaOcorrencia";
 import { BarraDosItens } from "./BarraDosItens";
 import { ConsultaDaInspecao } from "./ConsultaDaInspecao";
+import { DemonstracaoDaInspecao, useDemonstracaoDaInspecao } from "./DemonstracaoDaInspecao";
 import { FotoDeInicio } from "./FotoDeInicio";
 import { useModoPrestador } from "./ModoPrestador";
 import { RespostaDoItem } from "./RespostaDoItem";
@@ -177,6 +178,8 @@ export function PaginaInspecao({ id }: { id: number }) {
   // Itens Não conforme já registrados ou vinculados nesta tela: o vínculo a
   // uma ocorrência de outro item não aparece em ocorrencias_abertas.
   const [registrados, setRegistrados] = useState<Set<string>>(() => new Set());
+  // Na primeira inspeção do aparelho, quando já dá para responder.
+  const demonstracao = useDemonstracaoDaInspecao(execucao && !inspecao?.falta_foto_inicio);
 
   if (mensagemErro && !inspecao) {
     return (
@@ -264,6 +267,19 @@ export function PaginaInspecao({ id }: { id: number }) {
             inspecao={inspecao}
             onEnviada={(atualizada) => void mutate(atualizada, { revalidate: false })}
           />
+        )}
+
+        {execucao && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="-my-2 w-fit px-1 text-primary"
+            onClick={demonstracao.abrir}
+          >
+            <CirclePlay aria-hidden className="size-4" />
+            Como responder
+          </Button>
         )}
 
         {!execucao && !prestador && (
@@ -469,6 +485,7 @@ export function PaginaInspecao({ id }: { id: number }) {
           </div>
         </footer>
       )}
+      <DemonstracaoDaInspecao aberta={demonstracao.aberta && !naoConforme} onFechar={demonstracao.fechar} />
       <ModalNovaOcorrencia
         origem={naoConforme}
         onFechar={() => setNaoConforme(null)}
