@@ -453,11 +453,28 @@ describe("Encerrar ronda", () => {
     expect(screen.getByText(/1 de 3 salas finalizadas/)).toHaveTextContent(
       "A ronda fica Realizada parcialmente.",
     );
+    // O aviso em número grande e a barra com uma cor por sala.
+    expect(screen.getByText("Faltam 2 salas")).toBeInTheDocument();
+    expect(screen.getByText("Encerre só depois de passar por todas as salas.")).toBeInTheDocument();
+    const trechos = screen.getAllByTestId("trecho-da-barra");
+    expect(trechos).toHaveLength(3);
+    expect(trechos[0]).toHaveClass("bg-emerald-600");
+    expect(trechos[1]).toHaveClass("bg-amber-500");
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Encerrar ronda" }));
     expect(encerrarRonda).toHaveBeenCalledWith(10);
     expect(onFechar).toHaveBeenCalled();
+  });
+
+  it("com todas as salas finalizadas, não avisa que falta sala", async () => {
+    const emAndamento = ronda({ situacao: "em_andamento" });
+    vi.mocked(buscarRonda).mockResolvedValue(
+      detalhe(emAndamento, [sala(1, "Consultório 1", "finalizada")]),
+    );
+    comSWR(<ModalEncerrarRonda ronda={emAndamento} onFechar={vi.fn()} />);
+    expect(await screen.findByText(/1 de 1 sala finalizada/)).toBeInTheDocument();
+    expect(screen.queryByText(/Falta/)).not.toBeInTheDocument();
   });
 
   it("sem nenhuma sala começada, avisa que fica Não realizada", async () => {
