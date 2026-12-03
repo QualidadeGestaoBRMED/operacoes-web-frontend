@@ -455,11 +455,6 @@ export function PaginaInspecao({ id }: { id: number }) {
                   : `${respostas.pendentes} respostas aguardando a conexão.`}
               </p>
             )}
-            {demonstracao.aberta && !naoConforme && (
-              // Dentro do rodapé, logo acima da barra que ela explica: no
-              // celular, nada flutua por cima do rodapé nem da barra do Atlas.
-              <DemonstracaoDaInspecao onFechar={demonstracao.fechar} />
-            )}
             {!tudoRespondido && faltamNaTela > 0 ? (
               <BarraDosItens
                 resultados={resultadosDosItens}
@@ -493,6 +488,7 @@ export function PaginaInspecao({ id }: { id: number }) {
           </div>
         </footer>
       )}
+      {demonstracao.aberta && !naoConforme && <DemonstracaoDaInspecao onFechar={demonstracao.fechar} />}
       <ModalNovaOcorrencia
         origem={naoConforme}
         onFechar={() => setNaoConforme(null)}

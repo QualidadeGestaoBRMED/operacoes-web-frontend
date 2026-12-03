@@ -51,6 +51,7 @@ export function BarraDosItens({
   return (
     <button
       type="button"
+      data-barra-dos-itens=""
       onClick={() => irParaOProximoSemResposta()}
       className="flex w-full flex-col gap-1.5 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-2"
     >
