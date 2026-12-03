@@ -52,6 +52,6 @@ No alto ficam o modelo, o responsável, a frequência, a última e a próxima ro
 5. Confira as **Próximas rondas** que a tela mostra.
 6. Clique em **Cadastrar perfil** (ou **Salvar perfil**, se já existir).
 
-O perfil novo ou alterado vale a partir de amanhã: a ronda de hoje não muda.
+O perfil novo ou alterado gera as rondas a partir de amanhã: a ronda de hoje continua. A troca de responsável vale também para as rondas que ainda não começaram, inclusive a de hoje. Na de hoje, o novo responsável é avisado na hora.
 
 Se o responsável sair da unidade, a página mostra um aviso com **Abrir o perfil**, para escolher outro. Sem responsável ou sem sala ativa, a unidade para de receber rondas.
