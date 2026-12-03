@@ -67,6 +67,7 @@ export function RespostaDoItem({
 }) {
   const resultado = local?.estado === "erro" ? item.resultado : (local?.resultado ?? item.resultado);
   const marca = resultado ? MARCA_DO_RESULTADO[resultado] : null;
+  const respondidoComBotao = OPCOES.some((opcao) => opcao.resultado === resultado);
 
   return (
     <li
@@ -120,8 +121,10 @@ export function RespostaDoItem({
                 // no celular, sem cortar.
                 "flex min-h-16 flex-col items-center justify-center gap-1 rounded-md border px-1 py-1.5 text-[12.5px] leading-tight font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1 disabled:opacity-50",
                 resultado === opcao ? marcado : livre,
-                // Respondido com outra opção: esta fica mais apagada.
-                resultado && resultado !== opcao && "opacity-60",
+                // Respondido com a outra opção: esta fica mais apagada. Uma
+                // resposta antiga sem botão ("Não se aplica") não apaga
+                // nenhuma, para não parecer escolhida a que não está.
+                respondidoComBotao && resultado !== opcao && "opacity-60",
               )}
             >
               <Icone aria-hidden className="size-6 shrink-0" strokeWidth={2.5} />
