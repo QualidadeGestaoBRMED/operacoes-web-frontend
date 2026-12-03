@@ -181,6 +181,15 @@ describe("PaginaInspecao", () => {
     expect(screen.getByRole("dialog", { name: "Como responder" })).toBeInTheDocument();
   });
 
+  it("cada item tem só Conforme e Não conforme, sem o Não se aplica", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    renderizar();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+    const botoes = within(grupoDoItem("Filtro limpo")).getAllByRole("button");
+    expect(botoes.map((botao) => botao.textContent)).toEqual(["Conforme", "Não conforme"]);
+    expect(screen.queryByRole("button", { name: "Não se aplica" })).not.toBeInTheDocument();
+  });
+
   it("resposta ainda a caminho do servidor já conta na tela: sem item pendente, sem Ir para o próximo (análise de falhas)", async () => {
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
     // O servidor não responde: as respostas ficam só neste aparelho.
@@ -306,16 +315,16 @@ describe("PaginaInspecao", () => {
   it("resposta guardada de uma visita anterior é enviada ao abrir a inspeção", async () => {
     window.localStorage.setItem(
       "atlas.manutencao.respostas.7",
-      JSON.stringify({ "20-100": { equipamento: 20, item_verificacao: 100, resultado: "nao_se_aplica" } }),
+      JSON.stringify({ "20-100": { equipamento: 20, item_verificacao: 100, resultado: "conforme" } }),
     );
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
-    vi.mocked(responderItem).mockResolvedValue(gravada(100, "nao_se_aplica", 1));
+    vi.mocked(responderItem).mockResolvedValue(gravada(100, "conforme", 1));
     renderizar();
     await vi.waitFor(() =>
       expect(responderItem).toHaveBeenCalledWith(7, {
         equipamento: 20,
         item_verificacao: 100,
-        resultado: "nao_se_aplica",
+        resultado: "conforme",
       }),
     );
     expect(await screen.findByText("Falta 1 item.")).toBeInTheDocument();
