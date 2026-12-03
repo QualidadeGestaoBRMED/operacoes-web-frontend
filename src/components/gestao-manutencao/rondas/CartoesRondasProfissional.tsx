@@ -16,6 +16,7 @@ import {
   somarDias,
 } from "@/lib/gestaoManutencao";
 import type { Ronda } from "@/types/gestaoManutencao";
+import { BarraEmTrechos, TRECHO_VAZIO } from "../BarraEmTrechos";
 import { ModalNovaOcorrencia } from "../ocorrencias/ModalNovaOcorrencia";
 import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
 import { SeloSituacaoRonda } from "./SeloSituacaoRonda";
@@ -49,11 +50,14 @@ function CartaoRealizada({ ronda }: { ronda: Ronda }) {
           {ronda.origem !== "programada" && ` · ${ROTULO_ORIGEM_RONDA[ronda.origem]}`}
         </p>
         {pendentes > 0 ? (
-          <p className="mt-1 text-[13px] font-medium text-red-700">
-            {pendentes === 1
-              ? "1 não conformidade para resolver"
-              : `${pendentes} não conformidades para resolver`}
-          </p>
+          <>
+            <p className="mt-1 text-[13px] font-medium text-red-700">
+              {pendentes === 1
+                ? "1 não conformidade para resolver"
+                : `${pendentes} não conformidades para resolver`}
+            </p>
+            <p className="text-[12px] text-muted-foreground">Toque para abrir e resolver.</p>
+          </>
         ) : aguardando > 0 ? (
           <p className="mt-1 text-[13px] text-muted-foreground">
             {aguardando === 1
@@ -112,10 +116,17 @@ function CartaoRonda({
         <SeloSituacaoRonda situacao={ronda.situacao} />
       </div>
       {ronda.salas_total ? (
-        <p className="text-[13px] text-foreground">
-          {ronda.salas_finalizadas ?? 0} de {ronda.salas_total}{" "}
-          {ronda.salas_total === 1 ? "sala finalizada" : "salas finalizadas"}
-        </p>
+        <div className="flex flex-col gap-1.5">
+          <BarraEmTrechos
+            cores={Array.from({ length: ronda.salas_total }, (_, indice) =>
+              indice < (ronda.salas_finalizadas ?? 0) ? "bg-emerald-600" : TRECHO_VAZIO,
+            )}
+          />
+          <p className="text-[13px] text-foreground">
+            {ronda.salas_finalizadas ?? 0} de {ronda.salas_total}{" "}
+            {ronda.salas_total === 1 ? "sala finalizada" : "salas finalizadas"}
+          </p>
+        </div>
       ) : (
         ronda.situacao === "prevista" &&
         ronda.data_prevista === hoje && (

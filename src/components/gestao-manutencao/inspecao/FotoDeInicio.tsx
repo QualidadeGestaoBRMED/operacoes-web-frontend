@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Camera, Loader2 } from "lucide-react";
 import { extrairMensagemErro } from "@/lib/erros";
 import { enviarFotoInicio } from "@/lib/gestaoManutencao";
 import type { InspecaoSala } from "@/types/gestaoManutencao";
@@ -44,11 +44,22 @@ export function FotoDeInicio({
 
   return (
     <section className="flex flex-col gap-2.5 rounded-lg border border-amber-600/30 bg-amber-600/5 p-4">
-      <div className="flex flex-col gap-0.5">
-        <h2 className="text-[14px] font-semibold">Foto de início</h2>
-        <p className="text-[13px] text-muted-foreground">
-          Antes de responder, tire uma foto da sala como ela está agora.
-        </p>
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-600/15 text-amber-800"
+        >
+          <Camera className="size-5" />
+        </span>
+        <div className="flex flex-col gap-0.5">
+          <h2 className="text-[14px] font-semibold">Foto de início</h2>
+          <p className="text-[13px] text-muted-foreground">
+            Antes de responder, tire uma foto da sala como ela está agora.
+          </p>
+          <p className="text-[12px] text-muted-foreground">
+            Tire de um ponto que mostre a sala inteira, como ela estava ao chegar.
+          </p>
+        </div>
       </div>
       {enviando ? (
         <p className="inline-flex h-11 items-center gap-2 text-[13px] font-medium" aria-live="polite">

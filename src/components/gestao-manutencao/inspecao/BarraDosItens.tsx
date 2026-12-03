@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { BarraEmTrechos, TRECHO_VAZIO } from "../BarraEmTrechos";
 import type { ResultadoDoItem } from "@/types/gestaoManutencao";
 
 const COR_DO_TRECHO: Record<ResultadoDoItem, string> = {
@@ -41,15 +41,9 @@ export function BarraDosItens({
   texto?: string;
 }) {
   const trechos = (
-    <span aria-hidden className="flex h-2.5 w-full gap-px overflow-hidden rounded-full bg-muted">
-      {resultados.map((resultado, indice) => (
-        <span
-          key={indice}
-          data-testid="trecho-da-barra"
-          className={cn("h-full flex-1", resultado ? COR_DO_TRECHO[resultado] : "bg-muted-foreground/15")}
-        />
-      ))}
-    </span>
+    <BarraEmTrechos
+      cores={resultados.map((resultado) => (resultado ? COR_DO_TRECHO[resultado] : TRECHO_VAZIO))}
+    />
   );
 
   if (!texto) return trechos;

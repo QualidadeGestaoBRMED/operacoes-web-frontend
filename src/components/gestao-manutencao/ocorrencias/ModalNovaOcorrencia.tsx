@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { HardHat, Package, Receipt, Wrench, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { CampoFotografia } from "@/components/gestao-manutencao/CampoFotografia";
 import { Button } from "@/components/ui/button";
@@ -64,6 +65,14 @@ export type OrigemDaNovaOcorrencia =
       /** Nome da sala escolhida, mostrado enquanto a lista de salas carrega. */
       salaNome?: string;
     };
+
+// Um ícone por jeito de resolver: dá para escolher sem ler a lista inteira.
+const ICONE_DA_CLASSIFICACAO: Record<ClassificacaoOcorrencia, LucideIcon> = {
+  correcao_imediata: Wrench,
+  depende_orcamento: Receipt,
+  depende_material: Package,
+  depende_terceiro: HardHat,
+};
 
 /**
  * Nova Ocorrência. Da ronda, já vem com o item não conforme e pode, em vez
@@ -247,6 +256,9 @@ function Formulario({
                 <SelectItem value={NENHUM}>Não, é outro problema</SelectItem>
               </SelectContent>
             </Select>
+            <p className="text-[12px] text-muted-foreground">
+              Se for o mesmo defeito, escolha Sim para não abrir outro registro.
+            </p>
           </div>
         )}
 
@@ -355,13 +367,20 @@ function Formulario({
                   <SelectValue placeholder="Escolha" />
                 </SelectTrigger>
                 <SelectContent position="popper">
-                  {ORDEM_CLASSIFICACAO_OCORRENCIA.map((valor) => (
-                    <SelectItem key={valor} value={valor}>
-                      {ROTULO_CLASSIFICACAO_OCORRENCIA[valor]}
-                    </SelectItem>
-                  ))}
+                  {ORDEM_CLASSIFICACAO_OCORRENCIA.map((valor) => {
+                    const Icone = ICONE_DA_CLASSIFICACAO[valor];
+                    return (
+                      <SelectItem key={valor} value={valor}>
+                        <Icone aria-hidden className="size-4 text-muted-foreground" />
+                        {ROTULO_CLASSIFICACAO_OCORRENCIA[valor]}
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
+              <p className="text-[12px] text-muted-foreground">
+                Correção imediata: você resolve agora. Nas outras, a coordenação acompanha o conserto.
+              </p>
             </div>
             <div role="group" aria-labelledby="nova-ocorrencia-foto" className="flex flex-col gap-1.5">
               <span id="nova-ocorrencia-foto" className="text-sm leading-none font-medium">
@@ -370,15 +389,30 @@ function Formulario({
               <CampoFotografia fotos={fotos} onChange={setFotos} rotulo="Foto do problema" />
             </div>
             {podeJaCorrigi && (
-              <div className="flex items-center gap-2">
+              // Num cartão à parte, com a chave: marcar por engano tira o
+              // problema do acompanhamento da coordenação.
+              <div
+                className={cn(
+                  "flex items-start gap-2.5 rounded-md border p-3 transition-colors",
+                  jaCorrigi ? "border-emerald-600/50 bg-emerald-600/8" : "border-border",
+                )}
+              >
                 <Checkbox
                   id="nova-ocorrencia-ja-corrigi"
+                  className="mt-0.5"
                   checked={jaCorrigi}
                   onCheckedChange={(marcado) => setJaCorrigi(marcado === true)}
                 />
-                <Label htmlFor="nova-ocorrencia-ja-corrigi" className="text-[13px]">
-                  Já corrigi
-                </Label>
+                <div className="flex flex-col gap-0.5">
+                  <Label htmlFor="nova-ocorrencia-ja-corrigi" className="text-[13px]">
+                    <Wrench aria-hidden className="size-4 text-emerald-700" />
+                    Já corrigi
+                  </Label>
+                  <p className="text-[12px] text-muted-foreground">
+                    Marque só se você já resolveu o problema agora. Assim ele não vira card para a
+                    coordenação.
+                  </p>
+                </div>
               </div>
             )}
             {jaCorrigi && podeJaCorrigi && (
