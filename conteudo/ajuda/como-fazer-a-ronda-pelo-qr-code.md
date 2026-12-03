@@ -44,7 +44,7 @@ Cada toque já fica salvo. Para trocar uma resposta, toque em outra. O item sem 
 
 Embaixo, uma barra mostra todos os itens da sala, cada um na cor da resposta, e quantos faltam. Toque em **Ir para o próximo** para a tela rolar até o próximo item sem resposta, que pisca por um instante.
 
-Na primeira inspeção no celular, o Atlas mostra em três passos como responder. Para ver de novo, toque em **Como responder**, no alto da sala.
+Na primeira inspeção no celular, o Atlas mostra em três passos como responder, destacando na tela os botões de resposta e a barra. Para ver de novo, toque em **Como responder**, no alto da sala.
 
 Sem internet, a resposta fica guardada no celular, com o aviso "Sem conexão". Ela é enviada sozinha quando a conexão voltar, e a sala só pode ser finalizada depois disso.
 
