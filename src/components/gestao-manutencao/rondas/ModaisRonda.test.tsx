@@ -455,7 +455,7 @@ describe("Encerrar ronda", () => {
     );
     // O aviso em número grande e a barra com uma cor por sala.
     expect(screen.getByText("Faltam 2 salas")).toBeInTheDocument();
-    expect(screen.getByText("Encerre só depois de passar por todas as salas.")).toBeInTheDocument();
+    expect(screen.getByText("Se encerrar agora, elas não podem mais ser feitas nesta ronda.")).toBeInTheDocument();
     const trechos = screen.getAllByTestId("trecho-da-barra");
     expect(trechos).toHaveLength(3);
     expect(trechos[0]).toHaveClass("bg-emerald-600");

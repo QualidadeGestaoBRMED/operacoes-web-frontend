@@ -2,7 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders } from "axios";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type {
   InspecaoSala,
   RespostaGravada,
@@ -176,6 +176,22 @@ describe("PaginaInspecao", () => {
     expect(screen.getByRole("dialog", { name: "Como responder" })).toBeInTheDocument();
   });
 
+  it("resposta ainda a caminho do servidor já conta na tela: sem item pendente, sem Ir para o próximo (análise de falhas)", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    // O servidor não responde: as respostas ficam só neste aparelho.
+    vi.mocked(responderItem).mockReturnValue(new Promise(() => {}));
+    renderizar();
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+
+    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
+    expect(screen.getByText("Falta 1 item.")).toBeInTheDocument();
+    await user.click(within(grupoDoItem("Sem ruído")).getByRole("button", { name: "Conforme" }));
+    expect(screen.queryByText(/Falta/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Ir para o próximo/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Finalizar/ })).not.toBeInTheDocument();
+  });
+
   it("demonstração espera a foto de início", async () => {
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao({ falta_foto_inicio: true }));
     renderizar();
@@ -187,7 +203,11 @@ describe("PaginaInspecao", () => {
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
     vi.mocked(responderItem).mockResolvedValue(gravada(100, "conforme", 1));
     const rolar = vi.fn();
+    const original = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = rolar;
+    onTestFinished(() => {
+      Element.prototype.scrollIntoView = original;
+    });
     renderizar();
     const user = userEvent.setup();
 
