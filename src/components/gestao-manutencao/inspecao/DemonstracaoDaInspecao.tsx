@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Hand, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -26,19 +26,31 @@ function marcarComoVista() {
 }
 
 /** Cada passo aponta um elemento de verdade da tela. */
-const PASSOS: { alvo: string; rolar: boolean; texto: string }[] = [
+/**
+ * `clique`: onde o dedo toca, um elemento e o ponto dentro dele (fração da
+ * largura e da altura). No canto de baixo, para não cobrir o ícone do botão.
+ */
+const PASSOS: {
+  alvo: string;
+  clique: { em: string; x: number; y: number };
+  rolar: boolean;
+  texto: string;
+}[] = [
   {
     alvo: "[data-respostas-do-item]",
+    clique: { em: '[data-respostas-do-item] [data-resultado="conforme"]', x: 0.8, y: 0.82 },
     rolar: true,
     texto: "Toque numa resposta em cada item. Verde: está certo. Vermelho: tem problema. Cinza: não se aplica.",
   },
   {
     alvo: '[data-respostas-do-item] [data-resultado="nao_conforme"]',
+    clique: { em: '[data-respostas-do-item] [data-resultado="nao_conforme"]', x: 0.8, y: 0.82 },
     rolar: true,
     texto: "O vermelho abre o registro do problema: o que está errado e, se quiser, uma foto.",
   },
   {
     alvo: "[data-barra-dos-itens]",
+    clique: { em: "[data-barra-dos-itens]", x: 0.97, y: 0.75 },
     rolar: false,
     texto: "Esta barra mostra o que falta. Toque nela para ir ao próximo item.",
   },
@@ -49,6 +61,7 @@ const FOLGA = 6;
 const LARGURA_DO_BALAO = 320;
 
 type Caixa = { top: number; left: number; width: number; height: number };
+type Ponto = { x: number; y: number };
 
 function caixaDo(elemento: Element): Caixa {
   const r = elemento.getBoundingClientRect();
@@ -92,6 +105,7 @@ function proximoComAlvo(inicio: number) {
 export function DemonstracaoDaInspecao({ onFechar }: { onFechar: () => void }) {
   const [passo, setPasso] = useState(() => proximoComAlvo(0));
   const [caixa, setCaixa] = useState<Caixa | null>(null);
+  const [ponto, setPonto] = useState<Ponto | null>(null);
   const raiz = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -117,7 +131,12 @@ export function DemonstracaoDaInspecao({ onFechar }: { onFechar: () => void }) {
     const elemento = document.querySelector(PASSOS[passo].alvo);
     if (!elemento) return;
     if (PASSOS[passo].rolar) elemento.scrollIntoView?.({ block: "center" });
-    const medir = () => setCaixa(caixaDo(elemento));
+    const { clique } = PASSOS[passo];
+    const medir = () => {
+      setCaixa(caixaDo(elemento));
+      const r = document.querySelector(clique.em)?.getBoundingClientRect();
+      setPonto(r ? { x: r.left + r.width * clique.x, y: r.top + r.height * clique.y } : null);
+    };
     medir();
     window.addEventListener("resize", medir);
     window.addEventListener("scroll", medir, true);
@@ -159,11 +178,22 @@ export function DemonstracaoDaInspecao({ onFechar }: { onFechar: () => void }) {
           data-testid="recorte-da-demonstracao"
           className="pointer-events-none absolute rounded-xl ring-2 ring-white transition-all duration-300"
           style={{ ...caixa, boxShadow: "0 0 0 9999px rgba(8, 20, 30, 0.62)" }}
-        >
-          <Hand className="absolute -right-2 -bottom-5 size-8 animate-bounce fill-amber-100 text-amber-800 drop-shadow" />
-        </div>
+        />
       ) : (
         <div aria-hidden className="absolute inset-0 bg-[rgba(8,20,30,0.62)]" />
+      )}
+      {ponto && (
+        // O toque do dedo, como nos tutoriais de app no celular: um círculo
+        // na cor da plataforma, com borda branca, e a onda saindo dele.
+        <div
+          aria-hidden
+          data-testid="toque-da-demonstracao"
+          className="pointer-events-none absolute transition-all duration-300"
+          style={{ left: ponto.x, top: ponto.y }}
+        >
+          <span className="absolute -top-4 -left-4 size-8 animate-ping rounded-full border-2 border-secondary [animation-duration:1.4s]" />
+          <span className="absolute -top-4 -left-4 size-8 rounded-full border-[3px] border-white bg-secondary/40 shadow-lg" />
+        </div>
       )}
       <div
         className="absolute flex flex-col gap-3 rounded-xl bg-card p-4 shadow-xl transition-all duration-300"
