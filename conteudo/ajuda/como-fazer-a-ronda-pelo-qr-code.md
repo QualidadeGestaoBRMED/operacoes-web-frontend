@@ -34,13 +34,17 @@ Se aparecer **Escolher da galeria**, também dá para usar uma foto já tirada. 
 
 ## Responder os itens
 
-Os equipamentos e a estrutura da sala aparecem por grupo (Infraestrutura, Mobiliário, Outros). Em cada item, toque numa resposta:
+Os equipamentos e a estrutura da sala aparecem por grupo (Infraestrutura, Mobiliário, Outros). Em cada item, toque numa resposta. Cada uma tem a sua cor:
 
-- **Conforme**: está tudo certo.
-- **Não conforme**: tem problema. O Atlas abre na hora o registro do problema. Veja [Como registrar um problema](/ajuda/como-registrar-um-problema).
-- **Não se aplica**: o item não vale para esta sala.
+- **Conforme** (verde): está tudo certo.
+- **Não conforme** (vermelho): tem problema. O Atlas abre na hora o registro do problema. Veja [Como registrar um problema](/ajuda/como-registrar-um-problema).
+- **Não se aplica** (cinza): o item não vale para esta sala.
 
-Cada toque já fica salvo. Para trocar uma resposta, toque em outra. Embaixo, a tela mostra quantos itens faltam.
+Cada toque já fica salvo. Para trocar uma resposta, toque em outra. O item sem resposta tem um círculo pontilhado ao lado do nome; o respondido ganha a cor da resposta.
+
+Embaixo, uma barra mostra todos os itens da sala, cada um na cor da resposta, e quantos faltam. Toque em **Ir para o próximo** para a tela rolar até o próximo item sem resposta, que pisca por um instante.
+
+Na primeira inspeção no celular, o Atlas mostra em três passos como responder. Para ver de novo, toque em **Como responder**, no alto da sala.
 
 Sem internet, a resposta fica guardada no celular, com o aviso "Sem conexão". Ela é enviada sozinha quando a conexão voltar, e a sala só pode ser finalizada depois disso.
 

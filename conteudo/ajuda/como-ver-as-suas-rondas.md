@@ -23,7 +23,7 @@ Cada ronda aparece num cartão, com a unidade, o dia e a situação:
 - **Realizada parcialmente**: a ronda foi encerrada com alguma sala para trás.
 - **Não realizada**: nenhuma sala foi iniciada no dia.
 
-Depois que a ronda começa, o cartão mostra quantas salas já foram finalizadas ("2 de 5 salas finalizadas").
+Depois que a ronda começa, o cartão mostra quantas salas já foram finalizadas, numa barra verde e em número ("2 de 5 salas finalizadas").
 
 Toque no cartão para abrir a ronda: a lista das salas, na ordem sugerida, com a situação de cada uma e a **Próxima sala** marcada. Para fazer a ronda, veja [Como fazer a ronda pelo QR Code](/ajuda/como-fazer-a-ronda-pelo-qr-code).
 
@@ -42,7 +42,7 @@ Para resolver o que está pendente, veja [Como resolver as não conformidades da
 Quando todas as salas estiverem feitas, encerre a ronda:
 
 1. No cartão da ronda, toque em **Encerrar ronda**.
-2. Confira o aviso. Se alguma sala ficou para trás, ele mostra como ela vai ficar: a sala que nem começou fica **Não inspecionada**, e a que estava em inspeção fica **Interrompida**.
+2. Confira o aviso. Se alguma sala ficou para trás, ele mostra em destaque quantas faltam, numa barra com uma cor por sala (verde, feita; amarela, começada; vazia, não começada), e como cada uma vai ficar: a sala que nem começou fica **Não inspecionada**, e a que estava em inspeção fica **Interrompida**.
 3. Toque em **Encerrar ronda**.
 
 Depois de encerrada, nenhuma sala da ronda pode ser iniciada ou finalizada. Se você esquecer, o Atlas encerra sozinho as rondas do dia logo depois da meia-noite.
