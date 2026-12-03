@@ -185,6 +185,28 @@ describe("PaginaInspecao", () => {
     expect(screen.getByRole("button", { name: "Como responder" })).toHaveFocus();
   });
 
+  it("cada item tem só Conforme e Não conforme, sem o Não se aplica", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    renderizar();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+    const botoes = within(grupoDoItem("Filtro limpo")).getAllByRole("button");
+    expect(botoes.map((botao) => botao.textContent)).toEqual(["Conforme", "Não conforme"]);
+    expect(screen.queryByRole("button", { name: "Não se aplica" })).not.toBeInTheDocument();
+  });
+
+  it("resposta antiga Não se aplica na execução: nenhum botão apagado e o item conta como respondido (análise de falhas)", async () => {
+    const comAntiga = inspecao();
+    comAntiga.equipamentos[0].itens[0].resultado = "nao_se_aplica";
+    vi.mocked(buscarInspecao).mockResolvedValue({ ...comAntiga, itens_sem_resposta: 1 });
+    renderizar();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+    for (const botao of within(grupoDoItem("Filtro limpo")).getAllByRole("button")) {
+      expect(botao).toHaveAttribute("aria-pressed", "false");
+      expect(botao).not.toHaveClass("opacity-60");
+    }
+    expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item.");
+  });
+
   it("resposta ainda a caminho do servidor já conta na tela: sem item pendente, sem Ir para o próximo (análise de falhas)", async () => {
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
     // O servidor não responde: as respostas ficam só neste aparelho.
@@ -310,16 +332,16 @@ describe("PaginaInspecao", () => {
   it("resposta guardada de uma visita anterior é enviada ao abrir a inspeção", async () => {
     window.localStorage.setItem(
       "atlas.manutencao.respostas.7",
-      JSON.stringify({ "20-100": { equipamento: 20, item_verificacao: 100, resultado: "nao_se_aplica" } }),
+      JSON.stringify({ "20-100": { equipamento: 20, item_verificacao: 100, resultado: "conforme" } }),
     );
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
-    vi.mocked(responderItem).mockResolvedValue(gravada(100, "nao_se_aplica", 1));
+    vi.mocked(responderItem).mockResolvedValue(gravada(100, "conforme", 1));
     renderizar();
     await vi.waitFor(() =>
       expect(responderItem).toHaveBeenCalledWith(7, {
         equipamento: 20,
         item_verificacao: 100,
-        resultado: "nao_se_aplica",
+        resultado: "conforme",
       }),
     );
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item."));

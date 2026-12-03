@@ -616,3 +616,11 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
   - A demonstração leva o foco para o botão do balão ao abrir e o devolve a quem estava com ele ao fechar (o "Como responder", quando aberta por ele).
   - A contagem do rodapé ("Faltam N itens") é anunciada por uma região de status fora do botão; o texto visível continua no botão, como parte do nome dele.
   - Sem ação: as telas do prestador não têm o (?) porque ele não tem conta no Atlas e a Ajuda fica atrás do login; como ele entra está em "Prestadores da unidade", para quem passa o código e a senha. O destaque do item com `classList` funciona porque a classe do item é fixa.
+
+### Como ficou na STC-1188 (inspeção sem o "Não se aplica")
+- Par da STC-1187 (backend), decisão de 03/12/2026 antes do piloto: o "Não se aplica" virava a saída de quem não queria conferir o item. Na execução, cada item tem só **Conforme** e **Não conforme**, em duas colunas; a demonstração fala só de verde e vermelho.
+- Inspeções já gravadas com "Não se aplica" continuam na consulta, no resumo e na marca cinza ao lado do item.
+- Ajuda: o artigo da ronda orienta o item que não dá para conferir (equipamento fora da sala ou quebrado) a ser registrado como Não conforme com a descrição, até o Conforme ganhar foto e observação (sub-issues dos pedidos da Nathalya e da foto nos Conformes).
+- Testes: execução só com os dois botões; a resposta guardada no aparelho de uma visita anterior passou a usar Conforme.
+- Análise de falhas: numa inspeção em andamento no deploy, o item já respondido "Não se aplica" deixava os dois botões apagados, como se o outro estivesse escolhido. Agora nenhum fica apagado; o item mostra a marca cinza, segue contado como respondido e o técnico pode trocar para Conforme ou Não conforme.
+- Ajuste no registro do problema: no "É o mesmo?", a descrição longa de um problema aberto passava da tela, na lista e no campo depois de escolhida (o campo esticava o modal). A lista fica na largura do campo, com a descrição em até 3 linhas; no campo, uma linha com reticências.

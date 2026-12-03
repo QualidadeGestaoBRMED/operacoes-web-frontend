@@ -7,8 +7,10 @@ import { ROTULO_RESULTADO } from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
 import type { ItemDaInspecao, ResultadoDoItem } from "@/types/gestaoManutencao";
 
-// Cada resposta com a própria cor mesmo antes do toque (verde, vermelho,
-// cinza): dá para responder pela cor e pelo ícone, sem ler o texto.
+// As duas respostas da inspeção, cada uma com a própria cor mesmo antes do
+// toque (verde, vermelho): dá para responder pela cor e pelo ícone, sem ler o
+// texto. O "Não se aplica" não é mais resposta; só aparece nas inspeções
+// antigas, na consulta e na marca ao lado do item.
 const OPCOES: { resultado: ResultadoDoItem; Icone: LucideIcon; marcado: string; livre: string }[] = [
   {
     resultado: "conforme",
@@ -21,12 +23,6 @@ const OPCOES: { resultado: ResultadoDoItem; Icone: LucideIcon; marcado: string; 
     Icone: X,
     marcado: "border-red-600 bg-red-600 text-white",
     livre: "border-red-600/35 bg-red-600/7 text-red-700 hover:bg-red-600/14",
-  },
-  {
-    resultado: "nao_se_aplica",
-    Icone: Minus,
-    marcado: "border-slate-600 bg-slate-600 text-white",
-    livre: "border-slate-500/35 bg-slate-500/8 text-slate-700 hover:bg-slate-500/15",
   },
 ];
 
@@ -71,6 +67,7 @@ export function RespostaDoItem({
 }) {
   const resultado = local?.estado === "erro" ? item.resultado : (local?.resultado ?? item.resultado);
   const marca = resultado ? MARCA_DO_RESULTADO[resultado] : null;
+  const respondidoComBotao = OPCOES.some((opcao) => opcao.resultado === resultado);
 
   return (
     <li
@@ -109,7 +106,7 @@ export function RespostaDoItem({
           role="group"
           aria-label={item.descricao}
           data-respostas-do-item=""
-          className="grid grid-cols-3 gap-2"
+          className="grid grid-cols-2 gap-2"
         >
           {OPCOES.map(({ resultado: opcao, Icone, marcado, livre }) => (
             <button
@@ -124,8 +121,10 @@ export function RespostaDoItem({
                 // no celular, sem cortar.
                 "flex min-h-16 flex-col items-center justify-center gap-1 rounded-md border px-1 py-1.5 text-[12.5px] leading-tight font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-secondary focus-visible:ring-offset-1 disabled:opacity-50",
                 resultado === opcao ? marcado : livre,
-                // Respondido com outra opção: esta fica mais apagada.
-                resultado && resultado !== opcao && "opacity-60",
+                // Respondido com a outra opção: esta fica mais apagada. Uma
+                // resposta antiga sem botão ("Não se aplica") não apaga
+                // nenhuma, para não parecer escolhida a que não está.
+                respondidoComBotao && resultado !== opcao && "opacity-60",
               )}
             >
               <Icone aria-hidden className="size-6 shrink-0" strokeWidth={2.5} />

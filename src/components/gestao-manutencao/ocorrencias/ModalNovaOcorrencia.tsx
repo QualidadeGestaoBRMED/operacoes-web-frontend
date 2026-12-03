@@ -238,7 +238,9 @@ function Formulario({
         </DialogDescription>
       </DialogHeader>
 
-      <div className="flex flex-col gap-4">
+      {/* min-w-0: a opção escolhida com descrição longa fica cortada no campo,
+          sem alargar o modal para fora da tela. */}
+      <div className="flex min-w-0 flex-col gap-4">
         {abertas.length > 0 && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="nova-ocorrencia-vinculo">Este equipamento já tem problema aberto. É o mesmo?</Label>
@@ -247,10 +249,13 @@ function Formulario({
                   aria-required>
                 <SelectValue placeholder="Escolha" />
               </SelectTrigger>
-              <SelectContent position="popper">
+              {/* A descrição é texto livre: a lista fica na largura do campo e
+                  cada opção quebra em até 3 linhas, sem passar da tela. No campo,
+                  depois de escolhida, fica numa linha com reticências. */}
+              <SelectContent position="popper" className="max-w-(--radix-select-trigger-width)">
                 {abertas.map((aberta) => (
-                  <SelectItem key={aberta.id} value={String(aberta.id)}>
-                    Sim, é o mesmo: {aberta.descricao}
+                  <SelectItem key={aberta.id} value={String(aberta.id)} className="whitespace-normal">
+                    <span className="line-clamp-3 in-data-[slot=select-value]:block in-data-[slot=select-value]:min-w-0 in-data-[slot=select-value]:truncate">Sim, é o mesmo: {aberta.descricao}</span>
                   </SelectItem>
                 ))}
                 <SelectItem value={NENHUM}>Não, é outro problema</SelectItem>
