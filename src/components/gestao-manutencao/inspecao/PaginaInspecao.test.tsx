@@ -9,6 +9,7 @@ import type {
   RondaDetalhe,
   SalaDaRonda,
 } from "@/types/gestaoManutencao";
+import { CHAVE_DEMONSTRACAO_VISTA } from "./DemonstracaoDaInspecao";
 import { ModoPrestador } from "./ModoPrestador";
 import { PaginaInspecao } from "./PaginaInspecao";
 
@@ -152,6 +153,36 @@ afterEach(() => {
 });
 
 describe("PaginaInspecao", () => {
+  it("demonstração: aparece na primeira inspeção do aparelho, anda pelos passos e volta pelo Como responder", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    const { unmount } = renderizar();
+    const user = userEvent.setup();
+
+    const demonstracao = await screen.findByRole("dialog", { name: "Como responder" });
+    expect(within(demonstracao).getByText(/Verde: está certo/)).toBeInTheDocument();
+    await user.click(within(demonstracao).getByRole("button", { name: "Próximo" }));
+    expect(within(demonstracao).getByText(/O vermelho abre o registro do problema/)).toBeInTheDocument();
+    await user.click(within(demonstracao).getByRole("button", { name: "Próximo" }));
+    await user.click(within(demonstracao).getByRole("button", { name: "Entendi" }));
+    expect(screen.queryByRole("dialog", { name: "Como responder" })).not.toBeInTheDocument();
+    expect(window.localStorage.getItem(CHAVE_DEMONSTRACAO_VISTA)).toBe("1");
+
+    // Já vista neste aparelho: não abre sozinha, só pelo botão.
+    unmount();
+    renderizar();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+    expect(screen.queryByRole("dialog", { name: "Como responder" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Como responder" }));
+    expect(screen.getByRole("dialog", { name: "Como responder" })).toBeInTheDocument();
+  });
+
+  it("demonstração espera a foto de início", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao({ falta_foto_inicio: true }));
+    renderizar();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+    expect(screen.queryByRole("dialog", { name: "Como responder" })).not.toBeInTheDocument();
+  });
+
   it("barra do rodapé: um trecho por item, marca dos pendentes e o botão que leva ao próximo", async () => {
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
     vi.mocked(responderItem).mockResolvedValue(gravada(100, "conforme", 1));
