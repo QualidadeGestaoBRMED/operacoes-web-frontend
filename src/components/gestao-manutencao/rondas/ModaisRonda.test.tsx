@@ -437,7 +437,7 @@ describe("Encerrar ronda", () => {
     vi.mocked(buscarRonda).mockResolvedValue(
       detalhe(emAndamento, [
         sala(1, "Consultório 1", "finalizada"),
-        sala(2, "Consultório 2", "em_inspecao"),
+        { ...sala(2, "Consultório 2", "em_inspecao"), inicio: "2026-11-13T14:20:00-03:00" },
         sala(3, "Recepção", "pendente"),
       ]),
     );
@@ -446,15 +446,20 @@ describe("Encerrar ronda", () => {
     );
     const onFechar = vi.fn();
     comSWR(<ModalEncerrarRonda ronda={emAndamento} onFechar={onFechar} />);
-    expect(await screen.findByText("Ficam Não inspecionada (1)")).toBeInTheDocument();
+    const naoInspecionadas = await screen.findByText("Ficam Não inspecionada (1)");
     expect(screen.getByText("Recepção")).toBeInTheDocument();
-    expect(screen.getByText(/Ficam Interrompida/)).toBeInTheDocument();
-    expect(screen.getByText("Consultório 2")).toBeInTheDocument();
+    // A em inspeção vem primeiro, com o horário de início: é a que o
+    // encerramento corta no meio (STC-1210).
+    const interrompidas = screen.getByText(/Ficam Interrompida/);
+    expect(interrompidas.compareDocumentPosition(naoInspecionadas)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(screen.getByText("Consultório 2 · em inspeção desde 14:20")).toBeInTheDocument();
     expect(screen.getByText(/1 de 3 salas finalizadas/)).toHaveTextContent(
       "A ronda fica Realizada parcialmente.",
     );
     // O aviso em número grande e a barra com uma cor por sala.
-    expect(screen.getByText("Faltam 2 salas")).toBeInTheDocument();
+    expect(screen.getByText("Faltam 2 salas: 1 em inspeção e 1 não iniciada")).toBeInTheDocument();
     expect(screen.getByText("Se encerrar agora, elas não podem mais ser feitas nesta ronda.")).toBeInTheDocument();
     const trechos = screen.getAllByTestId("trecho-da-barra");
     expect(trechos).toHaveLength(3);
@@ -465,6 +470,34 @@ describe("Encerrar ronda", () => {
     await user.click(screen.getByRole("button", { name: "Encerrar ronda" }));
     expect(encerrarRonda).toHaveBeenCalledWith(10);
     expect(onFechar).toHaveBeenCalled();
+  });
+
+  it("sem sala em inspeção, o aviso só diz quantas faltam (STC-1210)", async () => {
+    const emAndamento = ronda({ situacao: "em_andamento" });
+    vi.mocked(buscarRonda).mockResolvedValue(
+      detalhe(emAndamento, [
+        sala(1, "Consultório 1", "finalizada"),
+        sala(2, "Consultório 2", "pendente"),
+        sala(3, "Recepção", "pendente"),
+      ]),
+    );
+    comSWR(<ModalEncerrarRonda ronda={emAndamento} onFechar={vi.fn()} />);
+    expect(await screen.findByText("Faltam 2 salas")).toBeInTheDocument();
+    expect(screen.queryByText(/Ficam Interrompida/)).not.toBeInTheDocument();
+  });
+
+  it("só uma sala em inspeção faltando: Falta 1 sala: 1 em inspeção (STC-1210)", async () => {
+    const emAndamento = ronda({ situacao: "em_andamento" });
+    vi.mocked(buscarRonda).mockResolvedValue(
+      detalhe(emAndamento, [
+        sala(1, "Consultório 1", "finalizada"),
+        sala(2, "Consultório 2", "em_inspecao"),
+      ]),
+    );
+    comSWR(<ModalEncerrarRonda ronda={emAndamento} onFechar={vi.fn()} />);
+    expect(await screen.findByText("Falta 1 sala: 1 em inspeção")).toBeInTheDocument();
+    // Sem o início registrado, fica só o nome.
+    expect(screen.getByText("Consultório 2")).toBeInTheDocument();
   });
 
   it("com todas as salas finalizadas, não avisa que falta sala", async () => {
