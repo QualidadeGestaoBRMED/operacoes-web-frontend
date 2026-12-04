@@ -73,7 +73,10 @@ export function RespostaDoItem({
     <li
       id={ancora}
       data-sem-resposta={editavel && !resultado ? "" : undefined}
-      className="flex scroll-mt-24 scroll-mb-40 flex-col gap-2 rounded-md py-3 transition-shadow"
+      // Sem cantos arredondados: a linha entre os itens (divide-y da lista)
+      // acompanharia a curva. Só o destaque do item sem resposta arredonda
+      // (BarraDosItens).
+      className="flex scroll-mt-24 scroll-mb-40 flex-col gap-2 py-3 transition-shadow"
     >
       <div className="flex items-start gap-2">
         {editavel &&
