@@ -469,7 +469,7 @@ describe("PaginaInspecao", () => {
     // A sala que acabou de fechar conta como feita, mesmo com o cache atrasado.
     expect(screen.getByText("2 de 4 salas feitas · faltam 2")).toBeInTheDocument();
     const roteiro = screen.getByRole("region", { name: "Roteiro" });
-    expect(within(roteiro).getAllByLabelText("Feita")).toHaveLength(2);
+    expect(within(roteiro).getAllByText("Feita")).toHaveLength(2);
     expect(within(roteiro).getAllByRole("listitem")[1]).toHaveAttribute("data-alvo");
     // Sem o quadro vermelho das salas que faltam.
     expect(screen.queryByRole("region", { name: "Salas que faltam" })).not.toBeInTheDocument();

@@ -253,7 +253,7 @@ describe("PaginaRonda", () => {
       const roteiro = screen.getByRole("region", { name: "Roteiro" });
       expect(roteiro).toHaveTextContent("Roteiro · 3 salas");
       const [feita, emInspecao, falta] = within(roteiro).getAllByRole("listitem");
-      expect(within(feita).getByLabelText("Feita")).toBeInTheDocument();
+      expect(within(feita).getByText("Feita")).toBeInTheDocument();
       expect(emInspecao).toHaveTextContent("Em inspeção");
       // A que falta: só o número e o nome, sem selo e sem toque.
       expect(falta).toHaveTextContent(/^3ExpurgoPróxima sala$/);
