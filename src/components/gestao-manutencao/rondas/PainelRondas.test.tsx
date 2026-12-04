@@ -2,7 +2,8 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SWRConfig } from "swr";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { IndicadoresManutencao, Ronda, UnidadeManutencao } from "@/types/gestaoManutencao";
 import { PainelRondas } from "./PainelRondas";
 
@@ -644,6 +645,28 @@ describe("Rondas do profissional", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Encerrar ronda" }));
     expect(screen.getByTestId("encerrar")).toHaveTextContent("1");
+  });
+
+  it("no celular, a ronda em andamento com salas faltando mostra Continuar ronda (STC-1216)", async () => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    onTestFinished(() => void vi.mocked(useMediaQuery).mockReturnValue(false));
+    renderizar([
+      ronda(1, { data_prevista: "2026-11-13", situacao: "em_andamento", salas_total: 4, salas_finalizadas: 1 }),
+      ronda(2, {
+        unidade_nome: "Macaé",
+        data_prevista: "2026-11-13",
+        situacao: "em_andamento",
+        salas_total: 2,
+        salas_finalizadas: 2,
+      }),
+    ]);
+    expect(await screen.findByText("1 de 4 salas feitas · faltam 3")).toBeInTheDocument();
+    const continuar = screen.getAllByRole("link", { name: "Continuar ronda" });
+    expect(continuar).toHaveLength(1);
+    expect(continuar[0]).toHaveAttribute("href", "/modulos/gestao-manutencao/rondas/1");
+    // Com todas as salas feitas, o Encerrar volta ao cartão, em destaque.
+    expect(screen.getByText("2 de 2 salas feitas")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Encerrar ronda" })).toHaveLength(1);
   });
 
   it("não vê duração suspeita: nem cartão, nem filtro, nem busca dos indicadores (STC-1048)", async () => {
