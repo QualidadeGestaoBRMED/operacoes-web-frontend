@@ -11,7 +11,10 @@ const usuario = { usuarioId: 9 };
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: usuario }) }));
-vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn(() => false) }));
+vi.mock("@/hooks/useMediaQuery", () => ({
+  QUERY_MOBILE: "(max-width: 767px)",
+  useMediaQuery: vi.fn(() => false),
+}));
 // A lista das não conformidades tem os próprios testes: aqui, só onde aparece.
 vi.mock("./NaoConformidadesDaRonda", () => ({
   NaoConformidadesDaRonda: ({ rondaId }: { rondaId: number }) => (

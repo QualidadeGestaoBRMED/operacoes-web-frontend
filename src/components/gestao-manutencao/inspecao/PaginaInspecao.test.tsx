@@ -22,7 +22,10 @@ vi.mock("@/components/gestao-manutencao/ocorrencias/ModalNovaOcorrencia", () => 
   },
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn(() => false) }));
+vi.mock("@/hooks/useMediaQuery", () => ({
+  QUERY_MOBILE: "(max-width: 767px)",
+  useMediaQuery: vi.fn(() => false),
+}));
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
@@ -444,16 +447,22 @@ describe("PaginaInspecao", () => {
     onTestFinished(() => void vi.mocked(useMediaQuery).mockReturnValue(false));
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao({ itens_sem_resposta: 0 }));
     vi.mocked(finalizarInspecao).mockResolvedValue(
-      inspecao({ itens_sem_resposta: 0, situacao: "finalizada", modo: "consulta" }),
+      inspecao({
+        itens_sem_resposta: 0,
+        situacao: "finalizada",
+        modo: "consulta",
+        fim: "2026-11-17T11:20:00Z",
+        duracao_segundos: 1200,
+      }),
     );
-    const ronda = rondaComSalas();
-    ronda.salas[0].inicio = "2026-11-17T11:00:00Z";
-    ronda.salas[0].fim = "2026-11-17T11:20:00Z";
-    vi.mocked(buscarRonda).mockResolvedValue(ronda);
+    // A ronda em cache ainda mostra a sala em inspeção, sem fim.
+    vi.mocked(buscarRonda).mockResolvedValue(rondaComSalas());
     renderizar();
     await userEvent.setup().click(await screen.findByRole("button", { name: "Finalizar inspeção da sala" }));
 
-    expect(await screen.findByText("Consultório 1 finalizada")).toBeInTheDocument();
+    // Duração e hora vêm da inspeção que acabou de fechar.
+    const confirmacao = (await screen.findByText("Consultório 1 finalizada")).parentElement!;
+    expect(confirmacao).toHaveTextContent(/^Consultório 1 finalizada · 20 min · \d{2}:20$/);
     const proxima = screen.getByRole("region", { name: "Próxima sala" });
     expect(proxima).toHaveTextContent("2. Recepção");
     expect(proxima).toHaveTextContent("Vá até a sala e leia o QR Code da porta para começar.");

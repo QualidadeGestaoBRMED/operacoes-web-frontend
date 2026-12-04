@@ -13,7 +13,10 @@ vi.mock("next/navigation", () => ({
   useSearchParams: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { info: vi.fn(), success: vi.fn() } }));
-vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn(() => false) }));
+vi.mock("@/hooks/useMediaQuery", () => ({
+  QUERY_MOBILE: "(max-width: 767px)",
+  useMediaQuery: vi.fn(() => false),
+}));
 const alcance = vi.hoisted(() => ({ atual: "completo" }));
 vi.mock("@/hooks/useModulosNavegacao", () => ({
   useAlcanceNoModulo: () => alcance.atual,
