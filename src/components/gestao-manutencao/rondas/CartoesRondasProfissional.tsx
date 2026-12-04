@@ -6,7 +6,7 @@ import { CalendarCheck, CheckCircle2, ChevronRight, TriangleAlert } from "lucide
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { QUERY_MOBILE, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useHojeDasRondas, useRondas, useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import {
   horarioDaRonda,
@@ -96,7 +96,7 @@ function CartaoRonda({
   usuarioId: number | undefined;
   onEncerrar: (ronda: Ronda) => void;
 }) {
-  const ehMobile = useMediaQuery("(max-width: 639px)");
+  const ehMobile = useMediaQuery(QUERY_MOBILE);
   const todasFeitas = Boolean(ronda.salas_total) && ronda.salas_finalizadas === ronda.salas_total;
   // No celular, com salas faltando, o passo é continuar: o Encerrar fica na
   // página da ronda e volta ao cartão com todas as salas feitas (STC-1216).

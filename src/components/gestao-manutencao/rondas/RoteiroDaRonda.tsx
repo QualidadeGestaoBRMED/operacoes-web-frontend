@@ -53,9 +53,12 @@ export function CaixaDoRoteiro({ total, children }: { total: number; children: R
     const alvo = el.querySelector<HTMLElement>("[data-alvo]");
     const topo = (alvo?.previousElementSibling as HTMLElement | null) ?? alvo;
     if (topo) el.scrollTop = topo.offsetTop;
-    conferirFim();
     // Só ao montar: depois, a rolagem é de quem está usando.
   }, []);
+
+  // A cada atualização da ronda a lista pode mudar de altura (uma marca
+  // nova embaixo do nome): a sombra do pé acompanha.
+  useLayoutEffect(conferirFim);
 
   return (
     <section aria-label="Roteiro" className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">

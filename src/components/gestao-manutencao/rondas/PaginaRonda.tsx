@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { QUERY_MOBILE, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useHojeDasRondas, useRonda } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import {
@@ -281,7 +281,7 @@ function LinhaDaSalaNoCelular({
 export function PaginaRonda({ id }: { id: number }) {
   const router = useRouter();
   const { user } = useAuth();
-  const ehMobile = useMediaQuery("(max-width: 639px)");
+  const ehMobile = useMediaQuery(QUERY_MOBILE);
   const hoje = useHojeDasRondas();
   const { ronda, isLoading, mensagemErro, recarregar } = useRonda(id, {
     atualizarACada: ATUALIZAR_RONDA_MS,

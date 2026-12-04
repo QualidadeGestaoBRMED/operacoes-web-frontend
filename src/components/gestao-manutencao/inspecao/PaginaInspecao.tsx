@@ -245,7 +245,7 @@ export function PaginaInspecao({ id }: { id: number }) {
       <div className="scrollbar-discreta flex h-full min-h-0 flex-col overflow-y-auto">
         <div className="mx-auto flex w-full max-w-md flex-col gap-5 px-4 py-6">
           <Cabecalho inspecao={inspecao} />
-          <SalaFinalizada rondaId={inspecao.ronda.id} salaId={inspecao.sala.id} />
+          <SalaFinalizada rondaId={inspecao.ronda.id} salaId={inspecao.sala.id} finalizacao={inspecao} />
           <Button
             type="button"
             variant="ghost"

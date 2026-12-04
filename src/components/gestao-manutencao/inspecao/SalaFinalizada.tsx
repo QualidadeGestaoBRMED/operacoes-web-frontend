@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRonda } from "@/hooks/useGestaoManutencao";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { QUERY_MOBILE, useMediaQuery } from "@/hooks/useMediaQuery";
 import { extrairMensagemErro } from "@/lib/erros";
 import { duracaoLegivel, horaCurta, iniciarInspecao, rotaDaRonda } from "@/lib/gestaoManutencao";
 import type { SalaDaRonda } from "@/types/gestaoManutencao";
@@ -26,13 +26,22 @@ import { useModoPrestador, useRotaDaInspecao } from "./ModoPrestador";
  * faltam, com a próxima do roteiro em destaque. A sala liberada sem QR Code
  * começa por aqui; as demais, pela leitura do QR Code da porta.
  */
-export function SalaFinalizada({ rondaId, salaId }: { rondaId: number; salaId: number }) {
+export function SalaFinalizada({
+  rondaId,
+  salaId,
+  finalizacao,
+}: {
+  rondaId: number;
+  salaId: number;
+  /** Fim e duração da inspeção que acabou de fechar: a ronda em cache ainda não os tem. */
+  finalizacao?: { fim: string | null; duracao_segundos: number | null };
+}) {
   const router = useRouter();
   const prestador = useModoPrestador();
   const rotaDaInspecao = useRotaDaInspecao();
   const { ronda, isLoading, mensagemErro } = useRonda(rondaId);
   const [iniciando, setIniciando] = useState(false);
-  const ehMobile = useMediaQuery("(max-width: 639px)");
+  const ehMobile = useMediaQuery(QUERY_MOBILE);
 
   // A sala que acabou de fechar sai da conta mesmo que a ronda em cache
   // ainda a mostre em inspeção.
@@ -71,6 +80,7 @@ export function SalaFinalizada({ rondaId, salaId }: { rondaId: number; salaId: n
       <NoCelular
         salas={ronda.salas}
         salaId={salaId}
+        finalizacao={finalizacao}
         proxima={proxima}
         botaoIniciar={botaoIniciar}
         verARonda={!prestador && (
@@ -163,12 +173,14 @@ export function SalaFinalizada({ rondaId, salaId }: { rondaId: number; salaId: n
 function NoCelular({
   salas,
   salaId,
+  finalizacao,
   proxima,
   botaoIniciar,
   verARonda,
 }: {
   salas: SalaDaRonda[];
   salaId: number;
+  finalizacao?: { fim: string | null; duracao_segundos: number | null };
   proxima: SalaDaRonda | null;
   botaoIniciar: React.ReactNode;
   verARonda: React.ReactNode;
@@ -178,10 +190,18 @@ function NoCelular({
   const situacao = (sala: SalaDaRonda) => (sala.sala === salaId ? "finalizada" : sala.situacao);
   const feitas = salas.filter((sala) => situacao(sala) === "finalizada").length;
   const acabou = salas.find((sala) => sala.sala === salaId);
-  const quando =
-    acabou?.inicio && acabou.fim
-      ? ` · ${duracaoLegivel((new Date(acabou.fim).getTime() - new Date(acabou.inicio).getTime()) / 1000)} · ${horaCurta(acabou.fim)}`
-      : "";
+  // Da inspeção que acabou de fechar; sem ela (sala aberta pelo QR Code
+  // depois de finalizada), da ronda.
+  const fim = finalizacao?.fim ?? acabou?.fim ?? null;
+  const segundos =
+    finalizacao?.duracao_segundos ??
+    (acabou?.inicio && acabou.fim
+      ? (new Date(acabou.fim).getTime() - new Date(acabou.inicio).getTime()) / 1000
+      : null);
+  const quando = [segundos !== null ? duracaoLegivel(segundos) : null, fim ? horaCurta(fim) : null]
+    .filter(Boolean)
+    .map((parte) => ` · ${parte}`)
+    .join("");
 
   return (
     <div className="flex flex-col gap-4">
