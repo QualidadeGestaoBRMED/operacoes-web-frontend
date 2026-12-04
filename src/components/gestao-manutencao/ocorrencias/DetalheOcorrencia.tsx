@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Ban, CheckCheck, ClipboardCheck, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,7 +22,7 @@ import {
   ROTULO_EVENTO_OCORRENCIA,
   ROTULO_ORIGEM_OCORRENCIA,
 } from "@/lib/ocorrenciasManutencao";
-import { formatarDataHora } from "@/lib/utils";
+import { cn, formatarDataHora } from "@/lib/utils";
 import type { EvidenciaOcorrencia, OcorrenciaDetalhe } from "@/types/gestaoManutencao";
 import { FormConclusao, FormTratativa, FormValidacao } from "./FormulariosDaOcorrencia";
 import { SeloStatusOcorrencia } from "./SeloStatusOcorrencia";
@@ -246,6 +246,17 @@ export function DetalheOcorrencia({
   const [modo, setModo] = useState<"ver" | "tratativa" | "concluir" | "validar">("ver");
   // A aba fica guardada: quem salva uma ação a partir do Histórico volta a ele.
   const [aba, setAba] = useState("dados");
+  // A altura das abas é a de Dados: no Histórico ela fica travada, para o
+  // modal não encolher nem esticar e as abas não pularem de lugar. Histórico
+  // maior rola dentro desse espaço (STC-1210).
+  const corpoDasAbas = useRef<HTMLDivElement>(null);
+  const [alturaDosDados, setAlturaDosDados] = useState<number | null>(null);
+  function trocarDeAba(nova: string) {
+    const altura = corpoDasAbas.current?.offsetHeight ?? 0;
+    if (nova === "historico" && aba === "dados" && altura > 0) setAlturaDosDados(altura);
+    if (nova === "dados") setAlturaDosDados(null);
+    setAba(nova);
+  }
   const [modoDaOcorrencia, setModoDaOcorrencia] = useState(ocorrenciaId);
   // Sem fechar durante o envio de um formulário (STC-1180).
   const [enviandoNoModal, setEnviandoNoModal] = useState(false);
@@ -253,6 +264,7 @@ export function DetalheOcorrencia({
     setModoDaOcorrencia(ocorrenciaId);
     setModo("ver");
     setAba("dados");
+    setAlturaDosDados(null);
   }
   const TITULO_DO_MODO = {
     tratativa: "Tratativa",
@@ -291,7 +303,7 @@ export function DetalheOcorrencia({
               </DialogDescription>
             </DialogHeader>
             {modo === "ver" ? (
-              <Tabs value={aba} onValueChange={setAba} className="min-h-0 flex-1 gap-0">
+              <Tabs value={aba} onValueChange={trocarDeAba} className="min-h-0 flex-1 gap-0">
                 <TabsList variant="line" className="h-10 w-full justify-start gap-4 rounded-none border-b border-border bg-transparent px-6">
                   <TabsTrigger value="dados" className="rounded-none px-1 text-[13px]">
                     Dados
@@ -300,12 +312,19 @@ export function DetalheOcorrencia({
                     Histórico
                   </TabsTrigger>
                 </TabsList>
-                <TabsContent value="dados" className="scrollbar-discreta min-h-0 overflow-y-auto px-6 py-4">
-                  <Dados ocorrencia={ocorrencia} onPrazoAlterado={recarregar} />
-                </TabsContent>
-                <TabsContent value="historico" className="scrollbar-discreta min-h-0 overflow-y-auto px-6 py-4">
-                  <Historico ocorrenciaId={ocorrencia.id} />
-                </TabsContent>
+                <div
+                  ref={corpoDasAbas}
+                  data-testid="corpo-das-abas"
+                  className={cn("flex min-h-0 flex-col", alturaDosDados === null ? "flex-1" : "flex-initial")}
+                  style={alturaDosDados === null ? undefined : { height: alturaDosDados }}
+                >
+                  <TabsContent value="dados" className="scrollbar-discreta min-h-0 overflow-y-auto px-6 py-4">
+                    <Dados ocorrencia={ocorrencia} onPrazoAlterado={recarregar} />
+                  </TabsContent>
+                  <TabsContent value="historico" className="scrollbar-discreta min-h-0 overflow-y-auto px-6 py-4">
+                    <Historico ocorrenciaId={ocorrencia.id} />
+                  </TabsContent>
+                </div>
               </Tabs>
             ) : (
               <div className="scrollbar-discreta min-h-0 overflow-y-auto px-6 py-4">
