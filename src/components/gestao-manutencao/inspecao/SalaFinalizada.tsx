@@ -8,8 +8,17 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRonda } from "@/hooks/useGestaoManutencao";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { extrairMensagemErro } from "@/lib/erros";
-import { iniciarInspecao, rotaDaRonda } from "@/lib/gestaoManutencao";
+import { duracaoLegivel, horaCurta, iniciarInspecao, rotaDaRonda } from "@/lib/gestaoManutencao";
+import type { SalaDaRonda } from "@/types/gestaoManutencao";
+import {
+  CaixaDoRoteiro,
+  CLASSE_DA_PROXIMA,
+  ProgressoDaRonda,
+  SalaDoRoteiro,
+} from "../rondas/RoteiroDaRonda";
+import { cn } from "@/lib/utils";
 import { useModoPrestador, useRotaDaInspecao } from "./ModoPrestador";
 
 /**
@@ -23,6 +32,7 @@ export function SalaFinalizada({ rondaId, salaId }: { rondaId: number; salaId: n
   const rotaDaInspecao = useRotaDaInspecao();
   const { ronda, isLoading, mensagemErro } = useRonda(rondaId);
   const [iniciando, setIniciando] = useState(false);
+  const ehMobile = useMediaQuery("(max-width: 639px)");
 
   // A sala que acabou de fechar sai da conta mesmo que a ronda em cache
   // ainda a mostre em inspeção.
@@ -42,6 +52,34 @@ export function SalaFinalizada({ rondaId, salaId }: { rondaId: number; salaId: n
       toast.error(extrairMensagemErro(falha));
       setIniciando(false);
     }
+  }
+
+  const botaoIniciar = proxima?.origem === "liberada_sem_qr" && (
+    <Button
+      type="button"
+      className="h-12 w-full text-[15px]"
+      disabled={iniciando}
+      onClick={() => void iniciarProxima()}
+    >
+      <Play aria-hidden />
+      Iniciar {proxima.nome}
+    </Button>
+  );
+
+  if (ehMobile && ronda && faltam.length > 0) {
+    return (
+      <NoCelular
+        salas={ronda.salas}
+        salaId={salaId}
+        proxima={proxima}
+        botaoIniciar={botaoIniciar}
+        verARonda={!prestador && (
+          <Button asChild variant="outline" className="h-11 w-full">
+            <Link href={rotaDaRonda(rondaId)}>Ver a ronda</Link>
+          </Button>
+        )}
+      />
+    );
   }
 
   return (
@@ -94,17 +132,7 @@ export function SalaFinalizada({ rondaId, salaId }: { rondaId: number; salaId: n
             ))}
           </ul>
           {proxima &&
-            (proxima.origem === "liberada_sem_qr" ? (
-              <Button
-                type="button"
-                className="h-12 w-full text-[15px]"
-                disabled={iniciando}
-                onClick={() => void iniciarProxima()}
-              >
-                <Play aria-hidden />
-                Iniciar {proxima.nome}
-              </Button>
-            ) : (
+            (botaoIniciar || (
               <p className="inline-flex items-start gap-2 text-[13px]">
                 <QrCode aria-hidden className="mt-px size-4 shrink-0 text-secondary" />
                 Vá até {proxima.nome} e leia o QR Code da porta para começar.
@@ -122,6 +150,87 @@ export function SalaFinalizada({ rondaId, salaId }: { rondaId: number; salaId: n
           <Link href={rotaDaRonda(rondaId)}>Ver a ronda</Link>
         </Button>
       )}
+    </div>
+  );
+}
+
+/**
+ * A sala finalizada no celular (STC-1216), com sala faltando: a confirmação
+ * compacta, a próxima sala e o mesmo progresso e roteiro da página da ronda,
+ * aberto na próxima. O roteiro fica também para o prestador, que não acessa
+ * a página da ronda.
+ */
+function NoCelular({
+  salas,
+  salaId,
+  proxima,
+  botaoIniciar,
+  verARonda,
+}: {
+  salas: SalaDaRonda[];
+  salaId: number;
+  proxima: SalaDaRonda | null;
+  botaoIniciar: React.ReactNode;
+  verARonda: React.ReactNode;
+}) {
+  // A sala que acabou de fechar conta como feita mesmo que a ronda em cache
+  // ainda a mostre em inspeção.
+  const situacao = (sala: SalaDaRonda) => (sala.sala === salaId ? "finalizada" : sala.situacao);
+  const feitas = salas.filter((sala) => situacao(sala) === "finalizada").length;
+  const acabou = salas.find((sala) => sala.sala === salaId);
+  const quando =
+    acabou?.inicio && acabou.fim
+      ? ` · ${duracaoLegivel((new Date(acabou.fim).getTime() - new Date(acabou.inicio).getTime()) / 1000)} · ${horaCurta(acabou.fim)}`
+      : "";
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="flex items-center gap-2 rounded-lg border border-emerald-600/30 bg-emerald-600/5 px-3 py-2.5 text-[14px]">
+        <CheckCircle2 aria-hidden className="size-5 shrink-0 text-emerald-700" />
+        <span className="min-w-0">
+          <span className="font-semibold">{acabou ? `${acabou.nome} finalizada` : "Sala finalizada"}</span>
+          <span className="text-muted-foreground">{quando}</span>
+        </span>
+      </p>
+
+      {proxima && (
+        <section aria-label="Próxima sala" className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4">
+          <span className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">Próxima sala</span>
+          <span className="text-[16px] font-semibold">
+            {salas.indexOf(proxima) + 1}. {proxima.nome}
+          </span>
+          {botaoIniciar ? (
+            <>
+              <span className="text-[13px] text-muted-foreground">Liberada sem QR Code</span>
+              {botaoIniciar}
+            </>
+          ) : (
+            <span className="inline-flex items-start gap-2 text-[13px]">
+              <QrCode aria-hidden className="mt-px size-4 shrink-0 text-secondary" />
+              Vá até a sala e leia o QR Code da porta para começar.
+            </span>
+          )}
+        </section>
+      )}
+
+      <ProgressoDaRonda feitas={feitas} total={salas.length} />
+      <CaixaDoRoteiro total={salas.length}>
+        {salas.map((sala, indice) => (
+          <li
+            key={sala.sala}
+            data-alvo={sala.sala === proxima?.sala || undefined}
+            className={cn("flex px-3 py-2", sala.sala === proxima?.sala && CLASSE_DA_PROXIMA)}
+          >
+            <SalaDoRoteiro
+              posicao={indice + 1}
+              nome={sala.nome}
+              situacao={situacao(sala)}
+              proxima={sala.sala === proxima?.sala}
+            />
+          </li>
+        ))}
+      </CaixaDoRoteiro>
+      {verARonda}
     </div>
   );
 }

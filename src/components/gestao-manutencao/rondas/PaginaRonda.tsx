@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useHojeDasRondas, useRonda } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import {
@@ -33,6 +34,7 @@ import { SeloSituacaoSalaDaRonda } from "../inspecao/SeloSituacaoSalaDaRonda";
 import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
 import { ModalLiberarSemQr } from "./ModalLiberarSemQr";
 import { NaoConformidadesDaRonda } from "./NaoConformidadesDaRonda";
+import { CaixaDoRoteiro, CLASSE_DA_PROXIMA, ProgressoDaRonda, SalaDoRoteiro } from "./RoteiroDaRonda";
 import { SeloSituacaoRonda } from "./SeloSituacaoRonda";
 
 // A ronda em curso muda enquanto a tela está aberta (outra pessoa inicia ou
@@ -177,6 +179,100 @@ function LinhaDaSala({
 }
 
 /**
+ * A sala no roteiro do celular (STC-1216): o mesmo que a linha do
+ * computador faz (abrir a inspeção, liberar sem QR Code, iniciar a liberada),
+ * no visual de lista de conferência. A sala pendente não reage ao toque.
+ */
+function LinhaDaSalaNoCelular({
+  sala,
+  posicao,
+  podeIniciarLiberada,
+  podeLiberar,
+  proxima,
+  alvo,
+  iniciando,
+  onIniciar,
+  onLiberar,
+}: {
+  sala: SalaDaRonda;
+  posicao: number;
+  podeIniciarLiberada: boolean;
+  podeLiberar: boolean;
+  proxima: boolean;
+  /** Onde a caixa do roteiro abre rolada. */
+  alvo: boolean;
+  iniciando: boolean;
+  onIniciar: () => void;
+  onLiberar: () => void;
+}) {
+  const liberada = sala.origem === "liberada_sem_qr";
+  const horario = horarioDaSala(sala);
+  const detalhe =
+    horario || liberada || sala.duracao_suspeita ? (
+      <span className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-muted-foreground">
+        {horario}
+        {liberada && <span className="font-medium text-foreground">Liberada sem QR Code</span>}
+        {sala.duracao_suspeita && <span className="font-medium text-amber-800">Duração suspeita</span>}
+      </span>
+    ) : undefined;
+  const conteudo = (
+    <SalaDoRoteiro
+      posicao={posicao}
+      nome={sala.nome}
+      situacao={sala.situacao}
+      proxima={proxima}
+      detalhe={detalhe}
+    />
+  );
+  return (
+    <li data-alvo={alvo || undefined} className={cn("flex flex-col gap-2 px-3 py-2", proxima && CLASSE_DA_PROXIMA)}>
+      <div className="flex items-center gap-1">
+        {sala.inspecao !== null && sala.situacao !== "pendente" ? (
+          <Link
+            href={rotaDaInspecao(sala.inspecao)}
+            className="flex min-w-0 flex-1 items-center gap-1 rounded-md focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+          >
+            {conteudo}
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center">{conteudo}</div>
+        )}
+        {podeLiberar && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-9 shrink-0"
+                aria-label={`Ações de ${sala.nome}`}
+              >
+                <Ellipsis aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={onLiberar}>
+                <KeyRound aria-hidden className="size-3.5" />
+                Liberar sem QR Code
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+      {podeIniciarLiberada && (
+        <div className="pl-15">
+          <Button type="button" size="sm" className="h-9" disabled={iniciando} onClick={onIniciar}>
+            <Play aria-hidden />
+            Iniciar inspeção
+          </Button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/**
  * Tela Ronda (STC-1038): as salas da ronda na ordem do roteiro, com a
  * situação de cada uma; abre a inspeção da sala já iniciada. A sala
  * liberada sem QR Code (por quem gere a unidade, na ronda de hoje) é
@@ -185,6 +281,7 @@ function LinhaDaSala({
 export function PaginaRonda({ id }: { id: number }) {
   const router = useRouter();
   const { user } = useAuth();
+  const ehMobile = useMediaQuery("(max-width: 639px)");
   const hoje = useHojeDasRondas();
   const { ronda, isLoading, mensagemErro, recarregar } = useRonda(id, {
     atualizarACada: ATUALIZAR_RONDA_MS,
@@ -223,6 +320,31 @@ export function PaginaRonda({ id }: { id: number }) {
     ehResponsavel && deHojeEmCurso
       ? (ronda.salas.find((sala) => sala.situacao === "pendente")?.sala ?? null)
       : null;
+  // No celular, a caixa do roteiro abre na primeira que falta, para todos.
+  const primeiraPendente = ronda.salas.find((sala) => sala.situacao === "pendente")?.sala ?? null;
+  const emInspecao = ronda.salas.find((sala) => sala.situacao === "em_inspecao") ?? null;
+  const todasFeitas = ronda.salas.length > 0 && finalizadas === ronda.salas.length;
+  const avisoDeComeco =
+    ronda.situacao === "prevista" && ehResponsavel && ronda.data_prevista === hoje;
+
+  function podeIniciarLiberada(sala: SalaDaRonda) {
+    return ehResponsavel && deHojeEmCurso && sala.origem === "liberada_sem_qr" && sala.situacao === "pendente";
+  }
+  function podeLiberar(sala: SalaDaRonda) {
+    return ronda!.pode_gerir && deHojeEmCurso && sala.situacao === "pendente" && sala.origem !== "liberada_sem_qr";
+  }
+
+  const botaoEncerrar = podeEncerrar(ronda, user?.usuarioId) && (
+    <Button
+      type="button"
+      // Com todas as salas feitas, encerrar é o próximo passo.
+      variant={todasFeitas ? "default" : "outline"}
+      className="h-10 w-full shrink-0 sm:w-fit"
+      onClick={() => setEncerrando(true)}
+    >
+      Encerrar ronda
+    </Button>
+  );
 
   // Deu certo: o botão segue desativado até a inspeção abrir, para um
   // segundo toque não iniciar de novo.
@@ -263,26 +385,15 @@ export function PaginaRonda({ id }: { id: number }) {
                 {` · ${ronda.responsavel.nome}`}
                 {horarioDaRonda(ronda) && ` · ${horarioDaRonda(ronda)}`}
               </p>
-              {ronda.salas_total !== null && (
+              {!ehMobile && ronda.salas_total !== null && (
                 <p className="mt-1 text-[13px] text-foreground">
                   {finalizadas} de {ronda.salas.length}{" "}
                   {ronda.salas.length === 1 ? "sala finalizada" : "salas finalizadas"}
                 </p>
               )}
             </div>
-            {podeEncerrar(ronda, user?.usuarioId) && (
-              <Button
-                type="button"
-                // Com todas as salas feitas, encerrar é o próximo passo.
-                variant={
-                  ronda.salas.length > 0 && finalizadas === ronda.salas.length ? "default" : "outline"
-                }
-                className="h-10 w-full shrink-0 sm:w-fit"
-                onClick={() => setEncerrando(true)}
-              >
-                Encerrar ronda
-              </Button>
-            )}
+            {/* No celular, o Encerrar fica logo abaixo do roteiro. */}
+            {!ehMobile && botaoEncerrar}
           </div>
           {/* A ronda já na tela e a atualização falhou: a lista pode estar
               desatualizada, e quem está na sala precisa saber. */}
@@ -298,13 +409,72 @@ export function PaginaRonda({ id }: { id: number }) {
               </button>
             </p>
           )}
-          {ronda.situacao === "prevista" && ehResponsavel && ronda.data_prevista === hoje && (
+          {!ehMobile && avisoDeComeco && (
             <p className="rounded-md border border-secondary/30 bg-secondary/5 px-3 py-2 text-[13px]">
               Para começar, leia o QR Code de qualquer sala. A ordem abaixo é o roteiro sugerido.
             </p>
           )}
         </header>
 
+        {ehMobile ? (
+          <>
+            {ronda.salas.length > 0 && <ProgressoDaRonda feitas={finalizadas} total={ronda.salas.length} />}
+            {emInspecao ? (
+              <section
+                aria-label="Agora"
+                className="flex items-center gap-3 rounded-lg border border-secondary/40 bg-secondary/5 px-3 py-3"
+              >
+                <span aria-hidden className="size-2.5 shrink-0 rounded-full bg-secondary" />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-[11px] font-bold tracking-wide text-secondary uppercase">Agora</span>
+                  <span className="truncate text-[15px] font-semibold">
+                    {ronda.salas.indexOf(emInspecao) + 1}. {emInspecao.nome}
+                  </span>
+                  {emInspecao.inicio && (
+                    <span className="text-[12.5px] text-muted-foreground">
+                      Em inspeção desde {horaCurta(emInspecao.inicio)}
+                    </span>
+                  )}
+                </span>
+                {emInspecao.inspecao !== null && (
+                  <Button asChild size="sm" className="h-9 shrink-0">
+                    <Link href={rotaDaInspecao(emInspecao.inspecao)}>
+                      Abrir
+                      <ChevronRight aria-hidden />
+                    </Link>
+                  </Button>
+                )}
+              </section>
+            ) : (
+              avisoDeComeco && (
+                <p className="rounded-md border border-secondary/30 bg-secondary/5 px-3 py-2 text-[13px]">
+                  Para começar, leia o QR Code de qualquer sala. A ordem abaixo é o roteiro sugerido.
+                </p>
+              )
+            )}
+            {ronda.salas.length === 0 ? (
+              <p className="py-6 text-center text-[13px] text-muted-foreground">A unidade não tem sala ativa.</p>
+            ) : (
+              <CaixaDoRoteiro total={ronda.salas.length}>
+                {ronda.salas.map((sala, indice) => (
+                  <LinhaDaSalaNoCelular
+                    key={sala.sala}
+                    sala={sala}
+                    posicao={indice + 1}
+                    podeIniciarLiberada={podeIniciarLiberada(sala)}
+                    podeLiberar={podeLiberar(sala)}
+                    proxima={proxima === sala.sala}
+                    alvo={primeiraPendente === sala.sala}
+                    iniciando={iniciando === sala.sala}
+                    onIniciar={() => void iniciarLiberada(sala)}
+                    onLiberar={() => setLiberando(sala)}
+                  />
+                ))}
+              </CaixaDoRoteiro>
+            )}
+            {botaoEncerrar}
+          </>
+        ) : (
         <section className="flex flex-col">
           <h2 className="text-[12px] font-bold tracking-wide text-muted-foreground uppercase">
             Salas ({ronda.salas.length})
@@ -336,18 +506,8 @@ export function PaginaRonda({ id }: { id: number }) {
                     key={sala.sala}
                     sala={sala}
                     posicao={indice + 1}
-                    podeIniciarLiberada={
-                      ehResponsavel &&
-                      deHojeEmCurso &&
-                      sala.origem === "liberada_sem_qr" &&
-                      sala.situacao === "pendente"
-                    }
-                    podeLiberar={
-                      ronda.pode_gerir &&
-                      deHojeEmCurso &&
-                      sala.situacao === "pendente" &&
-                      sala.origem !== "liberada_sem_qr"
-                    }
+                    podeIniciarLiberada={podeIniciarLiberada(sala)}
+                    podeLiberar={podeLiberar(sala)}
                     proxima={proxima === sala.sala}
                     iniciando={iniciando === sala.sala}
                     onIniciar={() => void iniciarLiberada(sala)}
@@ -358,6 +518,7 @@ export function PaginaRonda({ id }: { id: number }) {
             </>
           )}
         </section>
+        )}
 
         {/* Só depois de começar: antes, a ronda não tem não conformidade. */}
         {ronda.salas_total !== null && (

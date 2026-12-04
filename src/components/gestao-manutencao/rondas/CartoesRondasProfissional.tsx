@@ -2,10 +2,11 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarCheck, CheckCircle2, TriangleAlert } from "lucide-react";
+import { CalendarCheck, CheckCircle2, ChevronRight, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/useAuth";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useHojeDasRondas, useRondas, useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import {
   horarioDaRonda,
@@ -20,6 +21,7 @@ import { BarraEmTrechos, TRECHO_VAZIO } from "../BarraEmTrechos";
 import { ModalNovaOcorrencia } from "../ocorrencias/ModalNovaOcorrencia";
 import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
 import { SeloSituacaoRonda } from "./SeloSituacaoRonda";
+import { textoDoProgresso } from "./RoteiroDaRonda";
 
 // Hoje e os próximos seis dias: a semana do profissional.
 const DIAS_DA_SEMANA = 6;
@@ -94,6 +96,11 @@ function CartaoRonda({
   usuarioId: number | undefined;
   onEncerrar: (ronda: Ronda) => void;
 }) {
+  const ehMobile = useMediaQuery("(max-width: 639px)");
+  const todasFeitas = Boolean(ronda.salas_total) && ronda.salas_finalizadas === ronda.salas_total;
+  // No celular, com salas faltando, o passo é continuar: o Encerrar fica na
+  // página da ronda e volta ao cartão com todas as salas feitas (STC-1216).
+  const continuar = ehMobile && ronda.situacao === "em_andamento" && !todasFeitas;
   return (
     // O cartão inteiro abre a tela Ronda (STC-1038): o link do nome cobre o
     // cartão, e o Encerrar fica por cima dele.
@@ -123,8 +130,11 @@ function CartaoRonda({
             )}
           />
           <p className="text-[13px] text-foreground">
-            {ronda.salas_finalizadas ?? 0} de {ronda.salas_total}{" "}
-            {ronda.salas_total === 1 ? "sala finalizada" : "salas finalizadas"}
+            {ehMobile
+              ? textoDoProgresso(ronda.salas_finalizadas ?? 0, ronda.salas_total)
+              : `${ronda.salas_finalizadas ?? 0} de ${ronda.salas_total} ${
+                  ronda.salas_total === 1 ? "sala finalizada" : "salas finalizadas"
+                }`}
           </p>
         </div>
       ) : (
@@ -135,13 +145,18 @@ function CartaoRonda({
           </p>
         )
       )}
-      {podeEncerrar(ronda, usuarioId) && (
+      {continuar ? (
+        <Button asChild className="relative z-10 h-10 w-full">
+          <Link href={rotaDaRonda(ronda.id)}>
+            Continuar ronda
+            <ChevronRight aria-hidden />
+          </Link>
+        </Button>
+      ) : podeEncerrar(ronda, usuarioId) && (
         <Button
           type="button"
           // Com todas as salas feitas, encerrar é o próximo passo.
-          variant={
-            ronda.salas_total && ronda.salas_finalizadas === ronda.salas_total ? "default" : "outline"
-          }
+          variant={todasFeitas ? "default" : "outline"}
           className="relative z-10 h-10 w-full sm:w-fit"
           onClick={() => onEncerrar(ronda)}
         >
