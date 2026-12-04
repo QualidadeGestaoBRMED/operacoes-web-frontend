@@ -110,7 +110,11 @@ export function SalaDoRoteiro({
     <span className="flex min-w-0 flex-1 items-center gap-2.5">
       <span className="flex size-5 shrink-0 items-center justify-center">
         {feita ? (
-          <Check aria-label="Feita" className="size-4 text-emerald-700" strokeWidth={3} />
+          <>
+            <Check aria-hidden className="size-4 text-emerald-700" strokeWidth={3} />
+            {/* O ✓ e o nome riscado não são anunciados: o leitor de tela lê isto. */}
+            <span className="sr-only">Feita</span>
+          </>
         ) : situacao === "em_inspecao" ? (
           <span aria-hidden className="size-2.5 rounded-full bg-secondary" />
         ) : null}
