@@ -31,8 +31,8 @@ export function ProgressoDaRonda({ feitas, total }: { feitas: number; total: num
 
 /**
  * O roteiro da ronda numa caixa que rola, com ~10 salas à vista. Abre
- * rolada na linha marcada com `data-alvo` (a próxima sala), sem mexer na
- * rolagem da página. Sem `overscroll-behavior`: no fim da caixa, a rolagem
+ * rolada para a linha marcada com `data-alvo` (a próxima sala) ficar em
+ * segundo, sem mexer na rolagem da página. Sem `overscroll-behavior`: no fim da caixa, a rolagem
  * passa para a página e não prende o dedo.
  */
 export function CaixaDoRoteiro({ total, children }: { total: number; children: ReactNode }) {
@@ -48,8 +48,11 @@ export function CaixaDoRoteiro({ total, children }: { total: number; children: R
   useLayoutEffect(() => {
     const el = caixa.current;
     if (!el) return;
+    // A sala anterior no topo e a próxima logo abaixo: em tela baixa, a
+    // próxima aparece sem rolar a caixa, com a última feita como referência.
     const alvo = el.querySelector<HTMLElement>("[data-alvo]");
-    if (alvo) el.scrollTop = alvo.offsetTop - el.clientHeight / 2 + alvo.offsetHeight / 2;
+    const topo = (alvo?.previousElementSibling as HTMLElement | null) ?? alvo;
+    if (topo) el.scrollTop = topo.offsetTop;
     conferirFim();
     // Só ao montar: depois, a rolagem é de quem está usando.
   }, []);
