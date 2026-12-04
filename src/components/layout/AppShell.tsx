@@ -106,7 +106,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               // algum conteúdo filho algum dia crescer além da largura
               // disponível (min-w-0 faltando em algum lugar da árvore, ex.),
               // isso contém sem afetar o scroll vertical normal.
-              "min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-background transition-[border-radius] duration-300",
+              // relative: o que for absolute nas telas (os textos sr-only,
+              // por exemplo) se posiciona pela área que rola, não pela
+              // página; sem isso, um deles no fim da lista estica a página
+              // além da tela e o celular arrasta o app inteiro (STC-1210).
+              "relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto bg-background transition-[border-radius] duration-300",
               !ehMobile && sidebarAberta && "rounded-tl-3xl rounded-bl-3xl",
             )}
           >

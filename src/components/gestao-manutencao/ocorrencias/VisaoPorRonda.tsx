@@ -236,9 +236,11 @@ export function VisaoPorRonda({
 
   if (ehMobile) {
     return (
+      // relative: o " (vencido)" do prazo (sr-only, absolute) fica preso na
+      // lista, sem esticar a página além da tela (STC-1210).
       <div
         aria-busy={atualizando || undefined}
-        className={cn("flex flex-col gap-3 px-4 pb-6 transition-opacity", atualizando && "opacity-60")}
+        className={cn("relative flex flex-col gap-3 px-4 pb-6 transition-opacity", atualizando && "opacity-60")}
       >
         <div className="flex items-center gap-2">
           <span id="ordenar-ocorrencias" className="text-[12.5px] text-muted-foreground">

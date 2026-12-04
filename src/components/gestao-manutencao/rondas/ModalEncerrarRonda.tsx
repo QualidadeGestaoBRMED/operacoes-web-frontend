@@ -16,9 +16,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAcoesDaRonda, useRonda } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import { formatarDataISO } from "@/lib/gestaoRH";
-import { ROTULO_SITUACAO_RONDA, situacaoAoEncerrar } from "@/lib/gestaoManutencao";
+import { horaCurta, ROTULO_SITUACAO_RONDA, situacaoAoEncerrar } from "@/lib/gestaoManutencao";
 import type { Ronda, SalaDaRonda } from "@/types/gestaoManutencao";
 import { useAvisoDeEnvio } from "@/hooks/useAvisoDeEnvio";
+import { cn } from "@/lib/utils";
 import { BarraEmTrechos, TRECHO_VAZIO } from "../BarraEmTrechos";
 
 /** A cor de cada sala na barra: feita, começada ou ainda não. */
@@ -30,22 +31,59 @@ const COR_DA_SALA: Record<SalaDaRonda["situacao"], string> = {
   nao_inspecionada: "bg-red-600",
 };
 
-function ListaDeSalas({ titulo, salas }: { titulo: string; salas: SalaDaRonda[] }) {
+function ListaDeSalas({
+  titulo,
+  salas,
+  emDestaque = false,
+}: {
+  titulo: string;
+  salas: SalaDaRonda[];
+  /** Salas em inspeção agora: em cor de aviso e com o horário de início. */
+  emDestaque?: boolean;
+}) {
   if (salas.length === 0) return null;
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[12.5px] font-semibold text-foreground">
+      <span
+        className={cn("text-[12.5px] font-semibold", emDestaque ? "text-amber-900" : "text-foreground")}
+      >
         {titulo} ({salas.length})
       </span>
-      <ul className="flex flex-col gap-0.5 text-[13px] text-muted-foreground">
-        {salas.map((sala) => (
-          <li key={sala.sala} className="truncate" title={sala.nome}>
-            {sala.nome}
-          </li>
-        ))}
+      <ul
+        className={cn(
+          "flex flex-col gap-0.5 text-[13px]",
+          emDestaque ? "text-foreground" : "text-muted-foreground",
+        )}
+      >
+        {salas.map((sala) => {
+          const texto =
+            emDestaque && sala.inicio
+              ? `${sala.nome} · em inspeção desde ${horaCurta(sala.inicio)}`
+              : sala.nome;
+          return (
+            <li key={sala.sala} className="truncate" title={texto}>
+              {texto}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
+}
+
+/**
+ * "Faltam 65 salas: 1 em inspeção e 64 não iniciadas". Com sala em inspeção,
+ * a conta vem separada: é ela que o encerramento corta no meio.
+ */
+function textoDoQueFalta(emInspecao: number, naoIniciadas: number): string {
+  const total = emInspecao + naoIniciadas;
+  const falta = total === 1 ? "Falta 1 sala" : `Faltam ${total} salas`;
+  if (emInspecao === 0) return falta;
+  const partes = [`${emInspecao} em inspeção`];
+  if (naoIniciadas > 0) {
+    partes.push(naoIniciadas === 1 ? "1 não iniciada" : `${naoIniciadas} não iniciadas`);
+  }
+  return `${falta}: ${partes.join(" e ")}`;
 }
 
 /**
@@ -162,9 +200,7 @@ function ConfirmarEncerramento({
               <TriangleAlert aria-hidden className="size-7 shrink-0 text-amber-700" />
               <div className="flex flex-col">
                 <span className="text-[15px] font-bold text-amber-900">
-                  {pendentes.length + emInspecao.length === 1
-                    ? "Falta 1 sala"
-                    : `Faltam ${pendentes.length + emInspecao.length} salas`}
+                  {textoDoQueFalta(emInspecao.length, pendentes.length)}
                 </span>
                 <span className="text-[12.5px] text-amber-900/80">
                   Se encerrar agora, elas não podem mais ser feitas nesta ronda.
@@ -177,12 +213,15 @@ function ConfirmarEncerramento({
             {finalizadas} de {salas.length} {salas.length === 1 ? "sala finalizada" : "salas finalizadas"}.
             A ronda fica <strong>{ROTULO_SITUACAO_RONDA[resultado]}</strong>.
           </p>
+          {/* As em inspeção primeiro: são as que o encerramento corta no
+              meio, e no fim da caixa ficariam escondidas atrás das outras. */}
           <div className="scrollbar-discreta flex max-h-60 flex-col gap-3 overflow-y-auto">
-            <ListaDeSalas titulo="Ficam Não inspecionada" salas={pendentes} />
             <ListaDeSalas
               titulo="Ficam Interrompida, com as respostas guardadas e sem duração"
               salas={emInspecao}
+              emDestaque
             />
+            <ListaDeSalas titulo="Ficam Não inspecionada" salas={pendentes} />
           </div>
         </div>
       )}
