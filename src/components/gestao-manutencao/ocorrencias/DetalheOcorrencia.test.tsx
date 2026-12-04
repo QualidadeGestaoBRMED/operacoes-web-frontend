@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { useParametrosManutencao, useUnidadeManutencao } from "@/hooks/useGestaoManutencao";
 import {
   useAcoesDaOcorrencia,
@@ -200,6 +200,21 @@ describe("DetalheOcorrencia (STC-1043)", () => {
     await user.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(await screen.findByRole("tab", { name: "Histórico" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("no Histórico, as abas ficam com a altura de Dados, sem o modal mudar de tamanho (STC-1210)", async () => {
+    const user = userEvent.setup();
+    const altura = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(480);
+    onTestFinished(() => altura.mockRestore());
+    renderizar(detalhe());
+    const corpo = screen.getByTestId("corpo-das-abas");
+    expect(corpo).not.toHaveStyle({ height: "480px" });
+
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+    expect(corpo).toHaveStyle({ height: "480px" });
+
+    await user.click(screen.getByRole("tab", { name: "Dados" }));
+    expect(corpo).not.toHaveStyle({ height: "480px" });
   });
 
   it("o histórico mostra o Já corrigi e o vínculo de constatação pelo nome", async () => {

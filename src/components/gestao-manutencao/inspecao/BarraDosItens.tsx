@@ -12,7 +12,8 @@ const COR_DO_TRECHO: Record<ResultadoDoItem, string> = {
 
 /** Quanto tempo o item encontrado fica destacado na tela. */
 const DESTAQUE_MS = 1600;
-const CLASSES_DO_DESTAQUE = ["ring-2", "ring-amber-400", "ring-offset-2", "bg-amber-50"];
+/** O arredondamento fica só no destaque: no item parado, curvaria a linha entre os itens. */
+const CLASSES_DO_DESTAQUE = ["ring-2", "ring-amber-400", "ring-offset-2", "bg-amber-50", "rounded-md"];
 
 /**
  * Leva a tela até o primeiro item ainda sem resposta (na ordem da página) e

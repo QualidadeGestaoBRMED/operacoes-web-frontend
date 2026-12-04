@@ -270,6 +270,10 @@ describe("PaginaInspecao", () => {
     const pendente = rolar.mock.contexts[0] as HTMLElement;
     expect(pendente).toHaveAttribute("data-sem-resposta");
     expect(pendente).toHaveClass("ring-amber-400");
+    // Cantos arredondados só no destaque: no item parado, a linha entre os
+    // itens sairia curvada (STC-1210).
+    expect(pendente).toHaveClass("rounded-md");
+    expect(grupoDoItem("Filtro limpo").closest("li")).not.toHaveClass("rounded-md");
   });
 
   it("execução: equipamentos por categoria, resposta a cada toque e contagem", async () => {
