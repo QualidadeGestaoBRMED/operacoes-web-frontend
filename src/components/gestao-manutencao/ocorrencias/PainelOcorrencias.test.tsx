@@ -804,6 +804,23 @@ describe("Por ronda (STC-1161)", () => {
     expect(within(cartao).getByText(/Prazo do card/)).toBeInTheDocument();
   });
 
+  it("no celular, o (vencido) do prazo fica preso na lista, sem esticar a página (STC-1210)", async () => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    vi.mocked(listarOcorrencias).mockResolvedValue([
+      ocorrencia(1, { ...daRonda, prazo_do_card: "2026-01-05" }),
+    ]);
+    renderizar("status=todos", "padrao");
+
+    const aviso = await screen.findByText("(vencido)");
+    expect(aviso).toHaveClass("sr-only");
+    // O sr-only é absolute: o ancestral posicionado mais próximo tem de ser a
+    // lista, senão ele se posiciona pelo body, fica parado enquanto a lista
+    // rola e o celular arrasta o app para alcançá-lo.
+    const lista = aviso.closest(".relative");
+    expect(lista).not.toBeNull();
+    expect(lista).toContainElement(screen.getByText("Ronda de Paulo"));
+  });
+
   it("no celular, a ordenação vai num seletor (code review)", async () => {
     vi.mocked(useMediaQuery).mockReturnValue(true);
     const user = userEvent.setup();
