@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError } from "axios";
 import { SWRConfig } from "swr";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { InspecaoSala, RondaDetalhe, SalaDaRonda } from "@/types/gestaoManutencao";
 import { PaginaRonda } from "./PaginaRonda";
 
@@ -11,6 +11,10 @@ const usuario = { usuarioId: 9 };
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ user: usuario }) }));
+vi.mock("@/hooks/useMediaQuery", () => ({
+  QUERY_MOBILE: "(max-width: 767px)",
+  useMediaQuery: vi.fn(() => false),
+}));
 // A lista das não conformidades tem os próprios testes: aqui, só onde aparece.
 vi.mock("./NaoConformidadesDaRonda", () => ({
   NaoConformidadesDaRonda: ({ rondaId }: { rondaId: number }) => (
@@ -30,6 +34,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
 }));
 
 import { buscarRonda, iniciarInspecao, liberarSalaSemQr } from "@/lib/gestaoManutencao";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 function sala(id: number, nome: string, dados: Partial<SalaDaRonda> = {}): SalaDaRonda {
   return {
@@ -224,5 +229,60 @@ describe("PaginaRonda", () => {
     renderizar();
     await screen.findByRole("heading", { name: "Niterói" });
     expect(screen.queryByRole("button", { name: /^Ações de/ })).not.toBeInTheDocument();
+  });
+
+  describe("no celular (STC-1216)", () => {
+    beforeEach(() => {
+      vi.mocked(useMediaQuery).mockReturnValue(true);
+      onTestFinished(() => void vi.mocked(useMediaQuery).mockReturnValue(false));
+    });
+
+    it("progresso no topo, a sala em inspeção em Agora e o roteiro como lista de conferência", async () => {
+      vi.mocked(buscarRonda).mockResolvedValue(ronda());
+      renderizar();
+      expect(await screen.findByText("1 de 3 salas feitas · faltam 2")).toBeInTheDocument();
+      expect(screen.queryByText("1 de 3 salas finalizadas")).not.toBeInTheDocument();
+
+      const agora = screen.getByRole("region", { name: "Agora" });
+      expect(agora).toHaveTextContent("2. Copa");
+      expect(within(agora).getByRole("link", { name: "Abrir" })).toHaveAttribute(
+        "href",
+        "/modulos/gestao-manutencao/inspecoes/31",
+      );
+
+      const roteiro = screen.getByRole("region", { name: "Roteiro" });
+      expect(roteiro).toHaveTextContent("Roteiro · 3 salas");
+      const [feita, emInspecao, falta] = within(roteiro).getAllByRole("listitem");
+      expect(within(feita).getByText("Feita")).toBeInTheDocument();
+      expect(emInspecao).toHaveTextContent("Em inspeção");
+      // A que falta: só o número e o nome, sem selo e sem toque.
+      expect(falta).toHaveTextContent(/^3ExpurgoPróxima sala$/);
+      expect(within(falta).queryByRole("link")).not.toBeInTheDocument();
+      expect(falta).toHaveAttribute("data-alvo");
+
+      // Não conformidades e Encerrar logo abaixo do roteiro.
+      const encerrar = screen.getByRole("button", { name: "Encerrar ronda" });
+      expect(roteiro.compareDocumentPosition(encerrar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(
+        roteiro.compareDocumentPosition(screen.getByTestId("nao-conformidades")) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("antes de começar: 0 de N e o aviso de hoje no lugar de Agora", async () => {
+      vi.mocked(buscarRonda).mockResolvedValue(
+        ronda({
+          situacao: "prevista",
+          salas_total: null,
+          salas_finalizadas: null,
+          salas: [sala(1, "Recepção"), sala(2, "Copa")],
+        }),
+      );
+      renderizar();
+      expect(await screen.findByText("0 de 2 salas feitas · faltam 2")).toBeInTheDocument();
+      expect(screen.queryByRole("region", { name: "Agora" })).not.toBeInTheDocument();
+      expect(screen.getByText(/Para começar, leia o QR Code de qualquer sala/)).toBeInTheDocument();
+      expect(screen.queryByText("Pendente")).not.toBeInTheDocument();
+    });
   });
 });

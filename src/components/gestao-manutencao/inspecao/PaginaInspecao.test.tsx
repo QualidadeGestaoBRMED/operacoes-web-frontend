@@ -9,6 +9,7 @@ import type {
   RondaDetalhe,
   SalaDaRonda,
 } from "@/types/gestaoManutencao";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { CHAVE_DEMONSTRACAO_VISTA } from "./DemonstracaoDaInspecao";
 import { ModoPrestador } from "./ModoPrestador";
 import { PaginaInspecao } from "./PaginaInspecao";
@@ -21,6 +22,10 @@ vi.mock("@/components/gestao-manutencao/ocorrencias/ModalNovaOcorrencia", () => 
   },
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/hooks/useMediaQuery", () => ({
+  QUERY_MOBILE: "(max-width: 767px)",
+  useMediaQuery: vi.fn(() => false),
+}));
 const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
@@ -435,6 +440,58 @@ describe("PaginaInspecao", () => {
     await user.click(await screen.findByRole("button", { name: "Iniciar Recepção" }));
     expect(iniciarInspecao).toHaveBeenCalledWith({ ronda: 3, sala: 6 });
     expect(router.push).toHaveBeenCalledWith("/modulos/gestao-manutencao/inspecoes/8");
+  });
+
+  it("no celular, a sala finalizada mostra a próxima sala, o progresso e o roteiro (STC-1216)", async () => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    onTestFinished(() => void vi.mocked(useMediaQuery).mockReturnValue(false));
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao({ itens_sem_resposta: 0 }));
+    vi.mocked(finalizarInspecao).mockResolvedValue(
+      inspecao({
+        itens_sem_resposta: 0,
+        situacao: "finalizada",
+        modo: "consulta",
+        fim: "2026-11-17T11:20:00Z",
+        duracao_segundos: 1200,
+      }),
+    );
+    // A ronda em cache ainda mostra a sala em inspeção, sem fim.
+    vi.mocked(buscarRonda).mockResolvedValue(rondaComSalas());
+    renderizar();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Finalizar inspeção da sala" }));
+
+    // Duração e hora vêm da inspeção que acabou de fechar.
+    const confirmacao = (await screen.findByText("Consultório 1 finalizada")).parentElement!;
+    expect(confirmacao).toHaveTextContent(/^Consultório 1 finalizada · 20 min · \d{2}:20$/);
+    const proxima = screen.getByRole("region", { name: "Próxima sala" });
+    expect(proxima).toHaveTextContent("2. Recepção");
+    expect(proxima).toHaveTextContent("Vá até a sala e leia o QR Code da porta para começar.");
+    // A sala que acabou de fechar conta como feita, mesmo com o cache atrasado.
+    expect(screen.getByText("2 de 4 salas feitas · faltam 2")).toBeInTheDocument();
+    const roteiro = screen.getByRole("region", { name: "Roteiro" });
+    expect(within(roteiro).getAllByText("Feita")).toHaveLength(2);
+    expect(within(roteiro).getAllByRole("listitem")[1]).toHaveAttribute("data-alvo");
+    // Sem o quadro vermelho das salas que faltam.
+    expect(screen.queryByRole("region", { name: "Salas que faltam" })).not.toBeInTheDocument();
+    const ver = screen.getByRole("link", { name: "Ver a ronda" });
+    expect(roteiro.compareDocumentPosition(ver) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("no celular, a próxima liberada sem QR Code tem o Iniciar dentro do cartão (STC-1216)", async () => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    onTestFinished(() => void vi.mocked(useMediaQuery).mockReturnValue(false));
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao({ itens_sem_resposta: 0 }));
+    vi.mocked(finalizarInspecao).mockResolvedValue(
+      inspecao({ itens_sem_resposta: 0, situacao: "finalizada", modo: "consulta" }),
+    );
+    const ronda = rondaComSalas();
+    ronda.salas[1].origem = "liberada_sem_qr";
+    vi.mocked(buscarRonda).mockResolvedValue(ronda);
+    renderizar();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Finalizar inspeção da sala" }));
+    const proxima = await screen.findByRole("region", { name: "Próxima sala" });
+    expect(proxima).toHaveTextContent("Liberada sem QR Code");
+    expect(within(proxima).getByRole("button", { name: "Iniciar Recepção" })).toBeInTheDocument();
   });
 
   it("com todas as salas feitas, diz que a ronda acabou e leva a encerrar", async () => {
