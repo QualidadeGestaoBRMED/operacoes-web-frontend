@@ -40,13 +40,13 @@ const PASSOS: {
     alvo: "[data-respostas-do-item]",
     clique: { em: '[data-respostas-do-item] [data-resultado="conforme"]', x: 0.8, y: 0.82 },
     rolar: true,
-    texto: "Toque numa resposta em cada item. Verde: está certo. Vermelho: tem problema.",
+    texto: "Toque numa resposta em cada item. Verde: está certo, com uma foto do item e, se precisar, uma observação.",
   },
   {
     alvo: '[data-respostas-do-item] [data-resultado="nao_conforme"]',
     clique: { em: '[data-respostas-do-item] [data-resultado="nao_conforme"]', x: 0.8, y: 0.82 },
     rolar: true,
-    texto: "O vermelho abre o registro do problema: o que está errado e, se quiser, uma foto.",
+    texto: "Vermelho: tem problema. Abre o registro: o que está errado e a foto.",
   },
   {
     alvo: "[data-barra-dos-itens]",

@@ -174,7 +174,10 @@ export function useRespostasDaInspecao(
         }
       } catch (erro) {
         emEnvio.current.delete(chave);
-        const atual = locaisRef.current[chave] ?? local;
+        // Descartada durante o envio (o Conforme com foto foi gravado por
+        // outro caminho): não volta para a fila.
+        const atual = locaisRef.current[chave];
+        if (!atual) return;
         if (vaiPassar(erro)) {
           atualizar(chave, { ...atual, estado: "pendente" });
           if (temporizador.current === null) {
@@ -210,6 +213,12 @@ export function useRespostasDaInspecao(
       void enviar(chave);
     },
     [atualizar, enviar],
+  );
+
+  /** Tira da fila a resposta do item, gravada por outro caminho (o Conforme com foto). */
+  const descartar = useCallback(
+    (equipamento: number, item: number) => atualizar(chaveDaResposta(equipamento, item), null),
+    [atualizar],
   );
 
   // Abrindo a inspeção: as respostas que ficaram neste aparelho sem chegar
@@ -250,6 +259,7 @@ export function useRespostasDaInspecao(
     /** A resposta deste aparelho ainda não confirmada, se houver. */
     local: (equipamento: number, item: number) => locais[chaveDaResposta(equipamento, item)],
     responder,
+    descartar,
     /** Respostas ainda a caminho do servidor (salvando ou pendentes). */
     pendentes,
     semConexao: Object.values(locais).some((local) => local.estado === "pendente"),

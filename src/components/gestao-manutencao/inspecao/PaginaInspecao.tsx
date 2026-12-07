@@ -28,6 +28,7 @@ import { BarraDosItens } from "./BarraDosItens";
 import { ConsultaDaInspecao } from "./ConsultaDaInspecao";
 import { DemonstracaoDaInspecao, useDemonstracaoDaInspecao } from "./DemonstracaoDaInspecao";
 import { FotoDeInicio } from "./FotoDeInicio";
+import { ModalConforme, type AlvoDoConforme } from "./ModalConforme";
 import { useModoPrestador } from "./ModoPrestador";
 import { RespostaDoItem } from "./RespostaDoItem";
 import { SalaFinalizada } from "./SalaFinalizada";
@@ -44,7 +45,14 @@ function comResposta(inspecao: InspecaoSala, gravada: RespostaGravada): Inspecao
         : {
             ...equipamento,
             itens: equipamento.itens.map((item) =>
-              item.id === gravada.item_verificacao ? { ...item, resultado: gravada.resultado } : item,
+              item.id === gravada.item_verificacao
+                ? {
+                    ...item,
+                    resultado: gravada.resultado,
+                    observacao: gravada.observacao,
+                    fotos: gravada.fotos,
+                  }
+                : item,
             ),
           },
     ),
@@ -174,6 +182,7 @@ export function PaginaInspecao({ id }: { id: number }) {
   // Acabou de finalizar aqui: as salas que faltam, antes das respostas.
   const [acabouDeFinalizar, setAcabouDeFinalizar] = useState(false);
   const [naoConforme, setNaoConforme] = useState<OrigemDaNovaOcorrencia | null>(null);
+  const [conforme, setConforme] = useState<AlvoDoConforme | null>(null);
   const prestador = useModoPrestador();
   // Itens Não conforme já registrados ou vinculados nesta tela: o vínculo a
   // uma ocorrência de outro item não aparece em ocorrencias_abertas.
@@ -407,10 +416,31 @@ export function PaginaInspecao({ id }: { id: number }) {
                               editavel={execucao}
                               bloqueado={faltaFoto}
                               onResponder={(novo) => {
-                                // A resposta grava como sempre (guardada no
-                                // aparelho sem conexão). O Não conforme novo
-                                // pede, em seguida, o registro do problema ou
-                                // o vínculo a uma ocorrência aberta.
+                                // O Conforme pede a foto antes de gravar: vai
+                                // pelo modal, direto ao servidor (a foto não
+                                // fica guardada no aparelho). Tocar de novo
+                                // num Conforme reabre o modal com o que já
+                                // foi enviado.
+                                if (novo === "conforme") {
+                                  const jaConforme = item.resultado === "conforme";
+                                  setConforme({
+                                    inspecaoSala: inspecao.id,
+                                    equipamento: {
+                                      id: equipamento.id,
+                                      nome:
+                                        nomes.get(equipamento.id) ??
+                                        equipamento.tipo_equipamento_nome,
+                                    },
+                                    item: { id: item.id, nome: item.descricao },
+                                    fotosAtuais: jaConforme ? (item.fotos ?? []) : [],
+                                    observacaoAtual: jaConforme ? (item.observacao ?? "") : "",
+                                  });
+                                  return;
+                                }
+                                // O Não conforme grava como sempre (guardado
+                                // no aparelho sem conexão) e pede, em
+                                // seguida, o registro do problema ou o
+                                // vínculo a uma ocorrência aberta.
                                 respostas.responder(equipamento.id, item.id, novo);
                                 if (novo === "nao_conforme" && resultado !== "nao_conforme") {
                                   abrirRegistro();
@@ -488,7 +518,22 @@ export function PaginaInspecao({ id }: { id: number }) {
           </div>
         </footer>
       )}
-      {demonstracao.aberta && !naoConforme && <DemonstracaoDaInspecao onFechar={demonstracao.fechar} />}
+      {demonstracao.aberta && !naoConforme && !conforme && (
+        <DemonstracaoDaInspecao onFechar={demonstracao.fechar} />
+      )}
+      <ModalConforme
+        alvo={conforme}
+        soCamera={Boolean(inspecao.controles.fotos_so_camera)}
+        onFechar={() => setConforme(null)}
+        onGravada={(gravada) => {
+          // Um Não conforme guardado no aparelho não pode chegar depois e
+          // desfazer este Conforme.
+          respostas.descartar(gravada.equipamento, gravada.item_verificacao);
+          void mutate((atual) => (atual ? comResposta(atual, gravada) : atual), {
+            revalidate: false,
+          });
+        }}
+      />
       <ModalNovaOcorrencia
         origem={naoConforme}
         onFechar={() => setNaoConforme(null)}

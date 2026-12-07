@@ -20,6 +20,8 @@ function gravada(item: number): RespostaGravada {
     ocorrencia: null,
     respondida_em: "2026-11-17T11:00:00Z",
     itens_sem_resposta: 0,
+    observacao: "",
+    fotos: [],
   };
 }
 

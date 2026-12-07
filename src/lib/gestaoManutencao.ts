@@ -350,6 +350,24 @@ export async function responderItem(
   return data;
 }
 
+/**
+ * Grava o Conforme com foto e observação (STC-1226). Sem foto nova, o
+ * servidor mantém as que o item já tinha no mesmo Conforme.
+ */
+export async function responderConforme(
+  inspecao: number,
+  payload: { equipamento: number; item_verificacao: number; fotos: File[]; observacao: string },
+): Promise<RespostaGravada> {
+  const corpo = new FormData();
+  corpo.append("equipamento", String(payload.equipamento));
+  corpo.append("item_verificacao", String(payload.item_verificacao));
+  corpo.append("resultado", "conforme");
+  corpo.append("observacao", payload.observacao);
+  for (const foto of payload.fotos) corpo.append("fotos", foto);
+  const { data } = await api.put<RespostaGravada>(`${INSPECOES_URL}${inspecao}/respostas/`, corpo);
+  return data;
+}
+
 /** Finaliza a sala: com o código lido no QR Code, ou sem ele na liberada. */
 export async function finalizarInspecao(inspecao: number, codigo?: string): Promise<InspecaoSala> {
   const { data } = await api.post<InspecaoSala>(

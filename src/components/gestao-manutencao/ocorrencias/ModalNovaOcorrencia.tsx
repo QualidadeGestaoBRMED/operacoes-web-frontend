@@ -78,8 +78,9 @@ const ICONE_DA_CLASSIFICACAO: Record<ClassificacaoOcorrencia, LucideIcon> = {
  * Nova Ocorrência. Da ronda, já vem com o item não conforme e pode, em vez
  * de abrir outra, vincular a constatação a uma ocorrência aberta do mesmo
  * equipamento. Avulsa: unidade, com sala e equipamento opcionais. Descrição
- * e classificação obrigatórias; foto opcional. Na Correção imediata, "Já
- * corrigi" fecha na hora, com o serviço feito.
+ * e classificação obrigatórias; foto obrigatória na ronda e opcional na
+ * avulsa. Na Correção imediata, "Já corrigi" fecha na hora, com o serviço
+ * feito.
  */
 export function ModalNovaOcorrencia({
   origem,
@@ -178,6 +179,9 @@ function Formulario({
     : Boolean(descricao.trim()) &&
       Boolean(classificacao) &&
       (origem.tipo === "ronda" || Boolean(unidade)) &&
+      // Na ronda, a foto do problema é obrigatória (06/12/2026): sem ela, o
+      // Não conforme seria a saída fácil. A avulsa segue com foto opcional.
+      (origem.tipo !== "ronda" || fotos.length > 0) &&
       (!jaCorrigi || Boolean(servico.trim())) &&
       !faltaFotoDoServico;
 
@@ -389,9 +393,14 @@ function Formulario({
             </div>
             <div role="group" aria-labelledby="nova-ocorrencia-foto" className="flex flex-col gap-1.5">
               <span id="nova-ocorrencia-foto" className="text-sm leading-none font-medium">
-                Foto (opcional)
+                {origem.tipo === "ronda" ? "Foto" : "Foto (opcional)"}
               </span>
               <CampoFotografia fotos={fotos} onChange={setFotos} rotulo="Foto do problema" />
+              {origem.tipo === "ronda" && fotos.length === 0 && (
+                <p className="text-[12px] text-muted-foreground">
+                  Tire a foto do problema para registrar.
+                </p>
+              )}
             </div>
             {podeJaCorrigi && (
               // Num cartão à parte, com a chave: marcar por engano tira o

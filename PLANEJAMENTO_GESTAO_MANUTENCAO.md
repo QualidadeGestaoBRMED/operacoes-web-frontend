@@ -639,3 +639,13 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - **Sala finalizada:** confirmação compacta ("[sala] finalizada · duração · hora"), cartão "Próxima sala" com a instrução do QR Code ou, na liberada, "Liberada sem QR Code" e o Iniciar dentro do cartão, o mesmo progresso e roteiro (a sala recém-finalizada conta como feita mesmo com o cache atrasado) e "Ver a ronda" abaixo da caixa. O prestador vê o roteiro, sem o "Ver a ronda". Sem sala faltando, continua como estava.
 - **Cartão de hoje do profissional:** na ronda em andamento com salas faltando, o botão é "Continuar ronda ›" (abre a ronda); o Encerrar volta ao cartão com todas as salas feitas. O progresso usa o mesmo texto da página.
 - Testes: página da ronda no celular (antes e durante a ronda), sala finalizada no celular (próxima pelo QR Code e liberada) e o "Continuar ronda" no cartão.
+
+### Como ficou na STC-1226 (foto e observação no Conforme)
+- Tocar em **Conforme** abre o modal **Conforme** (`ModalConforme`). A foto é obrigatória, pela câmera ou pela galeria conforme "Fotos só pela câmera". A observação é opcional, até 1000 caracteres. **Salvar** só libera com a foto.
+- O Conforme vai direto ao servidor, em multipart (`responderConforme`). Ele não entra na fila do aparelho, porque a foto não fica guardada no `localStorage`. Sem conexão, o modal mostra o erro e o item continua sem resposta. O Não conforme segue gravando no toque, com a fila de antes.
+- Gravado o Conforme, sai da fila o Não conforme do mesmo item ainda guardado no aparelho, para ele não chegar depois e desfazer o Conforme.
+- Tocar de novo num Conforme reabre o modal com a foto e a observação enviadas. Sem foto nova, ficam as que estavam.
+- Embaixo do item Conforme, na execução e na consulta, aparecem a miniatura (com "+N" se houver mais fotos) e a observação. As fotos só chegam para quem gere a unidade e para o responsável pela ronda. As inspeções antigas, sem foto, abrem como antes.
+- No Não conforme da ronda, o campo passou de "Foto (opcional)" para "Foto". **Registrar** só libera com pelo menos uma foto. A ocorrência avulsa continua com foto opcional, e o vínculo a uma ocorrência aberta não pede foto.
+- Ajuda: o item que não dá para conferir porque o equipamento não está na sala virou Conforme com foto e observação. A demonstração da inspeção diz que o verde pede a foto.
+- Fica para a STC-1220: "Foto arquivada no Drive" com o link, quando a foto do Conforme for para o Drive.

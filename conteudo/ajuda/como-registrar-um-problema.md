@@ -23,7 +23,7 @@ Se o equipamento já tem um problema aberto, a janela pergunta primeiro: **Este 
    - **Depende de orçamento**
    - **Depende de material**
    - **Depende de terceiro**
-3. Em **Foto (opcional)**, toque em **Tirar foto**. Dá para mandar até 5 fotos.
+3. Em **Foto**, toque em **Tirar foto**. Na ronda, a foto é obrigatória: **Registrar** só libera com ela. Fora da ronda, é opcional. Dá para mandar até 5 fotos.
 4. Toque em **Registrar**.
 
 Se fechar a janela sem registrar, o item fica com o botão **Registrar o problema**, para registrar depois.
