@@ -380,6 +380,27 @@ describe("PaginaInspecao", () => {
     await waitFor(() => expect(window.localStorage.getItem("atlas.manutencao.respostas.7")).toBeNull());
   });
 
+  it("Não conforme ainda indo quando o Conforme grava: a falha de rede depois não o devolve à fila (análise de falhas)", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    let falhar: (erro: unknown) => void = () => {};
+    vi.mocked(responderItem).mockReturnValue(new Promise((_, rejeitar) => (falhar = rejeitar)));
+    renderizar();
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+
+    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Não conforme" }));
+    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
+    act(() => modalDoConforme.gravar?.(gravada(100, "conforme", 1)));
+    await act(async () => falhar(erroDeRede()));
+
+    expect(window.localStorage.getItem("atlas.manutencao.respostas.7")).toBeNull();
+    expect(screen.queryByText(/aguardando a conexão/)).not.toBeInTheDocument();
+    expect(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
   it("sem conexão, a resposta fica guardada no aparelho e é reenviada quando a conexão volta", async () => {
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
     vi.mocked(responderItem).mockRejectedValueOnce(erroDeRede());
