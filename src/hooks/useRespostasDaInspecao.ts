@@ -212,6 +212,12 @@ export function useRespostasDaInspecao(
     [atualizar, enviar],
   );
 
+  /** Tira da fila a resposta do item, gravada por outro caminho (o Conforme com foto). */
+  const descartar = useCallback(
+    (equipamento: number, item: number) => atualizar(chaveDaResposta(equipamento, item), null),
+    [atualizar],
+  );
+
   // Abrindo a inspeção: as respostas que ficaram neste aparelho sem chegar
   // ao servidor (a página fechou sem conexão) voltam para a fila.
   // Inspeção já em consulta (finalizada, ou a ronda encerrou): o que tiver
@@ -250,6 +256,7 @@ export function useRespostasDaInspecao(
     /** A resposta deste aparelho ainda não confirmada, se houver. */
     local: (equipamento: number, item: number) => locais[chaveDaResposta(equipamento, item)],
     responder,
+    descartar,
     /** Respostas ainda a caminho do servidor (salvando ou pendentes). */
     pendentes,
     semConexao: Object.values(locais).some((local) => local.estado === "pendente"),

@@ -36,12 +36,12 @@ Se aparecer **Escolher da galeria**, também dá para usar uma foto já tirada. 
 
 Os equipamentos e a estrutura da sala aparecem por grupo (Infraestrutura, Mobiliário, Outros). Em cada item, toque numa das duas respostas. Cada uma tem a sua cor:
 
-- **Conforme** (verde): está tudo certo.
-- **Não conforme** (vermelho): tem problema. O Atlas abre na hora o registro do problema. Veja [Como registrar um problema](/ajuda/como-registrar-um-problema).
+- **Conforme** (verde): está tudo certo. A janela **Conforme** abre e pede uma foto do item como ele está. A observação é opcional. Toque em **Salvar**: o item só fica Conforme com a foto enviada.
+- **Não conforme** (vermelho): tem problema. O Atlas abre na hora o registro do problema, com foto obrigatória. Veja [Como registrar um problema](/ajuda/como-registrar-um-problema).
 
-Não dá para conferir o item, porque o equipamento não está na sala ou está quebrado? Marque **Não conforme** e escreva o que aconteceu, por exemplo "maca levada para conserto". A coordenação fica sabendo e decide o que fazer.
+Não dá para conferir o item, porque o equipamento não está na sala? Marque **Conforme**, tire a foto e escreva o que aconteceu na observação, por exemplo "maca levada para conserto". Se o equipamento está quebrado, é **Não conforme**.
 
-Cada toque já fica salvo. Para trocar uma resposta, toque em outra. O item sem resposta tem um círculo pontilhado ao lado do nome; o respondido ganha a cor da resposta.
+O Conforme precisa de conexão para enviar a foto. O Não conforme fica salvo no toque. Para trocar uma resposta, toque em outra. Tocar de novo no Conforme reabre a janela, para trocar a foto ou a observação. O item sem resposta tem um círculo pontilhado ao lado do nome; o respondido ganha a cor da resposta.
 
 Embaixo, uma barra mostra todos os itens da sala, cada um na cor da resposta, e quantos faltam. Toque em **Ir para o próximo** para a tela rolar até o próximo item sem resposta, que pisca por um instante.
 

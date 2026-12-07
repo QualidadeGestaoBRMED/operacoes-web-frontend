@@ -40,6 +40,41 @@ export const COR_DO_RESULTADO: Record<ResultadoDoItem, string> = {
 };
 
 /**
+ * O que foi enviado com o Conforme: a miniatura da foto e a observação.
+ * Tocar no Conforme de novo reabre o modal para trocar.
+ */
+export function FotoEObservacao({ item }: { item: ItemDaInspecao }) {
+  if (item.fotos.length === 0 && !item.observacao) return null;
+  return (
+    <div className="flex items-start gap-2.5">
+      {item.fotos.length > 0 && (
+        <a
+          href={item.fotos[0]}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="relative shrink-0 rounded-md focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- foto no R2, endereço temporário */}
+          <img
+            src={item.fotos[0]}
+            alt={`Foto do item Conforme: ${item.descricao}`}
+            className="size-12 rounded-md border border-border object-cover"
+          />
+          {item.fotos.length > 1 && (
+            <span className="absolute -right-1.5 -bottom-1.5 rounded-full bg-foreground px-1.5 text-[10.5px] font-semibold text-background">
+              +{item.fotos.length - 1}
+            </span>
+          )}
+        </a>
+      )}
+      {item.observacao && (
+        <p className="min-w-0 text-[12.5px] break-words text-muted-foreground">{item.observacao}</p>
+      )}
+    </div>
+  );
+}
+
+/**
  * Um item de verificação na Inspeção da Sala. Em execução, as três
  * respostas em botões grandes (o dedo, no celular), com o estado do envio;
  * em consulta, só o resultado.
@@ -147,6 +182,8 @@ export function RespostaDoItem({
       ) : (
         <span className="text-[12.5px] text-muted-foreground">Sem resposta</span>
       )}
+
+      {editavel && resultado === "conforme" && <FotoEObservacao item={item} />}
 
       {local?.estado === "salvando" && (
         <span className="inline-flex items-center gap-1 text-[12px] text-muted-foreground">

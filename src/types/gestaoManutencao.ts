@@ -201,6 +201,10 @@ export interface ItemDaInspecao {
   descricao: string;
   criterio_conformidade: string;
   resultado: ResultadoDoItem | null;
+  /** Só do Conforme. */
+  observacao: string;
+  /** Endereços das fotos do Conforme; vazio para quem não gere a unidade nem é o responsável. */
+  fotos: string[];
 }
 
 export interface EquipamentoDaInspecao {
@@ -272,6 +276,8 @@ export interface RespostaGravada {
   ocorrencia: number | null;
   respondida_em: string;
   itens_sem_resposta: number;
+  observacao: string;
+  fotos: string[];
 }
 
 export interface EquipamentoNovo {

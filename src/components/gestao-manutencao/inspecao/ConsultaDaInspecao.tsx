@@ -13,7 +13,7 @@ import type {
 } from "@/types/gestaoManutencao";
 import { TituloDaCategoria } from "../TituloDaCategoria";
 import { useModoPrestador } from "./ModoPrestador";
-import { COR_DO_RESULTADO } from "./RespostaDoItem";
+import { COR_DO_RESULTADO, FotoEObservacao } from "./RespostaDoItem";
 
 interface GrupoDaConsulta {
   categoria: CategoriaEquipamento;
@@ -169,7 +169,10 @@ export function ConsultaDaInspecao({
                           id={idDoItem(equipamento.id, item.id)}
                           className="-mx-2 flex scroll-mt-4 items-start justify-between gap-3 rounded-md px-2 py-1 target:bg-red-600/10"
                         >
-                          <span className="min-w-0 text-[13px] text-foreground">{item.descricao}</span>
+                          <div className="flex min-w-0 flex-col gap-1.5">
+                            <span className="text-[13px] text-foreground">{item.descricao}</span>
+                            {item.resultado === "conforme" && <FotoEObservacao item={item} />}
+                          </div>
                           {item.resultado ? (
                             <span
                               className={cn(
