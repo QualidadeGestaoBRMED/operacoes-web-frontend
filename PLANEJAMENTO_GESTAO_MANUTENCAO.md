@@ -649,3 +649,9 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - No Não conforme da ronda, o campo passou de "Foto (opcional)" para "Foto". **Registrar** só libera com pelo menos uma foto. A ocorrência avulsa continua com foto opcional, e o vínculo a uma ocorrência aberta não pede foto.
 - Ajuda: o item que não dá para conferir porque o equipamento não está na sala virou Conforme com foto e observação. A demonstração da inspeção diz que o verde pede a foto.
 - Fica para a STC-1220: "Foto arquivada no Drive" com o link, quando a foto do Conforme for para o Drive.
+
+### Como ficou na STC-1238 (foto do Conforme arquivada no Drive)
+- Depois de 15 dias, a foto do Conforme vai para o Google Drive (STC-1220), e a leitura da inspeção traz o link em `fotos_no_drive`. No lugar da miniatura, o item mostra "Foto arquivada no Drive" (ou "Foto N arquivada no Drive", com mais de uma), e o link abre o Drive numa aba nova. O Drive não serve a imagem para dentro do Atlas.
+- Vale na execução e na consulta (`FotoEObservacao`). Com fotos no Atlas e no Drive ao mesmo tempo, aparecem a miniatura e os links. A observação fica ao lado e desce quando não cabe no celular.
+- Sem o campo (servidor anterior à STC-1220), o item abre como antes.
+- O link abre para quem tem acesso à pasta "Fotos do Conforme" no Drive Compartilhado dos backups.
