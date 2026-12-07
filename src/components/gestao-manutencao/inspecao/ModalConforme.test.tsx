@@ -1,9 +1,10 @@
 import { act, render, screen } from "@testing-library/react";
+import { AxiosError } from "axios";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { responderConforme } from "@/lib/gestaoManutencao";
 import type { RespostaGravada } from "@/types/gestaoManutencao";
-import { ModalConforme, type AlvoDoConforme } from "./ModalConforme";
+import { MENSAGEM_SEM_CONEXAO, ModalConforme, type AlvoDoConforme } from "./ModalConforme";
 
 // O campo tem teste próprio: aqui, um botão que anexa uma foto.
 vi.mock("@/components/gestao-manutencao/CampoFotografia", () => ({
@@ -128,5 +129,28 @@ describe("ModalConforme (STC-1226)", () => {
     expect(onGravada).not.toHaveBeenCalled();
     expect(onFechar).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled();
+  });
+
+  it("sem rede, a mensagem diz o que fazer, em vez do erro do navegador (code review)", async () => {
+    vi.mocked(responderConforme).mockRejectedValue(new AxiosError("Network Error", "ERR_NETWORK"));
+    const user = userEvent.setup();
+    render(<ModalConforme alvo={novo} soCamera={false} onFechar={vi.fn()} onGravada={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Anexar: Foto do item Conforme" }));
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(MENSAGEM_SEM_CONEXAO);
+  });
+
+  it("com mais de uma foto enviada, cada miniatura tem o próprio nome (code review)", () => {
+    render(
+      <ModalConforme
+        alvo={{ ...novo, fotosAtuais: ["https://r2/a.jpg", "https://r2/b.jpg"] }}
+        soCamera={false}
+        onFechar={vi.fn()}
+        onGravada={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("img", { name: "Foto já enviada 1 de 2" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Foto já enviada 2 de 2" })).toBeInTheDocument();
+    expect(screen.getByText("Já enviadas. Uma foto nova substitui estas.")).toBeInTheDocument();
   });
 });

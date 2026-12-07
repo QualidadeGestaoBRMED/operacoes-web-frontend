@@ -66,4 +66,40 @@ describe("ConsultaDaInspecao (STC-1119)", () => {
       "/modulos/gestao-manutencao/ocorrencias?ocorrencia=55",
     );
   });
+
+  it("Conforme com foto e observação; item vindo sem os campos abre sem eles (STC-1226)", () => {
+    const comFoto: EquipamentoDaInspecao = {
+      ...ar,
+      itens: [
+        {
+          id: 100,
+          descricao: "Liga e resfria",
+          criterio_conformidade: "",
+          resultado: "conforme",
+          observacao: "Maca levada para conserto",
+          fotos: ["https://r2/a.jpg", "https://r2/b.jpg"],
+        },
+        // Servidor anterior à STC-1219: sem `fotos` nem `observacao`.
+        { id: 101, descricao: "Filtro limpo", criterio_conformidade: "", resultado: "conforme" } as never,
+      ],
+    };
+    render(
+      <ConsultaDaInspecao
+        grupos={[{ categoria: "infraestrutura", equipamentos: [comFoto] }]}
+        nomes={nomes}
+        abertas={[]}
+        finalizada
+      />,
+    );
+
+    const item = document.getElementById("item-20-100")!;
+    expect(within(item).getByRole("img", { name: "Foto do item Conforme: Liga e resfria" })).toHaveAttribute(
+      "src",
+      "https://r2/a.jpg",
+    );
+    expect(item).toHaveTextContent("+1");
+    expect(item).toHaveTextContent("Maca levada para conserto");
+    expect(document.getElementById("item-20-101")).toHaveTextContent("Conforme");
+    expect(within(document.getElementById("item-20-101")!).queryByRole("img")).not.toBeInTheDocument();
+  });
 });
