@@ -1,11 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Check, CloudOff, Loader2, Minus, X, type LucideIcon } from "lucide-react";
+import { Check, CloudOff, ExternalLink, Loader2, Minus, X, type LucideIcon } from "lucide-react";
 import type { RespostaLocal } from "@/hooks/useRespostasDaInspecao";
 import { ROTULO_RESULTADO } from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
 import type { ItemDaInspecao, ResultadoDoItem } from "@/types/gestaoManutencao";
+import { useModoPrestador } from "./ModoPrestador";
 
 // As duas respostas da inspeção, cada uma com a própria cor mesmo antes do
 // toque (verde, vermelho): dá para responder pela cor e pelo ícone, sem ler o
@@ -41,15 +42,21 @@ export const COR_DO_RESULTADO: Record<ResultadoDoItem, string> = {
 
 /**
  * O que foi enviado com o Conforme: a miniatura da foto e a observação.
- * Tocar no Conforme de novo reabre o modal para trocar.
+ * Tocar no Conforme de novo reabre o modal para trocar. Depois de 15 dias
+ * a foto vai para o Google Drive (STC-1220): no lugar da miniatura, o link
+ * para abrir lá, que o Drive não serve imagem para dentro do Atlas.
  */
 export function FotoEObservacao({ item }: { item: ItemDaInspecao }) {
-  // Sem os campos (servidor anterior à STC-1219), o item abre sem eles.
+  // Sem os campos (servidor anterior à STC-1219 ou à STC-1220), o item abre sem eles.
   const fotos = item.fotos ?? [];
+  // O prestador terceirizado não tem acesso ao Drive da empresa: o link só
+  // levaria a "acesso negado".
+  const prestador = useModoPrestador();
+  const noDrive = prestador ? [] : (item.fotos_no_drive ?? []);
   const observacao = item.observacao ?? "";
-  if (fotos.length === 0 && !observacao) return null;
+  if (fotos.length === 0 && noDrive.length === 0 && !observacao) return null;
   return (
-    <div className="flex items-start gap-2.5">
+    <div className="flex flex-wrap items-start gap-x-2.5 gap-y-1.5">
       {fotos.length > 0 && (
         <a
           href={fotos[0]}
@@ -70,8 +77,30 @@ export function FotoEObservacao({ item }: { item: ItemDaInspecao }) {
           )}
         </a>
       )}
+      {noDrive.length > 0 && (
+        <ul className="flex shrink-0 flex-col gap-1">
+          {noDrive.map((link, indice) => (
+            <li key={link}>
+              <a
+                href={link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[12.5px] font-medium text-secondary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+              >
+                <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+                {noDrive.length === 1
+                  ? "Foto arquivada no Drive"
+                  : `Foto ${indice + 1} arquivada no Drive`}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
       {observacao && (
-        <p className="min-w-0 text-[12.5px] break-words text-muted-foreground">{observacao}</p>
+        // Ao lado da foto; sem espaço (foto e link no celular), desce.
+        <p className="min-w-40 flex-1 text-[12.5px] break-words text-muted-foreground">
+          {observacao}
+        </p>
       )}
     </div>
   );
