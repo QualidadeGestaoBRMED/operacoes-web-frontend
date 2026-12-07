@@ -174,7 +174,10 @@ export function useRespostasDaInspecao(
         }
       } catch (erro) {
         emEnvio.current.delete(chave);
-        const atual = locaisRef.current[chave] ?? local;
+        // Descartada durante o envio (o Conforme com foto foi gravado por
+        // outro caminho): não volta para a fila.
+        const atual = locaisRef.current[chave];
+        if (!atual) return;
         if (vaiPassar(erro)) {
           atualizar(chave, { ...atual, estado: "pendente" });
           if (temporizador.current === null) {
