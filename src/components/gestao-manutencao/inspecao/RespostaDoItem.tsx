@@ -6,6 +6,7 @@ import type { RespostaLocal } from "@/hooks/useRespostasDaInspecao";
 import { ROTULO_RESULTADO } from "@/lib/gestaoManutencao";
 import { cn } from "@/lib/utils";
 import type { ItemDaInspecao, ResultadoDoItem } from "@/types/gestaoManutencao";
+import { useModoPrestador } from "./ModoPrestador";
 
 // As duas respostas da inspeção, cada uma com a própria cor mesmo antes do
 // toque (verde, vermelho): dá para responder pela cor e pelo ícone, sem ler o
@@ -48,7 +49,10 @@ export const COR_DO_RESULTADO: Record<ResultadoDoItem, string> = {
 export function FotoEObservacao({ item }: { item: ItemDaInspecao }) {
   // Sem os campos (servidor anterior à STC-1219 ou à STC-1220), o item abre sem eles.
   const fotos = item.fotos ?? [];
-  const noDrive = item.fotos_no_drive ?? [];
+  // O prestador terceirizado não tem acesso ao Drive da empresa: o link só
+  // levaria a "acesso negado".
+  const prestador = useModoPrestador();
+  const noDrive = prestador ? [] : (item.fotos_no_drive ?? []);
   const observacao = item.observacao ?? "";
   if (fotos.length === 0 && noDrive.length === 0 && !observacao) return null;
   return (
