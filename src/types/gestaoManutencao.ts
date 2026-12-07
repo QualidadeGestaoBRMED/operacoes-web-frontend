@@ -205,6 +205,11 @@ export interface ItemDaInspecao {
   observacao: string;
   /** Endereços das fotos do Conforme; vazio para quem não gere a unidade nem é o responsável. */
   fotos: string[];
+  /**
+   * Links das fotos do Conforme que já foram para o Google Drive, depois de
+   * 15 dias (STC-1220). Ausente em servidor anterior a isso.
+   */
+  fotos_no_drive?: string[];
 }
 
 export interface EquipamentoDaInspecao {
