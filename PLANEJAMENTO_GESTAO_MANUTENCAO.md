@@ -655,3 +655,4 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Vale na execução e na consulta (`FotoEObservacao`). Com fotos no Atlas e no Drive ao mesmo tempo, aparecem a miniatura e os links. A observação fica ao lado e desce quando não cabe no celular.
 - Sem o campo (servidor anterior à STC-1220), o item abre como antes.
 - O link abre para quem tem acesso à pasta "Fotos do Conforme" no Drive Compartilhado dos backups.
+- O prestador terceirizado não vê o link: ele não tem acesso ao Drive da empresa, e o link só levaria a "acesso negado". A observação continua aparecendo para ele.
