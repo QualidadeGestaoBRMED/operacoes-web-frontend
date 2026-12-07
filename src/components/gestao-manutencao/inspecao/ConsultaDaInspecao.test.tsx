@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { EquipamentoDaInspecao } from "@/types/gestaoManutencao";
 import { ConsultaDaInspecao } from "./ConsultaDaInspecao";
+import { ModoPrestador } from "./ModoPrestador";
 
 const ar: EquipamentoDaInspecao = {
   id: 20,
@@ -154,5 +155,35 @@ describe("ConsultaDaInspecao (STC-1119)", () => {
       "https://drive.google.com/file/d/d2/view",
     );
     expect(within(misto).getByRole("link", { name: "Foto 2 arquivada no Drive" })).toBeInTheDocument();
+  });
+
+  it("o prestador não vê o link do Drive, que ele não acessa (STC-1238)", () => {
+    const arquivada: EquipamentoDaInspecao = {
+      ...ar,
+      itens: [
+        {
+          id: 100,
+          descricao: "Liga e resfria",
+          criterio_conformidade: "",
+          resultado: "conforme",
+          observacao: "Sem ruído",
+          fotos: [],
+          fotos_no_drive: ["https://drive.google.com/file/d/d1/view"],
+        },
+      ],
+    };
+    render(
+      <ModoPrestador>
+        <ConsultaDaInspecao
+          grupos={[{ categoria: "infraestrutura", equipamentos: [arquivada] }]}
+          nomes={nomes}
+          abertas={[]}
+          finalizada
+        />
+      </ModoPrestador>,
+    );
+    const item = document.getElementById("item-20-100")!;
+    expect(within(item).queryByRole("link", { name: /arquivada no Drive/ })).not.toBeInTheDocument();
+    expect(item).toHaveTextContent("Sem ruído");
   });
 });
