@@ -102,4 +102,57 @@ describe("ConsultaDaInspecao (STC-1119)", () => {
     expect(document.getElementById("item-20-101")).toHaveTextContent("Conforme");
     expect(within(document.getElementById("item-20-101")!).queryByRole("img")).not.toBeInTheDocument();
   });
+
+  it("foto que foi para o Drive vira o link, sem imagem; com foto ainda no Atlas, os dois (STC-1238)", () => {
+    const arquivadas: EquipamentoDaInspecao = {
+      ...ar,
+      itens: [
+        {
+          id: 100,
+          descricao: "Liga e resfria",
+          criterio_conformidade: "",
+          resultado: "conforme",
+          observacao: "Sem ruído",
+          fotos: [],
+          fotos_no_drive: ["https://drive.google.com/file/d/d1/view"],
+        },
+        {
+          id: 101,
+          descricao: "Filtro limpo",
+          criterio_conformidade: "",
+          resultado: "conforme",
+          observacao: "",
+          fotos: ["https://r2/a.jpg"],
+          fotos_no_drive: [
+            "https://drive.google.com/file/d/d2/view",
+            "https://drive.google.com/file/d/d3/view",
+          ],
+        },
+      ],
+    };
+    render(
+      <ConsultaDaInspecao
+        grupos={[{ categoria: "infraestrutura", equipamentos: [arquivadas] }]}
+        nomes={nomes}
+        abertas={[]}
+        finalizada
+      />,
+    );
+
+    const soNoDrive = document.getElementById("item-20-100")!;
+    expect(within(soNoDrive).queryByRole("img")).not.toBeInTheDocument();
+    const link = within(soNoDrive).getByRole("link", { name: "Foto arquivada no Drive" });
+    expect(link).toHaveAttribute("href", "https://drive.google.com/file/d/d1/view");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(soNoDrive).toHaveTextContent("Sem ruído");
+
+    const misto = document.getElementById("item-20-101")!;
+    expect(within(misto).getByRole("img", { name: "Foto do item Conforme: Filtro limpo" })).toBeInTheDocument();
+    expect(within(misto).getByRole("link", { name: "Foto 1 arquivada no Drive" })).toHaveAttribute(
+      "href",
+      "https://drive.google.com/file/d/d2/view",
+    );
+    expect(within(misto).getByRole("link", { name: "Foto 2 arquivada no Drive" })).toBeInTheDocument();
+  });
 });
