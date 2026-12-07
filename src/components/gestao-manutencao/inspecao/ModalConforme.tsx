@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { isAxiosError } from "axios";
 import { CampoFotografia } from "@/components/gestao-manutencao/CampoFotografia";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +30,15 @@ export interface AlvoDoConforme {
 }
 
 const MAXIMO_OBSERVACAO = 1000;
+
+export const MENSAGEM_SEM_CONEXAO =
+  "Sem conexão: a foto não foi enviada e o item continua sem resposta. Tente de novo quando o sinal voltar.";
+
+/** A falha de rede vem do navegador ("Network Error"): o técnico lê o que fazer. */
+function mensagemDaFalha(falha: unknown): string {
+  if (isAxiosError(falha) && !falha.response) return MENSAGEM_SEM_CONEXAO;
+  return extrairMensagemErro(falha);
+}
 
 /**
  * Conforme da inspeção (STC-1226): a foto da condição encontrada é
@@ -100,7 +110,7 @@ function Formulario({
       onGravada(gravada);
       onFechar();
     } catch (falha) {
-      setErro(extrairMensagemErro(falha));
+      setErro(mensagemDaFalha(falha));
       setEnviando(false);
     }
   }
@@ -122,18 +132,24 @@ function Formulario({
           {temFotoGravada && (
             <div className="flex flex-col gap-1.5">
               <div className="flex flex-wrap gap-2">
-                {alvo.fotosAtuais.map((endereco) => (
+                {alvo.fotosAtuais.map((endereco, indice) => (
                   // eslint-disable-next-line @next/next/no-img-element -- foto no R2, endereço temporário
                   <img
                     key={endereco}
                     src={endereco}
-                    alt="Foto já enviada"
+                    alt={
+                      alvo.fotosAtuais.length === 1
+                        ? "Foto já enviada"
+                        : `Foto já enviada ${indice + 1} de ${alvo.fotosAtuais.length}`
+                    }
                     className="size-16 rounded-md border border-border object-cover"
                   />
                 ))}
               </div>
               <p className="text-[12px] text-muted-foreground">
-                Já enviada. Uma foto nova substitui esta.
+                {alvo.fotosAtuais.length === 1
+                  ? "Já enviada. Uma foto nova substitui esta."
+                  : "Já enviadas. Uma foto nova substitui estas."}
               </p>
             </div>
           )}

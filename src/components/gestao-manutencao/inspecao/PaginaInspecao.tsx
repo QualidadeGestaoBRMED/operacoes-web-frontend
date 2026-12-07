@@ -432,8 +432,8 @@ export function PaginaInspecao({ id }: { id: number }) {
                                         equipamento.tipo_equipamento_nome,
                                     },
                                     item: { id: item.id, nome: item.descricao },
-                                    fotosAtuais: jaConforme ? item.fotos : [],
-                                    observacaoAtual: jaConforme ? item.observacao : "",
+                                    fotosAtuais: jaConforme ? (item.fotos ?? []) : [],
+                                    observacaoAtual: jaConforme ? (item.observacao ?? "") : "",
                                   });
                                   return;
                                 }
