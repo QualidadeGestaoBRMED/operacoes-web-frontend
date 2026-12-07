@@ -9,9 +9,9 @@ const ar: EquipamentoDaInspecao = {
   categoria: "infraestrutura",
   identificacao: "PAT-1",
   itens: [
-    { id: 100, descricao: "Liga e resfria", criterio_conformidade: "", resultado: "nao_conforme" },
-    { id: 101, descricao: "Filtro limpo", criterio_conformidade: "", resultado: "conforme" },
-    { id: 102, descricao: "Dreno livre", criterio_conformidade: "", resultado: null },
+    { id: 100, descricao: "Liga e resfria", criterio_conformidade: "", resultado: "nao_conforme", observacao: "", fotos: [] },
+    { id: 101, descricao: "Filtro limpo", criterio_conformidade: "", resultado: "conforme", observacao: "", fotos: [] },
+    { id: 102, descricao: "Dreno livre", criterio_conformidade: "", resultado: null, observacao: "", fotos: [] },
   ],
 };
 const luz: EquipamentoDaInspecao = {
@@ -19,7 +19,7 @@ const luz: EquipamentoDaInspecao = {
   tipo_equipamento_nome: "Iluminação",
   categoria: "infraestrutura",
   identificacao: "",
-  itens: [{ id: 110, descricao: "Lâmpadas acesas", criterio_conformidade: "", resultado: "nao_se_aplica" }],
+  itens: [{ id: 110, descricao: "Lâmpadas acesas", criterio_conformidade: "", resultado: "nao_se_aplica", observacao: "", fotos: [] }],
 };
 const grupos = [{ categoria: "infraestrutura" as const, equipamentos: [ar, luz] }];
 const nomes = new Map([

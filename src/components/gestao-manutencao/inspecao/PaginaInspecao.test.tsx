@@ -21,6 +21,19 @@ vi.mock("@/components/gestao-manutencao/ocorrencias/ModalNovaOcorrencia", () => 
     return null;
   },
 }));
+const modalDoConforme = vi.hoisted(() => ({
+  alvos: [] as unknown[],
+  gravar: null as null | ((gravada: unknown) => void),
+}));
+vi.mock("./ModalConforme", () => ({
+  ModalConforme: ({ alvo, onGravada }: { alvo: unknown; onGravada: (gravada: unknown) => void }) => {
+    if (alvo) {
+      modalDoConforme.alvos.push(alvo);
+      modalDoConforme.gravar = onGravada;
+    }
+    return null;
+  },
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/hooks/useMediaQuery", () => ({
   QUERY_MOBILE: "(max-width: 767px)",
@@ -78,8 +91,8 @@ function inspecao(dados: Partial<InspecaoSala> = {}): InspecaoSala {
         categoria: "infraestrutura",
         identificacao: "PAT-1",
         itens: [
-          { id: 100, descricao: "Filtro limpo", criterio_conformidade: "Sem poeira", resultado: null },
-          { id: 101, descricao: "Sem ruído", criterio_conformidade: "", resultado: null },
+          { id: 100, descricao: "Filtro limpo", criterio_conformidade: "Sem poeira", resultado: null, observacao: "", fotos: [] },
+          { id: 101, descricao: "Sem ruído", criterio_conformidade: "", resultado: null, observacao: "", fotos: [] },
         ],
       },
     ],
@@ -96,6 +109,8 @@ function gravada(item: number, resultado: RespostaGravada["resultado"], faltam: 
     ocorrencia: null,
     respondida_em: "2026-11-17T11:05:00Z",
     itens_sem_resposta: faltam,
+    observacao: "",
+    fotos: [],
   };
 }
 
@@ -171,7 +186,7 @@ describe("PaginaInspecao", () => {
     // Bloqueia a tela por trás: nenhum botão de resposta fica acessível.
     expect(screen.queryByRole("button", { name: "Conforme" })).not.toBeInTheDocument();
     await user.click(within(demonstracao).getByRole("button", { name: "Próximo" }));
-    expect(within(demonstracao).getByText(/O vermelho abre o registro do problema/)).toBeInTheDocument();
+    expect(within(demonstracao).getByText(/Abre o registro: o que está errado e a foto/)).toBeInTheDocument();
     await user.click(within(demonstracao).getByRole("button", { name: "Próximo" }));
     await user.click(within(demonstracao).getByRole("button", { name: "Entendi" }));
     expect(screen.queryByRole("dialog", { name: "Como responder" })).not.toBeInTheDocument();
@@ -220,9 +235,9 @@ describe("PaginaInspecao", () => {
     const user = userEvent.setup();
     await screen.findByRole("heading", { name: "Consultório 1" });
 
-    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
+    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Não conforme" }));
     expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item.");
-    await user.click(within(grupoDoItem("Sem ruído")).getByRole("button", { name: "Conforme" }));
+    await user.click(within(grupoDoItem("Sem ruído")).getByRole("button", { name: "Não conforme" }));
     expect(screen.queryByText(/Falta/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Ir para o próximo/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Finalizar/ })).not.toBeInTheDocument();
@@ -249,7 +264,7 @@ describe("PaginaInspecao", () => {
 
   it("barra do rodapé: um trecho por item, marca dos pendentes e o botão que leva ao próximo", async () => {
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
-    vi.mocked(responderItem).mockResolvedValue(gravada(100, "conforme", 1));
+    vi.mocked(responderItem).mockResolvedValue(gravada(100, "nao_conforme", 1));
     const rolar = vi.fn();
     const original = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = rolar;
@@ -263,10 +278,10 @@ describe("PaginaInspecao", () => {
     expect(screen.getAllByTestId("trecho-da-barra")).toHaveLength(2);
     expect(screen.getAllByTestId("item-sem-resposta")).toHaveLength(2);
 
-    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
+    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Não conforme" }));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item."));
     expect(screen.getAllByTestId("item-sem-resposta")).toHaveLength(1);
-    expect(screen.getAllByTestId("trecho-da-barra")[0]).toHaveClass("bg-emerald-600");
+    expect(screen.getAllByTestId("trecho-da-barra")[0]).toHaveClass("bg-red-600");
 
     await user.click(screen.getByRole("button", { name: /Ir para o próximo/ }));
     expect(rolar).toHaveBeenCalledTimes(1);
@@ -281,7 +296,7 @@ describe("PaginaInspecao", () => {
 
   it("execução: equipamentos por categoria, resposta a cada toque e contagem", async () => {
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
-    vi.mocked(responderItem).mockResolvedValue(gravada(100, "conforme", 1));
+    vi.mocked(responderItem).mockResolvedValue(gravada(100, "nao_conforme", 1));
     renderizar();
     const user = userEvent.setup();
 
@@ -289,17 +304,80 @@ describe("PaginaInspecao", () => {
     expect(screen.getByText(/Infraestrutura/)).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Faltam 2 itens.");
 
-    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
+    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Não conforme" }));
     expect(responderItem).toHaveBeenCalledWith(7, {
       equipamento: 20,
       item_verificacao: 100,
-      resultado: "conforme",
+      resultado: "nao_conforme",
     });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item."));
+    expect(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Não conforme" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("Conforme abre o pedido da foto, sem gravar no toque; gravado, mostra a foto e a observação (STC-1226)", async () => {
+    modalDoConforme.alvos = [];
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    renderizar();
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+
+    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
+    expect(responderItem).not.toHaveBeenCalled();
+    expect(modalDoConforme.alvos.at(-1)).toEqual({
+      inspecaoSala: 7,
+      equipamento: { id: 20, nome: "Ar-condicionado" },
+      item: { id: 100, nome: "Filtro limpo" },
+      fotosAtuais: [],
+      observacaoAtual: "",
+    });
+    // Sem a foto enviada, o item continua faltando.
+    expect(screen.getByRole("status")).toHaveTextContent("Faltam 2 itens.");
+
+    act(() =>
+      modalDoConforme.gravar?.({
+        ...gravada(100, "conforme", 1),
+        observacao: "Maca levada para conserto",
+        fotos: ["https://r2/foto.jpg"],
+      }),
+    );
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Falta 1 item."));
     expect(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
+    expect(screen.getByRole("img", { name: "Foto do item Conforme: Filtro limpo" })).toHaveAttribute(
+      "src",
+      "https://r2/foto.jpg",
+    );
+    expect(screen.getByText("Maca levada para conserto")).toBeInTheDocument();
+
+    // Tocar de novo reabre com o que já foi enviado.
+    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
+    expect(modalDoConforme.alvos.at(-1)).toEqual(
+      expect.objectContaining({
+        fotosAtuais: ["https://r2/foto.jpg"],
+        observacaoAtual: "Maca levada para conserto",
+      }),
+    );
+  });
+
+  it("Conforme gravado tira da fila o Não conforme guardado no aparelho (STC-1226)", async () => {
+    vi.mocked(buscarInspecao).mockResolvedValue(inspecao());
+    vi.mocked(responderItem).mockRejectedValue(erroDeRede());
+    renderizar();
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { name: "Consultório 1" });
+
+    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Não conforme" }));
+    await waitFor(() =>
+      expect(window.localStorage.getItem("atlas.manutencao.respostas.7")).toContain('"nao_conforme"'),
+    );
+    await user.click(within(grupoDoItem("Filtro limpo")).getByRole("button", { name: "Conforme" }));
+    act(() => modalDoConforme.gravar?.(gravada(100, "conforme", 1)));
+    await waitFor(() => expect(window.localStorage.getItem("atlas.manutencao.respostas.7")).toBeNull());
   });
 
   it("sem conexão, a resposta fica guardada no aparelho e é reenviada quando a conexão volta", async () => {
@@ -363,7 +441,7 @@ describe("PaginaInspecao", () => {
     const user = userEvent.setup();
     await user.click(
       within(await screen.findByRole("group", { name: "Filtro limpo" })).getByRole("button", {
-        name: "Conforme",
+        name: "Não conforme",
       }),
     );
     expect(await screen.findByText(/Não foi salva: A sala não está Em inspeção\./)).toBeInTheDocument();
@@ -394,6 +472,8 @@ describe("PaginaInspecao", () => {
     expect(screen.queryByRole("button", { name: "Finalizar inspeção da sala" })).not.toBeInTheDocument();
     unmount();
     window.localStorage.clear();
+    // A demonstração já vista: sem ela por cima do Finalizar.
+    window.localStorage.setItem(CHAVE_DEMONSTRACAO_VISTA, "1");
     vi.mocked(responderItem).mockReset();
 
     vi.mocked(finalizarInspecao).mockResolvedValue({
@@ -516,7 +596,7 @@ describe("PaginaInspecao", () => {
       tipo_equipamento_nome: "Ar-condicionado",
       categoria: "infraestrutura" as const,
       identificacao: "",
-      itens: [{ id: 100, descricao: "Filtro limpo", criterio_conformidade: "", resultado: null }],
+      itens: [{ id: 100, descricao: "Filtro limpo", criterio_conformidade: "", resultado: null, observacao: "", fotos: [] }],
     });
     vi.mocked(buscarInspecao).mockResolvedValue(
       inspecao({ equipamentos: [semPatrimonio(21), semPatrimonio(22)] }),
@@ -535,7 +615,7 @@ describe("PaginaInspecao", () => {
           {
             ...inspecao().equipamentos[0],
             itens: [
-              { id: 100, descricao: "Filtro limpo", criterio_conformidade: "", resultado: "nao_conforme" },
+              { id: 100, descricao: "Filtro limpo", criterio_conformidade: "", resultado: "nao_conforme", observacao: "", fotos: [] },
             ],
           },
         ],

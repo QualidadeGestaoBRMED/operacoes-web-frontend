@@ -287,6 +287,8 @@ describe("Situação do equipamento na última inspeção", () => {
     descricao: "Item",
     criterio_conformidade: "",
     resultado,
+    observacao: "",
+    fotos: [] as string[],
   });
   const inspecao = {
     equipamentos: [

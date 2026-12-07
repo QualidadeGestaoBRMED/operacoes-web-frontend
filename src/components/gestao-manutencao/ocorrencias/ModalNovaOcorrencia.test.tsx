@@ -7,7 +7,25 @@ import { ModoPrestador } from "../inspecao/ModoPrestador";
 import { ModalNovaOcorrencia, type OrigemDaNovaOcorrencia } from "./ModalNovaOcorrencia";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
-vi.mock("@/components/gestao-manutencao/CampoFotografia", () => ({ CampoFotografia: () => null }));
+// O campo tem teste próprio: aqui, um botão que anexa uma foto.
+vi.mock("@/components/gestao-manutencao/CampoFotografia", () => ({
+  CampoFotografia: ({
+    fotos,
+    onChange,
+    rotulo,
+  }: {
+    fotos: File[];
+    onChange: (fotos: File[]) => void;
+    rotulo: string;
+  }) => (
+    <button
+      type="button"
+      onClick={() => onChange([...fotos, new File(["x"], "foto.jpg", { type: "image/jpeg" })])}
+    >
+      Anexar: {rotulo}
+    </button>
+  ),
+}));
 const salasDaUnidade = vi.hoisted(() => ({ atual: [] as unknown[] | undefined }));
 const parametros = vi.hoisted(() => ({
   fotoDoServicoObrigatoria: false,
@@ -63,6 +81,11 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
     await user.type(screen.getByLabelText("O que está errado?"), "Pingando na maca");
     await user.click(screen.getByRole("combobox", { name: "Como resolver?" }));
     await user.click(await screen.findByRole("option", { name: "Depende de material" }));
+    // Na ronda, sem a foto do problema não registra (STC-1226).
+    expect(screen.getByRole("group", { name: "Foto" })).toBeInTheDocument();
+    expect(screen.getByText("Tire a foto do problema para registrar.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Registrar" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Anexar: Foto do problema" }));
     await user.click(screen.getByRole("button", { name: "Registrar" }));
 
     expect(registrar).toHaveBeenCalledWith(
@@ -72,6 +95,7 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
         item_verificacao: 101,
         descricao: "Pingando na maca",
         classificacao_tratativa: "depende_material",
+        fotos: [expect.any(File)],
       }),
     );
   });
@@ -85,6 +109,7 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
     await user.type(screen.getByLabelText("O que está errado?"), "Pingando na maca");
     await user.click(screen.getByRole("combobox", { name: "Como resolver?" }));
     await user.click(await screen.findByRole("option", { name: "Depende de material" }));
+    await user.click(screen.getByRole("button", { name: "Anexar: Foto do problema" }));
     await user.click(screen.getByRole("button", { name: "Registrar" }));
 
     // Esc e o X durante o envio: nada fecha.
@@ -191,6 +216,7 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
       await user.click(await screen.findByRole("option", { name: "Correção imediata" }));
       await user.click(screen.getByLabelText("Já corrigi"));
       await user.type(screen.getByLabelText("O que foi feito?"), "Apertei a tomada");
+      await user.click(screen.getByRole("button", { name: "Anexar: Foto do problema" }));
     }
 
     it("com a foto obrigatória, avisa antes de enviar e espera a foto", async () => {
