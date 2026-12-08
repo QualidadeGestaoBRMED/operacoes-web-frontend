@@ -150,6 +150,33 @@ describe("PaginaRonda", () => {
     expect(screen.queryByRole("link", { name: "Validar ronda" })).not.toBeInTheDocument();
   });
 
+  it("com card: o prazo, Alterar prazo para quem pode e o link das ocorrências (STC-1227)", async () => {
+    vi.mocked(buscarRonda).mockResolvedValue(
+      ronda({
+        situacao: "realizada",
+        card: { demanda: 1800, prazo: "2026-11-24", pode_alterar_prazo: true },
+      }),
+    );
+    const { unmount } = renderizar();
+    expect(await screen.findByText("24/11/2026")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Alterar prazo" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ver ocorrências da ronda" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/ocorrencias?ronda=3",
+    );
+    unmount();
+
+    vi.mocked(buscarRonda).mockResolvedValue(
+      ronda({
+        situacao: "realizada",
+        card: { demanda: 1800, prazo: "2026-11-24", pode_alterar_prazo: false },
+      }),
+    );
+    renderizar();
+    expect(await screen.findByText("24/11/2026")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Alterar prazo" })).not.toBeInTheDocument();
+  });
+
   it("as não conformidades aparecem só depois de a ronda começar (STC-1155)", async () => {
     vi.mocked(buscarRonda).mockResolvedValue(ronda());
     const { unmount } = renderizar();

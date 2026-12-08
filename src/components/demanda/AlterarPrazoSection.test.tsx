@@ -58,4 +58,23 @@ describe("AlterarPrazoSection (STC-1134)", () => {
     expect(useAtualizarDemanda).toHaveBeenCalledWith(1800);
     expect(onAlterado).toHaveBeenCalled();
   });
+
+  it("flutuante: edita num popover com o prazo atual e fecha ao salvar", async () => {
+    const user = userEvent.setup();
+    const onAlterado = vi.fn();
+    render(
+      <AlterarPrazoSection demandaId={1800} prazo="2026-12-01" onAlterado={onAlterado} flutuante />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Alterar prazo" }));
+    expect(screen.getByText("Atual: 01/12/2026")).toBeInTheDocument();
+    const campo = screen.getByLabelText("Novo prazo");
+    await user.clear(campo);
+    await user.type(campo, "2026-12-05");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    expect(atualizar).toHaveBeenCalledWith({ data_prevista: "2026-12-05" });
+    expect(onAlterado).toHaveBeenCalled();
+    expect(screen.queryByLabelText("Novo prazo")).not.toBeInTheDocument();
+  });
 });
