@@ -360,6 +360,29 @@ describe("Ronda surpresa (STC-1228)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it("fora do período ou do filtro exibido, o aviso diz isso (análise de falhas)", async () => {
+    vi.mocked(criarRondaSurpresa).mockResolvedValue(
+      detalhe(ronda({ id: 79, origem: "surpresa", data_prevista: "2026-12-03" })),
+    );
+    comSWR(
+      <ModalRondaSurpresa
+        aberto
+        onFechar={vi.fn()}
+        unidades={[unidade(1, "Niterói")]}
+        unidadeInicial={1}
+        estaNaVista={(data) => data <= "2026-11-20"}
+      />,
+    );
+    const user = userEvent.setup();
+    const data = screen.getByLabelText("Data");
+    await user.clear(data);
+    await user.type(data, "2026-12-03");
+    await user.click(screen.getByRole("button", { name: "Criar ronda surpresa" }));
+    expect(toast.success).toHaveBeenCalledWith(
+      "Ronda surpresa marcada para 03/12/2026, fora do período ou do filtro exibido.",
+    );
+  });
+
   it("não aceita dia antes de hoje nem depois do limite de 30 dias", async () => {
     abrir();
     const user = userEvent.setup();
