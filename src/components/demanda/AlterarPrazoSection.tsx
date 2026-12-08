@@ -4,6 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAtualizarDemanda } from "@/hooks/useDemandaMutations";
 import { extrairMensagemErro } from "@/lib/erros";
 /**
@@ -11,35 +12,24 @@ import { extrairMensagemErro } from "@/lib/erros";
  * (`origem_aceita_prazo`, ex.: card da Gestão de Manutenção). Envia só a
  * `data_prevista`: o resto do card segue controlado pelo módulo de origem.
  * Usado no detalhe do card e na tela de origem (STC-1159), que passa
- * `onAlterado` para atualizar o prazo que ela mostra.
+ * `onAlterado` para atualizar o prazo que ela mostra. Com `flutuante`, a
+ * edição abre num popover preso ao link, sem empurrar a linha em que ele está
+ * (a barra de filtros das Ocorrências).
  */
 export function AlterarPrazoSection({
   demandaId,
   prazo,
   onAlterado,
+  flutuante = false,
 }: {
   demandaId: number;
   prazo: string;
   onAlterado?: () => void;
+  flutuante?: boolean;
 }) {
   const { atualizar, isLoading } = useAtualizarDemanda(demandaId);
   const [aberto, setAberto] = useState(false);
   const [data, setData] = useState(prazo);
-
-  if (!aberto) {
-    return (
-      <button
-        type="button"
-        className="self-start text-[12px] font-semibold text-primary hover:underline"
-        onClick={() => {
-          setData(prazo);
-          setAberto(true);
-        }}
-      >
-        Alterar prazo
-      </button>
-    );
-  }
 
   async function salvar() {
     try {
@@ -52,7 +42,7 @@ export function AlterarPrazoSection({
     }
   }
 
-  return (
+  const edicao = (
     <div className="flex flex-col gap-2">
       <Input
         type="date"
@@ -71,4 +61,43 @@ export function AlterarPrazoSection({
       </div>
     </div>
   );
+
+  if (flutuante) {
+    return (
+      <Popover
+        open={aberto}
+        onOpenChange={(abrir) => {
+          if (isLoading) return;
+          if (abrir) setData(prazo);
+          setAberto(abrir);
+        }}
+      >
+        <PopoverTrigger asChild>
+          <button type="button" className="text-[12px] font-semibold text-primary hover:underline">
+            Alterar prazo
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-60 p-3">
+          {edicao}
+        </PopoverContent>
+      </Popover>
+    );
+  }
+
+  if (!aberto) {
+    return (
+      <button
+        type="button"
+        className="self-start text-[12px] font-semibold text-primary hover:underline"
+        onClick={() => {
+          setData(prazo);
+          setAberto(true);
+        }}
+      >
+        Alterar prazo
+      </button>
+    );
+  }
+
+  return edicao;
 }

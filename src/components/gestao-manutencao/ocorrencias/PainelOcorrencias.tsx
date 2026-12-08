@@ -612,6 +612,7 @@ export function PainelOcorrencias() {
                         demandaId={daRonda.card.demanda}
                         prazo={daRonda.card.prazo}
                         onAlterado={recarregarRonda}
+                        flutuante
                       />
                     )}
                   </div>
