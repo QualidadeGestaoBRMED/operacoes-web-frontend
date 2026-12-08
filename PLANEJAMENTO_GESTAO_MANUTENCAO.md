@@ -673,3 +673,6 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Na página da ronda: "Validada por X em data e hora · N divergências". Quem não pode validar vê o aviso no lugar do formulário.
 - No painel de Rondas, para quem gere a unidade escolhida: filtro "Só aguardando validação (N)" e a marca "Aguardando validação" embaixo da situação na tabela. A fila vem da API (`validacao=pendente`) com os últimos 120 dias, o máximo da lista, e não do período da tela: ronda antiga sem validar continua aparecendo.
 - Se a validação for recusada (outra pessoa validou antes), a tela recarrega a ronda e mostra "Esta ronda já foi validada." no lugar do formulário.
+- A fila de validação sem resposta não mostra número no filtro; se falhar com o filtro ligado, aparece o aviso com "Tentar novamente" no lugar de uma lista vazia.
+- Depois do envio com sucesso, o formulário fica na tela até a navegação, sem passar pelo "já foi validada".
+- Na validação, só o Conforme mostra foto e observação: a foto do Não conforme fica na ocorrência, não no item.
