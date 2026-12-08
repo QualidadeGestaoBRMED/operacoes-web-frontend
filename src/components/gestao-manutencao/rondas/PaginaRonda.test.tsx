@@ -154,7 +154,7 @@ describe("PaginaRonda", () => {
     vi.mocked(buscarRonda).mockResolvedValue(
       ronda({
         situacao: "realizada",
-        card: { demanda: 1800, prazo: "2026-11-24", pode_alterar_prazo: true },
+        card: { demanda: 1800, prazo: "2026-11-24", pode_alterar_prazo: true, ocorrencias: 2 },
       }),
     );
     const { unmount } = renderizar();
@@ -169,12 +169,14 @@ describe("PaginaRonda", () => {
     vi.mocked(buscarRonda).mockResolvedValue(
       ronda({
         situacao: "realizada",
-        card: { demanda: 1800, prazo: "2026-11-24", pode_alterar_prazo: false },
+        card: { demanda: 1800, prazo: "2026-11-24", pode_alterar_prazo: false, ocorrencias: 0 },
       }),
     );
     renderizar();
     expect(await screen.findByText("24/11/2026")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Alterar prazo" })).not.toBeInTheDocument();
+    // Ronda sem não conformidade (STC-1248): o card existe, mas não há ocorrência para ver.
+    expect(screen.queryByRole("link", { name: "Ver ocorrências da ronda" })).not.toBeInTheDocument();
   });
 
   it("as não conformidades aparecem só depois de a ronda começar (STC-1155)", async () => {

@@ -401,7 +401,7 @@ describe("DetalheOcorrencia (STC-1043)", () => {
   });
 
   describe("prazo do card (STC-1159)", () => {
-    const card = { demanda: 1800, prazo: "2026-12-01", pode_alterar_prazo: true };
+    const card = { demanda: 1800, prazo: "2026-12-01", pode_alterar_prazo: true, ocorrencias: 1 };
 
     it("mostra o prazo do card da ronda, com Alterar prazo para quem pode", () => {
       renderizar(detalhe({ origem: "ronda", card }));

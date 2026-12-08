@@ -613,7 +613,7 @@ describe("Atalho da Recorrência (STC-1048, UX)", () => {
         id: 3,
         data_prevista: "2026-11-20",
         unidade_nome: "Niterói",
-        card: { demanda: 1800, prazo: "2026-12-01", pode_alterar_prazo: true },
+        card: { demanda: 1800, prazo: "2026-12-01", pode_alterar_prazo: true, ocorrencias: 1 },
       } as Awaited<ReturnType<typeof buscarRonda>>);
       renderizar("ronda=3");
 
@@ -627,7 +627,7 @@ describe("Atalho da Recorrência (STC-1048, UX)", () => {
         id: 3,
         data_prevista: "2026-11-20",
         unidade_nome: "Niterói",
-        card: { demanda: 1800, prazo: "2026-12-01", pode_alterar_prazo: false },
+        card: { demanda: 1800, prazo: "2026-12-01", pode_alterar_prazo: false, ocorrencias: 1 },
       } as Awaited<ReturnType<typeof buscarRonda>>);
       renderizar("ronda=3");
 
