@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronRight, Ellipsis, KeyRound, Play } from "lucide-react";
 import { toast } from "sonner";
+import { AlterarPrazoSection } from "@/components/demanda/AlterarPrazoSection";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,6 +18,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { QUERY_MOBILE, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useHojeDasRondas, useRonda } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
+import { formatarDataISO } from "@/lib/gestaoRH";
 import {
   duracaoLegivel,
   horaCurta,
@@ -30,6 +32,7 @@ import {
   rotuloCurtoDaData,
   textoDasDivergencias,
 } from "@/lib/gestaoManutencao";
+import { rotaDasOcorrenciasDaRonda } from "@/lib/ocorrenciasManutencao";
 import { cn, formatarDataHora } from "@/lib/utils";
 import type { RondaDetalhe, SalaDaRonda } from "@/types/gestaoManutencao";
 import { SeloSituacaoSalaDaRonda } from "../inspecao/SeloSituacaoSalaDaRonda";
@@ -409,6 +412,35 @@ export function PaginaRonda({ id }: { id: number }) {
               Validada por {ronda.validada_por} em {formatarDataHora(ronda.validada_em)}
               {` · ${textoDasDivergencias(ronda.itens_divergentes)}`}
             </p>
+          )}
+          {/* O card da ronda no Gestão de Demandas leva a esta tela: o prazo
+              dele é alterado aqui, e as ocorrências ficam a um clique. */}
+          {ronda.card && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
+              {ronda.card.prazo && (
+                <span className="text-muted-foreground">
+                  Prazo do card:{" "}
+                  <span className="font-semibold text-foreground">
+                    {formatarDataISO(ronda.card.prazo)}
+                  </span>
+                </span>
+              )}
+              {ronda.card.prazo && ronda.card.pode_alterar_prazo && (
+                <AlterarPrazoSection
+                  demandaId={ronda.card.demanda}
+                  prazo={ronda.card.prazo}
+                  onAlterado={recarregar}
+                  flutuante
+                />
+              )}
+              <Link
+                href={rotaDasOcorrenciasDaRonda(ronda.id)}
+                className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+              >
+                Ver ocorrências da ronda
+                <ChevronRight aria-hidden className="size-3.5" />
+              </Link>
+            </div>
           )}
           {/* A ronda já na tela e a atualização falhou: a lista pode estar
               desatualizada, e quem está na sala precisa saber. */}
