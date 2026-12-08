@@ -201,6 +201,18 @@ describe("PaginaValidarRonda", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it("validada por outra pessoa antes: a recusa recarrega a ronda e o formulário sai", async () => {
+    vi.mocked(validarRonda).mockRejectedValue(new Error("Esta ronda já foi validada."));
+    renderizar();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: "Concordar com tudo" }));
+    vi.mocked(buscarRonda).mockResolvedValue(ronda({ pode_validar: false, validada_por: "Carla" }));
+    await usuario.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Validar ronda" }));
+    expect(await screen.findByText("Esta ronda já foi validada.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Concordar com tudo" })).not.toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it("ronda que não aguarda validação não mostra o formulário", async () => {
     vi.mocked(buscarRonda).mockResolvedValue(ronda({ pode_validar: false, validada_por: "Carla" }));
     renderizar();

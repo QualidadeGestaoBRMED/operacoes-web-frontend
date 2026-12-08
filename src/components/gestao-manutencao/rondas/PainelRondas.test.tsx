@@ -296,7 +296,9 @@ describe("Rondas de quem gere", () => {
     await user.clear(ate);
     await user.type(ate, "2026-11-01");
     expect(screen.getByRole("alert")).toHaveTextContent("A data final vem depois da inicial.");
-    expect(listarRondas).toHaveBeenCalledTimes(1);
+    // A outra busca é a fila de validação, que não depende do período.
+    const doPeriodo = vi.mocked(listarRondas).mock.calls.filter(([filtro]) => !filtro.validacao);
+    expect(doPeriodo).toHaveLength(1);
   });
 
   it("cartões contam hoje, Não realizadas e parciais, e filtram ao clicar", async () => {
@@ -486,21 +488,29 @@ describe("Indicadores e duração suspeita (STC-1048)", () => {
 
   it("a caixa mostra só as rondas aguardando validação, marcadas na lista (STC-1227)", async () => {
     const user = userEvent.setup();
-    renderizar([
-      ronda(1, { data_prevista: "2026-11-12", situacao: "realizada", salas_total: 5, salas_finalizadas: 5, pode_validar: true }),
-      ronda(2, { data_prevista: "2026-11-11", situacao: "realizada", salas_total: 3, salas_finalizadas: 3 }),
-    ]);
-    const caixa = await screen.findByRole("checkbox", { name: "Só aguardando validação (1)" });
+    const aValidar = ronda(1, { data_prevista: "2026-11-12", situacao: "realizada", salas_total: 5, salas_finalizadas: 5, pode_validar: true });
+    // Fora do período da tela, mas ainda sem validar: entra na fila.
+    const antiga = ronda(3, { data_prevista: "2026-09-02", situacao: "realizada", salas_total: 4, salas_finalizadas: 4, pode_validar: true });
+    renderizar([], "", undefined, (filtro) =>
+      (filtro as { validacao?: string }).validacao === "pendente"
+        ? [antiga, aValidar]
+        : [aValidar, ronda(2, { data_prevista: "2026-11-11", situacao: "realizada", salas_total: 3, salas_finalizadas: 3 })],
+    );
+    const caixa = await screen.findByRole("checkbox", { name: "Só aguardando validação (2)" });
     expect(within(screen.getByText("12/11/2026").closest("tr")!).getByText("Aguardando validação")).toBeInTheDocument();
     expect(within(screen.getByText("11/11/2026").closest("tr")!).queryByText("Aguardando validação")).not.toBeInTheDocument();
+    expect(screen.queryByText("02/09/2026")).not.toBeInTheDocument();
 
     await user.click(caixa);
-    expect(screen.getByText("1 ronda")).toBeInTheDocument();
+    expect(screen.getByText("2 rondas")).toBeInTheDocument();
+    expect(screen.getByText("02/09/2026")).toBeInTheDocument();
     expect(screen.queryByText("11/11/2026")).not.toBeInTheDocument();
+    expect(listarRondas).toHaveBeenCalledWith(expect.objectContaining({ validacao: "pendente" }));
 
     await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
     expect(caixa).not.toBeChecked();
     expect(screen.getByText("2 rondas")).toBeInTheDocument();
+    expect(screen.queryByText("02/09/2026")).not.toBeInTheDocument();
   });
 
   it("unidade escolhida que a pessoa não gere: sem Cumprimento, Salas e Duração suspeita, nada preso em carregando (análise de falhas e code review)", async () => {
