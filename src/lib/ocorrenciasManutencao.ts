@@ -62,6 +62,7 @@ export const ROTULO_CLASSIFICACAO_OCORRENCIA: Record<ClassificacaoOcorrencia, st
 export const ROTULO_ORIGEM_OCORRENCIA: Record<OrigemOcorrencia, string> = {
   ronda: "Ronda",
   avulsa: "Fora de rota",
+  validacao: "Validação",
 };
 
 export const ROTULO_EVENTO_OCORRENCIA: Record<string, string> = {

@@ -44,6 +44,7 @@ import type {
   UnidadeManutencao,
   UnidadeManutencaoDetalhe,
   ParametrosManutencao,
+  DivergenciaDaValidacao,
 } from "@/types/gestaoManutencao";
 
 const MODULO_URL = "/modulos/gestao-manutencao/";
@@ -58,6 +59,17 @@ export const ROTA_UNIDADES = "/modulos/gestao-manutencao/unidades";
 /** Tela Ronda (STC-1038): as salas da ronda e a situação de cada uma. */
 export function rotaDaRonda(ronda: number): string {
   return `${ROTA_RONDAS}/rondas/${ronda}`;
+}
+
+/** Validação da ronda pelo coordenador (STC-1227). */
+export function rotaDaValidacao(ronda: number): string {
+  return `${rotaDaRonda(ronda)}/validar`;
+}
+
+/** "1 divergência", "3 divergências", "sem divergência". */
+export function textoDasDivergencias(total: number): string {
+  if (total === 0) return "sem divergência";
+  return total === 1 ? "1 divergência" : `${total} divergências`;
 }
 
 /** Inspeção da Sala (STC-1038), em execução ou em consulta. */
@@ -559,6 +571,15 @@ export async function remarcarRonda(
 
 export async function encerrarRonda(id: number): Promise<RondaDetalhe> {
   const { data } = await api.post<RondaDetalhe>(`${RONDAS_URL}${id}/encerrar/`);
+  return data;
+}
+
+/** Valida a ronda encerrada (STC-1221). Sem divergência: concorda com tudo. */
+export async function validarRonda(
+  id: number,
+  divergencias: DivergenciaDaValidacao[],
+): Promise<RondaDetalhe> {
+  const { data } = await api.post<RondaDetalhe>(`${RONDAS_URL}${id}/validar/`, { divergencias });
   return data;
 }
 

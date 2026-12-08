@@ -133,6 +133,7 @@ function RondasDeQuemGere() {
   // Recorte do cartão Hoje; os outros cartões usam o filtro de situação.
   const [soHoje, setSoHoje] = useState(false);
   const [soDuracaoSuspeita, setSoDuracaoSuspeita] = useState(false);
+  const [soAguardandoValidacao, setSoAguardandoValidacao] = useState(false);
   const [ordenacao, setOrdenacao] = useState<Ordenacao<CampoOrdenavelRondas> | null>(null);
   const [novaAberta, setNovaAberta] = useState(false);
   const [remarcando, setRemarcando] = useState<Ronda | null>(null);
@@ -255,15 +256,21 @@ function RondasDeQuemGere() {
     0,
   );
 
+  // Só quem gere alguma unidade da lista valida ronda (STC-1227).
+  const veValidacao = daUnidadeEResponsavel.some((ronda) => ronda.pode_gerir);
+  const aguardandoValidacao = daUnidadeEResponsavel.filter((ronda) => ronda.pode_validar).length;
+  const filtrandoValidacao = soAguardandoValidacao && veValidacao;
+
   const linhas = useMemo(() => {
     const filtradas = daUnidadeEResponsavel.filter(
       (ronda) =>
         (situacao === TODAS || ronda.situacao === situacao) &&
         (!soHoje || ronda.data_prevista === hoje) &&
-        (!filtrandoDuracaoSuspeita || (ronda.salas_duracao_suspeita ?? 0) > 0),
+        (!filtrandoDuracaoSuspeita || (ronda.salas_duracao_suspeita ?? 0) > 0) &&
+        (!filtrandoValidacao || ronda.pode_validar),
     );
     return ordenarRondas(filtradas, ordenacao);
-  }, [daUnidadeEResponsavel, situacao, soHoje, filtrandoDuracaoSuspeita, hoje, ordenacao]);
+  }, [daUnidadeEResponsavel, situacao, soHoje, filtrandoDuracaoSuspeita, filtrandoValidacao, hoje, ordenacao]);
 
   // Clicar no cartão já selecionado volta para todas.
   function filtrarSituacaoPeloCartao(alvo: SituacaoRonda) {
@@ -280,6 +287,7 @@ function RondasDeQuemGere() {
     situacao !== TODAS ||
     soHoje ||
     filtrandoDuracaoSuspeita ||
+    filtrandoValidacao ||
     dataDe !== periodoPadrao.data_de ||
     dataAte !== periodoPadrao.data_ate;
 
@@ -290,6 +298,7 @@ function RondasDeQuemGere() {
     setSituacao(TODAS);
     setSoHoje(false);
     setSoDuracaoSuspeita(false);
+    setSoAguardandoValidacao(false);
     if (unidadeFiltrada !== null) filtrarUnidade(TODAS);
   }
 
@@ -503,6 +512,15 @@ function RondasDeQuemGere() {
                 Só com duração suspeita
               </label>
             )}
+            {veValidacao && (
+              <label className="flex h-8 items-center gap-2 rounded-md border border-input px-3 text-[13px] shadow-xs">
+                <Checkbox
+                  checked={filtrandoValidacao}
+                  onCheckedChange={(valor) => setSoAguardandoValidacao(valor === true)}
+                />
+                Só aguardando validação ({aguardandoValidacao})
+              </label>
+            )}
             {temFiltrosAtivos && (
               <button
                 type="button"
@@ -569,6 +587,7 @@ function RondasDeQuemGere() {
           (situacao === TODAS || situacao === "prevista") &&
           (!soHoje || data === hoje) &&
           !filtrandoDuracaoSuspeita &&
+          !filtrandoValidacao &&
           (responsavel === TODOS || responsavel === responsavelDaNova)
         }
       />

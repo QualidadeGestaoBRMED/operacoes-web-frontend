@@ -332,6 +332,11 @@ export function TabelaRondas({
                           {horarioDaRonda(ronda)}
                         </span>
                       )}
+                      {ronda.pode_validar && (
+                        <span className="mt-0.5 block text-[11.5px] font-semibold text-amber-800">
+                          Aguardando validação
+                        </span>
+                      )}
                     </td>
                     <td
                       className="px-3 py-2.5 text-[13px] tabular-nums"

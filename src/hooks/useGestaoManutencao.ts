@@ -21,6 +21,7 @@ import {
   criarTipoSala,
   desenharSala,
   encerrarRonda,
+  validarRonda,
   enviarPlanta,
   hojeDasRondas,
   listarEquipamentos,
@@ -66,6 +67,7 @@ import type {
   TipoSala,
   TipoSalaPayload,
   EscolhaDoNome,
+  DivergenciaDaValidacao,
 } from "@/types/gestaoManutencao";
 
 const CHAVE_UNIDADES = "gestao-manutencao-unidades";
@@ -77,6 +79,8 @@ const CHAVE_PLANTAS = "gestao-manutencao-plantas";
 const CHAVE_INSPECAO = "gestao-manutencao-inspecao";
 const CHAVE_LEITURA_DO_QR = "gestao-manutencao-leitura-do-qr";
 const CHAVE_PRESTADORES = "gestao-manutencao-prestadores";
+// A mesma de `useOcorrenciasManutencao`: a validação abre ocorrências.
+const CHAVE_OCORRENCIAS_DA_RONDA = "gestao-manutencao-ocorrencias";
 
 /** Troca o tipo gravado na lista em cache, ou o acrescenta se é novo. */
 function comOGravado<T extends { id: number }>(lista: T[] | undefined, gravado: T): T[] {
@@ -572,6 +576,13 @@ export function useAcoesDaRonda() {
     remarcar: (id: number, payload: RemarcarRondaPayload) =>
       executar(id, () => remarcarRonda(id, payload)),
     encerrar: (id: number) => executar(id, () => encerrarRonda(id)),
+    // Cada divergência abre uma ocorrência: as listas de ocorrências também
+    // se atualizam.
+    validar: async (id: number, divergencias: DivergenciaDaValidacao[]) => {
+      const ronda = await executar(id, () => validarRonda(id, divergencias));
+      void mutate((chave) => Array.isArray(chave) && chave[0] === CHAVE_OCORRENCIAS_DA_RONDA);
+      return ronda;
+    },
   };
 }
 

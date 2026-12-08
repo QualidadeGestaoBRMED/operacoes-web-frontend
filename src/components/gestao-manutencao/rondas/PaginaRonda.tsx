@@ -25,10 +25,12 @@ import {
   podeEncerrar,
   ROTA_RONDAS,
   rotaDaInspecao,
+  rotaDaValidacao,
   ROTULO_ORIGEM_RONDA,
   rotuloCurtoDaData,
+  textoDasDivergencias,
 } from "@/lib/gestaoManutencao";
-import { cn } from "@/lib/utils";
+import { cn, formatarDataHora } from "@/lib/utils";
 import type { RondaDetalhe, SalaDaRonda } from "@/types/gestaoManutencao";
 import { SeloSituacaoSalaDaRonda } from "../inspecao/SeloSituacaoSalaDaRonda";
 import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
@@ -346,6 +348,13 @@ export function PaginaRonda({ id }: { id: number }) {
     </Button>
   );
 
+  // Ronda encerrada esperando quem gere a unidade conferir (STC-1227).
+  const botaoValidar = ronda.pode_validar && (
+    <Button asChild className="h-10 w-full shrink-0 sm:w-fit">
+      <Link href={rotaDaValidacao(ronda.id)}>Validar ronda</Link>
+    </Button>
+  );
+
   // Deu certo: o botão segue desativado até a inspeção abrir, para um
   // segundo toque não iniciar de novo.
   async function iniciarLiberada(sala: SalaDaRonda) {
@@ -393,8 +402,14 @@ export function PaginaRonda({ id }: { id: number }) {
               )}
             </div>
             {/* No celular, o Encerrar fica logo abaixo do roteiro. */}
-            {!ehMobile && botaoEncerrar}
+            {!ehMobile && (botaoEncerrar || botaoValidar)}
           </div>
+          {ronda.validada_por && ronda.validada_em && (
+            <p className="text-[13px] text-emerald-800">
+              Validada por {ronda.validada_por} em {formatarDataHora(ronda.validada_em)}
+              {` · ${textoDasDivergencias(ronda.itens_divergentes)}`}
+            </p>
+          )}
           {/* A ronda já na tela e a atualização falhou: a lista pode estar
               desatualizada, e quem está na sala precisa saber. */}
           {mensagemErro && (
@@ -473,6 +488,7 @@ export function PaginaRonda({ id }: { id: number }) {
               </CaixaDoRoteiro>
             )}
             {botaoEncerrar}
+            {botaoValidar}
           </>
         ) : (
         <section className="flex flex-col">
