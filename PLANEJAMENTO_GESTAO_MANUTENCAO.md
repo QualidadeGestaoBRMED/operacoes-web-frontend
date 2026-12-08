@@ -657,7 +657,10 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - O link abre para quem tem acesso à pasta "Fotos do Conforme" no Drive Compartilhado dos backups.
 - O prestador terceirizado não vê o link: ele não tem acesso ao Drive da empresa, e o link só levaria a "acesso negado". A observação continua aparecendo para ele.
 
-### Como ficou na STC-1241 ("Fotos só pela câmera" em todas as fotos do módulo)
+### Como ficou na STC-1241 ("Fotos só pela câmera" em todas as fotos e QR Code também para finalizar a sala)
 - Com o controle ligado, nenhuma foto do módulo mostra "Escolher da galeria": início da sala, Conforme, não conformidade (foto do problema e do "Já corrigi") e conclusão na página da ocorrência.
 - Na não conformidade da inspeção vale o controle gravado no início da sala (`inspecao.controles.fotos_so_camera`), como na foto de início. A ocorrência avulsa e a conclusão seguem o valor atual dos Parâmetros.
 - O prestador terceirizado não lê os Parâmetros: na ronda, o controle chega pela inspeção; fora dela, ele segue com a galeria.
+- Enquanto os Parâmetros carregam, a avulsa e a conclusão escondem a galeria; se a leitura falhar, ela volta.
+- No texto do controle em Parâmetros, o Conforme entrou na lista das fotos.
+- **QR Code também para finalizar a sala** (STC-1243): chave nova nos Controles da ronda, desligada por padrão. Valendo no início da sala, a inspeção com tudo respondido troca o botão Finalizar por "Tudo respondido. Leia o QR Code da porta para finalizar a sala."; a leitura abre a página da sala, que já finaliza com o código. A sala liberada sem QR Code continua com o botão.
