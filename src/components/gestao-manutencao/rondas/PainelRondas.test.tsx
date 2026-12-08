@@ -64,6 +64,10 @@ function ronda(id: number, dados: Partial<Ronda> = {}): Ronda {
     salas_duracao_suspeita: null,
     ocorrencias_abertas: 0,
     ocorrencias_aguardando_validacao: 0,
+    validada_por: null,
+    validada_em: null,
+    itens_divergentes: 0,
+    pode_validar: false,
     pode_gerir: true,
     ...dados,
   };
@@ -480,6 +484,25 @@ describe("Indicadores e duração suspeita (STC-1048)", () => {
     expect(screen.getByText("1 ronda")).toBeInTheDocument();
   });
 
+  it("a caixa mostra só as rondas aguardando validação, marcadas na lista (STC-1227)", async () => {
+    const user = userEvent.setup();
+    renderizar([
+      ronda(1, { data_prevista: "2026-11-12", situacao: "realizada", salas_total: 5, salas_finalizadas: 5, pode_validar: true }),
+      ronda(2, { data_prevista: "2026-11-11", situacao: "realizada", salas_total: 3, salas_finalizadas: 3 }),
+    ]);
+    const caixa = await screen.findByRole("checkbox", { name: "Só aguardando validação (1)" });
+    expect(within(screen.getByText("12/11/2026").closest("tr")!).getByText("Aguardando validação")).toBeInTheDocument();
+    expect(within(screen.getByText("11/11/2026").closest("tr")!).queryByText("Aguardando validação")).not.toBeInTheDocument();
+
+    await user.click(caixa);
+    expect(screen.getByText("1 ronda")).toBeInTheDocument();
+    expect(screen.queryByText("11/11/2026")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    expect(caixa).not.toBeChecked();
+    expect(screen.getByText("2 rondas")).toBeInTheDocument();
+  });
+
   it("unidade escolhida que a pessoa não gere: sem Cumprimento, Salas e Duração suspeita, nada preso em carregando (análise de falhas e code review)", async () => {
     vi.mocked(buscarIndicadores).mockResolvedValue(indicadores(null));
     renderizar([ronda(1, { unidade: 2, unidade_nome: "Macaé", pode_gerir: false })], "unidade=2", [
@@ -492,6 +515,7 @@ describe("Indicadores e duração suspeita (STC-1048)", () => {
     // diria que não houve nada.
     expect(screen.queryByRole("button", { name: /Duração suspeita/ })).not.toBeInTheDocument();
     expect(screen.queryByText("Só com duração suspeita")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Só aguardando validação/)).not.toBeInTheDocument();
     expect(screen.queryByText("Cumprimento")).not.toBeInTheDocument();
     expect(screen.queryByText("Salas não inspecionadas")).not.toBeInTheDocument();
     expect(screen.queryByText("carregando...")).not.toBeInTheDocument();

@@ -68,6 +68,10 @@ function ronda(dados: Partial<RondaDetalhe> = {}): RondaDetalhe {
     salas_duracao_suspeita: null,
     ocorrencias_abertas: 0,
     ocorrencias_aguardando_validacao: 0,
+    validada_por: null,
+    validada_em: null,
+    itens_divergentes: 0,
+    pode_validar: false,
     pode_gerir: false,
     historico: [],
     salas: [
@@ -119,6 +123,31 @@ describe("PaginaRonda", () => {
     // O responsável encerra a ronda em andamento.
     await userEvent.setup().click(screen.getByRole("button", { name: "Encerrar ronda" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Encerrar esta ronda");
+  });
+
+  it("quem pode validar vê Validar ronda; a validada mostra quem validou (STC-1227)", async () => {
+    vi.mocked(buscarRonda).mockResolvedValue(
+      ronda({ situacao: "realizada", pode_gerir: true, pode_validar: true }),
+    );
+    const { unmount } = renderizar();
+    expect(await screen.findByRole("link", { name: "Validar ronda" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/rondas/3/validar",
+    );
+    unmount();
+
+    vi.mocked(buscarRonda).mockResolvedValue(
+      ronda({
+        situacao: "realizada",
+        pode_gerir: true,
+        validada_por: "Carla Souza",
+        validada_em: "2026-11-18T13:30:00Z",
+        itens_divergentes: 2,
+      }),
+    );
+    renderizar();
+    expect(await screen.findByText(/Validada por Carla Souza em .* · 2 divergências/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Validar ronda" })).not.toBeInTheDocument();
   });
 
   it("as não conformidades aparecem só depois de a ronda começar (STC-1155)", async () => {
