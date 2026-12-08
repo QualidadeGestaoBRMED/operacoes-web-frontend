@@ -311,6 +311,16 @@ describe("DetalheOcorrencia (STC-1043)", () => {
       expect(screen.getByTestId("campo-foto")).toHaveAttribute("data-so-camera", "sim");
     });
 
+    it("enquanto os Parâmetros carregam, a foto do serviço esconde a galeria", async () => {
+      const user = userEvent.setup();
+      parametros("carregando");
+      renderizar(detalhe({ pode_concluir: true }));
+
+      await user.click(screen.getByRole("button", { name: /Concluir/ }));
+
+      expect(screen.getByTestId("campo-foto")).toHaveAttribute("data-so-camera", "sim");
+    });
+
     it("durante a conclusão o modal não fecha; se falhar, o erro aparece com o texto preenchido (STC-1180)", async () => {
       const user = userEvent.setup();
       let falhar: (erro: Error) => void = () => {};

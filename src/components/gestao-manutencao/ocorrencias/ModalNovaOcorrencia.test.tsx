@@ -132,6 +132,20 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
     );
   });
 
+  it("avulsa esconde a galeria enquanto os Parâmetros carregam", () => {
+    parametros.carregando = true;
+    render(
+      <ModalNovaOcorrencia
+        origem={{ tipo: "avulsa", unidades: [{ id: 1, nome: "Niterói" }] }}
+        onFechar={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Anexar: Foto do problema" })).toHaveAttribute(
+      "data-so-camera",
+      "sim",
+    );
+  });
+
   it("avulsa segue o Fotos só pela câmera dos Parâmetros", () => {
     parametros.fotosSoCamera = true;
     render(

@@ -472,6 +472,39 @@ describe("PaginaInspecao", () => {
     expect(window.localStorage.getItem("atlas.manutencao.respostas.7")).toBeNull();
   });
 
+  it("com QR Code também para finalizar, tudo respondido pede a leitura da porta (STC-1241)", async () => {
+    window.localStorage.setItem(CHAVE_DEMONSTRACAO_VISTA, "1");
+    const respondida = (dados: Partial<InspecaoSala> = {}) =>
+      inspecao({
+        itens_sem_resposta: 0,
+        controles: { qr_para_finalizar: true },
+        equipamentos: [
+          {
+            ...inspecao().equipamentos[0],
+            itens: inspecao().equipamentos[0].itens.map((item) => ({
+              ...item,
+              resultado: "conforme",
+            })),
+          },
+        ],
+        ...dados,
+      });
+    vi.mocked(buscarInspecao).mockResolvedValue(respondida());
+    const { unmount } = renderizar();
+    expect(
+      await screen.findByText("Tudo respondido. Leia o QR Code da porta para finalizar a sala."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Finalizar inspeção da sala" })).not.toBeInTheDocument();
+    unmount();
+
+    // Sala liberada sem QR Code: segue pelo botão.
+    vi.mocked(buscarInspecao).mockResolvedValue(respondida({ origem: "liberada_sem_qr" }));
+    renderizar();
+    expect(
+      await screen.findByRole("button", { name: "Finalizar inspeção da sala" }),
+    ).toBeInTheDocument();
+  });
+
   it("com tudo respondido, finaliza pelo botão, sem ler o QR Code de novo (STC-1155)", async () => {
     const respondida = inspecao({
       itens_sem_resposta: 0,

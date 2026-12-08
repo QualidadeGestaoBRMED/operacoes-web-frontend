@@ -338,6 +338,7 @@ describe("Parâmetros de Manutenção · falhas (STC-1032)", () => {
       tempo_minimo_sala_segundos: 60,
       foto_inicio_obrigatoria: false,
       fotos_so_camera: false,
+      qr_para_finalizar: false,
       validacao_conclusao: false,
       foto_conclusao_obrigatoria: true,
       horizonte_rondas_dias: 30,
@@ -391,6 +392,21 @@ describe("Parâmetros de Manutenção · falhas (STC-1032)", () => {
         "Controles da ronda salvos. Valem para as salas iniciadas a partir de agora.",
       );
       await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled());
+    });
+
+    it("QR Code também para finalizar: desligado por padrão, envia só ele ao ligar (STC-1241)", async () => {
+      vi.mocked(salvarParametrosManutencao).mockResolvedValue({
+        ...PARAMETROS,
+        qr_para_finalizar: true,
+      });
+      const user = await abrirAba();
+      const chave = screen.getByRole("switch", { name: "QR Code também para finalizar a sala" });
+      expect(chave).not.toBeChecked();
+
+      await user.click(chave);
+      await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+      expect(salvarParametrosManutencao).toHaveBeenCalledWith({ qr_para_finalizar: true });
     });
 
     it("Cancelar volta aos valores salvos", async () => {
