@@ -536,6 +536,7 @@ export function PaginaInspecao({ id }: { id: number }) {
       />
       <ModalNovaOcorrencia
         origem={naoConforme}
+        soCamera={Boolean(inspecao.controles.fotos_so_camera)}
         onFechar={() => setNaoConforme(null)}
         onRegistrada={() => {
           if (naoConforme?.tipo === "ronda") {
