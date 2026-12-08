@@ -676,3 +676,5 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - A fila de validação sem resposta não mostra número no filtro; se falhar com o filtro ligado, aparece o aviso com "Tentar novamente" no lugar de uma lista vazia.
 - Depois do envio com sucesso, o formulário fica na tela até a navegação, sem passar pelo "já foi validada".
 - Na validação, só o Conforme mostra foto e observação: a foto do Não conforme fica na ocorrência, não no item.
+- Com card no Gestão de Demandas, a página da ronda mostra "Prazo do card: dd/mm/aaaa", "Alterar prazo" (para quem pode) e o link "Ver ocorrências da ronda". O card da ronda leva para essa página.
+- "Alterar prazo" na página da ronda e nas Ocorrências abre um popover com o prazo atual, o campo do novo prazo e o aviso de que o card muda junto, sem empurrar a linha em que está.
