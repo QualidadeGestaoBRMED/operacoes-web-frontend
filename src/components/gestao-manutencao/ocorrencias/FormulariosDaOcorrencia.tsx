@@ -367,7 +367,7 @@ export function FormConclusao({
         <CampoFotografia
           fotos={fotos}
           onChange={setFotos}
-          soCamera={Boolean(parametros?.fotos_so_camera)}
+          soCamera={carregandoParametros || Boolean(parametros?.fotos_so_camera)}
           rotulo="Foto do serviço feito"
         />
         {/* Sempre montado: o leitor de tela anuncia quando o texto muda. */}

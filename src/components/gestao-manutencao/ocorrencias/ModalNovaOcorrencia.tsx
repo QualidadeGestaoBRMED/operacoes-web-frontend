@@ -166,8 +166,12 @@ function Formulario({
   const prestador = useModoPrestador();
   const { parametros, isLoading: carregandoParametros } = useParametrosManutencao(!prestador);
   const fotoDoServicoObrigatoria = Boolean(parametros?.foto_conclusao_obrigatoria);
+  // Avulsa: enquanto os Parâmetros carregam, a galeria fica escondida; se a
+  // leitura falhar, ela volta.
   const fotosSoCamera =
-    origem.tipo === "ronda" ? soCamera : Boolean(parametros?.fotos_so_camera);
+    origem.tipo === "ronda"
+      ? soCamera
+      : carregandoParametros || Boolean(parametros?.fotos_so_camera);
 
   const escolheu = vincularA !== "";
   const vinculando = escolheu && vincularA !== NENHUM;
