@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAcoesDaRonda } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
-import { hojeDasRondas } from "@/lib/gestaoManutencao";
+import { DIAS_ATE_O_LIMITE_DA_SURPRESA, hojeDasRondas, somarDias } from "@/lib/gestaoManutencao";
 import { formatarDataISO } from "@/lib/gestaoRH";
 import type { RemarcarRondaPayload, Ronda } from "@/types/gestaoManutencao";
 import {
@@ -29,7 +29,8 @@ import { useAvisoDeEnvio } from "@/hooks/useAvisoDeEnvio";
 /**
  * Data e/ou responsável de uma ronda Prevista ou Não realizada, por quem
  * gere a unidade. A Não realizada e a ronda de dia que já passou precisam de
- * uma data nova; a remarcada volta a ser Prevista.
+ * uma data nova; a remarcada volta a ser Prevista. A surpresa muda só o dia,
+ * até o mesmo limite da criação (STC-1247).
  */
 export function ModalRemarcarRonda({
   ronda,
@@ -80,11 +81,16 @@ function FormRemarcar({
   useAvisoDeEnvio(salvando, onEnviando);
   const [erro, setErro] = useState<string | null>(null);
 
+  const surpresa = ronda.origem === "surpresa";
+  const limite = surpresa ? somarDias(hoje, DIAS_ATE_O_LIMITE_DA_SURPRESA) : undefined;
   const dataNoPassado = Boolean(data) && data < hoje;
+  const dataDepoisDoLimite = Boolean(data) && limite !== undefined && data > limite;
   const mudouData = Boolean(data) && data !== ronda.data_prevista;
   const mudouResponsavel = responsavel !== responsavelAtual;
   const pronto =
-    !dataNoPassado && (precisaDeData ? mudouData : mudouData || mudouResponsavel);
+    !dataNoPassado &&
+    !dataDepoisDoLimite &&
+    (precisaDeData ? mudouData : mudouData || mudouResponsavel);
 
   async function salvar(evento: React.FormEvent) {
     evento.preventDefault();
@@ -123,6 +129,7 @@ function FormRemarcar({
           .
           {ronda.situacao === "nao_realizada" &&
             " Ela não foi feita no dia e volta a ser Prevista na nova data."}
+          {surpresa && " Na ronda surpresa, só o dia muda."}
         </DialogDescription>
       </DialogHeader>
 
@@ -132,17 +139,22 @@ function FormRemarcar({
           id="remarcar-ronda-data"
           type="date"
           min={hoje}
+          max={limite}
           value={data}
           onChange={(evento) => {
             setData(evento.target.value);
             setErro(null);
           }}
-          aria-invalid={dataNoPassado || undefined}
+          aria-invalid={dataNoPassado || dataDepoisDoLimite || undefined}
           className="w-full sm:w-48"
         />
         {dataNoPassado ? (
           <p role="alert" className="text-xs text-destructive">
             Escolha hoje ou uma data futura.
+          </p>
+        ) : dataDepoisDoLimite && limite ? (
+          <p role="alert" className="text-xs text-destructive">
+            Escolha um dia até {formatarDataISO(limite)}.
           </p>
         ) : precisaDeData && data === ronda.data_prevista ? (
           <p role="alert" className="text-xs text-destructive">
@@ -157,16 +169,19 @@ function FormRemarcar({
         )}
       </div>
 
-      <CampoResponsavel
-        id="remarcar-ronda-responsavel"
-        unidadeId={ronda.unidade}
-        valor={responsavel}
-        onChange={(valor) => {
-          setResponsavel(valor);
-          setErro(null);
-        }}
-        atual={{ valor: responsavelAtual, nome: ronda.responsavel.nome }}
-      />
+      {/* A surpresa é de quem a criou: o responsável não muda. */}
+      {!surpresa && (
+        <CampoResponsavel
+          id="remarcar-ronda-responsavel"
+          unidadeId={ronda.unidade}
+          valor={responsavel}
+          onChange={(valor) => {
+            setResponsavel(valor);
+            setErro(null);
+          }}
+          atual={{ valor: responsavelAtual, nome: ronda.responsavel.nome }}
+        />
+      )}
 
       {erro && (
         <p role="alert" className="text-[12.5px] text-destructive">

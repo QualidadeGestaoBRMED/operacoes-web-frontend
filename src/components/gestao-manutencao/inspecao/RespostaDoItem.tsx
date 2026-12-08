@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 import { Check, CloudOff, ExternalLink, Loader2, Minus, X, type LucideIcon } from "lucide-react";
 import type { RespostaLocal } from "@/hooks/useRespostasDaInspecao";
-import { ROTULO_RESULTADO } from "@/lib/gestaoManutencao";
+import { naoApontadoAntes, ROTULO_RESULTADO } from "@/lib/gestaoManutencao";
+import { formatarDataISO } from "@/lib/gestaoRH";
 import { cn } from "@/lib/utils";
 import type { ItemDaInspecao, ResultadoDoItem } from "@/types/gestaoManutencao";
 import { useModoPrestador } from "./ModoPrestador";
@@ -107,6 +108,37 @@ export function FotoEObservacao({ item }: { item: ItemDaInspecao }) {
 }
 
 /**
+ * Ronda surpresa (STC-1228): o resultado do item na última ronda validada
+ * da sala e, se agora está Não conforme e lá estava Conforme, o destaque
+ * "Não apontado antes". Usa a resposta deste aparelho, para o destaque
+ * aparecer no toque.
+ */
+function ComparacaoComAUltimaValidada({
+  item,
+  resultado,
+}: {
+  item: ItemDaInspecao;
+  resultado: ResultadoDoItem | null;
+}) {
+  const anterior = item.ultima_validada;
+  if (!anterior) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground">
+      <span>
+        Última ronda validada ({formatarDataISO(anterior.data)}):{" "}
+        <span className="font-medium text-foreground">{ROTULO_RESULTADO[anterior.resultado]}</span>
+        {anterior.divergente && ", por divergência na validação"}
+      </span>
+      {naoApontadoAntes(resultado, anterior) && (
+        <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11.5px] font-semibold text-amber-800">
+          Não apontado antes
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
  * Um item de verificação na Inspeção da Sala. Em execução, as três
  * respostas em botões grandes (o dedo, no celular), com o estado do envio;
  * em consulta, só o resultado.
@@ -166,6 +198,7 @@ export function RespostaDoItem({
           {item.criterio_conformidade && (
             <p className="text-[12.5px] text-muted-foreground">{item.criterio_conformidade}</p>
           )}
+          <ComparacaoComAUltimaValidada item={item} resultado={resultado} />
         </div>
       </div>
 

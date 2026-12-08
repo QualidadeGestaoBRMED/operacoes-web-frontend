@@ -16,6 +16,7 @@ import {
   criarEquipamento,
   criarEquipamentos,
   criarRonda,
+  criarRondaSurpresa,
   criarSala,
   criarTipoEquipamento,
   criarTipoSala,
@@ -602,6 +603,8 @@ export function useAcoesDaRonda() {
 
   return {
     criar: (payload: NovaRondaPayload) => executar(null, () => criarRonda(payload)),
+    criarSurpresa: (unidade: number, data: string) =>
+      executar(null, () => criarRondaSurpresa(unidade, data)),
     remarcar: (id: number, payload: RemarcarRondaPayload) =>
       executar(id, () => remarcarRonda(id, payload)),
     encerrar: (id: number) => executar(id, () => encerrarRonda(id)),

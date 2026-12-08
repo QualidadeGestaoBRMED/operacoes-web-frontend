@@ -261,6 +261,8 @@ describe("Rondas de quem gere", () => {
     // Nova ronda escondida (semanal de 18/11): as rondas seguem os dias fixos
     // de cada unidade; a corretiva pontual é a ocorrência avulsa.
     expect(screen.queryByRole("button", { name: "Nova ronda" })).not.toBeInTheDocument();
+    // A ronda surpresa fica para quem gere a unidade (STC-1228).
+    expect(screen.getByRole("button", { name: "Ronda surpresa" })).toBeInTheDocument();
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("combobox", { name: "Unidade" }));

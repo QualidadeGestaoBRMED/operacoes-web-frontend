@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { CalendarCheck, CalendarClock, CalendarX, CircleDashed, DoorOpen, Plus, Timer, X } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX, CircleDashed, DoorOpen, Eye, Plus, Timer, X } from "lucide-react";
 import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -42,6 +42,7 @@ import { CartoesRondasProfissional } from "./CartoesRondasProfissional";
 import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
 import { ModalNovaRonda } from "./ModalNovaRonda";
 import { ModalRemarcarRonda } from "./ModalRemarcarRonda";
+import { ModalRondaSurpresa } from "./ModalRondaSurpresa";
 import { TabelaRondas } from "./TabelaRondas";
 
 // A janela que abre a tela: a semana que passou (o que ficou sem fazer) e a
@@ -137,6 +138,7 @@ function RondasDeQuemGere() {
   const [soAguardandoValidacao, setSoAguardandoValidacao] = useState(false);
   const [ordenacao, setOrdenacao] = useState<Ordenacao<CampoOrdenavelRondas> | null>(null);
   const [novaAberta, setNovaAberta] = useState(false);
+  const [surpresaAberta, setSurpresaAberta] = useState(false);
   const [remarcando, setRemarcando] = useState<Ronda | null>(null);
   const [encerrando, setEncerrando] = useState<Ronda | null>(null);
   const ehMobile = useMediaQuery("(max-width: 639px)");
@@ -559,6 +561,19 @@ function RondasDeQuemGere() {
                 Limpar filtros
               </button>
             )}
+            {/* A ronda surpresa da gestão (STC-1228), nas unidades que a pessoa gere. */}
+            {unidadesParaNovaRonda.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-8 w-full sm:ml-auto sm:w-auto"
+                onClick={() => setSurpresaAberta(true)}
+              >
+                <Eye aria-hidden className="size-4" />
+                Ronda surpresa
+              </Button>
+            )}
             {MOSTRAR_NOVA_RONDA && unidadesParaNovaRonda.length > 0 && (
               <Button type="button" size="sm" className="h-8 w-full sm:ml-auto sm:w-auto" onClick={() => setNovaAberta(true)}>
                 <Plus aria-hidden className="size-4" />
@@ -629,6 +644,23 @@ function RondasDeQuemGere() {
           !filtrandoDuracaoSuspeita &&
           !filtrandoValidacao &&
           (responsavel === TODOS || responsavel === responsavelDaNova)
+        }
+      />
+      <ModalRondaSurpresa
+        aberto={surpresaAberta}
+        onFechar={() => setSurpresaAberta(false)}
+        unidades={unidadesParaNovaRonda}
+        unidadeInicial={unidadeFiltrada}
+        // A surpresa nasce Prevista, com quem a cria de responsável.
+        estaNaVista={(data, unidade) =>
+          data >= periodo.data_de &&
+          data <= periodo.data_ate &&
+          (unidadeFiltrada === null || unidade === unidadeFiltrada) &&
+          (situacao === TODAS || situacao === "prevista") &&
+          (!soHoje || data === hoje) &&
+          !filtrandoDuracaoSuspeita &&
+          !filtrandoValidacao &&
+          (responsavel === TODOS || responsavel === `usuario:${user?.usuarioId}`)
         }
       />
       <ModalRemarcarRonda ronda={remarcando} onFechar={() => setRemarcando(null)} />
