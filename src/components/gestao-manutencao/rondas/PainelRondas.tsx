@@ -261,7 +261,8 @@ function RondasDeQuemGere() {
   // própria API, dos últimos 120 dias, e não do período da tela: a ronda
   // de semanas atrás ainda sem validar continua aparecendo.
   const veValidacao = gereAUnidadeFiltrada;
-  const aguardandoDaApi = useRondasAguardandoValidacao(gereAlguma);
+  const filaDeValidacao = useRondasAguardandoValidacao(gereAlguma);
+  const aguardandoDaApi = filaDeValidacao.rondas;
   const aguardandoValidacaoNaVista = useMemo(
     () =>
       (aguardandoDaApi ?? []).filter(
@@ -544,7 +545,8 @@ function RondasDeQuemGere() {
                   checked={filtrandoValidacao}
                   onCheckedChange={(valor) => setSoAguardandoValidacao(valor === true)}
                 />
-                Só aguardando validação ({aguardandoValidacao})
+                {/* Sem número enquanto carrega ou se falhou: um 0 diria que não há nada a validar. */}
+                Só aguardando validação{aguardandoDaApi ? ` (${aguardandoValidacao})` : ""}
               </label>
             )}
             {temFiltrosAtivos && (
@@ -582,11 +584,23 @@ function RondasDeQuemGere() {
             </div>
           )}
 
+          {filtrandoValidacao && filaDeValidacao.mensagemErro && (
+            <div
+              role="alert"
+              className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive sm:mx-7"
+            >
+              Não foi possível carregar as rondas aguardando validação: {filaDeValidacao.mensagemErro}
+              <Button type="button" variant="outline" size="sm" onClick={filaDeValidacao.recarregar}>
+                Tentar novamente
+              </Button>
+            </div>
+          )}
+
           <TabelaRondas
             rondas={linhas}
             hoje={hoje}
             usuarioId={user?.usuarioId}
-            carregandoPrimeiraVez={carregandoPrimeiraVez}
+            carregandoPrimeiraVez={carregandoPrimeiraVez || (filtrandoValidacao && filaDeValidacao.carregando)}
             atualizando={atualizando}
             ordenacao={ordenacao}
             onOrdenar={(campo) => setOrdenacao((atual) => proximaOrdenacao(atual, campo))}

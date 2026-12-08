@@ -229,7 +229,9 @@ export function PaginaValidarRonda({ id }: { id: number }) {
     </Link>
   );
 
-  if (!ronda.pode_validar) {
+  // Com o envio em curso ou concluído, a ronda no cache já vem validada:
+  // o formulário fica até a navegação, sem piscar "já foi validada".
+  if (!ronda.pode_validar && !enviando) {
     return (
       <div className="flex w-full flex-col gap-3 px-4 py-5 sm:px-7">
         {voltar}

@@ -493,7 +493,7 @@ export const DIAS_DA_FILA_DE_VALIDACAO = 119;
  */
 export function useRondasAguardandoValidacao(ativo: boolean) {
   const hoje = useHojeDasRondas();
-  const { data } = useSWR(
+  const { data, error, isLoading, mutate } = useSWR(
     ativo ? [CHAVE_RONDAS, "validacao-pendente", hoje] : null,
     () =>
       listarRondas({
@@ -503,7 +503,12 @@ export function useRondasAguardandoValidacao(ativo: boolean) {
       }),
     { keepPreviousData: true },
   );
-  return data;
+  return {
+    rondas: data,
+    carregando: isLoading && !data,
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+  };
 }
 
 /**
