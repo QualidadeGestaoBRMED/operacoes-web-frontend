@@ -656,3 +656,8 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Sem o campo (servidor anterior à STC-1220), o item abre como antes.
 - O link abre para quem tem acesso à pasta "Fotos do Conforme" no Drive Compartilhado dos backups.
 - O prestador terceirizado não vê o link: ele não tem acesso ao Drive da empresa, e o link só levaria a "acesso negado". A observação continua aparecendo para ele.
+
+### Como ficou na STC-1241 ("Fotos só pela câmera" em todas as fotos do módulo)
+- Com o controle ligado, nenhuma foto do módulo mostra "Escolher da galeria": início da sala, Conforme, não conformidade (foto do problema e do "Já corrigi") e conclusão na página da ocorrência.
+- Na não conformidade da inspeção vale o controle gravado no início da sala (`inspecao.controles.fotos_so_camera`), como na foto de início. A ocorrência avulsa e a conclusão seguem o valor atual dos Parâmetros.
+- O prestador terceirizado não lê os Parâmetros: na ronda, o controle chega pela inspeção; fora dela, ele segue com a galeria.
