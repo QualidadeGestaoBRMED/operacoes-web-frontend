@@ -671,4 +671,5 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Rodapé fixo: "Concordar com tudo" sem divergência, ou "Enviar validação · N divergência(s)". O envio fica bloqueado enquanto houver motivo em branco e passa por uma confirmação; depois volta para a página da ronda.
 - Cada divergência vira ocorrência de origem "Validação" no backend (STC-1221).
 - Na página da ronda: "Validada por X em data e hora · N divergências". Quem não pode validar vê o aviso no lugar do formulário.
-- No painel de Rondas, para quem gere: filtro "Só aguardando validação (N)" e a marca "Aguardando validação" embaixo da situação na tabela.
+- No painel de Rondas, para quem gere a unidade escolhida: filtro "Só aguardando validação (N)" e a marca "Aguardando validação" embaixo da situação na tabela. A fila vem da API (`validacao=pendente`) com os últimos 120 dias, o máximo da lista, e não do período da tela: ronda antiga sem validar continua aparecendo.
+- Se a validação for recusada (outra pessoa validou antes), a tela recarrega a ronda e mostra "Esta ronda já foi validada." no lugar do formulário.
