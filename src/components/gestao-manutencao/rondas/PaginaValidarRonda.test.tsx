@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -199,6 +199,16 @@ describe("PaginaValidarRonda", () => {
     await usuario.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Validar ronda" }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("depois do sucesso, o formulário fica até a navegação, sem piscar \"já foi validada\" (code review)", async () => {
+    vi.mocked(validarRonda).mockResolvedValue(ronda({ pode_validar: false, validada_por: "Carla" }));
+    renderizar();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole("button", { name: "Concordar com tudo" }));
+    await usuario.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Validar ronda" }));
+    await waitFor(() => expect(push).toHaveBeenCalled());
+    expect(screen.queryByText("Esta ronda já foi validada.")).not.toBeInTheDocument();
   });
 
   it("validada por outra pessoa antes: a recusa recarrega a ronda e o formulário sai", async () => {

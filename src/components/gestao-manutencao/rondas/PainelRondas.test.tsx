@@ -513,6 +513,18 @@ describe("Indicadores e duração suspeita (STC-1048)", () => {
     expect(screen.queryByText("02/09/2026")).not.toBeInTheDocument();
   });
 
+  it("fila de validação que falha avisa com Tentar novamente, sem mostrar 0 (code review)", async () => {
+    const user = userEvent.setup();
+    renderizar([], "", undefined, (filtro) => {
+      if ((filtro as { validacao?: string }).validacao === "pendente") throw new Error("falhou");
+      return [ronda(1, { data_prevista: "2026-11-12", situacao: "realizada" })];
+    });
+    const caixa = await screen.findByRole("checkbox", { name: "Só aguardando validação" });
+    await user.click(caixa);
+    expect(await screen.findByText(/Não foi possível carregar as rondas aguardando validação/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
+  });
+
   it("unidade escolhida que a pessoa não gere: sem Cumprimento, Salas e Duração suspeita, nada preso em carregando (análise de falhas e code review)", async () => {
     vi.mocked(buscarIndicadores).mockResolvedValue(indicadores(null));
     renderizar([ronda(1, { unidade: 2, unidade_nome: "Macaé", pode_gerir: false })], "unidade=2", [
