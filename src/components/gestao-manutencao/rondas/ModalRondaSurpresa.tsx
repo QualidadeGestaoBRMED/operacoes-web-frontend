@@ -44,12 +44,15 @@ export function ModalRondaSurpresa({
   onFechar,
   unidades,
   unidadeInicial,
+  estaNaVista,
 }: {
   aberto: boolean;
   onFechar: () => void;
   /** Só as unidades ativas que a pessoa gere. */
   unidades: UnidadeManutencao[];
   unidadeInicial: number | null;
+  /** Se a surpresa criada aparece na lista com o período e os filtros atuais. */
+  estaNaVista?: (data: string, unidade: number) => boolean;
 }) {
   // Sem fechar durante o envio (STC-1180).
   const [enviandoNoModal, setEnviandoNoModal] = useState(false);
@@ -61,6 +64,7 @@ export function ModalRondaSurpresa({
           <FormRondaSurpresa
             unidades={unidades}
             unidadeInicial={unidadeInicial}
+            estaNaVista={estaNaVista}
             onFechar={onFechar}
             onEnviando={setEnviandoNoModal}
           />
@@ -73,11 +77,13 @@ export function ModalRondaSurpresa({
 function FormRondaSurpresa({
   unidades,
   unidadeInicial,
+  estaNaVista,
   onFechar,
   onEnviando,
 }: {
   unidades: UnidadeManutencao[];
   unidadeInicial: number | null;
+  estaNaVista?: (data: string, unidade: number) => boolean;
   onFechar: () => void;
   onEnviando?: (enviando: boolean) => void;
 }) {
@@ -110,7 +116,14 @@ function FormRondaSurpresa({
         // Para hoje: a pessoa vai fazer a ronda agora.
         router.push(rotaDaRonda(ronda.id));
       } else {
-        toast.success(`Ronda surpresa marcada para ${formatarDataISO(data)}.`);
+        // Fora do período ou do filtro, a surpresa não aparece na lista: o
+        // aviso diz isso, para não parecer que ela não foi criada.
+        const naVista = estaNaVista ? estaNaVista(data, unidadeId) : true;
+        toast.success(
+          naVista
+            ? `Ronda surpresa marcada para ${formatarDataISO(data)}.`
+            : `Ronda surpresa marcada para ${formatarDataISO(data)}, fora do período ou do filtro exibido.`,
+        );
       }
       onFechar();
     } catch (falha) {

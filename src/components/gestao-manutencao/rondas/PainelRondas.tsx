@@ -651,6 +651,17 @@ function RondasDeQuemGere() {
         onFechar={() => setSurpresaAberta(false)}
         unidades={unidadesParaNovaRonda}
         unidadeInicial={unidadeFiltrada}
+        // A surpresa nasce Prevista, com quem a cria de responsável.
+        estaNaVista={(data, unidade) =>
+          data >= periodo.data_de &&
+          data <= periodo.data_ate &&
+          (unidadeFiltrada === null || unidade === unidadeFiltrada) &&
+          (situacao === TODAS || situacao === "prevista") &&
+          (!soHoje || data === hoje) &&
+          !filtrandoDuracaoSuspeita &&
+          !filtrandoValidacao &&
+          (responsavel === TODOS || responsavel === `usuario:${user?.usuarioId}`)
+        }
       />
       <ModalRemarcarRonda ronda={remarcando} onFechar={() => setRemarcando(null)} />
       <ModalEncerrarRonda ronda={encerrando} onFechar={() => setEncerrando(null)} />
