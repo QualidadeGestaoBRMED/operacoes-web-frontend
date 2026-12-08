@@ -413,6 +413,21 @@ export interface Ronda {
   ocorrencias_aguardando_validacao: number;
   /** Quem gere a unidade: mostra Remarcar. */
   pode_gerir: boolean;
+  /** Validação da ronda (STC-1221): quem validou e quando. Nulos antes. */
+  validada_por: string | null;
+  validada_em: string | null;
+  /** Itens Conforme de que quem validou discordou. */
+  itens_divergentes: number;
+  /** Encerrada, não validada, e quem vê gere a unidade. */
+  pode_validar: boolean;
+}
+
+/** Item Conforme de que quem valida discorda, com o motivo (STC-1227). */
+export interface DivergenciaDaValidacao {
+  inspecao_sala: number;
+  equipamento: number;
+  item_verificacao: number;
+  motivo: string;
 }
 
 export interface SalaDaRonda {
@@ -458,6 +473,8 @@ export interface RondaDetalhe extends Ronda {
 export interface FiltroRondas {
   data_de: string;
   data_ate: string;
+  /** "pendente": só as encerradas que a pessoa ainda pode validar. */
+  validacao?: "pendente";
 }
 
 /** Responsável: um dos dois, o outro fica vazio. */
@@ -509,7 +526,8 @@ export type ClassificacaoOcorrencia =
   | "depende_material"
   | "depende_terceiro";
 
-export type OrigemOcorrencia = "ronda" | "avulsa";
+/** Validação: item Conforme de que o coordenador discordou (STC-1221). */
+export type OrigemOcorrencia = "ronda" | "avulsa" | "validacao";
 
 export interface ReferenciaManutencao {
   id: number;

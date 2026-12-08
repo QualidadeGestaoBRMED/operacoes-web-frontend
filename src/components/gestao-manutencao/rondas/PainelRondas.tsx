@@ -21,6 +21,7 @@ import { useAuth } from "@/hooks/useAuth";
 import {
   useHojeDasRondas,
   useRondas,
+  useRondasAguardandoValidacao,
   useUnidadesManutencao,
 } from "@/hooks/useGestaoManutencao";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -133,6 +134,7 @@ function RondasDeQuemGere() {
   // Recorte do cartão Hoje; os outros cartões usam o filtro de situação.
   const [soHoje, setSoHoje] = useState(false);
   const [soDuracaoSuspeita, setSoDuracaoSuspeita] = useState(false);
+  const [soAguardandoValidacao, setSoAguardandoValidacao] = useState(false);
   const [ordenacao, setOrdenacao] = useState<Ordenacao<CampoOrdenavelRondas> | null>(null);
   const [novaAberta, setNovaAberta] = useState(false);
   const [remarcando, setRemarcando] = useState<Ronda | null>(null);
@@ -255,15 +257,44 @@ function RondasDeQuemGere() {
     0,
   );
 
+  // Só quem gere alguma unidade valida ronda (STC-1227). A fila vem da
+  // própria API, dos últimos 120 dias, e não do período da tela: a ronda
+  // de semanas atrás ainda sem validar continua aparecendo.
+  const veValidacao = gereAUnidadeFiltrada;
+  const filaDeValidacao = useRondasAguardandoValidacao(gereAlguma);
+  const aguardandoDaApi = filaDeValidacao.rondas;
+  const aguardandoValidacaoNaVista = useMemo(
+    () =>
+      (aguardandoDaApi ?? []).filter(
+        (ronda) =>
+          ronda.pode_validar &&
+          (unidadeFiltrada === null || ronda.unidade === unidadeFiltrada) &&
+          (responsavel === TODOS || chaveDoResponsavel(ronda) === responsavel),
+      ),
+    [aguardandoDaApi, unidadeFiltrada, responsavel],
+  );
+  const aguardandoValidacao = aguardandoValidacaoNaVista.length;
+  const filtrandoValidacao = soAguardandoValidacao && veValidacao;
+
   const linhas = useMemo(() => {
-    const filtradas = daUnidadeEResponsavel.filter(
+    const base = filtrandoValidacao ? aguardandoValidacaoNaVista : daUnidadeEResponsavel;
+    const filtradas = base.filter(
       (ronda) =>
         (situacao === TODAS || ronda.situacao === situacao) &&
         (!soHoje || ronda.data_prevista === hoje) &&
         (!filtrandoDuracaoSuspeita || (ronda.salas_duracao_suspeita ?? 0) > 0),
     );
     return ordenarRondas(filtradas, ordenacao);
-  }, [daUnidadeEResponsavel, situacao, soHoje, filtrandoDuracaoSuspeita, hoje, ordenacao]);
+  }, [
+    aguardandoValidacaoNaVista,
+    daUnidadeEResponsavel,
+    situacao,
+    soHoje,
+    filtrandoDuracaoSuspeita,
+    filtrandoValidacao,
+    hoje,
+    ordenacao,
+  ]);
 
   // Clicar no cartão já selecionado volta para todas.
   function filtrarSituacaoPeloCartao(alvo: SituacaoRonda) {
@@ -280,6 +311,7 @@ function RondasDeQuemGere() {
     situacao !== TODAS ||
     soHoje ||
     filtrandoDuracaoSuspeita ||
+    filtrandoValidacao ||
     dataDe !== periodoPadrao.data_de ||
     dataAte !== periodoPadrao.data_ate;
 
@@ -290,6 +322,7 @@ function RondasDeQuemGere() {
     setSituacao(TODAS);
     setSoHoje(false);
     setSoDuracaoSuspeita(false);
+    setSoAguardandoValidacao(false);
     if (unidadeFiltrada !== null) filtrarUnidade(TODAS);
   }
 
@@ -503,6 +536,19 @@ function RondasDeQuemGere() {
                 Só com duração suspeita
               </label>
             )}
+            {veValidacao && (
+              <label
+                title="Rondas dos últimos 120 dias ainda sem validação, mesmo fora do período escolhido."
+                className="flex h-8 items-center gap-2 rounded-md border border-input px-3 text-[13px] shadow-xs"
+              >
+                <Checkbox
+                  checked={filtrandoValidacao}
+                  onCheckedChange={(valor) => setSoAguardandoValidacao(valor === true)}
+                />
+                {/* Sem número enquanto carrega ou se falhou: um 0 diria que não há nada a validar. */}
+                Só aguardando validação{aguardandoDaApi ? ` (${aguardandoValidacao})` : ""}
+              </label>
+            )}
             {temFiltrosAtivos && (
               <button
                 type="button"
@@ -538,11 +584,23 @@ function RondasDeQuemGere() {
             </div>
           )}
 
+          {filtrandoValidacao && filaDeValidacao.mensagemErro && (
+            <div
+              role="alert"
+              className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-[12.5px] text-destructive sm:mx-7"
+            >
+              Não foi possível carregar as rondas aguardando validação: {filaDeValidacao.mensagemErro}
+              <Button type="button" variant="outline" size="sm" onClick={filaDeValidacao.recarregar}>
+                Tentar novamente
+              </Button>
+            </div>
+          )}
+
           <TabelaRondas
             rondas={linhas}
             hoje={hoje}
             usuarioId={user?.usuarioId}
-            carregandoPrimeiraVez={carregandoPrimeiraVez}
+            carregandoPrimeiraVez={carregandoPrimeiraVez || (filtrandoValidacao && filaDeValidacao.carregando)}
             atualizando={atualizando}
             ordenacao={ordenacao}
             onOrdenar={(campo) => setOrdenacao((atual) => proximaOrdenacao(atual, campo))}
@@ -569,6 +627,7 @@ function RondasDeQuemGere() {
           (situacao === TODAS || situacao === "prevista") &&
           (!soHoje || data === hoje) &&
           !filtrandoDuracaoSuspeita &&
+          !filtrandoValidacao &&
           (responsavel === TODOS || responsavel === responsavelDaNova)
         }
       />

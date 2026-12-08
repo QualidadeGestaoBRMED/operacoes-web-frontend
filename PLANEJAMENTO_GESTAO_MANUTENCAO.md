@@ -664,3 +664,17 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Enquanto os Parâmetros carregam, a avulsa e a conclusão escondem a galeria; se a leitura falhar, ela volta.
 - No texto do controle em Parâmetros, o Conforme entrou na lista das fotos.
 - **QR Code também para finalizar a sala** (STC-1243): chave nova nos Controles da ronda, desligada por padrão. Valendo no início da sala, a inspeção com tudo respondido troca o botão Finalizar por "Tudo respondido. Leia o QR Code da porta para finalizar a sala."; a leitura abre a página da sala, que já finaliza com o código. A sala liberada sem QR Code continua com o botão.
+
+### Como ficou na STC-1227 (validação da ronda pelo coordenador)
+- Ronda encerrada que o usuário pode validar (`pode_validar`) mostra o botão "Validar ronda", que abre `/rondas/{id}/validar`.
+- As salas aparecem recolhidas; a inspeção de cada uma só é buscada ao abrir. Em cada item Conforme, "Discordo" abre o campo do motivo (até 1000 caracteres) e "Desfazer" tira a divergência.
+- Rodapé fixo: "Concordar com tudo" sem divergência, ou "Enviar validação · N divergência(s)". O envio fica bloqueado enquanto houver motivo em branco e passa por uma confirmação; depois volta para a página da ronda.
+- Cada divergência vira ocorrência de origem "Validação" no backend (STC-1221).
+- Na página da ronda: "Validada por X em data e hora · N divergências". Quem não pode validar vê o aviso no lugar do formulário.
+- No painel de Rondas, para quem gere a unidade escolhida: filtro "Só aguardando validação (N)" e a marca "Aguardando validação" embaixo da situação na tabela. A fila vem da API (`validacao=pendente`) com os últimos 120 dias, o máximo da lista, e não do período da tela: ronda antiga sem validar continua aparecendo.
+- Se a validação for recusada (outra pessoa validou antes), a tela recarrega a ronda e mostra "Esta ronda já foi validada." no lugar do formulário.
+- A fila de validação sem resposta não mostra número no filtro; se falhar com o filtro ligado, aparece o aviso com "Tentar novamente" no lugar de uma lista vazia.
+- Depois do envio com sucesso, o formulário fica na tela até a navegação, sem passar pelo "já foi validada".
+- Na validação, só o Conforme mostra foto e observação: a foto do Não conforme fica na ocorrência, não no item.
+- Com card no Gestão de Demandas, a página da ronda mostra "Prazo do card: dd/mm/aaaa", "Alterar prazo" (para quem pode) e o link "Ver ocorrências da ronda". O card da ronda leva para essa página.
+- "Alterar prazo" na página da ronda e nas Ocorrências abre um popover com o prazo atual, o campo do novo prazo e o aviso de que o card muda junto, sem empurrar a linha em que está.

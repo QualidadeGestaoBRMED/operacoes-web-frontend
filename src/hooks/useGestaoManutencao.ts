@@ -21,6 +21,7 @@ import {
   criarTipoSala,
   desenharSala,
   encerrarRonda,
+  validarRonda,
   enviarPlanta,
   hojeDasRondas,
   listarEquipamentos,
@@ -44,6 +45,7 @@ import {
   criarPrestador,
   gerarSenhaDoPrestador,
   listarPrestadores,
+  somarDias,
 } from "@/lib/gestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import { CHAVE_EQUIPAMENTOS, CHAVE_RONDA, CHAVE_RONDAS } from "./chavesManutencao";
@@ -66,6 +68,7 @@ import type {
   TipoSala,
   TipoSalaPayload,
   EscolhaDoNome,
+  DivergenciaDaValidacao,
 } from "@/types/gestaoManutencao";
 
 const CHAVE_UNIDADES = "gestao-manutencao-unidades";
@@ -77,6 +80,8 @@ const CHAVE_PLANTAS = "gestao-manutencao-plantas";
 const CHAVE_INSPECAO = "gestao-manutencao-inspecao";
 const CHAVE_LEITURA_DO_QR = "gestao-manutencao-leitura-do-qr";
 const CHAVE_PRESTADORES = "gestao-manutencao-prestadores";
+// A mesma de `useOcorrenciasManutencao`: a validação abre ocorrências.
+const CHAVE_OCORRENCIAS_DA_RONDA = "gestao-manutencao-ocorrencias";
 
 /** Troca o tipo gravado na lista em cache, ou o acrescenta se é novo. */
 function comOGravado<T extends { id: number }>(lista: T[] | undefined, gravado: T): T[] {
@@ -478,6 +483,34 @@ export function useRondas(filtro: FiltroRondas) {
   };
 }
 
+/** Até onde a fila de validação olha para trás: o período máximo da lista. */
+export const DIAS_DA_FILA_DE_VALIDACAO = 119;
+
+/**
+ * Rondas aguardando validação nos últimos 120 dias, fora do período da tela:
+ * uma ronda de semanas atrás ainda sem validar continua na fila. Só busca
+ * com `ativo` (quem gere alguma unidade).
+ */
+export function useRondasAguardandoValidacao(ativo: boolean) {
+  const hoje = useHojeDasRondas();
+  const { data, error, isLoading, mutate } = useSWR(
+    ativo ? [CHAVE_RONDAS, "validacao-pendente", hoje] : null,
+    () =>
+      listarRondas({
+        data_de: somarDias(hoje, -DIAS_DA_FILA_DE_VALIDACAO),
+        data_ate: hoje,
+        validacao: "pendente",
+      }),
+    { keepPreviousData: true },
+  );
+  return {
+    rondas: data,
+    carregando: isLoading && !data,
+    mensagemErro: error ? extrairMensagemErro(error) : null,
+    recarregar: () => void mutate(),
+  };
+}
+
 /**
  * Rondas da unidade no dia; só busca com os dois escolhidos. Com
  * `atualizarACada` (ms), busca de novo nesse intervalo com a aba visível;
@@ -572,6 +605,13 @@ export function useAcoesDaRonda() {
     remarcar: (id: number, payload: RemarcarRondaPayload) =>
       executar(id, () => remarcarRonda(id, payload)),
     encerrar: (id: number) => executar(id, () => encerrarRonda(id)),
+    // Cada divergência abre uma ocorrência: as listas de ocorrências também
+    // se atualizam.
+    validar: async (id: number, divergencias: DivergenciaDaValidacao[]) => {
+      const ronda = await executar(id, () => validarRonda(id, divergencias));
+      void mutate((chave) => Array.isArray(chave) && chave[0] === CHAVE_OCORRENCIAS_DA_RONDA);
+      return ronda;
+    },
   };
 }
 

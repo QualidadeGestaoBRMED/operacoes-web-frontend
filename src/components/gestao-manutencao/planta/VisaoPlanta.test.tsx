@@ -153,6 +153,10 @@ function comRondaEmAndamento(salas: RondaDetalhe["salas"]) {
     salas_duracao_suspeita: null,
     ocorrencias_abertas: 0,
     ocorrencias_aguardando_validacao: 0,
+    validada_por: null,
+    validada_em: null,
+    itens_divergentes: 0,
+    pode_validar: false,
     pode_gerir: true,
   } satisfies Ronda;
   vi.mocked(listarRondasDoDia).mockResolvedValue([ronda]);
@@ -747,6 +751,10 @@ describe("VisaoPlanta", () => {
       salas_duracao_suspeita: null,
       ocorrencias_abertas: 0,
       ocorrencias_aguardando_validacao: 0,
+      validada_por: null,
+      validada_em: null,
+      itens_divergentes: 0,
+      pode_validar: false,
       pode_gerir: true,
     } satisfies Ronda;
     vi.mocked(listarRondasDoDia).mockResolvedValue([emAndamento]);
@@ -1055,6 +1063,10 @@ describe("VisaoPlanta", () => {
       salas_duracao_suspeita: null,
       ocorrencias_abertas: 0,
       ocorrencias_aguardando_validacao: 0,
+      validada_por: null,
+      validada_em: null,
+      itens_divergentes: 0,
+      pode_validar: false,
       pode_gerir: true,
     };
     const detalhe: RondaDetalhe = {

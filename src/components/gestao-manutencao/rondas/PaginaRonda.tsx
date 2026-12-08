@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronRight, Ellipsis, KeyRound, Play } from "lucide-react";
 import { toast } from "sonner";
+import { AlterarPrazoSection } from "@/components/demanda/AlterarPrazoSection";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,6 +18,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { QUERY_MOBILE, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useHojeDasRondas, useRonda } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
+import { formatarDataISO } from "@/lib/gestaoRH";
 import {
   duracaoLegivel,
   horaCurta,
@@ -25,10 +27,13 @@ import {
   podeEncerrar,
   ROTA_RONDAS,
   rotaDaInspecao,
+  rotaDaValidacao,
   ROTULO_ORIGEM_RONDA,
   rotuloCurtoDaData,
+  textoDasDivergencias,
 } from "@/lib/gestaoManutencao";
-import { cn } from "@/lib/utils";
+import { rotaDasOcorrenciasDaRonda } from "@/lib/ocorrenciasManutencao";
+import { cn, formatarDataHora } from "@/lib/utils";
 import type { RondaDetalhe, SalaDaRonda } from "@/types/gestaoManutencao";
 import { SeloSituacaoSalaDaRonda } from "../inspecao/SeloSituacaoSalaDaRonda";
 import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
@@ -346,6 +351,13 @@ export function PaginaRonda({ id }: { id: number }) {
     </Button>
   );
 
+  // Ronda encerrada esperando quem gere a unidade conferir (STC-1227).
+  const botaoValidar = ronda.pode_validar && (
+    <Button asChild className="h-10 w-full shrink-0 sm:w-fit">
+      <Link href={rotaDaValidacao(ronda.id)}>Validar ronda</Link>
+    </Button>
+  );
+
   // Deu certo: o botão segue desativado até a inspeção abrir, para um
   // segundo toque não iniciar de novo.
   async function iniciarLiberada(sala: SalaDaRonda) {
@@ -393,8 +405,43 @@ export function PaginaRonda({ id }: { id: number }) {
               )}
             </div>
             {/* No celular, o Encerrar fica logo abaixo do roteiro. */}
-            {!ehMobile && botaoEncerrar}
+            {!ehMobile && (botaoEncerrar || botaoValidar)}
           </div>
+          {ronda.validada_por && ronda.validada_em && (
+            <p className="text-[13px] text-emerald-800">
+              Validada por {ronda.validada_por} em {formatarDataHora(ronda.validada_em)}
+              {` · ${textoDasDivergencias(ronda.itens_divergentes)}`}
+            </p>
+          )}
+          {/* O card da ronda no Gestão de Demandas leva a esta tela: o prazo
+              dele é alterado aqui, e as ocorrências ficam a um clique. */}
+          {ronda.card && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
+              {ronda.card.prazo && (
+                <span className="text-muted-foreground">
+                  Prazo do card:{" "}
+                  <span className="font-semibold text-foreground">
+                    {formatarDataISO(ronda.card.prazo)}
+                  </span>
+                </span>
+              )}
+              {ronda.card.prazo && ronda.card.pode_alterar_prazo && (
+                <AlterarPrazoSection
+                  demandaId={ronda.card.demanda}
+                  prazo={ronda.card.prazo}
+                  onAlterado={recarregar}
+                  flutuante
+                />
+              )}
+              <Link
+                href={rotaDasOcorrenciasDaRonda(ronda.id)}
+                className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+              >
+                Ver ocorrências da ronda
+                <ChevronRight aria-hidden className="size-3.5" />
+              </Link>
+            </div>
+          )}
           {/* A ronda já na tela e a atualização falhou: a lista pode estar
               desatualizada, e quem está na sala precisa saber. */}
           {mensagemErro && (
@@ -473,6 +520,7 @@ export function PaginaRonda({ id }: { id: number }) {
               </CaixaDoRoteiro>
             )}
             {botaoEncerrar}
+            {botaoValidar}
           </>
         ) : (
         <section className="flex flex-col">
