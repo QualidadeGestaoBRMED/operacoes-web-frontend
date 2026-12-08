@@ -210,6 +210,18 @@ export interface ItemDaInspecao {
    * 15 dias (STC-1220). Ausente em servidor anterior a isso.
    */
   fotos_no_drive?: string[];
+  /**
+   * Ronda surpresa, para quem gere a unidade (STC-1222): o item na última
+   * ronda validada da sala. Nulo sem ronda validada ou fora da surpresa.
+   */
+  ultima_validada?: UltimaValidadaDoItem | null;
+}
+
+export interface UltimaValidadaDoItem {
+  data: string;
+  /** Não conforme também quando o coordenador discordou do Conforme (`divergente`). */
+  resultado: ResultadoDoItem;
+  divergente: boolean;
 }
 
 export interface EquipamentoDaInspecao {
@@ -365,7 +377,7 @@ export interface TipoEquipamentoPayload {
 
 // ── Rondas (STC-1034) ──────────────────────────────────────────────────
 
-export type OrigemRonda = "programada" | "nao_programada" | "manual";
+export type OrigemRonda = "programada" | "nao_programada" | "manual" | "surpresa";
 export type SituacaoRonda =
   | "prevista"
   | "em_andamento"

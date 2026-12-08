@@ -45,6 +45,7 @@ import type {
   UnidadeManutencaoDetalhe,
   ParametrosManutencao,
   DivergenciaDaValidacao,
+  UltimaValidadaDoItem,
 } from "@/types/gestaoManutencao";
 
 const MODULO_URL = "/modulos/gestao-manutencao/";
@@ -556,6 +557,19 @@ export async function buscarRonda(id: number): Promise<RondaDetalhe> {
 }
 
 /** Ronda manual, por quem gere a unidade. */
+/** Ronda surpresa (STC-1222): de quem cria, no dia escolhido (STC-1247). */
+export async function criarRondaSurpresa(
+  unidade: number,
+  dataPrevista: string,
+): Promise<RondaDetalhe> {
+  const { data } = await api.post<RondaDetalhe>(RONDAS_URL, {
+    origem: "surpresa",
+    unidade,
+    data_prevista: dataPrevista,
+  });
+  return data;
+}
+
 export async function criarRonda(payload: NovaRondaPayload): Promise<RondaDetalhe> {
   const { data } = await api.post<RondaDetalhe>(RONDAS_URL, { origem: "manual", ...payload });
   return data;
@@ -743,6 +757,8 @@ export const ROTULO_ORIGEM_RONDA: Record<OrigemRonda, string> = {
   nao_programada: "Não programada",
   // A ronda que quem gere inclui à mão (Nova ronda).
   manual: "Fora da programação",
+  // A da gestão, para comparar com o que o técnico registrou (STC-1222).
+  surpresa: "Surpresa",
 };
 
 export const ROTULO_SITUACAO_SALA: Record<SituacaoSalaDaRonda, string> = {
@@ -755,7 +771,25 @@ export const ROTULO_SITUACAO_SALA: Record<SituacaoSalaDaRonda, string> = {
 
 /** Só Prevista e Não realizada mudam de data ou de responsável. */
 export function podeRemarcar(ronda: Ronda): boolean {
+  // A surpresa só muda de dia enquanto não aconteceu (STC-1247).
+  if (ronda.origem === "surpresa") return ronda.pode_gerir && ronda.situacao === "prevista";
   return ronda.pode_gerir && (ronda.situacao === "prevista" || ronda.situacao === "nao_realizada");
+}
+
+/**
+ * Até quantos dias à frente a surpresa pode ser marcada: o horizonte das
+ * rondas dos Parâmetros (30 por padrão). Quem gere não lê os Parâmetros,
+ * então o calendário usa o padrão; mudado lá, o servidor recusa com a data
+ * certa ("Escolha um dia até ...").
+ */
+export const DIAS_ATE_O_LIMITE_DA_SURPRESA = 30;
+
+/** Item Não conforme agora que estava Conforme na última ronda validada. */
+export function naoApontadoAntes(
+  resultado: ResultadoDoItem | null,
+  anterior: UltimaValidadaDoItem | null | undefined,
+): boolean {
+  return resultado === "nao_conforme" && anterior?.resultado === "conforme";
 }
 
 /** Em andamento: o responsável ou quem gere a unidade encerram. */
