@@ -665,6 +665,10 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - No texto do controle em Parâmetros, o Conforme entrou na lista das fotos.
 - **QR Code também para finalizar a sala** (STC-1243): chave nova nos Controles da ronda, desligada por padrão. Valendo no início da sala, a inspeção com tudo respondido troca o botão Finalizar por "Tudo respondido. Leia o QR Code da porta para finalizar a sala."; a leitura abre a página da sala, que já finaliza com o código. A sala liberada sem QR Code continua com o botão.
 
+### Como ficou na STC-1248 (card para toda ronda encerrada)
+- O backend passa a criar card para toda ronda encerrada, mesmo sem não conformidade, e o card leva à página da ronda.
+- O `card` traz `ocorrencias`: a página da ronda só mostra "Ver ocorrências da ronda" quando o card tem pelo menos uma. O prazo do card e o "Alterar prazo" aparecem em todo card.
+
 ### Como ficou na STC-1227 (validação da ronda pelo coordenador)
 - Ronda encerrada que o usuário pode validar (`pode_validar`) mostra o botão "Validar ronda", que abre `/rondas/{id}/validar`.
 - As salas aparecem recolhidas; a inspeção de cada uma só é buscada ao abrir. Em cada item Conforme, "Discordo" abre o campo do motivo (até 1000 caracteres) e "Desfazer" tira a divergência.
