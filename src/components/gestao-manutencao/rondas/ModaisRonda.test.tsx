@@ -12,6 +12,10 @@ import type {
 import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
 import { ModalNovaRonda } from "./ModalNovaRonda";
 import { ModalRemarcarRonda } from "./ModalRemarcarRonda";
+import { ModalRondaSurpresa } from "./ModalRondaSurpresa";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
@@ -20,6 +24,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   buscarRonda: vi.fn(),
   listarRondasDoDia: vi.fn(),
   criarRonda: vi.fn(),
+  criarRondaSurpresa: vi.fn(),
   remarcarRonda: vi.fn(),
   encerrarRonda: vi.fn(),
 }));
@@ -29,6 +34,7 @@ import {
   buscarRonda,
   buscarUnidadeManutencao,
   criarRonda,
+  criarRondaSurpresa,
   listarRondasDoDia,
   encerrarRonda,
   remarcarRonda,
@@ -136,6 +142,8 @@ beforeEach(() => {
   vi.setSystemTime(new Date(2026, 10, 13, 10, 0));
   vi.mocked(buscarUnidadeManutencao).mockImplementation(async (id) => detalheDaUnidade(id));
   vi.mocked(criarRonda).mockReset();
+  vi.mocked(criarRondaSurpresa).mockReset();
+  push.mockReset();
   vi.mocked(listarRondasDoDia).mockReset();
   vi.mocked(listarRondasDoDia).mockResolvedValue([]);
   vi.mocked(toast.success).mockReset();
@@ -311,7 +319,81 @@ describe("Nova ronda", () => {
   });
 });
 
+describe("Ronda surpresa (STC-1228)", () => {
+  function abrir(onFechar = vi.fn()) {
+    comSWR(
+      <ModalRondaSurpresa
+        aberto
+        onFechar={onFechar}
+        unidades={[unidade(1, "Niterói"), unidade(2, "Macaé")]}
+        unidadeInicial={1}
+      />,
+    );
+    return onFechar;
+  }
+
+  it("para hoje, cria e abre a página da ronda", async () => {
+    vi.mocked(criarRondaSurpresa).mockResolvedValue(
+      detalhe(ronda({ id: 77, origem: "surpresa", data_prevista: "2026-11-13" })),
+    );
+    const onFechar = abrir();
+    expect(screen.getByRole("combobox", { name: "Unidade" })).toHaveTextContent("Niterói");
+    expect(screen.getByLabelText("Data")).toHaveValue("2026-11-13");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Criar ronda surpresa" }));
+    expect(criarRondaSurpresa).toHaveBeenCalledWith(1, "2026-11-13");
+    expect(push).toHaveBeenCalledWith("/modulos/gestao-manutencao/rondas/77");
+    expect(onFechar).toHaveBeenCalled();
+  });
+
+  it("para outro dia, cria e avisa, sem abrir a ronda", async () => {
+    vi.mocked(criarRondaSurpresa).mockResolvedValue(
+      detalhe(ronda({ id: 78, origem: "surpresa", data_prevista: "2026-11-20" })),
+    );
+    abrir();
+    const user = userEvent.setup();
+    const data = screen.getByLabelText("Data");
+    await user.clear(data);
+    await user.type(data, "2026-11-20");
+    await user.click(screen.getByRole("button", { name: "Criar ronda surpresa" }));
+    expect(criarRondaSurpresa).toHaveBeenCalledWith(1, "2026-11-20");
+    expect(toast.success).toHaveBeenCalledWith("Ronda surpresa marcada para 20/11/2026.");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("não aceita dia antes de hoje nem depois do limite de 30 dias", async () => {
+    abrir();
+    const user = userEvent.setup();
+    const data = screen.getByLabelText("Data");
+    expect(data).toHaveAttribute("min", "2026-11-13");
+    expect(data).toHaveAttribute("max", "2026-12-13");
+    await user.clear(data);
+    await user.type(data, "2026-11-12");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha hoje ou um dia depois.");
+    expect(screen.getByRole("button", { name: "Criar ronda surpresa" })).toBeDisabled();
+    await user.clear(data);
+    await user.type(data, "2026-12-14");
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha um dia até 13/12/2026.");
+    expect(screen.getByRole("button", { name: "Criar ronda surpresa" })).toBeDisabled();
+  });
+});
+
 describe("Remarcar ronda", () => {
+  it("surpresa muda só o dia, sem o responsável (STC-1228)", async () => {
+    vi.mocked(remarcarRonda).mockResolvedValue(
+      detalhe(ronda({ origem: "surpresa", data_prevista: "2026-11-18" })),
+    );
+    comSWR(<ModalRemarcarRonda ronda={ronda({ origem: "surpresa" })} onFechar={vi.fn()} />);
+    expect(screen.getByText(/só o dia muda/)).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Responsável" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Data")).toHaveAttribute("max", "2026-12-13");
+    const user = userEvent.setup();
+    const data = screen.getByLabelText("Data");
+    await user.clear(data);
+    await user.type(data, "2026-11-18");
+    await user.click(screen.getByRole("button", { name: "Remarcar" }));
+    expect(remarcarRonda).toHaveBeenCalledWith(10, { data_prevista: "2026-11-18" });
+  });
+
   it("Não realizada de hoje pede uma data diferente da atual (análise de falhas)", async () => {
     comSWR(
       <ModalRemarcarRonda
