@@ -16,6 +16,7 @@ type Chave =
   | "duracao_suspeita_ativa"
   | "foto_inicio_obrigatoria"
   | "fotos_so_camera"
+  | "qr_para_finalizar"
   | "foto_conclusao_obrigatoria"
   | "validacao_conclusao";
 
@@ -33,6 +34,7 @@ function edicaoDe(parametros: ParametrosManutencao): Edicao {
     tempoMinimo: String(Number(((parametros.tempo_minimo_sala_segundos ?? 60) / 60).toFixed(2))),
     foto_inicio_obrigatoria: parametros.foto_inicio_obrigatoria,
     fotos_so_camera: parametros.fotos_so_camera,
+    qr_para_finalizar: parametros.qr_para_finalizar ?? false,
     foto_conclusao_obrigatoria: parametros.foto_conclusao_obrigatoria,
     validacao_conclusao: parametros.validacao_conclusao,
   };
@@ -68,6 +70,7 @@ function mudancas(edicao: Edicao, base: ParametrosManutencao): Partial<Parametro
       : base.tempo_minimo_sala_segundos,
     foto_inicio_obrigatoria: edicao.foto_inicio_obrigatoria,
     fotos_so_camera: edicao.fotos_so_camera,
+    qr_para_finalizar: edicao.qr_para_finalizar,
     foto_conclusao_obrigatoria: edicao.foto_conclusao_obrigatoria,
     validacao_conclusao: edicao.validacao_conclusao,
   };
@@ -238,9 +241,15 @@ export function AbaControlesRonda() {
             />
             <LinhaChave
               rotulo="Fotos só pela câmera"
-              descricao="Todas as fotos do módulo (início da sala, não conformidade e conclusão) abrem direto a câmera, sem a opção da galeria."
+              descricao="Todas as fotos do módulo (início da sala, Conforme, não conformidade e conclusão) abrem direto a câmera, sem a opção da galeria."
               marcada={edicao.fotos_so_camera}
               onMudar={(marcada) => alterar({ fotos_so_camera: marcada })}
+            />
+            <LinhaChave
+              rotulo="QR Code também para finalizar a sala"
+              descricao="Com todos os itens respondidos, o técnico lê de novo o QR Code da porta para finalizar a sala. A sala liberada sem QR Code continua finalizando pelo botão."
+              marcada={edicao.qr_para_finalizar}
+              onMudar={(marcada) => alterar({ qr_para_finalizar: marcada })}
             />
           </ul>
         </section>

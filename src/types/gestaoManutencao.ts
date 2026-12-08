@@ -253,6 +253,8 @@ export interface InspecaoSala {
   controles: {
     foto_inicio_obrigatoria?: boolean;
     fotos_so_camera?: boolean;
+    /** A sala só finaliza com a leitura do QR Code dela (STC-1243). */
+    qr_para_finalizar?: boolean;
     duracao_suspeita_ativa?: boolean;
     tempo_minimo_sala_segundos?: number;
   };
@@ -483,6 +485,7 @@ export interface ParametrosManutencao {
   tempo_minimo_sala_segundos?: number;
   foto_inicio_obrigatoria: boolean;
   fotos_so_camera: boolean;
+  qr_para_finalizar: boolean;
   validacao_conclusao: boolean;
   foto_conclusao_obrigatoria: boolean;
   horizonte_rondas_dias: number;
