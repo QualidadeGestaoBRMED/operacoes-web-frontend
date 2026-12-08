@@ -13,13 +13,16 @@ vi.mock("@/components/gestao-manutencao/CampoFotografia", () => ({
     fotos,
     onChange,
     rotulo,
+    soCamera,
   }: {
     fotos: File[];
     onChange: (fotos: File[]) => void;
     rotulo: string;
+    soCamera?: boolean;
   }) => (
     <button
       type="button"
+      data-so-camera={soCamera ? "sim" : "nao"}
       onClick={() => onChange([...fotos, new File(["x"], "foto.jpg", { type: "image/jpeg" })])}
     >
       Anexar: {rotulo}
@@ -29,6 +32,7 @@ vi.mock("@/components/gestao-manutencao/CampoFotografia", () => ({
 const salasDaUnidade = vi.hoisted(() => ({ atual: [] as unknown[] | undefined }));
 const parametros = vi.hoisted(() => ({
   fotoDoServicoObrigatoria: false,
+  fotosSoCamera: false,
   carregando: false,
   buscados: [] as boolean[],
 }));
@@ -39,7 +43,10 @@ vi.mock("@/hooks/useGestaoManutencao", () => ({
     _: parametros.buscados.push(ativo),
     parametros: parametros.carregando
       ? undefined
-      : { foto_conclusao_obrigatoria: parametros.fotoDoServicoObrigatoria },
+      : {
+          foto_conclusao_obrigatoria: parametros.fotoDoServicoObrigatoria,
+          fotos_so_camera: parametros.fotosSoCamera,
+        },
     isLoading: parametros.carregando,
   }),
 }));
@@ -60,6 +67,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   salasDaUnidade.atual = [];
   parametros.fotoDoServicoObrigatoria = false;
+  parametros.fotosSoCamera = false;
   parametros.carregando = false;
   parametros.buscados = [];
   registrar.mockResolvedValue({});
@@ -97,6 +105,44 @@ describe("ModalNovaOcorrencia (STC-1043)", () => {
         classificacao_tratativa: "depende_material",
         fotos: [expect.any(File)],
       }),
+    );
+  });
+
+  it("com Fotos só pela câmera, a foto do problema não oferece a galeria", () => {
+    const { unmount } = render(<ModalNovaOcorrencia origem={daRonda} onFechar={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Anexar: Foto do problema" })).toHaveAttribute(
+      "data-so-camera",
+      "nao",
+    );
+    unmount();
+
+    render(<ModalNovaOcorrencia origem={daRonda} onFechar={vi.fn()} soCamera />);
+    expect(screen.getByRole("button", { name: "Anexar: Foto do problema" })).toHaveAttribute(
+      "data-so-camera",
+      "sim",
+    );
+  });
+
+  it("da ronda vale o controle do início da sala, não o valor atual dos Parâmetros", () => {
+    parametros.fotosSoCamera = true;
+    render(<ModalNovaOcorrencia origem={daRonda} onFechar={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Anexar: Foto do problema" })).toHaveAttribute(
+      "data-so-camera",
+      "nao",
+    );
+  });
+
+  it("avulsa segue o Fotos só pela câmera dos Parâmetros", () => {
+    parametros.fotosSoCamera = true;
+    render(
+      <ModalNovaOcorrencia
+        origem={{ tipo: "avulsa", unidades: [{ id: 1, nome: "Niterói" }] }}
+        onFechar={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Anexar: Foto do problema" })).toHaveAttribute(
+      "data-so-camera",
+      "sim",
     );
   });
 

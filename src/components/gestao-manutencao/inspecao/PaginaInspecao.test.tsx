@@ -14,10 +14,13 @@ import { CHAVE_DEMONSTRACAO_VISTA } from "./DemonstracaoDaInspecao";
 import { ModoPrestador } from "./ModoPrestador";
 import { PaginaInspecao } from "./PaginaInspecao";
 
-const modalDoNaoConforme = vi.hoisted(() => ({ origens: [] as unknown[] }));
+const modalDoNaoConforme = vi.hoisted(() => ({ origens: [] as unknown[], soCamera: false }));
 vi.mock("@/components/gestao-manutencao/ocorrencias/ModalNovaOcorrencia", () => ({
-  ModalNovaOcorrencia: ({ origem }: { origem: unknown }) => {
-    if (origem) modalDoNaoConforme.origens.push(origem);
+  ModalNovaOcorrencia: ({ origem, soCamera }: { origem: unknown; soCamera?: boolean }) => {
+    if (origem) {
+      modalDoNaoConforme.origens.push(origem);
+      modalDoNaoConforme.soCamera = Boolean(soCamera);
+    }
     return null;
   },
 }));
@@ -787,6 +790,20 @@ describe("PaginaInspecao — Não conforme abre a ocorrência (STC-1043)", () =>
       tipo: "ronda",
       item: { id: 101 },
     });
+  });
+
+  it("com Fotos só pela câmera, o registro do Não conforme abre sem a galeria", async () => {
+    modalDoNaoConforme.origens.length = 0;
+    vi.mocked(buscarInspecao).mockResolvedValue(
+      comNaoConforme({ controles: { fotos_so_camera: true } }),
+    );
+    renderizar();
+
+    await userEvent.setup().click(
+      await screen.findByRole("button", { name: "Registrar o problema" }),
+    );
+
+    expect(modalDoNaoConforme.soCamera).toBe(true);
   });
 
   it("o item que já abriu ocorrência não mostra o botão", async () => {

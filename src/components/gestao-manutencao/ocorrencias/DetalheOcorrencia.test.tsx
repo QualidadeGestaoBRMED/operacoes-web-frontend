@@ -12,7 +12,11 @@ import type { OcorrenciaDetalhe } from "@/types/gestaoManutencao";
 import { DetalheOcorrencia } from "./DetalheOcorrencia";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
-vi.mock("@/components/gestao-manutencao/CampoFotografia", () => ({ CampoFotografia: () => null }));
+vi.mock("@/components/gestao-manutencao/CampoFotografia", () => ({
+  CampoFotografia: ({ soCamera }: { soCamera?: boolean }) => (
+    <span data-testid="campo-foto" data-so-camera={soCamera ? "sim" : "nao"} />
+  ),
+}));
 vi.mock("@/hooks/useGestaoManutencao", () => ({
   useUnidadeManutencao: vi.fn(),
   useParametrosManutencao: vi.fn(),
@@ -67,7 +71,9 @@ function detalhe(dados: Partial<OcorrenciaDetalhe> = {}): OcorrenciaDetalhe {
   };
 }
 
-function parametros(dados: { foto_conclusao_obrigatoria: boolean } | "carregando") {
+function parametros(
+  dados: { foto_conclusao_obrigatoria?: boolean; fotos_so_camera?: boolean } | "carregando",
+) {
   vi.mocked(useParametrosManutencao).mockReturnValue({
     parametros: dados === "carregando" ? undefined : dados,
     isLoading: dados === "carregando",
@@ -293,6 +299,16 @@ describe("DetalheOcorrencia (STC-1043)", () => {
       expect(screen.getByText("Foto do serviço feito (obrigatória)")).toBeInTheDocument();
       expect(screen.getByRole("status")).toHaveTextContent("Tire a foto do serviço feito para concluir.");
       expect(screen.getAllByRole("button", { name: "Concluir" }).at(-1)).toBeDisabled();
+    });
+
+    it("com Fotos só pela câmera, a foto do serviço não oferece a galeria", async () => {
+      const user = userEvent.setup();
+      parametros({ fotos_so_camera: true });
+      renderizar(detalhe({ pode_concluir: true }));
+
+      await user.click(screen.getByRole("button", { name: /Concluir/ }));
+
+      expect(screen.getByTestId("campo-foto")).toHaveAttribute("data-so-camera", "sim");
     });
 
     it("durante a conclusão o modal não fecha; se falhar, o erro aparece com o texto preenchido (STC-1180)", async () => {
