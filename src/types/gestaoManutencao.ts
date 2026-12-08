@@ -460,6 +460,8 @@ export interface CardDaManutencao {
   demanda: number;
   prazo: string | null;
   pode_alterar_prazo: boolean;
+  /** Quantas ocorrências o card tem: o da ronda sem não conformidade não tem nenhuma. */
+  ocorrencias: number;
 }
 
 /** Antes de iniciada, as salas são as ativas da unidade, Pendentes. */

@@ -414,7 +414,8 @@ export function PaginaRonda({ id }: { id: number }) {
             </p>
           )}
           {/* O card da ronda no Gestão de Demandas leva a esta tela: o prazo
-              dele é alterado aqui, e as ocorrências ficam a um clique. */}
+              dele é alterado aqui, e as ocorrências, se houver, ficam a um
+              clique. */}
           {ronda.card && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px]">
               {ronda.card.prazo && (
@@ -433,13 +434,15 @@ export function PaginaRonda({ id }: { id: number }) {
                   flutuante
                 />
               )}
-              <Link
-                href={rotaDasOcorrenciasDaRonda(ronda.id)}
-                className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
-              >
-                Ver ocorrências da ronda
-                <ChevronRight aria-hidden className="size-3.5" />
-              </Link>
+              {ronda.card.ocorrencias > 0 && (
+                <Link
+                  href={rotaDasOcorrenciasDaRonda(ronda.id)}
+                  className="inline-flex items-center gap-0.5 font-semibold text-primary hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+                >
+                  Ver ocorrências da ronda
+                  <ChevronRight aria-hidden className="size-3.5" />
+                </Link>
+              )}
             </div>
           )}
           {/* A ronda já na tela e a atualização falhou: a lista pode estar
