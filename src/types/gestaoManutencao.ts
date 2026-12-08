@@ -473,6 +473,8 @@ export interface RondaDetalhe extends Ronda {
 export interface FiltroRondas {
   data_de: string;
   data_ate: string;
+  /** "pendente": só as encerradas que a pessoa ainda pode validar. */
+  validacao?: "pendente";
 }
 
 /** Responsável: um dos dois, o outro fica vazio. */

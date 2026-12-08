@@ -21,6 +21,7 @@ import { useAuth } from "@/hooks/useAuth";
 import {
   useHojeDasRondas,
   useRondas,
+  useRondasAguardandoValidacao,
   useUnidadesManutencao,
 } from "@/hooks/useGestaoManutencao";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -256,21 +257,43 @@ function RondasDeQuemGere() {
     0,
   );
 
-  // Só quem gere alguma unidade da lista valida ronda (STC-1227).
-  const veValidacao = daUnidadeEResponsavel.some((ronda) => ronda.pode_gerir);
-  const aguardandoValidacao = daUnidadeEResponsavel.filter((ronda) => ronda.pode_validar).length;
+  // Só quem gere alguma unidade valida ronda (STC-1227). A fila vem da
+  // própria API, dos últimos 120 dias, e não do período da tela: a ronda
+  // de semanas atrás ainda sem validar continua aparecendo.
+  const veValidacao = gereAUnidadeFiltrada;
+  const aguardandoDaApi = useRondasAguardandoValidacao(gereAlguma);
+  const aguardandoValidacaoNaVista = useMemo(
+    () =>
+      (aguardandoDaApi ?? []).filter(
+        (ronda) =>
+          ronda.pode_validar &&
+          (unidadeFiltrada === null || ronda.unidade === unidadeFiltrada) &&
+          (responsavel === TODOS || chaveDoResponsavel(ronda) === responsavel),
+      ),
+    [aguardandoDaApi, unidadeFiltrada, responsavel],
+  );
+  const aguardandoValidacao = aguardandoValidacaoNaVista.length;
   const filtrandoValidacao = soAguardandoValidacao && veValidacao;
 
   const linhas = useMemo(() => {
-    const filtradas = daUnidadeEResponsavel.filter(
+    const base = filtrandoValidacao ? aguardandoValidacaoNaVista : daUnidadeEResponsavel;
+    const filtradas = base.filter(
       (ronda) =>
         (situacao === TODAS || ronda.situacao === situacao) &&
         (!soHoje || ronda.data_prevista === hoje) &&
-        (!filtrandoDuracaoSuspeita || (ronda.salas_duracao_suspeita ?? 0) > 0) &&
-        (!filtrandoValidacao || ronda.pode_validar),
+        (!filtrandoDuracaoSuspeita || (ronda.salas_duracao_suspeita ?? 0) > 0),
     );
     return ordenarRondas(filtradas, ordenacao);
-  }, [daUnidadeEResponsavel, situacao, soHoje, filtrandoDuracaoSuspeita, filtrandoValidacao, hoje, ordenacao]);
+  }, [
+    aguardandoValidacaoNaVista,
+    daUnidadeEResponsavel,
+    situacao,
+    soHoje,
+    filtrandoDuracaoSuspeita,
+    filtrandoValidacao,
+    hoje,
+    ordenacao,
+  ]);
 
   // Clicar no cartão já selecionado volta para todas.
   function filtrarSituacaoPeloCartao(alvo: SituacaoRonda) {
@@ -513,7 +536,10 @@ function RondasDeQuemGere() {
               </label>
             )}
             {veValidacao && (
-              <label className="flex h-8 items-center gap-2 rounded-md border border-input px-3 text-[13px] shadow-xs">
+              <label
+                title="Rondas dos últimos 120 dias ainda sem validação, mesmo fora do período escolhido."
+                className="flex h-8 items-center gap-2 rounded-md border border-input px-3 text-[13px] shadow-xs"
+              >
                 <Checkbox
                   checked={filtrandoValidacao}
                   onCheckedChange={(valor) => setSoAguardandoValidacao(valor === true)}

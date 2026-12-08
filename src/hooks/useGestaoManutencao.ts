@@ -45,6 +45,7 @@ import {
   criarPrestador,
   gerarSenhaDoPrestador,
   listarPrestadores,
+  somarDias,
 } from "@/lib/gestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import { CHAVE_EQUIPAMENTOS, CHAVE_RONDA, CHAVE_RONDAS } from "./chavesManutencao";
@@ -480,6 +481,29 @@ export function useRondas(filtro: FiltroRondas) {
     mensagemErro: error ? extrairMensagemErro(error) : null,
     recarregar: () => void mutate(),
   };
+}
+
+/** Até onde a fila de validação olha para trás: o período máximo da lista. */
+export const DIAS_DA_FILA_DE_VALIDACAO = 119;
+
+/**
+ * Rondas aguardando validação nos últimos 120 dias, fora do período da tela:
+ * uma ronda de semanas atrás ainda sem validar continua na fila. Só busca
+ * com `ativo` (quem gere alguma unidade).
+ */
+export function useRondasAguardandoValidacao(ativo: boolean) {
+  const hoje = useHojeDasRondas();
+  const { data } = useSWR(
+    ativo ? [CHAVE_RONDAS, "validacao-pendente", hoje] : null,
+    () =>
+      listarRondas({
+        data_de: somarDias(hoje, -DIAS_DA_FILA_DE_VALIDACAO),
+        data_ate: hoje,
+        validacao: "pendente",
+      }),
+    { keepPreviousData: true },
+  );
+  return data;
 }
 
 /**

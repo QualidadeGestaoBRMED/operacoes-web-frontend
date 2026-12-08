@@ -275,6 +275,9 @@ export function PaginaValidarRonda({ id }: { id: number }) {
     } catch (falha) {
       setErro(extrairMensagemErro(falha));
       setEnviando(false);
+      // Outra pessoa pode ter validado antes: com a ronda de novo, a tela
+      // mostra "já foi validada" em vez de manter o formulário.
+      recarregar();
     }
   }
 
