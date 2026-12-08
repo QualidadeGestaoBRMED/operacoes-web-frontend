@@ -364,7 +364,12 @@ export function FormConclusao({
           Foto do serviço feito
           {parametros?.foto_conclusao_obrigatoria && !temFotoDeConclusao && " (obrigatória)"}
         </Label>
-        <CampoFotografia fotos={fotos} onChange={setFotos} rotulo="Foto do serviço feito" />
+        <CampoFotografia
+          fotos={fotos}
+          onChange={setFotos}
+          soCamera={carregandoParametros || Boolean(parametros?.fotos_so_camera)}
+          rotulo="Foto do serviço feito"
+        />
         {/* Sempre montado: o leitor de tela anuncia quando o texto muda. */}
         <p
           role="status"

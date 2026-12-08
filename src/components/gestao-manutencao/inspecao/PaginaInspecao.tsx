@@ -2,7 +2,15 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, CheckCircle2, CirclePlay, CloudOff, Plus } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  CirclePlay,
+  CloudOff,
+  Plus,
+  QrCode,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -504,15 +512,25 @@ export function PaginaInspecao({ id }: { id: number }) {
             ) : (
               <>
                 <BarraDosItens resultados={resultadosDosItens} />
-                <Button
-                  type="button"
-                  className="h-12 w-full text-[15px]"
-                  disabled={finalizando}
-                  onClick={() => void finalizar()}
-                >
-                  <CheckCircle2 aria-hidden />
-                  Finalizar inspeção da sala
-                </Button>
+                {/* "QR Code também para finalizar": a leitura da porta abre a
+                    página da sala, que finaliza com o código. A sala liberada
+                    sem QR Code segue pelo botão. */}
+                {inspecao.controles.qr_para_finalizar && inspecao.origem !== "liberada_sem_qr" ? (
+                  <p className="inline-flex items-start gap-2 text-[14px] font-medium">
+                    <QrCode aria-hidden className="mt-0.5 size-4 shrink-0 text-secondary" />
+                    Tudo respondido. Leia o QR Code da porta para finalizar a sala.
+                  </p>
+                ) : (
+                  <Button
+                    type="button"
+                    className="h-12 w-full text-[15px]"
+                    disabled={finalizando}
+                    onClick={() => void finalizar()}
+                  >
+                    <CheckCircle2 aria-hidden />
+                    Finalizar inspeção da sala
+                  </Button>
+                )}
               </>
             )}
           </div>
@@ -536,6 +554,7 @@ export function PaginaInspecao({ id }: { id: number }) {
       />
       <ModalNovaOcorrencia
         origem={naoConforme}
+        soCamera={Boolean(inspecao.controles.fotos_so_camera)}
         onFechar={() => setNaoConforme(null)}
         onRegistrada={() => {
           if (naoConforme?.tipo === "ronda") {

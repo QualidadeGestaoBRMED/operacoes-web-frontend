@@ -86,10 +86,14 @@ export function ModalNovaOcorrencia({
   origem,
   onFechar,
   onRegistrada,
+  soCamera = false,
 }: {
   origem: OrigemDaNovaOcorrencia | null;
   onFechar: () => void;
   onRegistrada?: () => void;
+  /** Da ronda: o "Fotos só pela câmera" gravado no início da sala. A avulsa
+   * segue o valor atual dos Parâmetros. */
+  soCamera?: boolean;
 }) {
   // Sem fechar durante o envio (STC-1180).
   const [enviandoNoModal, setEnviandoNoModal] = useState(false);
@@ -105,6 +109,7 @@ export function ModalNovaOcorrencia({
             onFechar={onFechar}
             onRegistrada={onRegistrada}
             onEnviando={setEnviandoNoModal}
+            soCamera={soCamera}
           />
         )}
       </DialogContent>
@@ -117,11 +122,13 @@ function Formulario({
   onFechar,
   onRegistrada,
   onEnviando,
+  soCamera,
 }: {
   origem: OrigemDaNovaOcorrencia;
   onFechar: () => void;
   onRegistrada?: () => void;
   onEnviando?: (enviando: boolean) => void;
+  soCamera: boolean;
 }) {
   const { registrar } = useAcoesDaOcorrencia();
   const abertas = origem.tipo === "ronda" ? origem.abertas : [];
@@ -159,6 +166,12 @@ function Formulario({
   const prestador = useModoPrestador();
   const { parametros, isLoading: carregandoParametros } = useParametrosManutencao(!prestador);
   const fotoDoServicoObrigatoria = Boolean(parametros?.foto_conclusao_obrigatoria);
+  // Avulsa: enquanto os Parâmetros carregam, a galeria fica escondida; se a
+  // leitura falhar, ela volta.
+  const fotosSoCamera =
+    origem.tipo === "ronda"
+      ? soCamera
+      : carregandoParametros || Boolean(parametros?.fotos_so_camera);
 
   const escolheu = vincularA !== "";
   const vinculando = escolheu && vincularA !== NENHUM;
@@ -395,7 +408,7 @@ function Formulario({
               <span id="nova-ocorrencia-foto" className="text-sm leading-none font-medium">
                 {origem.tipo === "ronda" ? "Foto" : "Foto (opcional)"}
               </span>
-              <CampoFotografia fotos={fotos} onChange={setFotos} rotulo="Foto do problema" />
+              <CampoFotografia fotos={fotos} onChange={setFotos} soCamera={fotosSoCamera} rotulo="Foto do problema" />
               {origem.tipo === "ronda" && fotos.length === 0 && (
                 <p className="text-[12px] text-muted-foreground">
                   Tire a foto do problema para registrar.
@@ -452,6 +465,7 @@ function Formulario({
                   <CampoFotografia
                     fotos={fotosConclusao}
                     onChange={setFotosConclusao}
+                    soCamera={fotosSoCamera}
                     rotulo="Foto do serviço feito"
                   />
                   {/* Sempre montado: o leitor de tela anuncia quando o texto
