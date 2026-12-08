@@ -668,6 +668,8 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 ### Como ficou na STC-1228 (ronda surpresa da gestão)
 - Botão "Ronda surpresa" na tela de Rondas, para quem gere alguma unidade ativa. O modal pede a unidade (já vem a do filtro, ou a única) e a data, de hoje até 30 dias à frente, o horizonte padrão das rondas. Quem gere não lê os Parâmetros: se o horizonte mudar lá, o servidor recusa com a data certa.
 - Para hoje, a ronda criada abre na página dela. Para outro dia, avisa "Ronda surpresa marcada para dd/mm/aaaa." e entra na lista como Prevista.
+- Marcada fora do período ou do filtro exibido, o aviso diz isso, como na Nova ronda: a lista padrão vai só até 7 dias à frente.
+- Se a pessoa tem a surpresa e outra ronda no mesmo dia, o QR Code abre a surpresa (STC-1250, backend).
 - A surpresa aparece como "Surpresa" embaixo da data, na lista, e no cabeçalho da página da ronda.
 - Remarcar a surpresa só enquanto Prevista, e só o dia: o campo do responsável some e a data vai até o mesmo limite.
 - Na inspeção da surpresa, para quem gere a unidade, cada item mostra "Última ronda validada (dd/mm/aaaa): resultado", com "por divergência na validação" quando foi o caso. O item marcado Não conforme que estava Conforme lá ganha o selo "Não apontado antes", já no toque.
