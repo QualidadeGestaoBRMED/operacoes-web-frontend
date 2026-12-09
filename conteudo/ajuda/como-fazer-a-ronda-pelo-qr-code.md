@@ -53,7 +53,7 @@ Sem internet, a resposta fica guardada no celular, com o aviso "Sem conexão". E
 
 ## Finalizar a sala
 
-1. Com todos os itens respondidos, toque em **Finalizar inspeção da sala**, no pé da tela. Em algumas unidades, o Atlas pede para ler de novo o QR Code da porta para finalizar.
+1. Com todos os itens respondidos, toque em **Finalizar inspeção da sala**, no pé da tela. Se a gestão ligou esse controle nos Parâmetros de Manutenção, o Atlas pede para ler de novo o QR Code da porta para finalizar.
 2. O Atlas mostra quantas salas faltam e qual é a próxima.
 3. Vá até a próxima sala e leia o QR Code da porta.
 

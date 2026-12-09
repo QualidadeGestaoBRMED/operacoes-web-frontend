@@ -752,6 +752,6 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - A consulta da inspeção finalizada não mostra a orientação: ali ninguém fotografa nem confere.
 
 ### Como ficou na STC-1261 (Ajuda atualizada para a entrega)
-- Corrigidos: Como ver as suas rondas e Como fazer a ronda pelo QR Code (a ronda fecha na última sala, sem Encerrar para o técnico; foto obrigatória no Conforme; orientação da foto; QR para finalizar em algumas unidades), Como acompanhar as rondas (encerrar antes só pela gestão, com motivo; links para validação, ronda surpresa e Concordância) e Parâmetros de Manutenção (controle "QR Code também para finalizar a sala" e orientação da foto no item).
+- Corrigidos: Como ver as suas rondas e Como fazer a ronda pelo QR Code (a ronda fecha na última sala, sem Encerrar para o técnico; foto obrigatória no Conforme; orientação da foto; QR de novo para finalizar, quando o controle está ligado nos Parâmetros), Como acompanhar as rondas (encerrar antes só pela gestão, com motivo; links para validação, ronda surpresa e Concordância) e Parâmetros de Manutenção (controle "QR Code também para finalizar a sala" e orientação da foto no item).
 - Novos: Como validar uma ronda, Como fazer uma ronda surpresa e Como ler a Concordância.
 - Animações em `public/ajuda/` (roteiro local `ferramentas/animacoes/manutencao-ajuda.mjs`, nomes anonimizados, sem gravar no banco: cada uma para antes do botão final): a validação com Discordo, o encerramento com motivo e a ronda surpresa.
