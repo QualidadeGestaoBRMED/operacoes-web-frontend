@@ -680,6 +680,34 @@ export interface RecorrenciaManutencao {
   por_equipamento: RecorrenciaPorEquipamento[];
 }
 
+/** Itens que o técnico respondeu e o coordenador conferiu na validação (STC-1224). */
+export interface ContagemDaConcordancia {
+  rondas_validadas: number;
+  /** Conformes e Não conformes das salas finalizadas das rondas validadas. */
+  itens_validados: number;
+  /** Itens Conformes de que o coordenador discordou. */
+  itens_divergentes: number;
+  /** De 0 a 100; nulo sem item validado. */
+  percentual: number | null;
+}
+
+export interface ConcordanciaPorResponsavel extends ContagemDaConcordancia {
+  tipo: "usuario" | "prestador";
+  id: number;
+  nome: string;
+}
+
+export interface ConcordanciaPorUnidade extends ContagemDaConcordancia {
+  unidade: number;
+  nome: string;
+}
+
+/** Rondas validadas no período, sem a surpresa; listas em ordem de nome. */
+export interface ConcordanciaDaValidacao extends ContagemDaConcordancia {
+  por_responsavel: ConcordanciaPorResponsavel[];
+  por_unidade: ConcordanciaPorUnidade[];
+}
+
 export interface IndicadoresDasRondas {
   /** Programadas e manuais de dias já fechados. */
   previstas: number;
@@ -689,6 +717,7 @@ export interface IndicadoresDasRondas {
   nao_programadas: number;
   /** De 0 a 100; nulo sem ronda prevista. */
   percentual_realizadas: number | null;
+  concordancia: ConcordanciaDaValidacao;
   salas: {
     total: number;
     inspecionadas: number;

@@ -114,6 +114,14 @@ const DAS_RONDAS: IndicadoresManutencao["rondas"] = {
   nao_realizadas: 0,
   nao_programadas: 0,
   percentual_realizadas: 87.5,
+  concordancia: {
+    rondas_validadas: 0,
+    itens_validados: 0,
+    itens_divergentes: 0,
+    percentual: null,
+    por_responsavel: [],
+    por_unidade: [],
+  },
   salas: {
     total: 40,
     inspecionadas: 37,
