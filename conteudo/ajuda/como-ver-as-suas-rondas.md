@@ -19,8 +19,8 @@ Cada ronda aparece num cartão, com a unidade, o dia e a situação:
 
 - **Prevista**: ainda não começou.
 - **Em andamento**: alguma sala já foi iniciada.
-- **Realizada**: todas as salas foram feitas.
-- **Realizada parcialmente**: a ronda foi encerrada com alguma sala para trás.
+- **Realizada**: todas as salas foram feitas. A ronda fecha sozinha quando você finaliza a última sala.
+- **Realizada parcialmente**: alguma sala ficou para trás. Isso acontece quando quem gere a unidade encerra a ronda antes, com o motivo, ou quando o dia termina sem todas as salas feitas.
 - **Não realizada**: nenhuma sala foi iniciada no dia.
 
 Depois que a ronda começa, o cartão mostra quantas salas já foram finalizadas, numa barra verde e em número ("2 de 5 salas finalizadas").
@@ -37,15 +37,13 @@ Embaixo ficam as suas rondas dos últimos 30 dias. Cada cartão diz o que ainda 
 
 Para resolver o que está pendente, veja [Como resolver as não conformidades da ronda](/ajuda/como-resolver-as-nao-conformidades-da-ronda).
 
-## Encerrar a ronda
+## Quando a ronda termina
 
-Quando todas as salas estiverem feitas, encerre a ronda:
+A ronda precisa passar por todas as salas. Ela termina sozinha quando você finaliza a última sala: o Atlas mostra **Ronda concluída** e a ronda fica **Realizada**. Não existe botão para você encerrar a ronda antes.
 
-1. No cartão da ronda, toque em **Encerrar ronda**.
-2. Confira o aviso. Se alguma sala ficou para trás, ele mostra em destaque quantas faltam, numa barra com uma cor por sala (verde, feita; amarela, começada; vazia, não começada), e como cada uma vai ficar: a sala que nem começou fica **Não inspecionada**, e a que estava em inspeção fica **Interrompida**.
-3. Toque em **Encerrar ronda**.
+Se uma sala não pode ser feita no dia (trancada, ocupada, em obra), avise quem gere a unidade: só a gestão encerra a ronda antes da última sala, escrevendo o motivo. Se o dia terminar com sala faltando, o Atlas fecha a ronda logo depois da meia-noite, como **Realizada parcialmente**.
 
-Depois de encerrada, nenhuma sala da ronda pode ser iniciada ou finalizada. Se você esquecer, o Atlas encerra sozinho as rondas do dia logo depois da meia-noite.
+Depois de fechada, nenhuma sala da ronda pode ser iniciada ou finalizada. Ler de novo o QR Code de uma sala só mostra a sala, para consulta.
 
 ## Registrar um problema
 

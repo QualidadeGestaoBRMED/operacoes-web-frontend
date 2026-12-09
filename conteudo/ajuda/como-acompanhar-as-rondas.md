@@ -9,7 +9,7 @@ icone: lista
 ## Abrir as rondas
 
 1. No menu, abra **Arquitetura**, depois **Gestão de Manutenção** e **Inspeções**.
-2. A tela abre na aba **Rondas**. Ao lado ficam **Ocorrências** e **Recorrência**.
+2. A tela abre na aba **Rondas**. Ao lado ficam **Ocorrências**, **Recorrência** e **Concordância** (veja [Como ler a Concordância](/ajuda/como-ler-a-concordancia)).
 
 Você vê as rondas das unidades em que gere a manutenção. As rondas são criadas sozinhas, pelo perfil de manutenção de cada unidade (veja [Como configurar a manutenção de uma unidade](/ajuda/como-configurar-a-manutencao-de-uma-unidade)).
 
@@ -42,6 +42,14 @@ A linha de hoje fica destacada. Todas as colunas ordenam com um clique no títul
 
 Clique na linha para abrir a tela da ronda, com cada sala, o horário, a duração e a situação.
 
+## Validar as rondas encerradas
+
+A ronda que terminou espera você conferir o que o técnico registrou. As que estão esperando aparecem na lista para validar, e a tela da ronda mostra o botão **Validar ronda**. Veja [Como validar uma ronda](/ajuda/como-validar-uma-ronda).
+
+## Ronda surpresa
+
+Para conferir uma unidade fora da programação, a gestão faz a própria ronda, pelo botão **Ronda surpresa**. Veja [Como fazer uma ronda surpresa](/ajuda/como-fazer-uma-ronda-surpresa).
+
 ## Remarcar uma ronda
 
 Vale para ronda **Prevista** ou **Não realizada**.
@@ -52,15 +60,18 @@ Vale para ronda **Prevista** ou **Não realizada**.
 
 Ronda de um dia que já passou precisa de data nova, de hoje em diante.
 
-## Encerrar uma ronda
+## Encerrar uma ronda antes da última sala
 
-Vale para ronda **Em andamento**.
+A ronda fecha sozinha quando o técnico finaliza a última sala. Encerrar antes é exceção, só de quem gere a unidade, para quando uma sala não pode ser feita no dia (trancada, ocupada, em obra). Vale para ronda **Em andamento**.
 
-1. No fim da linha, clique no menu e em **Encerrar ronda**.
+1. No fim da linha, ou na tela da ronda, clique em **Encerrar ronda**.
 2. Confira as salas que vão ficar **Não inspecionada** (nem começaram) e **Interrompida** (estavam em inspeção), e como a ronda vai ficar.
-3. Clique em **Encerrar ronda**.
+3. Em **Por que as salas ficaram para trás?**, escreva o motivo. Sem ele, o botão não funciona.
+4. Clique em **Encerrar ronda**.
 
-Se ninguém encerrar, o Atlas encerra sozinho logo depois da meia-noite. A ronda prevista que não começou vira **Não realizada**.
+O motivo aparece na tela da ronda, abaixo da situação ("Encerrada por … · motivo"), e você vê ele de novo ao validar.
+
+Se o dia terminar com a ronda aberta, o Atlas fecha sozinho logo depois da meia-noite, como **Realizada parcialmente**. A ronda prevista que não começou vira **Não realizada**.
 
 ## Liberar uma sala sem QR Code
 
