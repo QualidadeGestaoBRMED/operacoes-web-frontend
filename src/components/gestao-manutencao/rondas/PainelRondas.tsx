@@ -197,9 +197,14 @@ function RondasDeQuemGere() {
     () => (unidades ?? []).toSorted((a, b) => a.nome.localeCompare(b.nome)),
     [unidades],
   );
-  // Nova ronda: só nas unidades ativas em que a pessoa faz a ronda surpresa
-  // (quem gere e o setor Arquitetura).
+  // Nova ronda: só nas unidades ativas que a pessoa gere.
   const unidadesParaNovaRonda = useMemo(
+    () => opcoesDeUnidade.filter((unidade) => unidade.pode_gerir && unidade.ativa),
+    [opcoesDeUnidade],
+  );
+  // Ronda surpresa: nas unidades ativas em que a pessoa a faz (quem gere e o
+  // setor Arquitetura).
+  const unidadesParaSurpresa = useMemo(
     () => opcoesDeUnidade.filter((unidade) => unidade.pode_fazer_surpresa && unidade.ativa),
     [opcoesDeUnidade],
   );
@@ -563,7 +568,7 @@ function RondasDeQuemGere() {
               </button>
             )}
             {/* A ronda surpresa (STC-1228), nas unidades em que a pessoa a faz. */}
-            {unidadesParaNovaRonda.length > 0 && (
+            {unidadesParaSurpresa.length > 0 && (
               <Button
                 type="button"
                 size="sm"
@@ -649,7 +654,7 @@ function RondasDeQuemGere() {
       <ModalRondaSurpresa
         aberto={surpresaAberta}
         onFechar={() => setSurpresaAberta(false)}
-        unidades={unidadesParaNovaRonda}
+        unidades={unidadesParaSurpresa}
         unidadeInicial={unidadeFiltrada}
         // A surpresa nasce Prevista, com quem a cria de responsável.
         estaNaVista={(data, unidade) =>
