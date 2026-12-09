@@ -744,8 +744,13 @@ describe("VisaoPlanta", () => {
       height: `${ROTULO.altura * 100}%`,
     });
     expect(mascara.getAttribute("class")).toContain("bg-white");
-    // Abaixo da pílula.
+    // Abaixo da pílula e do desenho da sala marcada por área ao lado.
     expect(mascara.compareDocumentPosition(copa) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const recepcao = screen.getByRole("button", { name: /^Recepção:/ });
+    expect(mascara.compareDocumentPosition(recepcao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      mascara.compareDocumentPosition(screen.getByTestId("rotulo-2")) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(screen.queryByTestId("mascara-2")).not.toBeInTheDocument();
   });
 
