@@ -67,7 +67,7 @@ function Nome({ nome, detalhe }: { nome: string; detalhe?: string }) {
 }
 
 function Numero({ valor }: { valor: number }) {
-  return <span className="text-sm tabular-nums">{valor}</span>;
+  return <span className="block text-sm tabular-nums">{valor}</span>;
 }
 
 function Percentual({ valor, detalhe }: { valor: number | null; detalhe?: string }) {
@@ -234,7 +234,7 @@ function TabelaDaConcordancia<T extends ContagemDaConcordancia & { nome: string 
                       className="[&>td]:border-b [&>td]:border-border last:[&>td]:border-b-0"
                     >
                       {colunasDaTabela.map((coluna) => (
-                        <td key={coluna.campo} className="px-3 py-2.5 align-top">
+                        <td key={coluna.campo} className="px-3 py-2.5 align-middle">
                           {coluna.celula(item)}
                         </td>
                       ))}
