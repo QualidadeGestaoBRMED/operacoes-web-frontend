@@ -338,14 +338,16 @@ export function PaginaRonda({ id }: { id: number }) {
     return ronda!.pode_gerir && deHojeEmCurso && sala.situacao === "pendente" && sala.origem !== "liberada_sem_qr";
   }
 
-  // O encerramento com sala faltando: o motivo de quem gere e a contagem
-  // das salas que ficaram para trás vêm na justificativa.
+  // O último encerramento (o histórico vem do mais novo para o mais antigo):
+  // com sala faltando, traz o motivo de quem gere e a contagem das salas que
+  // ficaram para trás. A ronda remarcada depois de encerrada não o mostra.
+  const ultimoEncerramento = ronda.historico.find(
+    (registro) =>
+      registro.acao === "ronda_encerrada" || registro.acao === "ronda_encerrada_automaticamente",
+  );
+  const encerrada = ronda.situacao !== "prevista" && ronda.situacao !== "em_andamento";
   const encerramentoComFalta =
-    ronda.historico.find(
-      (registro) =>
-        (registro.acao === "ronda_encerrada" || registro.acao === "ronda_encerrada_automaticamente") &&
-        registro.justificativa,
-    ) ?? null;
+    encerrada && ultimoEncerramento?.justificativa ? ultimoEncerramento : null;
 
   const botaoEncerrar = podeEncerrar(ronda) && (
     <Button
