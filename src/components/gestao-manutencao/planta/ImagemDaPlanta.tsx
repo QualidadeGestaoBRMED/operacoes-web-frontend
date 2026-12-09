@@ -1113,6 +1113,18 @@ export function ImagemDaPlanta({
               }}
             />
           )}
+          {/* Logo acima da imagem e abaixo de tudo o que a tela desenha: a
+              máscara cobre só o texto da planta, nunca a área ou o nome de
+              outra sala. */}
+          {salas.map((sala) =>
+            sala.rotulo && rotulos.has(sala.id) && desenhando?.id !== sala.id ? (
+              <MascaraDoNomeNaPlanta
+                key={sala.id}
+                sala={sala}
+                rotulo={sala.rotulo_inteiro ?? sala.rotulo}
+              />
+            ) : null,
+          )}
           <svg
             className="absolute inset-0 size-full overflow-visible"
             viewBox={`0 0 ${planta.largura} ${planta.altura}`}
@@ -1261,15 +1273,6 @@ export function ImagemDaPlanta({
               </span>
             );
           })}
-          {salas.map((sala) =>
-            sala.rotulo && rotulos.has(sala.id) && desenhando?.id !== sala.id ? (
-              <MascaraDoNomeNaPlanta
-                key={sala.id}
-                sala={sala}
-                rotulo={sala.rotulo_inteiro ?? sala.rotulo}
-              />
-            ) : null,
-          )}
           {!editando &&
             salas.map((sala) =>
               sala.rotulo ? (
