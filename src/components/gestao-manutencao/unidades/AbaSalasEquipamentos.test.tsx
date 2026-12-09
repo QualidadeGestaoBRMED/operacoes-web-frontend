@@ -86,6 +86,7 @@ function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutenc
     ocorrencias_abertas: 0,
     salas_duracao_suspeita: 0,
     pode_gerir: true,
+    pode_fazer_surpresa: true,
     responsavel_valido: null,
     tem_sala_ativa: true,
     opcoes_de_responsavel: { usuarios: [], prestadores: [] },

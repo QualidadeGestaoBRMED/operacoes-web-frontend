@@ -50,6 +50,7 @@ function unidade(id: number, nome: string, dados: Partial<UnidadeManutencao> = {
     ocorrencias_abertas: 0,
     salas_duracao_suspeita: null,
     pode_gerir: false,
+    pode_fazer_surpresa: false,
     responsavel_valido: null,
     tem_sala_ativa: true,
     ...dados,
