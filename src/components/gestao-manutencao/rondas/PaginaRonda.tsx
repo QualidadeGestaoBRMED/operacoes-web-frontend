@@ -328,7 +328,6 @@ export function PaginaRonda({ id }: { id: number }) {
   // No celular, a caixa do roteiro abre na primeira que falta, para todos.
   const primeiraPendente = ronda.salas.find((sala) => sala.situacao === "pendente")?.sala ?? null;
   const emInspecao = ronda.salas.find((sala) => sala.situacao === "em_inspecao") ?? null;
-  const todasFeitas = ronda.salas.length > 0 && finalizadas === ronda.salas.length;
   const avisoDeComeco =
     ronda.situacao === "prevista" && ehResponsavel && ronda.data_prevista === hoje;
 
@@ -339,11 +338,10 @@ export function PaginaRonda({ id }: { id: number }) {
     return ronda!.pode_gerir && deHojeEmCurso && sala.situacao === "pendente" && sala.origem !== "liberada_sem_qr";
   }
 
-  const botaoEncerrar = podeEncerrar(ronda, user?.usuarioId) && (
+  const botaoEncerrar = podeEncerrar(ronda) && (
     <Button
       type="button"
-      // Com todas as salas feitas, encerrar é o próximo passo.
-      variant={todasFeitas ? "default" : "outline"}
+      variant="outline"
       className="h-10 w-full shrink-0 sm:w-fit"
       onClick={() => setEncerrando(true)}
     >

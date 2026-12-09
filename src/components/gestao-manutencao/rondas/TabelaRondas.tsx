@@ -125,22 +125,20 @@ function OcorrenciasDaRonda({ ronda }: { ronda: Ronda }) {
 
 /**
  * Ações da linha num menu "⋯": a lista fica limpa, e Encerrar, que quem
- * gere usa só por exceção (no dia a dia quem encerra é o responsável), não
- * fica a um clique por engano.
+ * gere usa só por exceção (a ronda fecha sozinha na última sala, STC-1258),
+ * não fica a um clique por engano.
  */
 function AcoesDaRonda({
   ronda,
-  usuarioId,
   onRemarcar,
   onEncerrar,
 }: {
   ronda: Ronda;
-  usuarioId: number | undefined;
   onRemarcar: (ronda: Ronda) => void;
   onEncerrar: (ronda: Ronda) => void;
 }) {
   const remarcar = podeRemarcar(ronda);
-  const encerrar = podeEncerrar(ronda, usuarioId);
+  const encerrar = podeEncerrar(ronda);
   if (!remarcar && !encerrar) return null;
   return (
     <DropdownMenu>
@@ -176,7 +174,6 @@ function AcoesDaRonda({
 interface TabelaRondasProps {
   rondas: Ronda[];
   hoje: string;
-  usuarioId: number | undefined;
   carregandoPrimeiraVez: boolean;
   atualizando: boolean;
   ordenacao: Ordenacao<CampoOrdenavelRondas> | null;
@@ -191,7 +188,6 @@ interface TabelaRondasProps {
 export function TabelaRondas({
   rondas,
   hoje,
-  usuarioId,
   carregandoPrimeiraVez,
   atualizando,
   ordenacao,
@@ -366,7 +362,6 @@ export function TabelaRondas({
                     <td className="px-2 py-2.5 text-right" onClick={(evento) => evento.stopPropagation()}>
                       <AcoesDaRonda
                         ronda={ronda}
-                        usuarioId={usuarioId}
                         onRemarcar={onRemarcar}
                         onEncerrar={onEncerrar}
                       />
