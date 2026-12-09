@@ -55,8 +55,8 @@
 | STC-1227 Validação da ronda pelo coordenador | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #211) |
 | STC-1228 Ronda surpresa da gestão | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #212) |
 | STC-1230 Aba Concordância em Inspeções | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #213) |
-| STC-1231 Cabeçalho e entrada do prestador no padrão visual do Atlas | P8 | ✅ Concluída na branch |
-| STC-1232 Nome escrito na planta coberto pela pílula da sala | Planta | A fazer |
+| STC-1231 Cabeçalho e entrada do prestador no padrão visual do Atlas | P8 | ✅ Mergeada (PR #214) |
+| STC-1232 Nome escrito na planta coberto pela pílula da sala | Planta | ✅ Mergeada (PR #215) |
 | STC-1050 Homologação no celular e piloto na unidade Rio de Janeiro, Centro | P8 | A fazer |
 | STC-1259 Só a gestão encerra a ronda, com motivo; ronda concluída na última sala | Decisão de 09/12 | ✅ Concluída na branch (backend: STC-1258) |
 
@@ -730,6 +730,11 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Telas de entrada (`/prestador/entrar`, "Você é da BR MED?" e "Entrar como prestador"): sem cabeçalho, na moldura da tela de login. No celular, "Atlas" e "Plataforma de Operações · BR MED" acima do conteúdo; no computador, também o painel com o logo BR MED e o degradê.
 - O painel da marca saiu do login para `components/layout/PainelDaMarca.tsx`, usado pelas duas telas.
 - Conteúdo e fluxo das telas do prestador não mudaram.
+
+### Como ficou na STC-1232 (nome escrito na planta embaixo da pílula)
+
+- Na sala marcada pelo nome, com o nome na pílula, uma máscara branca (`MascaraDoNomeNaPlanta`) cobre o rótulo escrito no PDF: o nome, o número no círculo e a linha da área (`rotulo_inteiro`, STC-1257), ou só o nome (`rotulo`) quando a sala não tem o rótulo inteiro. Fica numa camada abaixo da área de toque e da pílula, em % da planta, então acompanha o zoom.
+- Sem máscara: na sala que ficou só com o ponto colorido (o nome impresso é o que identifica a sala), na marcada por área desenhada e na que está sendo marcada de novo em Editar planta.
 
 ### Como ficou na STC-1259 (só a gestão encerra a ronda)
 - A ronda fecha sozinha ao finalizar a última sala (STC-1258). `podeEncerrar` passou a ser só Em andamento e `pode_gerir`: técnico e prestador não veem "Encerrar ronda" nos cartões de hoje, na lista de Rondas nem na página da ronda.
