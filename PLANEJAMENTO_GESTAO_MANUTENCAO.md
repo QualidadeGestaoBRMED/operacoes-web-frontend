@@ -23,21 +23,41 @@
 | STC-1098 Página da unidade com Planta e Salas e o modo de editar a planta | Planta (STC-1096) | ✅ Mergeada (PR #174) |
 | STC-1109 Sala na planta em polígono, planta inteira na tela e ronda em andamento | Planta (STC-1096) | ✅ Mergeada (PR #175) |
 | STC-1111 Ordenar as salas da ronda e os equipamentos da sala | Planta (STC-1096) | ✅ Mergeada (PR #177) |
-| STC-1124 Expandir a planta, sala em destaque e planta nítida no zoom | Planta (STC-1122) | ✅ Mergeada (PR #180; vetor espera a STC-1123) |
-| STC-1129 Esconder Nova ronda, tirar Geração das rondas e a categoria Equipamento clínico | Ajustes da semanal (STC-1127) | ✅ Mergeada (PR #181) |
-| STC-1133 Gestão de Manutenção dentro de Arquitetura no menu | Semanal de 18/11 | ✅ Concluída na branch |
-| STC-1118 Quantidade ao incluir equipamento na sala | P4 | ✅ Mergeada (PR #178) |
-| STC-1113 Nova sala e Editar sala em modal | Melhoria | A fazer |
-| STC-1114 Chamadas repetidas da sessão e das notificações a cada página | Melhoria | A fazer (backlog) |
 | STC-1038 Página da sala pelo QR Code, tela Ronda e Inspeção da Sala | P4 | ✅ Mergeada (PR #176) |
+| STC-1118 Quantidade ao incluir equipamento na sala | P4 | ✅ Mergeada (PR #178) |
 | STC-1039 Fotografia no celular e aba Controles da ronda | P4 | ✅ Mergeada (PR #179) |
+| STC-1124 Expandir a planta, sala em destaque e planta nítida no zoom | Planta (STC-1122) | ✅ Mergeada (PR #180) |
+| STC-1129 Esconder Nova ronda, tirar Geração das rondas e a categoria Equipamento clínico | Semanal de 18/11 (STC-1127) | ✅ Mergeada (PR #181) |
+| STC-1133 Gestão de Manutenção dentro de Arquitetura no menu | Semanal de 18/11 | ✅ Mergeada (PR #182) |
+| STC-1134 Adiar o prazo do card da Manutenção no Gestor de Demandas | P5 | ✅ Mergeada (PR #183) |
 | STC-1043 Tela Ocorrências e modais Nova, Detalhe e Cancelar | P5 | ✅ Mergeada (PR #184) |
 | STC-1119 Consulta da Inspeção da Sala compacta, com resumo das não conformidades | Melhoria | ✅ Mergeada (PR #186) |
-| STC-1045 Aba Prestadores e login do prestador pelo QR Code | P6 | Feito (26/11) |
 | STC-1048 Cartões de indicadores, filtro de duração suspeita e aba Recorrência | P7 | ✅ Mergeada (PR #188) |
-| STC-1147 Prioridade no Detalhe, ocorrências na ronda e no equipamento e foto obrigatória no Já corrigi | Melhoria | Em andamento (backend STC-1146 mergeado) |
-| STC-1138 Conferência das salas lidas no envio da planta | Planta (STC-1135) | Concluída na branch (backend STC-1136 mergeado) |
-| STC-1140 Sala marcada pelo nome na planta, no lugar da área desenhada | Planta (STC-1135) | Concluída na branch (backend STC-1176) |
+| STC-1152 Técnico registra um problema pela página da sala e pela tela inicial | Melhoria | ✅ Mergeada (PR #189) |
+| STC-1147 Prioridade no Detalhe, ocorrências na ronda e no equipamento e foto obrigatória no Já corrigi | Melhoria | ✅ Mergeada (PR #191) |
+| STC-1159 Card da Manutenção abre a origem e prazo do card em Ocorrências | Melhoria | ✅ Mergeada (PR #192) |
+| STC-1045 Aba Prestadores e login do prestador pelo QR Code | P6 | ✅ Mergeada (PR #193) |
+| STC-1155 Finalizar sem QR Code, salas que faltam e Rondas realizadas | Semanal de 25/11 | ✅ Mergeada (PR #194) |
+| STC-1161 Ocorrências agrupadas por ronda | Melhoria | ✅ Mergeada (PR #195) |
+| STC-1113 Nova sala e Editar sala em modal | Melhoria | ✅ Mergeada (PR #196) |
+| STC-1114 Chamadas repetidas da sessão e das notificações a cada página | Melhoria | ✅ Mergeada (PR #197) |
+| STC-1138 Conferência das salas lidas no envio da planta | Planta (STC-1135) | ✅ Mergeada (PR #199) |
+| STC-1140 Sala marcada pelo nome na planta, no lugar da área desenhada | Planta (STC-1135) | ✅ Mergeada (PR #200) |
+| STC-1177 Planta sem baixar de novo | Planta (STC-1135) | ✅ Mergeada (PR #201) |
+| STC-1180 Modais sem fechar no envio e planta consultando a ronda só quando precisa | P8 | ✅ Mergeada (PR #203) |
+| STC-1188 Inspeção sem o "Não se aplica" | P8 | ✅ Mergeada (PR #204) |
+| STC-1184 Ajuda do módulo e dicas nas telas | P8 | ✅ Mergeada (PR #205) |
+| STC-1210 Ajustes de design no celular | P8 | ✅ Mergeada (PR #206) |
+| STC-1216 Página da ronda, sala finalizada e cartão de hoje no celular | P8 | ✅ Mergeada (PR #207) |
+| STC-1226 Foto e observação no item Conforme | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #208) |
+| STC-1238 Foto do Conforme arquivada no Drive | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #209) |
+| STC-1241 "Fotos só pela câmera" em todas as fotos e QR Code também para finalizar a sala | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #210) |
+| STC-1227 Validação da ronda pelo coordenador | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #211) |
+| STC-1228 Ronda surpresa da gestão | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #212) |
+| STC-1230 Aba Concordância em Inspeções | Semanal de 02/12 (STC-1218) | ✅ Concluída na branch |
+| STC-1231 Cabeçalho e entrada do prestador no padrão visual do Atlas | P8 | A fazer |
+| STC-1232 Nome escrito na planta coberto pela pílula da sala | Planta | A fazer |
+| STC-1050 Homologação no celular e piloto na unidade Rio de Janeiro, Centro | P8 | A fazer |
 
 ---
 
@@ -691,3 +711,14 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Na validação, só o Conforme mostra foto e observação: a foto do Não conforme fica na ocorrência, não no item.
 - Com card no Gestão de Demandas, a página da ronda mostra "Prazo do card: dd/mm/aaaa", "Alterar prazo" (para quem pode) e o link "Ver ocorrências da ronda". O card da ronda leva para essa página.
 - "Alterar prazo" na página da ronda e nas Ocorrências abre um popover com o prazo atual, o campo do novo prazo e o aviso de que o card muda junto, sem empurrar a linha em que está.
+
+### Como ficou na STC-1230 (aba Concordância em Inspeções)
+
+- Quarta aba de Inspeções, depois de Recorrência: `/modulos/gestao-manutencao/concordancia`, só para quem gere alguma unidade (`SoParaQuemGere`, como a Recorrência). `AbasInspecoes` marca a aba pela rota. A faixa de abas rola de lado quando não cabe (celular de 360 px) e mantém a aba aberta à vista.
+- Lê `rondas.concordancia` dos indicadores (`useIndicadoresManutencao`, STC-1224): período (padrão, os últimos 30 dias; até 366) e unidade na URL, só com as unidades que a pessoa gere. Sem nova rota no backend.
+- Resumo numa linha ("94,4% de concordância · 14 rondas validadas · 412 itens conferidos · 23 divergências") e duas tabelas ordenáveis por coluna: por técnico ou prestador (o prestador com o selo "Prestador") e por unidade, com rondas, itens, divergências e concordância. Sem item conferido, o percentual vira "—" e vai para o fim na ordenação.
+- Sem ronda validada no período: aviso no lugar das tabelas, nunca 0%. Unidade que a pessoa não gere (API sem `rondas`): aviso de que a concordância é só das unidades geridas. Falha da busca: aviso com Tentar novamente.
+- Computador: as tabelas ficam uma embaixo da outra e lado a lado só a partir de `2xl`, porque com cinco colunas, lado a lado em 1366 px, o nome ficava em poucas letras. Celular: só nome e concordância, com rondas e itens embaixo do nome e as divergências embaixo do percentual.
+- Os campos de data e a validação do período saíram da Recorrência para `PeriodoDosIndicadores.tsx`, usado pelas duas abas.
+- Análise de falhas: a quarta aba passava da largura em 360 px e ficava inacessível (faixa rolável com a aba aberta à vista); com rondas validadas e nenhum item conferido, o resumo diria "— de concordância" (passa a dizer "Sem itens conferidos").
+- Testes: `PainelConcordancia.test.tsx` (período padrão, resumo e tabelas, ordenação pelo percentual, vazio sem 0%, unidade não gerida, celular com duas colunas, período inválido fora da API) e a aba em `AbasInspecoes.test.tsx`.
