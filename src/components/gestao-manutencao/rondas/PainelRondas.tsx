@@ -202,6 +202,12 @@ function RondasDeQuemGere() {
     () => opcoesDeUnidade.filter((unidade) => unidade.pode_gerir && unidade.ativa),
     [opcoesDeUnidade],
   );
+  // Ronda surpresa: nas unidades ativas em que a pessoa a faz (quem gere e o
+  // setor Arquitetura).
+  const unidadesParaSurpresa = useMemo(
+    () => opcoesDeUnidade.filter((unidade) => unidade.pode_fazer_surpresa && unidade.ativa),
+    [opcoesDeUnidade],
+  );
   const opcoesDeResponsavel = useMemo(() => {
     const vistos = new Map<string, string>();
     for (const ronda of rondas ?? []) vistos.set(chaveDoResponsavel(ronda), ronda.responsavel.nome);
@@ -561,8 +567,8 @@ function RondasDeQuemGere() {
                 Limpar filtros
               </button>
             )}
-            {/* A ronda surpresa da gestão (STC-1228), nas unidades que a pessoa gere. */}
-            {unidadesParaNovaRonda.length > 0 && (
+            {/* A ronda surpresa (STC-1228), nas unidades em que a pessoa a faz. */}
+            {unidadesParaSurpresa.length > 0 && (
               <Button
                 type="button"
                 size="sm"
@@ -648,7 +654,7 @@ function RondasDeQuemGere() {
       <ModalRondaSurpresa
         aberto={surpresaAberta}
         onFechar={() => setSurpresaAberta(false)}
-        unidades={unidadesParaNovaRonda}
+        unidades={unidadesParaSurpresa}
         unidadeInicial={unidadeFiltrada}
         // A surpresa nasce Prevista, com quem a cria de responsável.
         estaNaVista={(data, unidade) =>

@@ -39,6 +39,8 @@ export interface UnidadeManutencao {
   salas_duracao_suspeita: number | null;
   /** A tela mostra os botões de cadastro só com ele. */
   pode_gerir: boolean;
+  /** Quem gere a unidade e o setor Arquitetura fazem a ronda surpresa. */
+  pode_fazer_surpresa: boolean;
   /**
    * O responsável do perfil ainda pode fazer a ronda (STC-1088); sem ele, a
    * geração não cria ronda. Nulo sem perfil.

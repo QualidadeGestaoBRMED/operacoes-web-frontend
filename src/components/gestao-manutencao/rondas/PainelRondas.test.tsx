@@ -146,6 +146,7 @@ function unidade(id: number, nome: string, dados: Partial<UnidadeManutencao> = {
     ocorrencias_abertas: 0,
     salas_duracao_suspeita: null,
     pode_gerir: true,
+    pode_fazer_surpresa: true,
     responsavel_valido: null,
     tem_sala_ativa: true,
     ...dados,
@@ -390,9 +391,18 @@ describe("Rondas de quem gere", () => {
   });
 
   it("sem unidade ativa que gere, sem o botão Nova ronda", async () => {
-    renderizar([ronda(1)], "", [unidade(1, "Niterói", { pode_gerir: false })]);
+    renderizar([ronda(1)], "", [unidade(1, "Niterói", { pode_gerir: false, pode_fazer_surpresa: false })]);
     await screen.findByText("16/11/2026");
     expect(screen.queryByRole("button", { name: "Nova ronda" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ronda surpresa" })).not.toBeInTheDocument();
+  });
+
+  it("a Arquitetura, que não gere, vê o botão Ronda surpresa (STC-1266)", async () => {
+    renderizar([ronda(1)], "", [
+      unidade(1, "Niterói", { pode_gerir: false, pode_fazer_surpresa: true }),
+    ]);
+    await screen.findByText("16/11/2026");
+    expect(screen.getByRole("button", { name: "Ronda surpresa" })).toBeInTheDocument();
   });
 });
 
