@@ -50,6 +50,16 @@ describe("AbasInspecoes", () => {
     expect(push).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias");
   });
 
+  it("na Concordância, a aba Concordância marcada e o clique leva à rota dela (STC-1230)", async () => {
+    vi.mocked(usePathname).mockReturnValue("/modulos/gestao-manutencao/concordancia");
+    render(<AbasInspecoes />);
+
+    expect(screen.getByRole("tab", { name: "Concordância" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Rondas" })).toHaveAttribute("aria-selected", "false");
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Recorrência" }));
+    expect(push).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias/recorrencia");
+  });
+
   it("o profissional, que não gere nenhuma unidade, fica sem abas", () => {
     alcance.atual = "proprios";
     render(<AbasInspecoes />);
