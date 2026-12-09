@@ -53,11 +53,13 @@ Sem internet, a resposta fica guardada no celular, com o aviso "Sem conexão". E
 
 ## Finalizar a sala
 
-1. Com todos os itens respondidos, toque em **Finalizar inspeção da sala**, no pé da tela. Se a gestão ligou esse controle nos Parâmetros de Manutenção, o Atlas pede para ler de novo o QR Code da porta para finalizar.
+1. Com todos os itens respondidos, toque em **Finalizar inspeção da sala**, no pé da tela. Se a gestão ligou esse controle nos Parâmetros de Manutenção, o Atlas pede para ler de novo o QR Code da porta para finalizar. A sala liberada sem QR Code finaliza só pelo botão.
 2. O Atlas mostra quantas salas faltam e qual é a próxima.
 3. Vá até a próxima sala e leia o QR Code da porta.
 
 Para conferir o que respondeu, toque em **Rever as respostas**.
+
+As fotos do Conforme ficam no Atlas por 15 dias. Depois, vão para o Google Drive: no lugar da miniatura, aparece o link **Foto arquivada no Drive**, que abre a foto lá para quem tem acesso à pasta. A foto do problema (Não conforme) fica sempre no Atlas.
 
 Ler de novo o QR Code de uma sala que você deixou pela metade leva de volta a ela, no ponto em que parou.
 
@@ -67,7 +69,7 @@ Ao finalizar a última sala, a ronda fecha sozinha: o Atlas mostra **Ronda concl
 
 ## Sala sem QR Code
 
-Se a etiqueta de uma sala sumiu ou estragou, peça a quem gere a unidade para liberar a sala sem QR Code. Depois de liberada, ela mostra o botão **Iniciar inspeção** na própria tela da ronda.
+Se a etiqueta de uma sala sumiu ou estragou, peça a quem gere a unidade para liberar a sala sem QR Code. Depois de liberada, ela mostra o botão **Iniciar inspeção** na própria tela da ronda, e finaliza pelo botão **Finalizar inspeção da sala**, sem ler QR Code.
 
 ## Mensagens que podem aparecer
 

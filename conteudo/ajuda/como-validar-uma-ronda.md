@@ -20,7 +20,7 @@ A ronda surpresa não passa por validação.
 A tela **Validar ronda** mostra as salas finalizadas da ronda. Clique numa sala para abrir os itens dela.
 
 - Cada item mostra a resposta: **Conforme** ou **Não conforme**.
-- O **Conforme** traz a foto, a observação, se houver, o critério e a orientação da foto do item. Confira se a foto mostra o que a orientação pede.
+- O **Conforme** traz a foto, a observação, se houver, o critério e a orientação da foto do item. Confira se a foto mostra o que a orientação pede. Na ronda com mais de 15 dias, a foto já foi para o Google Drive: no lugar da miniatura aparece o link **Foto arquivada no Drive**, que abre a foto lá.
 - Só o Conforme tem o botão **Discordo**. O Não conforme já virou problema registrado.
 
 ## Concordar com tudo
