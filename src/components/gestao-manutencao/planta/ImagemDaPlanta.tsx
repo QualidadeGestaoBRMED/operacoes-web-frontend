@@ -106,12 +106,13 @@ function AreaDeToqueDaSala({
 }
 
 /**
- * Cobre o nome escrito no PDF embaixo da pílula da sala marcada pelo nome,
- * na cor do fundo da planta: sem ele, o texto da planta aparece por baixo e
- * em volta da pílula, e o nome do cadastro fica duplicado com o da planta.
- * Fica em % da planta, então acompanha o zoom. Só existe quando a pílula
- * mostra o nome; no ponto colorido, o nome impresso é o que identifica a
- * sala.
+ * Cobre o rótulo escrito no PDF embaixo da pílula da sala marcada pelo nome,
+ * na cor do fundo da planta: o nome, o número no círculo e a linha da área
+ * (`rotulo_inteiro`, STC-1257), ou só o nome quando a sala não tem ele.
+ * Sem a máscara, o texto da planta aparece por baixo e em volta da pílula,
+ * e o nome do cadastro fica duplicado com o da planta. Fica em % da planta,
+ * então acompanha o zoom. Só existe quando a pílula mostra o nome; no ponto
+ * colorido, o nome impresso é o que identifica a sala.
  */
 function MascaraDoNomeNaPlanta({ sala, rotulo }: { sala: Sala; rotulo: RotuloNaPlanta }) {
   return (
@@ -1262,7 +1263,11 @@ export function ImagemDaPlanta({
           })}
           {salas.map((sala) =>
             sala.rotulo && rotulos.has(sala.id) && desenhando?.id !== sala.id ? (
-              <MascaraDoNomeNaPlanta key={sala.id} sala={sala} rotulo={sala.rotulo} />
+              <MascaraDoNomeNaPlanta
+                key={sala.id}
+                sala={sala}
+                rotulo={sala.rotulo_inteiro ?? sala.rotulo}
+              />
             ) : null,
           )}
           {!editando &&
