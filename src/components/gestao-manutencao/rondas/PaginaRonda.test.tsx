@@ -205,6 +205,49 @@ describe("PaginaRonda", () => {
     expect(screen.queryByText("Próxima sala")).not.toBeInTheDocument();
   });
 
+  it("encerrada com sala faltando, mostra quem encerrou e o motivo (STC-1259)", async () => {
+    vi.mocked(buscarRonda).mockResolvedValue(
+      ronda({
+        situacao: "realizada_parcialmente",
+        historico: [
+          {
+            acao: "ronda_encerrada",
+            autor: "Nathalya Almeida",
+            valor_anterior: "",
+            valor_novo: "Realizada parcialmente",
+            justificativa: "Consultório 2 trancado. 1 sala Não inspecionada",
+            created_at: "2026-12-08T17:42:00-03:00",
+          },
+        ],
+      }),
+    );
+    renderizar();
+    expect(
+      await screen.findByText(/Encerrada por Nathalya Almeida em 08\/12\/2026/),
+    ).toHaveTextContent("Consultório 2 trancado. 1 sala Não inspecionada");
+  });
+
+  it("encerrada sem justificativa (todas as salas feitas), sem a linha do encerramento", async () => {
+    vi.mocked(buscarRonda).mockResolvedValue(
+      ronda({
+        situacao: "realizada",
+        historico: [
+          {
+            acao: "ronda_encerrada",
+            autor: "Paulo",
+            valor_anterior: "",
+            valor_novo: "Realizada",
+            justificativa: "",
+            created_at: "2026-12-08T17:42:00-03:00",
+          },
+        ],
+      }),
+    );
+    renderizar();
+    await screen.findByRole("heading", { name: "Niterói" });
+    expect(screen.queryByText(/Encerrada/)).not.toBeInTheDocument();
+  });
+
   it("só quem gere vê Encerrar ronda e abre a confirmação", async () => {
     vi.mocked(buscarRonda).mockResolvedValue(ronda({ pode_gerir: true }));
     renderizar();
