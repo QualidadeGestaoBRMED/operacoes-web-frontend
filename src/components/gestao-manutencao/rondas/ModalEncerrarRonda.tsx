@@ -235,7 +235,10 @@ function ConfirmarEncerramento({
           {faltaSala && (
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="motivo-do-encerramento">
-                Por que as salas ficaram para trás? <span className="text-destructive">*</span>
+                Por que as salas ficaram para trás?{" "}
+                <span aria-hidden className="text-destructive">
+                  *
+                </span>
               </Label>
               <Textarea
                 id="motivo-do-encerramento"
@@ -245,8 +248,15 @@ function ConfirmarEncerramento({
                 rows={3}
                 placeholder="Ex.: Consultório 2 trancado, sem a chave na unidade."
                 disabled={encerrando}
+                // Obrigatório com sala faltando: o leitor de tela anuncia, e
+                // a dica diz por que o Encerrar espera o motivo.
+                required
+                aria-required
+                aria-describedby="motivo-do-encerramento-dica"
               />
-              <span className="text-[12px] text-muted-foreground">Fica no histórico da ronda.</span>
+              <span id="motivo-do-encerramento-dica" className="text-[12px] text-muted-foreground">
+                Obrigatório para encerrar com sala faltando. Fica no histórico da ronda.
+              </span>
             </div>
           )}
         </div>
