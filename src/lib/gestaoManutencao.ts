@@ -583,8 +583,10 @@ export async function remarcarRonda(
   return data;
 }
 
-export async function encerrarRonda(id: number): Promise<RondaDetalhe> {
-  const { data } = await api.post<RondaDetalhe>(`${RONDAS_URL}${id}/encerrar/`);
+/** Encerra a ronda Em andamento (só quem gere a unidade, STC-1258): com sala
+ * faltando, o motivo é obrigatório. */
+export async function encerrarRonda(id: number, motivo = ""): Promise<RondaDetalhe> {
+  const { data } = await api.post<RondaDetalhe>(`${RONDAS_URL}${id}/encerrar/`, { motivo });
   return data;
 }
 
@@ -792,11 +794,10 @@ export function naoApontadoAntes(
   return resultado === "nao_conforme" && anterior?.resultado === "conforme";
 }
 
-/** Em andamento: o responsável ou quem gere a unidade encerram. */
-export function podeEncerrar(ronda: Ronda, usuarioId: number | null | undefined): boolean {
-  if (ronda.situacao !== "em_andamento") return false;
-  const responsavel = ronda.responsavel.tipo === "usuario" && ronda.responsavel.id === usuarioId;
-  return responsavel || ronda.pode_gerir;
+/** Em andamento: só quem gere a unidade encerra (STC-1258). Quem executa
+ * fecha a ronda finalizando a última sala. */
+export function podeEncerrar(ronda: Ronda): boolean {
+  return ronda.situacao === "em_andamento" && ronda.pode_gerir;
 }
 
 /**

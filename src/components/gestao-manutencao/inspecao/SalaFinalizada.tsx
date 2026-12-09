@@ -107,13 +107,12 @@ export function SalaFinalizada({
           Leia o QR Code da próxima sala para continuar a ronda.
         </p>
       ) : faltam.length === 0 ? (
-        <p className="rounded-lg border border-border bg-card px-4 py-3 text-center text-[14px] font-medium">
-          Todas as salas da ronda foram feitas.
-          {!prestador && (
-            <span className="mt-1 block text-[13px] font-normal text-muted-foreground">
-              Encerre a ronda na tela da ronda.
-            </span>
-          )}
+        // A última sala fecha a ronda (STC-1258): não há o que encerrar.
+        <p className="rounded-lg border border-emerald-600/30 bg-emerald-600/5 px-4 py-3 text-center text-[14px] font-semibold">
+          Ronda concluída.
+          <span className="mt-1 block text-[13px] font-normal text-muted-foreground">
+            Todas as salas foram feitas.
+          </span>
         </p>
       ) : (
         <section

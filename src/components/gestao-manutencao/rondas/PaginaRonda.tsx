@@ -328,7 +328,6 @@ export function PaginaRonda({ id }: { id: number }) {
   // No celular, a caixa do roteiro abre na primeira que falta, para todos.
   const primeiraPendente = ronda.salas.find((sala) => sala.situacao === "pendente")?.sala ?? null;
   const emInspecao = ronda.salas.find((sala) => sala.situacao === "em_inspecao") ?? null;
-  const todasFeitas = ronda.salas.length > 0 && finalizadas === ronda.salas.length;
   const avisoDeComeco =
     ronda.situacao === "prevista" && ehResponsavel && ronda.data_prevista === hoje;
 
@@ -339,11 +338,21 @@ export function PaginaRonda({ id }: { id: number }) {
     return ronda!.pode_gerir && deHojeEmCurso && sala.situacao === "pendente" && sala.origem !== "liberada_sem_qr";
   }
 
-  const botaoEncerrar = podeEncerrar(ronda, user?.usuarioId) && (
+  // O último encerramento (o histórico vem do mais novo para o mais antigo):
+  // com sala faltando, traz o motivo de quem gere e a contagem das salas que
+  // ficaram para trás. A ronda remarcada depois de encerrada não o mostra.
+  const ultimoEncerramento = ronda.historico.find(
+    (registro) =>
+      registro.acao === "ronda_encerrada" || registro.acao === "ronda_encerrada_automaticamente",
+  );
+  const encerrada = ronda.situacao !== "prevista" && ronda.situacao !== "em_andamento";
+  const encerramentoComFalta =
+    encerrada && ultimoEncerramento?.justificativa ? ultimoEncerramento : null;
+
+  const botaoEncerrar = podeEncerrar(ronda) && (
     <Button
       type="button"
-      // Com todas as salas feitas, encerrar é o próximo passo.
-      variant={todasFeitas ? "default" : "outline"}
+      variant="outline"
       className="h-10 w-full shrink-0 sm:w-fit"
       onClick={() => setEncerrando(true)}
     >
@@ -407,6 +416,17 @@ export function PaginaRonda({ id }: { id: number }) {
             {/* No celular, o Encerrar fica logo abaixo do roteiro. */}
             {!ehMobile && (botaoEncerrar || botaoValidar)}
           </div>
+          {encerramentoComFalta && (
+            // O motivo das salas que faltaram (STC-1259), onde o coordenador
+            // olha ao validar.
+            <p className="text-[13px] text-amber-900">
+              {encerramentoComFalta.autor
+                ? `Encerrada por ${encerramentoComFalta.autor}`
+                : "Encerrada automaticamente no fim do dia"}{" "}
+              em {formatarDataHora(encerramentoComFalta.created_at)}
+              {` · ${encerramentoComFalta.justificativa}`}
+            </p>
+          )}
           {ronda.validada_por && ronda.validada_em && (
             <p className="text-[13px] text-emerald-800">
               Validada por {ronda.validada_por} em {formatarDataHora(ronda.validada_em)}

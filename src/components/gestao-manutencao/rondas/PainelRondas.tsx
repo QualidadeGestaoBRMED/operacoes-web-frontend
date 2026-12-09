@@ -614,7 +614,6 @@ function RondasDeQuemGere() {
           <TabelaRondas
             rondas={linhas}
             hoje={hoje}
-            usuarioId={user?.usuarioId}
             carregandoPrimeiraVez={carregandoPrimeiraVez || (filtrandoValidacao && filaDeValidacao.carregando)}
             atualizando={atualizando}
             ordenacao={ordenacao}

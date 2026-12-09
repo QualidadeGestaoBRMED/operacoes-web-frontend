@@ -120,9 +120,8 @@ describe("PaginaRonda", () => {
     );
     // A pendente ainda não tem inspeção para abrir.
     expect(within(linhas[2]).queryByRole("link")).not.toBeInTheDocument();
-    // O responsável encerra a ronda em andamento.
-    await userEvent.setup().click(screen.getByRole("button", { name: "Encerrar ronda" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Encerrar esta ronda");
+    // O responsável não encerra: a ronda fecha na última sala (STC-1258).
+    expect(screen.queryByRole("button", { name: "Encerrar ronda" })).not.toBeInTheDocument();
   });
 
   it("quem pode validar vê Validar ronda; a validada mostra quem validou (STC-1227)", async () => {
@@ -206,13 +205,90 @@ describe("PaginaRonda", () => {
     expect(screen.queryByText("Próxima sala")).not.toBeInTheDocument();
   });
 
-  it("com todas as salas finalizadas, Encerrar ronda vira o botão principal", async () => {
+  it("encerrada com sala faltando, mostra quem encerrou e o motivo (STC-1259)", async () => {
     vi.mocked(buscarRonda).mockResolvedValue(
-      ronda({ salas: [sala(1, "Recepção", { inspecao: 30, situacao: "finalizada" })] }),
+      ronda({
+        situacao: "realizada_parcialmente",
+        historico: [
+          {
+            acao: "ronda_encerrada",
+            autor: "Nathalya Almeida",
+            valor_anterior: "",
+            valor_novo: "Realizada parcialmente",
+            justificativa: "Consultório 2 trancado. 1 sala Não inspecionada",
+            created_at: "2026-12-08T17:42:00-03:00",
+          },
+        ],
+      }),
     );
     renderizar();
-    const encerrar = await screen.findByRole("button", { name: "Encerrar ronda" });
-    expect(encerrar.getAttribute("data-variant") ?? encerrar.className).not.toMatch(/outline/);
+    expect(
+      await screen.findByText(/Encerrada por Nathalya Almeida em 08\/12\/2026/),
+    ).toHaveTextContent("Consultório 2 trancado. 1 sala Não inspecionada");
+  });
+
+  it("encerrada sem justificativa (todas as salas feitas), sem a linha do encerramento", async () => {
+    vi.mocked(buscarRonda).mockResolvedValue(
+      ronda({
+        situacao: "realizada",
+        historico: [
+          {
+            acao: "ronda_encerrada",
+            autor: "Paulo",
+            valor_anterior: "",
+            valor_novo: "Realizada",
+            justificativa: "",
+            created_at: "2026-12-08T17:42:00-03:00",
+          },
+        ],
+      }),
+    );
+    renderizar();
+    await screen.findByRole("heading", { name: "Niterói" });
+    expect(screen.queryByText(/Encerrada/)).not.toBeInTheDocument();
+  });
+
+  it("remarcada depois de encerrada, ou refeita até a última sala, não mostra o motivo antigo", async () => {
+    const antigo = {
+      acao: "ronda_encerrada",
+      autor: "Nathalya Almeida",
+      valor_anterior: "",
+      valor_novo: "Não realizada",
+      justificativa: "Unidade fechada. 2 salas Não inspecionadas",
+      created_at: "2026-12-07T17:00:00-03:00",
+    };
+    const remarcada = {
+      acao: "ronda_remarcada",
+      autor: "Nathalya Almeida",
+      valor_anterior: "07/12/2026",
+      valor_novo: "08/12/2026",
+      justificativa: "",
+      created_at: "2026-12-07T17:05:00-03:00",
+    };
+    // De volta a Prevista.
+    vi.mocked(buscarRonda).mockResolvedValue(
+      ronda({ situacao: "prevista", historico: [remarcada, antigo] }),
+    );
+    const { unmount } = renderizar();
+    await screen.findByRole("heading", { name: "Niterói" });
+    expect(screen.queryByText(/Encerrada/)).not.toBeInTheDocument();
+    unmount();
+
+    // Refeita e fechada na última sala, sem motivo.
+    const fechada = { ...antigo, autor: "Paulo", valor_novo: "Realizada", justificativa: "" };
+    vi.mocked(buscarRonda).mockResolvedValue(
+      ronda({ situacao: "realizada", historico: [fechada, remarcada, antigo] }),
+    );
+    renderizar();
+    await screen.findByRole("heading", { name: "Niterói" });
+    expect(screen.queryByText(/Encerrada/)).not.toBeInTheDocument();
+  });
+
+  it("só quem gere vê Encerrar ronda e abre a confirmação", async () => {
+    vi.mocked(buscarRonda).mockResolvedValue(ronda({ pode_gerir: true }));
+    renderizar();
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Encerrar ronda" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Encerrar esta ronda");
   });
 
   it("quem gere libera a sala pendente sem QR Code, com justificativa", async () => {
@@ -296,7 +372,8 @@ describe("PaginaRonda", () => {
     });
 
     it("progresso no topo, a sala em inspeção em Agora e o roteiro como lista de conferência", async () => {
-      vi.mocked(buscarRonda).mockResolvedValue(ronda());
+      // Quem gere: com o Encerrar ronda abaixo do roteiro.
+      vi.mocked(buscarRonda).mockResolvedValue(ronda({ pode_gerir: true }));
       renderizar();
       expect(await screen.findByText("1 de 3 salas feitas · faltam 2")).toBeInTheDocument();
       expect(screen.queryByText("1 de 3 salas finalizadas")).not.toBeInTheDocument();
