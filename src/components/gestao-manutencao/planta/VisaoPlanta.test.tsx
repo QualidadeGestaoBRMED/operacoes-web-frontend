@@ -706,6 +706,41 @@ describe("VisaoPlanta", () => {
     expect(within(painel).getByText("Copa")).toBeInTheDocument();
   });
 
+  it("sala só com o ponto colorido: sem máscara, o nome escrito na planta continua à vista", async () => {
+    // Com a medida da tela, as salas coladas ficam sem espaço para o nome.
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private aviso: () => void) {}
+        observe(elemento: HTMLElement) {
+          Object.defineProperty(elemento, "offsetWidth", { value: 800, configurable: true });
+          Object.defineProperty(elemento, "offsetHeight", { value: 600, configurable: true });
+          this.aviso();
+        }
+        disconnect() {}
+      },
+    );
+    try {
+      const colado = { y: 0.4, largura: 0.01, altura: 0.01 };
+      vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+      vi.mocked(listarSalas).mockResolvedValue([
+        sala(1, "Exame clínico 1", { planta: 10, rotulo: { x: 0.5, ...colado } }),
+        sala(2, "Exame clínico 2", { planta: 10, rotulo: { x: 0.505, ...colado } }),
+        sala(3, "Copa", { planta: 10, rotulo: ROTULO }),
+      ]);
+      renderizar({ pode_gerir: false });
+
+      // A sala com espaço leva o nome e a máscara: a medida da tela valeu.
+      await vi.waitFor(() => expect(screen.getByTestId("mascara-3")).toBeInTheDocument());
+      for (const id of [1, 2]) {
+        expect(screen.getByTestId(`sala-pelo-nome-${id}`)).not.toHaveAttribute("data-com-nome");
+        expect(screen.queryByTestId(`mascara-${id}`)).not.toBeInTheDocument();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("com o rótulo inteiro, a máscara cobre o nome, o número e a área escritos", async () => {
     const inteiro = { x: 0.24, y: 0.41, largura: 0.1, altura: 0.05 };
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
