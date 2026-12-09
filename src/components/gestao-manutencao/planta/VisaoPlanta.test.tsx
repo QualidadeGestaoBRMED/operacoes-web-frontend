@@ -730,8 +730,12 @@ describe("VisaoPlanta", () => {
       ]);
       renderizar({ pode_gerir: false });
 
-      // A sala com espaço leva o nome e a máscara: a medida da tela valeu.
-      await vi.waitFor(() => expect(screen.getByTestId("mascara-3")).toBeInTheDocument());
+      // Antes da medida, todas levam o nome: espera as coladas virarem ponto.
+      await vi.waitFor(() =>
+        expect(screen.getByTestId("sala-pelo-nome-1")).not.toHaveAttribute("data-com-nome"),
+      );
+      // A sala com espaço continua com o nome e a máscara.
+      expect(screen.getByTestId("mascara-3")).toBeInTheDocument();
       for (const id of [1, 2]) {
         expect(screen.getByTestId(`sala-pelo-nome-${id}`)).not.toHaveAttribute("data-com-nome");
         expect(screen.queryByTestId(`mascara-${id}`)).not.toBeInTheDocument();
