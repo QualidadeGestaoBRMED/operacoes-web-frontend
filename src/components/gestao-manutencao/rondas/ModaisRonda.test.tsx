@@ -534,6 +534,7 @@ describe("Encerrar ronda", () => {
     await screen.findByText(/0 de 1 sala finalizada/);
     const chamadas = vi.mocked(buscarRonda).mock.calls.length;
     const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Por que as salas ficaram para trás/), "Recepção em obra");
     await user.click(screen.getByRole("button", { name: "Encerrar ronda" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("A ronda não está Em andamento.");
     await vi.waitFor(() =>
@@ -575,10 +576,37 @@ describe("Encerrar ronda", () => {
     expect(trechos[0]).toHaveClass("bg-emerald-600");
     expect(trechos[1]).toHaveClass("bg-amber-500");
 
+    // Com sala faltando, só encerra com o motivo (STC-1258); espaços não contam.
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Encerrar ronda" }));
-    expect(encerrarRonda).toHaveBeenCalledWith(10);
+    const confirmar = screen.getByRole("button", { name: "Encerrar ronda" });
+    expect(confirmar).toBeDisabled();
+    const motivo = screen.getByLabelText(/Por que as salas ficaram para trás/);
+    // O leitor de tela anuncia que é obrigatório e por quê.
+    expect(motivo).toBeRequired();
+    expect(motivo).toHaveAccessibleDescription(
+      "Obrigatório para encerrar com sala faltando. Fica no histórico da ronda.",
+    );
+    await user.type(motivo, "   ");
+    expect(confirmar).toBeDisabled();
+    await user.clear(motivo);
+    await user.type(motivo, "  Recepção trancada ");
+    await user.click(confirmar);
+    expect(encerrarRonda).toHaveBeenCalledWith(10, "Recepção trancada");
     expect(onFechar).toHaveBeenCalled();
+  });
+
+  it("com todas as salas finalizadas, encerra sem pedir motivo", async () => {
+    const emAndamento = ronda({ situacao: "em_andamento" });
+    vi.mocked(buscarRonda).mockResolvedValue(
+      detalhe(emAndamento, [sala(1, "Consultório 1", "finalizada")]),
+    );
+    vi.mocked(encerrarRonda).mockResolvedValue(detalhe({ ...emAndamento, situacao: "realizada" }));
+    comSWR(<ModalEncerrarRonda ronda={emAndamento} onFechar={vi.fn()} />);
+    await screen.findByText(/1 de 1 sala finalizada/);
+    expect(screen.queryByLabelText(/Por que as salas ficaram para trás/)).not.toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Encerrar ronda" }));
+    expect(encerrarRonda).toHaveBeenCalledWith(10, "");
   });
 
   it("sem sala em inspeção, o aviso só diz quantas faltam (STC-1210)", async () => {

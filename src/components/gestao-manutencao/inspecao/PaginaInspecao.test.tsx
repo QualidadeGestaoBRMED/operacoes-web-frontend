@@ -631,7 +631,7 @@ describe("PaginaInspecao", () => {
     expect(within(proxima).getByRole("button", { name: "Iniciar Recepção" })).toBeInTheDocument();
   });
 
-  it("com todas as salas feitas, diz que a ronda acabou e leva a encerrar", async () => {
+  it("com todas as salas feitas, diz que a ronda foi concluída, sem mandar encerrar", async () => {
     vi.mocked(buscarInspecao).mockResolvedValue(inspecao({ itens_sem_resposta: 0 }));
     vi.mocked(finalizarInspecao).mockResolvedValue(
       inspecao({ itens_sem_resposta: 0, situacao: "finalizada", modo: "consulta" }),
@@ -643,8 +643,10 @@ describe("PaginaInspecao", () => {
     await userEvent
       .setup()
       .click(await screen.findByRole("button", { name: "Finalizar inspeção da sala" }));
-    expect(await screen.findByText(/Todas as salas da ronda foram feitas/)).toBeInTheDocument();
-    expect(screen.getByText(/Encerre a ronda/)).toBeInTheDocument();
+    // A última sala fecha a ronda (STC-1258).
+    expect(await screen.findByText(/Ronda concluída/)).toBeInTheDocument();
+    expect(screen.getByText("Todas as salas foram feitas.")).toBeInTheDocument();
+    expect(screen.queryByText(/Encerre a ronda/)).not.toBeInTheDocument();
   });
 
   it("equipamentos iguais sem identificação aparecem numerados, como na aba Salas", async () => {

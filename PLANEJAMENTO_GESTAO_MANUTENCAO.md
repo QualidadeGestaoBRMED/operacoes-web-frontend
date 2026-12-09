@@ -56,8 +56,9 @@
 | STC-1228 Ronda surpresa da gestão | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #212) |
 | STC-1230 Aba Concordância em Inspeções | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #213) |
 | STC-1231 Cabeçalho e entrada do prestador no padrão visual do Atlas | P8 | ✅ Mergeada (PR #214) |
-| STC-1232 Nome escrito na planta coberto pela pílula da sala | Planta | ✅ Concluída na branch (backend: STC-1257) |
+| STC-1232 Nome escrito na planta coberto pela pílula da sala | Planta | ✅ Mergeada (PR #215) |
 | STC-1050 Homologação no celular e piloto na unidade Rio de Janeiro, Centro | P8 | A fazer |
+| STC-1259 Só a gestão encerra a ronda, com motivo; ronda concluída na última sala | Decisão de 09/12 | ✅ Concluída na branch (backend: STC-1258) |
 
 ---
 
@@ -734,3 +735,10 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 
 - Na sala marcada pelo nome, com o nome na pílula, uma máscara branca (`MascaraDoNomeNaPlanta`) cobre o rótulo escrito no PDF: o nome, o número no círculo e a linha da área (`rotulo_inteiro`, STC-1257), ou só o nome (`rotulo`) quando a sala não tem o rótulo inteiro. Fica numa camada abaixo da área de toque e da pílula, em % da planta, então acompanha o zoom.
 - Sem máscara: na sala que ficou só com o ponto colorido (o nome impresso é o que identifica a sala), na marcada por área desenhada e na que está sendo marcada de novo em Editar planta.
+
+### Como ficou na STC-1259 (só a gestão encerra a ronda)
+- A ronda fecha sozinha ao finalizar a última sala (STC-1258). `podeEncerrar` passou a ser só Em andamento e `pode_gerir`: técnico e prestador não veem "Encerrar ronda" nos cartões de hoje, na lista de Rondas nem na página da ronda.
+- Finalizada a última sala, `SalaFinalizada` mostra "Ronda concluída. Todas as salas foram feitas." no lugar de "Encerre a ronda na tela da ronda".
+- Na confirmação de quem gere, com sala faltando, o campo "Por que as salas ficaram para trás?" é obrigatório (até 500 caracteres; espaços não contam) e vai para a API como `motivo`, que fica no histórico da ronda. Com todas as salas finalizadas, o campo não aparece.
+- Na página da ronda encerrada, o último encerramento com justificativa aparece abaixo da situação: "Encerrada por {autor} em {data e hora} · {motivo}. {salas que faltaram}" (ou "Encerrada automaticamente no fim do dia"). A ronda remarcada depois de encerrada, ou refeita até a última sala, não mostra o motivo antigo.
+- Vai ao ar junto com a STC-1258: com o backend antigo, a ronda não fecharia na última sala e o técnico ficaria sem o botão.

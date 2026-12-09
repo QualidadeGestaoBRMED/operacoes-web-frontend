@@ -155,16 +155,12 @@ describe("Regras da ronda na tela (STC-1035)", () => {
     expect(podeRemarcar(ronda({ pode_gerir: false }))).toBe(false);
   });
 
-  it("encerra o responsável ou quem gere, só Em andamento", () => {
+  it("só quem gere encerra, e só Em andamento (STC-1258)", () => {
     const emAndamento = ronda({ situacao: "em_andamento" });
-    expect(podeEncerrar(emAndamento, 7)).toBe(true);
-    expect(podeEncerrar(emAndamento, 8)).toBe(false);
-    expect(podeEncerrar({ ...emAndamento, pode_gerir: true }, 8)).toBe(true);
-    expect(podeEncerrar(ronda({ pode_gerir: true }), 7)).toBe(false);
-    // Prestador com o mesmo id do usuário não é o usuário.
-    expect(
-      podeEncerrar({ ...emAndamento, responsavel: { tipo: "prestador", id: 7, nome: "X" } }, 7),
-    ).toBe(false);
+    // O responsável fecha a ronda na última sala: não encerra.
+    expect(podeEncerrar(emAndamento)).toBe(false);
+    expect(podeEncerrar({ ...emAndamento, pode_gerir: true })).toBe(true);
+    expect(podeEncerrar(ronda({ pode_gerir: true }))).toBe(false);
   });
 
   it("como a ronda fica ao encerrar, como a API", () => {

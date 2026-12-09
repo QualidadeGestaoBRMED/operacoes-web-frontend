@@ -607,7 +607,7 @@ export function useAcoesDaRonda() {
       executar(null, () => criarRondaSurpresa(unidade, data)),
     remarcar: (id: number, payload: RemarcarRondaPayload) =>
       executar(id, () => remarcarRonda(id, payload)),
-    encerrar: (id: number) => executar(id, () => encerrarRonda(id)),
+    encerrar: (id: number, motivo = "") => executar(id, () => encerrarRonda(id, motivo)),
     // Cada divergência abre uma ocorrência: as listas de ocorrências também
     // se atualizam.
     validar: async (id: number, divergencias: DivergenciaDaValidacao[]) => {

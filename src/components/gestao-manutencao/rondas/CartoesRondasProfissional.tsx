@@ -5,7 +5,6 @@ import Link from "next/link";
 import { CalendarCheck, CheckCircle2, ChevronRight, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAuth } from "@/hooks/useAuth";
 import { QUERY_MOBILE, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useHojeDasRondas, useRondas, useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import {
@@ -88,12 +87,10 @@ function CartaoRealizada({ ronda }: { ronda: Ronda }) {
 function CartaoRonda({
   ronda,
   hoje,
-  usuarioId,
   onEncerrar,
 }: {
   ronda: Ronda;
   hoje: string;
-  usuarioId: number | undefined;
   onEncerrar: (ronda: Ronda) => void;
 }) {
   const ehMobile = useMediaQuery(QUERY_MOBILE);
@@ -152,11 +149,12 @@ function CartaoRonda({
             <ChevronRight aria-hidden />
           </Link>
         </Button>
-      ) : podeEncerrar(ronda, usuarioId) && (
+      ) : podeEncerrar(ronda) && (
+        // Só para quem gere a unidade (a ronda surpresa da gestão, por
+        // exemplo): quem executa fecha a ronda na última sala.
         <Button
           type="button"
-          // Com todas as salas feitas, encerrar é o próximo passo.
-          variant={todasFeitas ? "default" : "outline"}
+          variant="outline"
           className="relative z-10 h-10 w-full sm:w-fit"
           onClick={() => onEncerrar(ronda)}
         >
@@ -171,13 +169,11 @@ function Secao({
   titulo,
   rondas,
   hoje,
-  usuarioId,
   onEncerrar,
 }: {
   titulo: string;
   rondas: Ronda[];
   hoje: string;
-  usuarioId: number | undefined;
   onEncerrar: (ronda: Ronda) => void;
 }) {
   if (rondas.length === 0) return null;
@@ -192,7 +188,6 @@ function Secao({
             key={ronda.id}
             ronda={ronda}
             hoje={hoje}
-            usuarioId={usuarioId}
             onEncerrar={onEncerrar}
           />
         ))}
@@ -208,7 +203,6 @@ function Secao({
  * (corredor, área externa), nas unidades dele, com a sala opcional.
  */
 export function CartoesRondasProfissional() {
-  const { user } = useAuth();
   const hoje = useHojeDasRondas();
   const periodo = { data_de: hoje, data_ate: somarDias(hoje, DIAS_DA_SEMANA) };
   const { rondas, carregandoPrimeiraVez, mensagemErro, recarregar } = useRondas(periodo);
@@ -319,12 +313,11 @@ export function CartoesRondasProfissional() {
                 Nenhuma ronda para você hoje.
               </p>
             )}
-            <Secao titulo="Hoje" rondas={deHoje} hoje={hoje} usuarioId={user?.usuarioId} onEncerrar={setEncerrando} />
+            <Secao titulo="Hoje" rondas={deHoje} hoje={hoje} onEncerrar={setEncerrando} />
             <Secao
               titulo="Próximos dias"
               rondas={proximas}
               hoje={hoje}
-              usuarioId={user?.usuarioId}
               onEncerrar={setEncerrando}
             />
           </>

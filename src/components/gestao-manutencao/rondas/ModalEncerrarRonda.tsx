@@ -12,7 +12,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Textarea } from "@/components/ui/textarea";
 import { useAcoesDaRonda, useRonda } from "@/hooks/useGestaoManutencao";
 import { extrairMensagemErro } from "@/lib/erros";
 import { formatarDataISO } from "@/lib/gestaoRH";
@@ -86,10 +88,14 @@ function textoDoQueFalta(emInspecao: number, naoIniciadas: number): string {
   return `${falta}: ${partes.join(" e ")}`;
 }
 
+// O mesmo teto da API.
+const MOTIVO_MAXIMO = 500;
+
 /**
- * Confirmação do Encerrar ronda: mostra as salas que ficam Não inspecionada
- * (ainda Pendentes) e Interrompida (Em inspeção, sem duração) e como a ronda
- * vai ficar.
+ * Confirmação do Encerrar ronda, só de quem gere a unidade (STC-1258): mostra
+ * as salas que ficam Não inspecionada (ainda Pendentes) e Interrompida (Em
+ * inspeção, sem duração) e como a ronda vai ficar. Com sala faltando, pede o
+ * motivo (sala trancada, ocupada, em obra), que vai para o histórico.
  */
 export function ModalEncerrarRonda({
   ronda,
@@ -136,6 +142,7 @@ function ConfirmarEncerramento({
   const [encerrando, setEncerrando] = useState(false);
   useAvisoDeEnvio(encerrando, onEnviando);
   const [erro, setErro] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
 
   const salas = detalhe?.salas ?? [];
   const pendentes = salas.filter((sala) => sala.situacao === "pendente");
@@ -145,12 +152,14 @@ function ConfirmarEncerramento({
   // A ronda mudou depois que a lista carregou (encerrada à mão ou pelo fim
   // do dia): não há o que encerrar.
   const jaEncerrada = Boolean(detalhe) && detalhe?.situacao !== "em_andamento";
+  const faltaSala = pendentes.length > 0 || emInspecao.length > 0;
+  const faltaMotivo = faltaSala && !motivo.trim();
 
   async function confirmar() {
     setEncerrando(true);
     setErro(null);
     try {
-      const encerrada = await encerrar(ronda.id);
+      const encerrada = await encerrar(ronda.id, faltaSala ? motivo.trim() : "");
       toast.success(`Ronda encerrada como ${ROTULO_SITUACAO_RONDA[encerrada.situacao]}.`);
       onFechar();
     } catch (falha) {
@@ -190,7 +199,7 @@ function ConfirmarEncerramento({
         </p>
       ) : (
         <div className="flex flex-col gap-3">
-          {(pendentes.length > 0 || emInspecao.length > 0) && (
+          {faltaSala && (
             // Antes da lista, o aviso que se lê de longe: quantas salas
             // faltam, em número grande.
             <div
@@ -223,6 +232,33 @@ function ConfirmarEncerramento({
             />
             <ListaDeSalas titulo="Ficam Não inspecionada" salas={pendentes} />
           </div>
+          {faltaSala && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="motivo-do-encerramento">
+                Por que as salas ficaram para trás?{" "}
+                <span aria-hidden className="text-destructive">
+                  *
+                </span>
+              </Label>
+              <Textarea
+                id="motivo-do-encerramento"
+                value={motivo}
+                onChange={(evento) => setMotivo(evento.target.value)}
+                maxLength={MOTIVO_MAXIMO}
+                rows={3}
+                placeholder="Ex.: Consultório 2 trancado, sem a chave na unidade."
+                disabled={encerrando}
+                // Obrigatório com sala faltando: o leitor de tela anuncia, e
+                // a dica diz por que o Encerrar espera o motivo.
+                required
+                aria-required
+                aria-describedby="motivo-do-encerramento-dica"
+              />
+              <span id="motivo-do-encerramento-dica" className="text-[12px] text-muted-foreground">
+                Obrigatório para encerrar com sala faltando. Fica no histórico da ronda.
+              </span>
+            </div>
+          )}
         </div>
       )}
 
@@ -236,7 +272,7 @@ function ConfirmarEncerramento({
         <Button type="button" variant="ghost" onClick={onFechar} disabled={encerrando}>
           Cancelar
         </Button>
-        <Button type="button" variant="destructive" onClick={confirmar} disabled={!detalhe || validando || jaEncerrada || encerrando}>
+        <Button type="button" variant="destructive" onClick={confirmar} disabled={!detalhe || validando || jaEncerrada || faltaMotivo || encerrando}>
           {encerrando ? "Encerrando..." : "Encerrar ronda"}
         </Button>
       </DialogFooter>
