@@ -706,6 +706,25 @@ describe("VisaoPlanta", () => {
     expect(within(painel).getByText("Copa")).toBeInTheDocument();
   });
 
+  it("com o rótulo inteiro, a máscara cobre o nome, o número e a área escritos", async () => {
+    const inteiro = { x: 0.24, y: 0.41, largura: 0.1, altura: 0.05 };
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Copa", { planta: 10, rotulo: ROTULO, rotulo_inteiro: inteiro }),
+    ]);
+    renderizar({ pode_gerir: false });
+
+    const mascara = await screen.findByTestId("mascara-1");
+    expect(mascara.style).toMatchObject({
+      left: `${inteiro.x * 100}%`,
+      top: `${inteiro.y * 100}%`,
+      width: `${inteiro.largura * 100}%`,
+      height: `${inteiro.altura * 100}%`,
+    });
+    // A pílula continua no centro do nome.
+    expect(screen.getByTestId("sala-pelo-nome-1").style.left).toBe(`${ROTULO.x * 100}%`);
+  });
+
   it("sala com o nome na pílula: o nome escrito na planta fica coberto; área desenhada, não", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([
