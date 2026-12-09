@@ -105,6 +105,30 @@ function AreaDeToqueDaSala({
   );
 }
 
+/**
+ * Cobre o nome escrito no PDF embaixo da pílula da sala marcada pelo nome,
+ * na cor do fundo da planta: sem ele, o texto da planta aparece por baixo e
+ * em volta da pílula, e o nome do cadastro fica duplicado com o da planta.
+ * Fica em % da planta, então acompanha o zoom. Só existe quando a pílula
+ * mostra o nome; no ponto colorido, o nome impresso é o que identifica a
+ * sala.
+ */
+function MascaraDoNomeNaPlanta({ sala, rotulo }: { sala: Sala; rotulo: RotuloNaPlanta }) {
+  return (
+    <span
+      aria-hidden
+      data-testid={`mascara-${sala.id}`}
+      style={{
+        left: `${rotulo.x * 100}%`,
+        top: `${rotulo.y * 100}%`,
+        width: `${rotulo.largura * 100}%`,
+        height: `${rotulo.altura * 100}%`,
+      }}
+      className="pointer-events-none absolute -translate-1/2 bg-white"
+    />
+  );
+}
+
 // A pílula da sala marcada pelo nome, translúcida para não tapar a planta
 // (paredes e portas aparecem através dela): a sala com problema continua
 // saltando aos olhos pela cor; a sem inspeção, que é a maioria, fica quase
@@ -1236,6 +1260,11 @@ export function ImagemDaPlanta({
               </span>
             );
           })}
+          {salas.map((sala) =>
+            sala.rotulo && rotulos.has(sala.id) && desenhando?.id !== sala.id ? (
+              <MascaraDoNomeNaPlanta key={sala.id} sala={sala} rotulo={sala.rotulo} />
+            ) : null,
+          )}
           {!editando &&
             salas.map((sala) =>
               sala.rotulo ? (
