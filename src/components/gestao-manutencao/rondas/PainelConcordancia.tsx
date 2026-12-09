@@ -192,7 +192,7 @@ function TabelaDaConcordancia<T extends ContagemDaConcordancia & { nome: string 
   return (
     <section
       aria-label={titulo}
-      className={cn("flex min-w-0 flex-col gap-2", !rolagemNaPagina && "min-h-0")}
+      className={cn("flex min-w-0 flex-col gap-2", !rolagemNaPagina && "min-h-0 2xl:max-h-full 2xl:flex-1")}
     >
       <h2 className="text-[13px] font-semibold text-foreground">{titulo}</h2>
       <div
@@ -201,6 +201,8 @@ function TabelaDaConcordancia<T extends ContagemDaConcordancia & { nome: string 
           !rolagemNaPagina && "min-h-0",
         )}
       >
+        {/* No computador, rolagem dentro da tabela com o cabeçalho fixo; no
+            celular, a página rola. */}
         <div className={cn("scrollbar-discreta min-h-0 min-w-0", !rolagemNaPagina && "overflow-auto")}>
           <table className="w-full table-fixed border-separate border-spacing-0">
             <thead>
@@ -375,10 +377,13 @@ export function PainelConcordancia() {
           </p>
         )}
         {/* Cinco colunas cada: lado a lado só em tela larga; abaixo disso,
-            uma embaixo da outra, com a página rolando. */}
+            uma embaixo da outra. No computador as duas dividem a altura que
+            sobra da tela (cada uma encolhe na proporção do tamanho e rola por
+            dentro); com poucas linhas, ficam do tamanho do conteúdo. */}
         <div
           className={cn(
-            "grid items-start gap-4 px-4 pb-6 sm:px-7 sm:pb-7 2xl:grid-cols-2",
+            "flex gap-4 px-4 pb-6 sm:px-7 sm:pb-7",
+            ehMobile ? "flex-col" : "min-h-0 flex-1 flex-col 2xl:flex-row 2xl:items-start",
             erroPeriodo && "opacity-60",
           )}
         >
@@ -388,7 +393,7 @@ export function PainelConcordancia() {
             colunas={colunasResponsavel}
             idDe={(item) => `${item.tipo}-${item.id}`}
             carregando={carregandoTabelas}
-            rolagemNaPagina
+            rolagemNaPagina={ehMobile}
           />
           <TabelaDaConcordancia
             titulo="Por unidade"
@@ -396,7 +401,7 @@ export function PainelConcordancia() {
             colunas={colunasUnidade}
             idDe={(item) => String(item.unidade)}
             carregando={carregandoTabelas}
-            rolagemNaPagina
+            rolagemNaPagina={ehMobile}
           />
         </div>
       </>
@@ -404,7 +409,7 @@ export function PainelConcordancia() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-y-auto">
+    <div className={cn("flex h-full min-h-0 flex-col", ehMobile && "overflow-y-auto")}>
       <div className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-4 sm:px-7">
         <CampoDeData
           id="concordancia-de"
