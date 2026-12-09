@@ -23,9 +23,10 @@ O que a ronda verifica em cada sala: os equipamentos e também a estrutura, como
 3. Escolha a **Categoria**: Infraestrutura, Mobiliário ou Outros.
 4. Em **Itens de verificação**, escreva cada coisa que o técnico confere, em **O que verificar**. Use **Adicionar item** para incluir mais.
 5. Se precisar, clique em **Critério de conformidade** para dizer o que conta como conforme. Ex.: Filtro limpo · critério: sem poeira visível ao tirar a tampa.
-6. Clique em **Cadastrar tipo** (ou **Salvar alterações**).
+6. Se precisar, clique em **Orientação da foto** para dizer como fotografar o item: o ângulo e o que precisa aparecer. Ex.: de frente, com a tampa aberta e o filtro inteiro aparecendo. O técnico vê a orientação ao responder, e quem valida a ronda confere a foto por ela.
+7. Clique em **Cadastrar tipo** (ou **Salvar alterações**).
 
-A coluna **Versão dos itens** mostra a data da última mudança nos itens. Mudar um item já respondido em rondas cria um item novo, e as respostas antigas continuam guardadas com o texto de antes.
+A coluna **Versão dos itens** mostra a data da última mudança nos itens. Mudar o texto ou o critério de um item já respondido em rondas cria um item novo, e as respostas antigas continuam guardadas com o texto de antes. A orientação da foto pode ser ajustada a qualquer momento, no mesmo item.
 
 **Desativar** tira o tipo das salas novas. O aviso tem **Desfazer**.
 
@@ -49,6 +50,7 @@ Contra o registro de uma sala sem a pessoa ter passado por ela. Valem para as sa
 - **Sinalizar duração suspeita**: marca a sala finalizada em menos tempo que o **Tempo mínimo por sala** (em minutos). A marca aparece só para quem gere a unidade.
 - **Foto obrigatória no início da sala**: depois da leitura do QR Code, os itens só aparecem depois de uma foto da sala.
 - **Fotos só pela câmera**: todas as fotos do módulo abrem direto a câmera, sem a opção da galeria.
+- **QR Code também para finalizar a sala**: para finalizar a sala, o técnico lê de novo o QR Code da porta. Desligado, o QR Code só inicia a sala.
 
 ## Conclusão da ocorrência
 

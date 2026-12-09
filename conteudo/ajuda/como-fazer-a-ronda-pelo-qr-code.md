@@ -36,8 +36,10 @@ Se aparecer **Escolher da galeria**, também dá para usar uma foto já tirada. 
 
 Os equipamentos e a estrutura da sala aparecem por grupo (Infraestrutura, Mobiliário, Outros). Em cada item, toque numa das duas respostas. Cada uma tem a sua cor:
 
-- **Conforme** (verde): está tudo certo. A janela **Conforme** abre e pede uma foto do item como ele está. A observação é opcional. Toque em **Salvar**: o item só fica Conforme com a foto enviada.
+- **Conforme** (verde): está tudo certo. Mesmo assim, a foto é obrigatória: a janela **Conforme** abre e pede uma foto do item como ele está. A observação é opcional. Toque em **Salvar**: o item só fica Conforme com a foto enviada.
 - **Não conforme** (vermelho): tem problema. O Atlas abre na hora o registro do problema, com foto obrigatória. Veja [Como registrar um problema](/ajuda/como-registrar-um-problema).
+
+Alguns itens trazem, embaixo do nome, uma linha com o ícone da câmera: é a orientação de como fotografar aquele item (o ângulo, o que precisa aparecer). Siga a orientação: quem valida a ronda confere a foto por ela.
 
 Não dá para conferir o item, porque o equipamento não está na sala? Marque **Conforme**, tire a foto e escreva o que aconteceu na observação, por exemplo "maca levada para conserto". Se o equipamento está quebrado, é **Não conforme**.
 
@@ -51,21 +53,23 @@ Sem internet, a resposta fica guardada no celular, com o aviso "Sem conexão". E
 
 ## Finalizar a sala
 
-1. Com todos os itens respondidos, toque em **Finalizar inspeção da sala**, no pé da tela.
+1. Com todos os itens respondidos, toque em **Finalizar inspeção da sala**, no pé da tela. Se a gestão ligou esse controle nos Parâmetros de Manutenção, o Atlas pede para ler de novo o QR Code da porta para finalizar. A sala liberada sem QR Code finaliza só pelo botão.
 2. O Atlas mostra quantas salas faltam e qual é a próxima.
 3. Vá até a próxima sala e leia o QR Code da porta.
 
 Para conferir o que respondeu, toque em **Rever as respostas**.
 
+As fotos do Conforme ficam no Atlas por 15 dias. Depois, vão para o Google Drive: no lugar da miniatura, aparece o link **Foto arquivada no Drive**, que abre a foto lá para quem tem acesso à pasta. A foto do problema (Não conforme) fica sempre no Atlas.
+
 Ler de novo o QR Code de uma sala que você deixou pela metade leva de volta a ela, no ponto em que parou.
 
-## Fechar a ronda
+## Fim da ronda
 
-Quando todas as salas estiverem feitas, o Atlas avisa. Toque em **Ver a ronda** e depois em **Encerrar ronda**. Veja mais em [Como ver as suas rondas](/ajuda/como-ver-as-suas-rondas).
+Ao finalizar a última sala, a ronda fecha sozinha: o Atlas mostra **Ronda concluída. Todas as salas foram feitas.** Não há mais nada a fazer. Depois, quem gere a unidade valida o que você registrou. Veja mais em [Como ver as suas rondas](/ajuda/como-ver-as-suas-rondas).
 
 ## Sala sem QR Code
 
-Se a etiqueta de uma sala sumiu ou estragou, peça a quem gere a unidade para liberar a sala sem QR Code. Depois de liberada, ela mostra o botão **Iniciar inspeção** na própria tela da ronda.
+Se a etiqueta de uma sala sumiu ou estragou, peça a quem gere a unidade para liberar a sala sem QR Code. Depois de liberada, ela mostra o botão **Iniciar inspeção** na própria tela da ronda, e finaliza pelo botão **Finalizar inspeção da sala**, sem ler QR Code.
 
 ## Mensagens que podem aparecer
 

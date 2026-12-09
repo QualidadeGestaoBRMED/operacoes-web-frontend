@@ -59,7 +59,8 @@
 | STC-1232 Nome escrito na planta coberto pela pílula da sala | Planta | ✅ Mergeada (PR #215) |
 | STC-1050 Homologação no celular e piloto na unidade Rio de Janeiro, Centro | P8 | A fazer |
 | STC-1259 Só a gestão encerra a ronda, com motivo; ronda concluída na última sala | Decisão de 09/12 | ✅ Mergeada (PR #216) |
-| STC-1229 Orientação da foto em cada item do catálogo | Semanal de 02/12 (STC-1218) | ✅ Concluída na branch (backend: STC-1223) |
+| STC-1229 Orientação da foto em cada item do catálogo | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #217) |
+| STC-1261 Ajuda da Gestão de Manutenção atualizada para a entrega, com animações | Entrega de 09/12 | ✅ Concluída na branch |
 
 ---
 
@@ -749,3 +750,8 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Inspeção (técnico e prestador): `OrientacaoDaFoto`, com o ícone da câmera, logo abaixo do critério do item. Sem orientação, nada aparece.
 - Validação do coordenador: no item Conforme, o critério e a orientação aparecem abaixo do nome, antes da foto, para conferir se ela seguiu o padrão. O Não conforme não mostra, porque não tem foto para conferir.
 - A consulta da inspeção finalizada não mostra a orientação: ali ninguém fotografa nem confere.
+
+### Como ficou na STC-1261 (Ajuda atualizada para a entrega)
+- Corrigidos: Como ver as suas rondas e Como fazer a ronda pelo QR Code (a ronda fecha na última sala, sem Encerrar para o técnico; foto obrigatória no Conforme; orientação da foto; QR de novo para finalizar, quando o controle está ligado nos Parâmetros), Como acompanhar as rondas (encerrar antes só pela gestão, com motivo; links para validação, ronda surpresa e Concordância) e Parâmetros de Manutenção (controle "QR Code também para finalizar a sala" e orientação da foto no item).
+- Novos: Como validar uma ronda, Como fazer uma ronda surpresa e Como ler a Concordância.
+- Animações em `public/ajuda/` (roteiro local `ferramentas/animacoes/manutencao-ajuda.mjs`, nomes anonimizados, sem gravar no banco: cada uma para antes do botão final): a validação com Discordo, o encerramento com motivo e a ronda surpresa.
