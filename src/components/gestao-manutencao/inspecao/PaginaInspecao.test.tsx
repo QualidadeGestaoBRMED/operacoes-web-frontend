@@ -94,8 +94,8 @@ function inspecao(dados: Partial<InspecaoSala> = {}): InspecaoSala {
         categoria: "infraestrutura",
         identificacao: "PAT-1",
         itens: [
-          { id: 100, descricao: "Filtro limpo", criterio_conformidade: "Sem poeira", resultado: null, observacao: "", fotos: [] },
-          { id: 101, descricao: "Sem ruído", criterio_conformidade: "", resultado: null, observacao: "", fotos: [] },
+          { id: 100, descricao: "Filtro limpo", criterio_conformidade: "Sem poeira", orientacao_foto: "", resultado: null, observacao: "", fotos: [] },
+          { id: 101, descricao: "Sem ruído", criterio_conformidade: "", orientacao_foto: "", resultado: null, observacao: "", fotos: [] },
         ],
       },
     ],
@@ -655,7 +655,7 @@ describe("PaginaInspecao", () => {
       tipo_equipamento_nome: "Ar-condicionado",
       categoria: "infraestrutura" as const,
       identificacao: "",
-      itens: [{ id: 100, descricao: "Filtro limpo", criterio_conformidade: "", resultado: null, observacao: "", fotos: [] }],
+      itens: [{ id: 100, descricao: "Filtro limpo", criterio_conformidade: "", orientacao_foto: "", resultado: null, observacao: "", fotos: [] }],
     });
     vi.mocked(buscarInspecao).mockResolvedValue(
       inspecao({ equipamentos: [semPatrimonio(21), semPatrimonio(22)] }),
@@ -674,7 +674,7 @@ describe("PaginaInspecao", () => {
           {
             ...inspecao().equipamentos[0],
             itens: [
-              { id: 100, descricao: "Filtro limpo", criterio_conformidade: "", resultado: "nao_conforme", observacao: "", fotos: [] },
+              { id: 100, descricao: "Filtro limpo", criterio_conformidade: "", orientacao_foto: "", resultado: "nao_conforme", observacao: "", fotos: [] },
             ],
           },
         ],

@@ -58,7 +58,8 @@
 | STC-1231 Cabeçalho e entrada do prestador no padrão visual do Atlas | P8 | ✅ Mergeada (PR #214) |
 | STC-1232 Nome escrito na planta coberto pela pílula da sala | Planta | ✅ Mergeada (PR #215) |
 | STC-1050 Homologação no celular e piloto na unidade Rio de Janeiro, Centro | P8 | A fazer |
-| STC-1259 Só a gestão encerra a ronda, com motivo; ronda concluída na última sala | Decisão de 09/12 | ✅ Concluída na branch (backend: STC-1258) |
+| STC-1259 Só a gestão encerra a ronda, com motivo; ronda concluída na última sala | Decisão de 09/12 | ✅ Mergeada (PR #216) |
+| STC-1229 Orientação da foto em cada item do catálogo | Semanal de 02/12 (STC-1218) | ✅ Concluída na branch (backend: STC-1223) |
 
 ---
 
@@ -742,3 +743,9 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Na confirmação de quem gere, com sala faltando, o campo "Por que as salas ficaram para trás?" é obrigatório (até 500 caracteres; espaços não contam) e vai para a API como `motivo`, que fica no histórico da ronda. Com todas as salas finalizadas, o campo não aparece.
 - Na página da ronda encerrada, o último encerramento com justificativa aparece abaixo da situação: "Encerrada por {autor} em {data e hora} · {motivo}. {salas que faltaram}" (ou "Encerrada automaticamente no fim do dia"). A ronda remarcada depois de encerrada, ou refeita até a última sala, não mostra o motivo antigo.
 - Vai ao ar junto com a STC-1258: com o backend antigo, a ronda não fecharia na última sala e o técnico ficaria sem o botão.
+
+### Como ficou na STC-1229 (orientação da foto em cada item)
+- Parâmetros, cadastro do tipo de equipamento: cada item ganha "Orientação da foto", aberta como o critério (botão "+ Orientação da foto" quando vazia). Vai no PATCH dos itens como `orientacao_foto`; mudar só ela não cria item novo (STC-1223).
+- Inspeção (técnico e prestador): `OrientacaoDaFoto`, com o ícone da câmera, logo abaixo do critério do item. Sem orientação, nada aparece.
+- Validação do coordenador: no item Conforme, o critério e a orientação aparecem abaixo do nome, antes da foto, para conferir se ela seguiu o padrão. O Não conforme não mostra, porque não tem foto para conferir.
+- A consulta da inspeção finalizada não mostra a orientação: ali ninguém fotografa nem confere.

@@ -192,7 +192,7 @@ describe("AbaSalasEquipamentos", () => {
           tipo_equipamento_nome: "Maca",
           categoria: "mobiliario",
           identificacao: "",
-          itens: [{ id: 1, descricao: "Estofado", criterio_conformidade: "", resultado: "nao_conforme" }],
+          itens: [{ id: 1, descricao: "Estofado", criterio_conformidade: "", orientacao_foto: "", resultado: "nao_conforme" }],
         },
       ],
     } as never);
@@ -420,8 +420,8 @@ describe("AbaSalasEquipamentos", () => {
         categoria: "mobiliario",
         ativo: true,
         itens: [
-          { id: 1, descricao: "Estofado sem rasgos", criterio_conformidade: "Sem rasgo maior que 1 cm", created_at: "" },
-          { id: 2, descricao: "Rodízios travando", criterio_conformidade: "", created_at: "" },
+          { id: 1, descricao: "Estofado sem rasgos", criterio_conformidade: "Sem rasgo maior que 1 cm", orientacao_foto: "", created_at: "" },
+          { id: 2, descricao: "Rodízios travando", criterio_conformidade: "", orientacao_foto: "", created_at: "" },
         ],
         itens_alterados_em: null,
       },

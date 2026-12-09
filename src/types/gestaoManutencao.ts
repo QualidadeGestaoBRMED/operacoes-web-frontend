@@ -203,6 +203,8 @@ export interface ItemDaInspecao {
   id: number;
   descricao: string;
   criterio_conformidade: string;
+  /** Como fotografar o item (STC-1223); vazia sem orientação cadastrada. */
+  orientacao_foto: string;
   resultado: ResultadoDoItem | null;
   /** Só do Conforme. */
   observacao: string;
@@ -345,6 +347,8 @@ export interface ItemVerificacao {
   id: number;
   descricao: string;
   criterio_conformidade: string;
+  /** Como fotografar o item (STC-1223): muda no mesmo item, sem criar outro. */
+  orientacao_foto: string;
   created_at: string;
 }
 
@@ -375,7 +379,12 @@ export interface TipoEquipamentoPayload {
   nome?: string;
   categoria?: CategoriaEquipamento;
   ativo?: boolean;
-  itens?: { id?: number; descricao: string; criterio_conformidade: string }[];
+  itens?: {
+    id?: number;
+    descricao: string;
+    criterio_conformidade: string;
+    orientacao_foto: string;
+  }[];
 }
 
 // ── Rondas (STC-1034) ──────────────────────────────────────────────────

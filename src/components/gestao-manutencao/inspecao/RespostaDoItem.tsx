@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Check, CloudOff, ExternalLink, Loader2, Minus, X, type LucideIcon } from "lucide-react";
+import { Camera, Check, CloudOff, ExternalLink, Loader2, Minus, X, type LucideIcon } from "lucide-react";
 import type { RespostaLocal } from "@/hooks/useRespostasDaInspecao";
 import { naoApontadoAntes, ROTULO_RESULTADO } from "@/lib/gestaoManutencao";
 import { formatarDataISO } from "@/lib/gestaoRH";
@@ -40,6 +40,24 @@ export const COR_DO_RESULTADO: Record<ResultadoDoItem, string> = {
   nao_conforme: "bg-red-600/10 text-red-700",
   nao_se_aplica: "bg-slate-500/12 text-slate-700",
 };
+
+/**
+ * Como fotografar o item (STC-1223), cadastrada no catálogo: para quem
+ * executa, ao responder, e para quem valida, ao conferir a foto. Sem
+ * orientação, nada aparece.
+ */
+export function OrientacaoDaFoto({ orientacao }: { orientacao: string | undefined }) {
+  if (!orientacao) return null;
+  return (
+    <p className="flex items-start gap-1.5 text-[12.5px] text-muted-foreground">
+      <Camera aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      <span className="min-w-0 break-words">
+        <span className="sr-only">Orientação da foto: </span>
+        {orientacao}
+      </span>
+    </p>
+  );
+}
 
 /**
  * O que foi enviado com o Conforme: a miniatura da foto e a observação.
@@ -198,6 +216,7 @@ export function RespostaDoItem({
           {item.criterio_conformidade && (
             <p className="text-[12.5px] text-muted-foreground">{item.criterio_conformidade}</p>
           )}
+          <OrientacaoDaFoto orientacao={item.orientacao_foto} />
           <ComparacaoComAUltimaValidada item={item} resultado={resultado} />
         </div>
       </div>
