@@ -725,7 +725,7 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 
 ### Como ficou na STC-1231 (cabeçalho e entrada do prestador)
 
-- Telas logadas do prestador (`/prestador/...`): o `CabecalhoDoPrestador` é a barra escura do topo do Atlas (`bg-sidebar`, 64 px), com "Manutenção" à esquerda e o nome do prestador e "Sair" à direita. Nome comprido corta com reticências e fica inteiro no `title`.
+- Telas logadas do prestador (`/prestador/...`): o `CabecalhoDoPrestador` é a barra escura do topo do Atlas (`bg-sidebar`, 64 px), igual à das telas internas: "Gestão de Manutenção" à esquerda; à direita, as iniciais e "Olá, nome do prestador" (no celular, só as iniciais), com o "Sair" no menu que abre ao tocar.
 - Telas de entrada (`/prestador/entrar`, "Você é da BR MED?" e "Entrar como prestador"): sem cabeçalho, na moldura da tela de login. No celular, "Atlas" e "Plataforma de Operações · BR MED" acima do conteúdo; no computador, também o painel com o logo BR MED e o degradê.
 - O painel da marca saiu do login para `components/layout/PainelDaMarca.tsx`, usado pelas duas telas.
 - Conteúdo e fluxo das telas do prestador não mudaram.
