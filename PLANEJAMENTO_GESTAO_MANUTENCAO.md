@@ -54,8 +54,8 @@
 | STC-1241 "Fotos só pela câmera" em todas as fotos e QR Code também para finalizar a sala | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #210) |
 | STC-1227 Validação da ronda pelo coordenador | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #211) |
 | STC-1228 Ronda surpresa da gestão | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #212) |
-| STC-1230 Aba Concordância em Inspeções | Semanal de 02/12 (STC-1218) | ✅ Concluída na branch |
-| STC-1231 Cabeçalho e entrada do prestador no padrão visual do Atlas | P8 | A fazer |
+| STC-1230 Aba Concordância em Inspeções | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #213) |
+| STC-1231 Cabeçalho e entrada do prestador no padrão visual do Atlas | P8 | ✅ Concluída na branch |
 | STC-1232 Nome escrito na planta coberto pela pílula da sala | Planta | A fazer |
 | STC-1050 Homologação no celular e piloto na unidade Rio de Janeiro, Centro | P8 | A fazer |
 
@@ -722,3 +722,10 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Os campos de data e a validação do período saíram da Recorrência para `PeriodoDosIndicadores.tsx`, usado pelas duas abas.
 - Análise de falhas: a quarta aba passava da largura em 360 px e ficava inacessível (faixa rolável com a aba aberta à vista); com rondas validadas e nenhum item conferido, o resumo diria "— de concordância" (passa a dizer "Sem itens conferidos").
 - Testes: `PainelConcordancia.test.tsx` (período padrão, resumo e tabelas, ordenação pelo percentual, vazio sem 0%, unidade não gerida, celular com duas colunas, período inválido fora da API) e a aba em `AbasInspecoes.test.tsx`.
+
+### Como ficou na STC-1231 (cabeçalho e entrada do prestador)
+
+- Telas logadas do prestador (`/prestador/...`): o `CabecalhoDoPrestador` é a barra escura do topo do Atlas (`bg-sidebar`, 64 px), igual à das telas internas: "Gestão de Manutenção" à esquerda; à direita, as iniciais e "Olá, nome do prestador" (no celular, só as iniciais), com o "Sair" no menu que abre ao tocar.
+- Telas de entrada (`/prestador/entrar`, "Você é da BR MED?" e "Entrar como prestador"): sem cabeçalho, na moldura da tela de login. No celular, "Atlas" e "Plataforma de Operações · BR MED" acima do conteúdo; no computador, também o painel com o logo BR MED e o degradê.
+- O painel da marca saiu do login para `components/layout/PainelDaMarca.tsx`, usado pelas duas telas.
+- Conteúdo e fluxo das telas do prestador não mudaram.
