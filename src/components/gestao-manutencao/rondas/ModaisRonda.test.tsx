@@ -581,6 +581,11 @@ describe("Encerrar ronda", () => {
     const confirmar = screen.getByRole("button", { name: "Encerrar ronda" });
     expect(confirmar).toBeDisabled();
     const motivo = screen.getByLabelText(/Por que as salas ficaram para trás/);
+    // O leitor de tela anuncia que é obrigatório e por quê.
+    expect(motivo).toBeRequired();
+    expect(motivo).toHaveAccessibleDescription(
+      "Obrigatório para encerrar com sala faltando. Fica no histórico da ronda.",
+    );
     await user.type(motivo, "   ");
     expect(confirmar).toBeDisabled();
     await user.clear(motivo);
