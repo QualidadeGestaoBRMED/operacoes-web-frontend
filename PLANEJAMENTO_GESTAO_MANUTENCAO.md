@@ -735,4 +735,5 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - A ronda fecha sozinha ao finalizar a última sala (STC-1258). `podeEncerrar` passou a ser só Em andamento e `pode_gerir`: técnico e prestador não veem "Encerrar ronda" nos cartões de hoje, na lista de Rondas nem na página da ronda.
 - Finalizada a última sala, `SalaFinalizada` mostra "Ronda concluída. Todas as salas foram feitas." no lugar de "Encerre a ronda na tela da ronda".
 - Na confirmação de quem gere, com sala faltando, o campo "Por que as salas ficaram para trás?" é obrigatório (até 500 caracteres; espaços não contam) e vai para a API como `motivo`, que fica no histórico da ronda. Com todas as salas finalizadas, o campo não aparece.
+- Na página da ronda encerrada, o último encerramento com justificativa aparece abaixo da situação: "Encerrada por {autor} em {data e hora} · {motivo}. {salas que faltaram}" (ou "Encerrada automaticamente no fim do dia"). A ronda remarcada depois de encerrada, ou refeita até a última sala, não mostra o motivo antigo.
 - Vai ao ar junto com a STC-1258: com o backend antigo, a ronda não fecharia na última sala e o técnico ficaria sem o botão.
