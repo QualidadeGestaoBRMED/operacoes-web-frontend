@@ -105,6 +105,31 @@ function AreaDeToqueDaSala({
   );
 }
 
+/**
+ * Cobre o rótulo escrito no PDF embaixo da pílula da sala marcada pelo nome,
+ * na cor do fundo da planta: o nome, o número no círculo e a linha da área
+ * (`rotulo_inteiro`, STC-1257), ou só o nome quando a sala não tem ele.
+ * Sem a máscara, o texto da planta aparece por baixo e em volta da pílula,
+ * e o nome do cadastro fica duplicado com o da planta. Fica em % da planta,
+ * então acompanha o zoom. Só existe quando a pílula mostra o nome; no ponto
+ * colorido, o nome impresso é o que identifica a sala.
+ */
+function MascaraDoNomeNaPlanta({ sala, rotulo }: { sala: Sala; rotulo: RotuloNaPlanta }) {
+  return (
+    <span
+      aria-hidden
+      data-testid={`mascara-${sala.id}`}
+      style={{
+        left: `${rotulo.x * 100}%`,
+        top: `${rotulo.y * 100}%`,
+        width: `${rotulo.largura * 100}%`,
+        height: `${rotulo.altura * 100}%`,
+      }}
+      className="pointer-events-none absolute -translate-1/2 bg-white"
+    />
+  );
+}
+
 // A pílula da sala marcada pelo nome, translúcida para não tapar a planta
 // (paredes e portas aparecem através dela): a sala com problema continua
 // saltando aos olhos pela cor; a sem inspeção, que é a maioria, fica quase
@@ -1087,6 +1112,18 @@ export function ImagemDaPlanta({
                 if (renovouSozinha.current !== planta.id) void buscarUrlsDeNovo();
               }}
             />
+          )}
+          {/* Logo acima da imagem e abaixo de tudo o que a tela desenha: a
+              máscara cobre só o texto da planta, nunca a área ou o nome de
+              outra sala. */}
+          {salas.map((sala) =>
+            sala.rotulo && rotulos.has(sala.id) && desenhando?.id !== sala.id ? (
+              <MascaraDoNomeNaPlanta
+                key={sala.id}
+                sala={sala}
+                rotulo={sala.rotulo_inteiro ?? sala.rotulo}
+              />
+            ) : null,
           )}
           <svg
             className="absolute inset-0 size-full overflow-visible"

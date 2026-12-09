@@ -90,6 +90,9 @@ export interface Sala {
    * centro e tamanho, relativos à imagem. Desenhar a área o substitui.
    */
   rotulo?: RotuloNaPlanta | null;
+  /** O nome com o número e a área escritos em volta dele (STC-1257): a
+   * caixa que a tela cobre embaixo da pílula. Nula sem nome escrito. */
+  rotulo_inteiro?: RotuloNaPlanta | null;
   /** Nula logo depois de criada; a lista seguinte traz a cor. */
   situacao: SituacaoDaSala | null;
   ultima_inspecao: { id: number; fim: string } | null;
