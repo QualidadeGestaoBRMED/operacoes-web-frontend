@@ -58,6 +58,7 @@
 | STC-1231 Cabeçalho e entrada do prestador no padrão visual do Atlas | P8 | ✅ Concluída na branch |
 | STC-1232 Nome escrito na planta coberto pela pílula da sala | Planta | A fazer |
 | STC-1050 Homologação no celular e piloto na unidade Rio de Janeiro, Centro | P8 | A fazer |
+| STC-1229 Orientação da foto em cada item do catálogo | Semanal de 02/12 (STC-1218) | ✅ Concluída na branch (backend: STC-1223) |
 
 ---
 
@@ -729,3 +730,9 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Telas de entrada (`/prestador/entrar`, "Você é da BR MED?" e "Entrar como prestador"): sem cabeçalho, na moldura da tela de login. No celular, "Atlas" e "Plataforma de Operações · BR MED" acima do conteúdo; no computador, também o painel com o logo BR MED e o degradê.
 - O painel da marca saiu do login para `components/layout/PainelDaMarca.tsx`, usado pelas duas telas.
 - Conteúdo e fluxo das telas do prestador não mudaram.
+
+### Como ficou na STC-1229 (orientação da foto em cada item)
+- Parâmetros, cadastro do tipo de equipamento: cada item ganha "Orientação da foto", aberta como o critério (botão "+ Orientação da foto" quando vazia). Vai no PATCH dos itens como `orientacao_foto`; mudar só ela não cria item novo (STC-1223).
+- Inspeção (técnico e prestador): `OrientacaoDaFoto`, com o ícone da câmera, logo abaixo do critério do item. Sem orientação, nada aparece.
+- Validação do coordenador: no item Conforme, o critério e a orientação aparecem abaixo do nome, antes da foto, para conferir se ela seguiu o padrão. O Não conforme não mostra, porque não tem foto para conferir.
+- A consulta da inspeção finalizada não mostra a orientação: ali ninguém fotografa nem confere.
