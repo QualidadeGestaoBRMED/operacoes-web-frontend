@@ -26,7 +26,7 @@ import type {
   ItemDaInspecao,
   SalaDaRonda,
 } from "@/types/gestaoManutencao";
-import { COR_DO_RESULTADO, FotoEObservacao } from "../inspecao/RespostaDoItem";
+import { COR_DO_RESULTADO, FotoEObservacao, OrientacaoDaFoto } from "../inspecao/RespostaDoItem";
 
 /** O limite do motivo no servidor. */
 export const MOTIVO_MAXIMO = 1000;
@@ -56,6 +56,14 @@ function ItemParaValidar({
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-[13.5px] break-words">{item.descricao}</span>
+          {/* O que o técnico viu ao fotografar (STC-1229): o coordenador
+              confere se a foto seguiu o critério e a orientação. */}
+          {conforme && item.criterio_conformidade && (
+            <span className="text-[12.5px] break-words text-muted-foreground">
+              {item.criterio_conformidade}
+            </span>
+          )}
+          {conforme && <OrientacaoDaFoto orientacao={item.orientacao_foto} />}
           {item.resultado ? (
             <span
               className={cn(

@@ -38,6 +38,9 @@ interface LinhaItem {
   criterio: string;
   /** Campo do critério aberto: já tinha critério ou a pessoa pediu para incluir. */
   comCriterio: boolean;
+  orientacao: string;
+  /** Campo da orientação da foto aberto, como o do critério. */
+  comOrientacao: boolean;
 }
 
 let proximaChave = 0;
@@ -49,6 +52,8 @@ function linhasDe(tipo: TipoEquipamento | null): LinhaItem[] {
     descricao: item.descricao,
     criterio: item.criterio_conformidade,
     comCriterio: Boolean(item.criterio_conformidade),
+    orientacao: item.orientacao_foto,
+    comOrientacao: Boolean(item.orientacao_foto),
   }));
 }
 
@@ -57,6 +62,7 @@ function itensDoPayload(linhas: LinhaItem[]): NonNullable<TipoEquipamentoPayload
     ...(linha.id !== undefined ? { id: linha.id } : {}),
     descricao: linha.descricao.trim(),
     criterio_conformidade: linha.criterio.trim(),
+    orientacao_foto: linha.orientacao.trim(),
   }));
 }
 
@@ -108,6 +114,7 @@ function Conteudo({
   // O campo que acabou de aparecer recebe o foco: item novo ou critério aberto.
   const [focarChave, setFocarChave] = useState<number | null>(null);
   const [focarCriterio, setFocarCriterio] = useState<number | null>(null);
+  const [focarOrientacao, setFocarOrientacao] = useState<number | null>(null);
 
   const versao = rotuloDaVersao(tipo?.itens_alterados_em ?? null);
   const itemSemDescricao = linhas.some((linha) => !linha.descricao.trim());
@@ -116,7 +123,11 @@ function Conteudo({
   const itensMudaram = tipo === null ? linhas.length > 0 : !mesmosItens(tipo, linhas);
   const mudouAlgo = tipo === null || nomeMudou || categoriaMudou || itensMudaram;
 
-  function atualizarLinha(chave: number, campo: "descricao" | "criterio", valor: string) {
+  function atualizarLinha(
+    chave: number,
+    campo: "descricao" | "criterio" | "orientacao",
+    valor: string,
+  ) {
     setLinhas((atuais) =>
       atuais.map((linha) => (linha.chave === chave ? { ...linha, [campo]: valor } : linha)),
     );
@@ -299,6 +310,40 @@ function Conteudo({
                         </button>
                       )}
                     </div>
+                    {/* Como fotografar o item (STC-1223): ajustável a qualquer
+                        momento, sem criar item novo. */}
+                    <div className="pr-10 pl-7">
+                      {linha.comOrientacao ? (
+                        <Textarea
+                          aria-label={`Orientação da foto do item ${indice + 1}`}
+                          value={linha.orientacao}
+                          rows={2}
+                          placeholder="Orientação da foto. Ex.: de frente, com a tampa aberta e o filtro inteiro aparecendo"
+                          autoFocus={linha.chave === focarOrientacao}
+                          onChange={(evento) =>
+                            atualizarLinha(linha.chave, "orientacao", evento.target.value)
+                          }
+                          className="min-h-0 resize-none text-[13px]"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          aria-label={`Incluir orientação da foto no item ${indice + 1}`}
+                          onClick={() => {
+                            setFocarOrientacao(linha.chave);
+                            setLinhas((atuais) =>
+                              atuais.map((item) =>
+                                item.chave === linha.chave ? { ...item, comOrientacao: true } : item,
+                              ),
+                            );
+                          }}
+                          className="flex items-center gap-1 rounded text-xs text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+                        >
+                          <Plus aria-hidden className="size-3" />
+                          Orientação da foto
+                        </button>
+                      )}
+                    </div>
                   </li>
                 );
               })}
@@ -314,7 +359,14 @@ function Conteudo({
               setFocarChave(chave);
               setLinhas((atuais) => [
                 ...atuais,
-                { chave, descricao: "", criterio: "", comCriterio: false },
+                {
+                  chave,
+                  descricao: "",
+                  criterio: "",
+                  comCriterio: false,
+                  orientacao: "",
+                  comOrientacao: false,
+                },
               ]);
             }}
           >
