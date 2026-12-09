@@ -72,11 +72,14 @@ function renderizar(busca = "") {
   vi.mocked(useSearchParams).mockReturnValue(
     new URLSearchParams(busca) as unknown as ReturnType<typeof useSearchParams>,
   );
-  render(
-    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+  const cache = new Map();
+  const arvore = () => (
+    <SWRConfig value={{ provider: () => cache, dedupingInterval: 0 }}>
       <PainelConcordancia />
-    </SWRConfig>,
+    </SWRConfig>
   );
+  const { rerender } = render(arvore());
+  return { rerenderizar: () => rerender(arvore()) };
 }
 
 function nomesDa(secao: string) {
@@ -130,6 +133,42 @@ describe("PainelConcordancia (STC-1230)", () => {
     await user.click(within(tabela).getByRole("button", { name: /Concordância/ }));
 
     expect(nomesDa("Por técnico ou prestador")).toEqual(["Refrigeração Sul", "Paulo"]);
+  });
+
+  it("sem item conferido, o responsável fica no fim nas duas direções", async () => {
+    const user = userEvent.setup();
+    vi.mocked(buscarIndicadores).mockResolvedValue(
+      indicadores({
+        concordancia: {
+          ...CONCORDANCIA,
+          por_responsavel: [
+            { ...CONCORDANCIA.por_responsavel[0], nome: "Sem itens", percentual: null },
+            ...CONCORDANCIA.por_responsavel,
+          ],
+        },
+      }),
+    );
+    renderizar();
+    await screen.findByText("Sem itens");
+    const tabela = screen.getByRole("region", { name: "Por técnico ou prestador" });
+
+    await user.click(within(tabela).getByRole("button", { name: /Concordância/ }));
+    expect(nomesDa("Por técnico ou prestador").at(-1)).toBe("Sem itens");
+    await user.click(within(tabela).getByRole("button", { name: /Concordância/ }));
+    expect(nomesDa("Por técnico ou prestador").at(-1)).toBe("Sem itens");
+  });
+
+  it("ordenado por uma coluna só do computador, passar para o celular não derruba a tabela", async () => {
+    const user = userEvent.setup();
+    const { rerenderizar } = renderizar();
+    await screen.findByText("Paulo");
+    const tabela = screen.getByRole("region", { name: "Por técnico ou prestador" });
+    await user.click(within(tabela).getByRole("button", { name: /Divergências/ }));
+
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    rerenderizar();
+
+    expect(nomesDa("Por técnico ou prestador")).toEqual(["Paulo", "Refrigeração Sul"]);
   });
 
   it("sem ronda validada no período, explica em vez de mostrar 0%", async () => {
