@@ -69,6 +69,8 @@ A ronda fecha sozinha quando o técnico finaliza a última sala. Encerrar antes 
 3. Em **Por que as salas ficaram para trás?**, escreva o motivo. Sem ele, o botão não funciona.
 4. Clique em **Encerrar ronda**.
 
+![Na tela da ronda, Encerrar ronda: o aviso das 17 salas que faltam, a lista das que ficam Não inspecionada e o motivo escrito antes de confirmar](/ajuda/como-acompanhar-as-rondas-encerrar.webp)
+
 O motivo aparece na tela da ronda, abaixo da situação ("Encerrada por … · motivo"), e você vê ele de novo ao validar.
 
 Se o dia terminar com a ronda aberta, o Atlas fecha sozinho logo depois da meia-noite, como **Realizada parcialmente**. A ronda prevista que não começou vira **Não realizada**.

@@ -15,6 +15,8 @@ A ronda surpresa é da gestão: quem gere a manutenção vai à unidade e confer
 3. Escolha a **Data**: hoje ou um dia mais adiante.
 4. Clique em **Criar ronda surpresa**.
 
+![Em Rondas, o botão Ronda surpresa, a escolha da unidade e da data e o botão Criar ronda surpresa](/ajuda/como-fazer-uma-ronda-surpresa.webp)
+
 A ronda é sua e não avisa ninguém. A de hoje abre direto na tela da ronda; a de outro dia entra na lista como **Prevista**. Você tem uma ronda por unidade por dia.
 
 ## Fazer a ronda

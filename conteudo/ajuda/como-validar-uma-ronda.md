@@ -34,6 +34,8 @@ Se está tudo certo, clique em **Concordar com tudo** e confirme em **Validar ro
 3. Repita nos outros itens, se precisar. Para voltar atrás num item, clique em **Desfazer**.
 4. Clique em **Enviar validação** e confirme em **Validar ronda**.
 
+![Na tela Validar ronda, a sala aberta, Discordo no item Filtro limpo, o motivo da divergência e a confirmação Enviar a validação](/ajuda/como-validar-uma-ronda.webp)
+
 Cada divergência abre uma ocorrência na sala, com o técnico da ronda como responsável, para ele conferir de novo na próxima ronda.
 
 ## Depois de validar
