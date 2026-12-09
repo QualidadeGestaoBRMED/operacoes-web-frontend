@@ -207,7 +207,8 @@ export function VisaoPlanta({
   /** Sala recém-cadastrada a marcar (STC-1113): abre o Editar planta já marcando ela. */
   salaParaMarcar?: Sala | null;
 }) {
-  const podeGerir = unidade.pode_gerir;
+  // Planta e marcação das salas: quem gere a unidade e a Arquitetura.
+  const podeGerir = unidade.pode_cuidar_da_planta;
   const {
     plantas,
     isLoading,
@@ -414,7 +415,7 @@ export function VisaoPlanta({
           <p className="max-w-md text-[13px] text-muted-foreground">
             {podeGerir
               ? "Envie a planta baixa de cada andar e marque as salas sobre ela."
-              : "Quando a coordenação enviar a planta, as salas aparecem nela pintadas pela situação."}
+              : "Quando a coordenação ou a Arquitetura enviar a planta, as salas aparecem nela pintadas pela situação."}
           </p>
           {podeGerir && (
             <Button type="button" size="sm" onClick={() => setEnviarAberto(true)}>
