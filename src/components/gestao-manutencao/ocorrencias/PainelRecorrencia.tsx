@@ -6,8 +6,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Repeat, X } from "lucide-react";
 import { CabecalhoOrdenavel } from "@/components/CabecalhoOrdenavel";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -19,6 +17,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useHojeDasRondas, useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useRecorrencia } from "@/hooks/useOcorrenciasManutencao";
+import {
+  CampoDeData,
+  DIAS_DO_PADRAO,
+  dataDaUrl,
+  erroDoPeriodo,
+  numeroDaUrl,
+} from "@/components/gestao-manutencao/PeriodoDosIndicadores";
 import { ROTA_OCORRENCIAS } from "@/lib/ocorrenciasManutencao";
 import { ROTULO_CATEGORIA, somarDias } from "@/lib/gestaoManutencao";
 import { ordenarPor, proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
@@ -31,62 +36,9 @@ import type {
 } from "@/types/gestaoManutencao";
 
 const TODAS = "todas";
-/** Mesmo padrão da API: os últimos 30 dias, hoje incluído. */
-const DIAS_DO_PADRAO = 30;
-const PERIODO_MAXIMO_DIAS = 366;
 
 const CLASSE_TH =
   "sticky top-0 z-10 border-b border-border bg-muted px-3 py-2.5 text-left text-[13px] font-bold tracking-wide text-muted-foreground uppercase";
-
-function numeroDaUrl(valor: string | null): number | null {
-  if (!valor || !/^\d+$/.test(valor)) return null;
-  return Number(valor);
-}
-
-function dataDaUrl(valor: string | null): string | null {
-  return valor && /^\d{4}-\d{2}-\d{2}$/.test(valor) ? valor : null;
-}
-
-function diasEntre(de: string, ate: string): number {
-  const [a1, m1, d1] = de.split("-").map(Number);
-  const [a2, m2, d2] = ate.split("-").map(Number);
-  return (Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) / 86_400_000;
-}
-
-function CampoDeData({
-  id,
-  rotulo,
-  valor,
-  onChange,
-  invalido,
-}: {
-  id: string;
-  rotulo: string;
-  valor: string;
-  onChange: (valor: string) => void;
-  invalido: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex h-8 w-[calc(50%-6px)] items-center gap-1.5 rounded-md border border-input bg-transparent px-3 shadow-xs sm:w-auto",
-        invalido && "border-destructive",
-      )}
-    >
-      <Label htmlFor={id} className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">
-        {rotulo}
-      </Label>
-      <Input
-        id={id}
-        type="date"
-        value={valor}
-        onChange={(evento) => onChange(evento.target.value)}
-        aria-invalid={invalido || undefined}
-        className="h-full w-full min-w-0 border-0 bg-transparent p-0 text-xs shadow-none focus-visible:ring-0 aria-invalid:ring-0"
-      />
-    </div>
-  );
-}
 
 interface ColunaDaRecorrencia<T, Campo extends string> {
   campo: Campo;
@@ -320,13 +272,7 @@ export function PainelRecorrencia() {
   );
 
   // Período inválido não vai para a API: a tela fica no último válido.
-  const erroPeriodo = !dataDe || !dataAte
-    ? "Informe as duas datas."
-    : dataAte < dataDe
-      ? "A data final vem depois da inicial."
-      : diasEntre(dataDe, dataAte) > PERIODO_MAXIMO_DIAS
-        ? `Escolha um período de até ${PERIODO_MAXIMO_DIAS} dias.`
-        : null;
+  const erroPeriodo = erroDoPeriodo(dataDe, dataAte);
   const [periodo, setPeriodo] = useState({ data_de: dataDe, data_ate: dataAte });
   if (!erroPeriodo && (periodo.data_de !== dataDe || periodo.data_ate !== dataAte)) {
     setPeriodo({ data_de: dataDe, data_ate: dataAte });
