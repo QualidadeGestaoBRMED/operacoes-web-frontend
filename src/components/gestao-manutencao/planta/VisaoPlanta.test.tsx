@@ -706,6 +706,30 @@ describe("VisaoPlanta", () => {
     expect(within(painel).getByText("Copa")).toBeInTheDocument();
   });
 
+  it("sala com o nome na pílula: o nome escrito na planta fica coberto; área desenhada, não", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([
+      sala(1, "Copa", { planta: 10, rotulo: ROTULO }),
+      sala(2, "Recepção", { planta: 10, area: deslocada(0.4) }),
+    ]);
+    renderizar({ pode_gerir: false });
+
+    const copa = await screen.findByTestId("sala-pelo-nome-1");
+    expect(copa).toHaveAttribute("data-com-nome");
+    const mascara = screen.getByTestId("mascara-1");
+    // Do tamanho do nome escrito, em % da planta: acompanha o zoom.
+    expect(mascara.style).toMatchObject({
+      left: `${ROTULO.x * 100}%`,
+      top: `${ROTULO.y * 100}%`,
+      width: `${ROTULO.largura * 100}%`,
+      height: `${ROTULO.altura * 100}%`,
+    });
+    expect(mascara.getAttribute("class")).toContain("bg-white");
+    // Abaixo da pílula.
+    expect(mascara.compareDocumentPosition(copa) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("mascara-2")).not.toBeInTheDocument();
+  });
+
   it("salas lado a lado: a folga do toque abre a sala do nome mais perto, não a de cima", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     // Duas salas de exame coladas: as áreas de toque se sobrepõem.
@@ -793,6 +817,8 @@ describe("VisaoPlanta", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Marcar de novo" }));
     expect(screen.getByTestId("sala-pelo-nome-1").getAttribute("class")).toContain("opacity-20");
     expect(screen.getByTestId("camada-do-toque")).toBeInTheDocument();
+    // Marcando de novo, o nome escrito na planta volta a aparecer, para o toque.
+    expect(screen.queryByTestId("mascara-1")).not.toBeInTheDocument();
   });
 
   it("o foco do teclado na sala pelo nome mostra o nome sob ela", async () => {
