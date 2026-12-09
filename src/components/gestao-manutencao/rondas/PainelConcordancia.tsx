@@ -43,7 +43,7 @@ interface Coluna<T> {
   rotulo: string;
   /** Vazia: a coluna fica com o que sobra. */
   largura: string;
-  chave: (item: T) => string | number;
+  chave: (item: T) => string | number | null;
   celula: (item: T) => React.ReactNode;
 }
 
@@ -118,8 +118,8 @@ function colunas<T extends ContagemDaConcordancia & { nome: string }>(
     campo: "percentual",
     rotulo: "Concordância",
     largura: "w-36",
-    // Sem item validado, o percentual não existe: vai para o fim na ordem.
-    chave: (item) => item.percentual ?? -1,
+    // Sem item validado, o percentual não existe: vai para o fim nas duas direções.
+    chave: (item) => item.percentual,
     celula: (item) => (
       <Percentual
         valor={item.percentual}
@@ -176,7 +176,11 @@ function TabelaDaConcordancia<T extends ContagemDaConcordancia & { nome: string 
   carregando: boolean;
   rolagemNaPagina: boolean;
 }) {
-  const [ordenacao, setOrdenacao] = useState<Ordenacao<Campo> | null>(null);
+  const [escolhida, setOrdenacao] = useState<Ordenacao<Campo> | null>(null);
+  // Ao passar do computador para o celular, a coluna ordenada pode sumir;
+  // aí a tabela volta para a ordem da API.
+  const ordenacao =
+    escolhida && colunasDaTabela.some((coluna) => coluna.campo === escolhida.campo) ? escolhida : null;
   const linhas = useMemo(
     () =>
       ordenarPor(
@@ -184,7 +188,7 @@ function TabelaDaConcordancia<T extends ContagemDaConcordancia & { nome: string 
         ordenacao,
         Object.fromEntries(colunasDaTabela.map((coluna) => [coluna.campo, coluna.chave])) as Record<
           Campo,
-          (item: T) => string | number
+          (item: T) => string | number | null
         >,
       ),
     [itens, ordenacao, colunasDaTabela],
