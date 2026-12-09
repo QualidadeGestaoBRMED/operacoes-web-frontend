@@ -62,6 +62,7 @@
 | STC-1229 Orientação da foto em cada item do catálogo | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #217) |
 | STC-1261 Ajuda da Gestão de Manutenção atualizada para a entrega, com animações | Entrega de 09/12 | ✅ Mergeada |
 | STC-1266 Botão de ronda surpresa para o setor Arquitetura | Entrega de 09/12 | ✅ Concluída na branch |
+| STC-1270 Planta e salas seguem pode_cuidar_da_planta | Entrega de 09/12 | ✅ Concluída na branch |
 
 ---
 
@@ -759,3 +760,7 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 
 ### Como ficou na STC-1266 (ronda surpresa da Arquitetura)
 - O botão "Ronda surpresa" em Rondas segue `pode_fazer_surpresa` da unidade, que o backend devolve para quem gere e para o setor Arquitetura (STC-1265). O resto das telas já segue `pode_gerir` e o alcance do menu: a Arquitetura vê o módulo inteiro sem os botões de gestão.
+
+### Como ficou na STC-1270 (planta e salas da Arquitetura)
+- A tela da planta (enviar, editar, marcar salas) segue `pode_cuidar_da_planta`, que o backend devolve para quem gere e para o setor Arquitetura (STC-1269).
+- Na aba Salas e equipamentos, nova sala, editar, ordenar, desativar e reativar seguem `pode_cuidar_da_planta`; etiquetas, Reemitir QR Code e equipamentos continuam com `pode_gerir`.

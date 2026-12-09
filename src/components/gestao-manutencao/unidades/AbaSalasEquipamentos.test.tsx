@@ -87,6 +87,7 @@ function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutenc
     salas_duracao_suspeita: 0,
     pode_gerir: true,
     pode_fazer_surpresa: true,
+    pode_cuidar_da_planta: true,
     responsavel_valido: null,
     tem_sala_ativa: true,
     opcoes_de_responsavel: { usuarios: [], prestadores: [] },
@@ -198,7 +199,7 @@ describe("AbaSalasEquipamentos", () => {
       ],
     } as never);
     const user = userEvent.setup();
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     await user.click(await screen.findByRole("button", { name: /^Consultório 1/, expanded: false }));
     expect(
       await screen.findByText("Última inspeção: 17/11 às 11:10 · 12 min · 1 não conformidade"),
@@ -220,13 +221,29 @@ describe("AbaSalasEquipamentos", () => {
 
   it("quem só vê a unidade consulta salas e equipamentos, sem botões de cadastro", async () => {
     const user = userEvent.setup();
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     await user.click(await screen.findByRole("button", { name: /Consultório 1/ }));
     expect(await screen.findByText("Maca")).toBeInTheDocument();
     for (const rotulo of [/Nova sala/, /Etiquetas da unidade/, /Etiqueta$/, /Mais ações/, /Reativar/, /Editar/]) {
       expect(screen.queryByRole("button", { name: rotulo })).not.toBeInTheDocument();
     }
     expect(screen.queryByRole("button", { name: "Incluir equipamento ou estrutura" })).not.toBeInTheDocument();
+  });
+
+  it("a Arquitetura cuida das salas, sem etiqueta, QR Code nem equipamentos (STC-1270)", async () => {
+    const user = userEvent.setup();
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: true });
+    await user.click(await screen.findByRole("button", { name: /^Consultório 1/, expanded: false }));
+    expect(await screen.findByText("Maca")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Nova sala/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Editar Consultório 1/ })).toBeInTheDocument();
+    for (const rotulo of [/Etiquetas da unidade/, /Etiqueta$/]) {
+      expect(screen.queryByRole("button", { name: rotulo })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole("button", { name: "Incluir equipamento ou estrutura" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Mais ações de Consultório 1/ }));
+    expect(await screen.findByRole("menuitem", { name: /Desativar sala/ })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Reemitir QR Code/ })).not.toBeInTheDocument();
   });
 
   it("sala nova sugere os equipamentos padrão do tipo, um por unidade da quantidade", async () => {
@@ -427,7 +444,7 @@ describe("AbaSalasEquipamentos", () => {
         itens_alterados_em: null,
       },
     ]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
     expect(await screen.findByRole("heading", { name: /Mobiliário\s*· 1/ })).toBeInTheDocument();
     expect(screen.getByText("PAT-9")).toBeInTheDocument();
@@ -584,7 +601,7 @@ describe("AbaSalasEquipamentos", () => {
 
     it("quem só vê a unidade não vê a alça", async () => {
       vi.mocked(listarSalas).mockResolvedValue([sala(5, "Consultório 1", 0), sala(7, "Copa", 1)]);
-      renderizar({ pode_gerir: false });
+      renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
       await screen.findByRole("button", { name: /^Consultório 1/ });
       expect(screen.queryByRole("button", { name: /^Mover/ })).not.toBeInTheDocument();
     });
@@ -822,7 +839,7 @@ describe("AbaSalasEquipamentos", () => {
         equipamento(1, "Ar-condicionado"),
         equipamento(2, "Ar-condicionado"),
       ]);
-      renderizar({ pode_gerir: false });
+      renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
       const user = userEvent.setup();
       await user.click(await screen.findByRole("button", { name: /^Consultório 1/ }));
       expect(await screen.findByText("Ar-condicionado 2")).toBeInTheDocument();

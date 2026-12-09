@@ -41,6 +41,8 @@ export interface UnidadeManutencao {
   pode_gerir: boolean;
   /** Quem gere a unidade e o setor Arquitetura fazem a ronda surpresa. */
   pode_fazer_surpresa: boolean;
+  /** Planta e salas: quem gere a unidade e o setor Arquitetura. */
+  pode_cuidar_da_planta: boolean;
   /**
    * O responsável do perfil ainda pode fazer a ronda (STC-1088); sem ele, a
    * geração não cria ronda. Nulo sem perfil.

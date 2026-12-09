@@ -55,6 +55,7 @@ function unidade(dados: Partial<UnidadeManutencaoDetalhe> = {}): UnidadeManutenc
     salas_duracao_suspeita: 0,
     pode_gerir: true,
     pode_fazer_surpresa: true,
+    pode_cuidar_da_planta: true,
     responsavel_valido: null,
     tem_sala_ativa: true,
     opcoes_de_responsavel: { usuarios: [], prestadores: [] },
@@ -248,7 +249,7 @@ describe("VisaoPlanta", () => {
       sala(1, "Consultório 1", { planta: 10, area: AREA, situacao: "ocorrencia_aberta" }),
       sala(2, "Recepção", { planta: 10, area: deslocada(0.4), situacao: "conforme" }),
     ]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     const consultorio = await screen.findByRole("button", {
       name: "Consultório 1: Ocorrência aberta",
     });
@@ -279,7 +280,7 @@ describe("VisaoPlanta", () => {
       salaDaRonda(1, "Consultório 1", "pendente"),
       salaDaRonda(2, "Recepção", "pendente"),
     ]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     await vi.waitFor(() => expect(screen.getByTestId("posicao-2")).toHaveTextContent("1"));
     expect(screen.getByTestId("posicao-1")).toHaveTextContent("3");
     expect(screen.queryByTestId("posicao-4")).not.toBeInTheDocument();
@@ -291,7 +292,7 @@ describe("VisaoPlanta", () => {
       sala(1, "Consultório 1", { planta: 10, area: AREA, ordem: 0 }),
       sala(2, "Copa", { planta: 10, rotulo: ROTULO, ordem: 1 }),
     ]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     await screen.findByRole("button", { name: "Copa: Sem inspeção há 30 dias" });
     expect(screen.queryByTestId("posicao-1")).not.toBeInTheDocument();
     expect(screen.queryByTestId("posicao-2")).not.toBeInTheDocument();
@@ -331,7 +332,7 @@ describe("VisaoPlanta", () => {
       .mockResolvedValueOnce([TERREO])
       .mockResolvedValue([{ ...TERREO, imagem: "/media/planta-10-nova.png" }]);
     vi.mocked(listarSalas).mockResolvedValue([]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     fireEvent.error(await screen.findByAltText("Planta: Térreo"));
 
     expect(screen.queryByText(/Não foi possível mostrar a imagem/)).not.toBeInTheDocument();
@@ -347,7 +348,7 @@ describe("VisaoPlanta", () => {
   it("depois de carregar, uma falha nova volta a renovar sozinha (STC-1177)", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     const imagem = await screen.findByAltText("Planta: Térreo");
     const antes = buscasDasPlantas();
     fireEvent.error(imagem);
@@ -362,7 +363,7 @@ describe("VisaoPlanta", () => {
   it("trocar de andar e voltar dá à planta uma nova renovação (STC-1177)", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO, PRIMEIRO]);
     vi.mocked(listarSalas).mockResolvedValue([]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     const user = userEvent.setup();
     // Térreo: a primeira falha renova, e a imagem não chega a carregar.
     const antes = buscasDasPlantas();
@@ -381,7 +382,7 @@ describe("VisaoPlanta", () => {
   it("tentar de novo volta a mostrar a imagem mesmo com a mesma URL (terceira rodada do bot)", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     await falharDuasVezes();
     await userEvent.setup().click(screen.getByRole("button", { name: "Tentar novamente" }));
     // Sem R2 a URL é a mesma: a imagem volta a ser pedida, sem o aviso.
@@ -392,7 +393,7 @@ describe("VisaoPlanta", () => {
   it("imagem da planta que não carrega avisa e busca as plantas de novo (code review do bot)", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     await falharDuasVezes();
     expect(screen.getByText(/Não foi possível mostrar a imagem da planta Térreo/)).toBeInTheDocument();
     // A URL assinada vem com as plantas: tentar de novo as busca.
@@ -410,7 +411,7 @@ describe("VisaoPlanta", () => {
       sala(1, "Consultório 1", { planta: 10, area: AREA }),
     ]);
     vi.mocked(listarEquipamentos).mockRejectedValue(new Error("sem rede"));
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     await userEvent.setup().click(await screen.findByRole("button", { name: /^Consultório 1/ }));
     const painel = await screen.findByRole("dialog");
     expect(
@@ -429,7 +430,7 @@ describe("VisaoPlanta", () => {
       }),
     ]);
     vi.mocked(buscarInspecao).mockRejectedValue(new Error("sem rede"));
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     await userEvent.setup().click(await screen.findByRole("button", { name: /^Consultório 1/ }));
     const painel = await screen.findByRole("dialog");
     expect(await within(painel).findByText(/Não foi possível carregar a inspeção/)).toBeInTheDocument();
@@ -442,7 +443,7 @@ describe("VisaoPlanta", () => {
       sala(1, "Consultório 1", { planta: 10, area: AREA }),
       sala(2, "Sala de exames", { planta: 11, area: AREA }),
     ]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     // Em ordem de andar: o Térreo primeiro.
     expect(await screen.findByAltText("Planta: Térreo")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Consultório 1/ })).toBeInTheDocument();
@@ -552,7 +553,7 @@ describe("VisaoPlanta", () => {
     vi.mocked(listarSalas).mockResolvedValue([
       sala(1, "Copa", { planta: 10, rotulo: ROTULO, area: AREA }),
     ]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     expect(await screen.findByTestId("sala-pelo-nome-1")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /^Copa:/ })).toHaveLength(1);
     expect(screen.queryByTestId("rotulo-1")).not.toBeInTheDocument();
@@ -672,7 +673,7 @@ describe("VisaoPlanta", () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     const nova = sala(6, "Consultório 2");
     vi.mocked(listarSalas).mockResolvedValue([nova]);
-    renderizar({ pode_gerir: false }, nova);
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false }, nova);
     await screen.findByTestId("camada-do-toque").catch(() => null);
     expect(screen.queryByRole("button", { name: "Concluir edição" })).not.toBeInTheDocument();
   });
@@ -684,7 +685,7 @@ describe("VisaoPlanta", () => {
       // Marcada antes por área: continua no polígono.
       sala(2, "Recepção", { planta: 10, area: deslocada(0.4), situacao: "conforme" }),
     ]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
 
     const copa = await screen.findByRole("button", { name: "Copa: Ocorrência aberta" });
     expect(copa.tagName).toBe("BUTTON");
@@ -729,7 +730,7 @@ describe("VisaoPlanta", () => {
         sala(2, "Exame clínico 2", { planta: 10, rotulo: { x: 0.505, ...colado } }),
         sala(3, "Copa", { planta: 10, rotulo: ROTULO }),
       ]);
-      renderizar({ pode_gerir: false });
+      renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
 
       // Antes da medida, todas levam o nome: espera as coladas virarem ponto.
       await vi.waitFor(() =>
@@ -752,7 +753,7 @@ describe("VisaoPlanta", () => {
     vi.mocked(listarSalas).mockResolvedValue([
       sala(1, "Copa", { planta: 10, rotulo: ROTULO, rotulo_inteiro: inteiro }),
     ]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
 
     const mascara = await screen.findByTestId("mascara-1");
     expect(mascara.style).toMatchObject({
@@ -771,7 +772,7 @@ describe("VisaoPlanta", () => {
       sala(1, "Copa", { planta: 10, rotulo: ROTULO }),
       sala(2, "Recepção", { planta: 10, area: deslocada(0.4) }),
     ]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
 
     const copa = await screen.findByTestId("sala-pelo-nome-1");
     expect(copa).toHaveAttribute("data-com-nome");
@@ -801,7 +802,7 @@ describe("VisaoPlanta", () => {
       sala(1, "Exame 1", { planta: 10, rotulo: { x: 0.5, y: 0.4, largura: 0.01, altura: 0.01 } }),
       sala(2, "Exame 2", { planta: 10, rotulo: { x: 0.52, y: 0.4, largura: 0.01, altura: 0.01 } }),
     ]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     // O toque cai na área da Exame 2 (desenhada por último), mais perto da 1.
     const toque = await screen.findByTestId("toque-2");
     const em = naTela(toque.parentElement!);
@@ -812,7 +813,7 @@ describe("VisaoPlanta", () => {
   it("tocar na folga em volta do nome pequeno também abre a sala", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([sala(1, "DML", { planta: 10, rotulo: ROTULO })]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     await userEvent.setup().click(await screen.findByTestId("toque-1"));
     expect(within(await screen.findByRole("dialog")).getByText("DML")).toBeInTheDocument();
   });
@@ -852,7 +853,7 @@ describe("VisaoPlanta", () => {
       card: null,
       salas: [salaDaRonda(1, "Copa", "em_inspecao")],
     });
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
 
     expect(
       await screen.findByRole("button", {
@@ -888,7 +889,7 @@ describe("VisaoPlanta", () => {
   it("o foco do teclado na sala pelo nome mostra o nome sob ela", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([sala(1, "Copa", { planta: 10, rotulo: ROTULO })]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     const copa = await screen.findByRole("button", { name: "Copa: Sem inspeção há 30 dias" });
     act(() => copa.focus());
     const balao = screen.getByTestId("nome-da-sala-apontada");
@@ -899,7 +900,7 @@ describe("VisaoPlanta", () => {
   it("o mouse sobre a sala pelo nome: cresce, fica por cima e ganha o halo na cor da situação", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([sala(1, "Copa", { planta: 10, rotulo: ROTULO })]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     const copa = await screen.findByRole("button", { name: "Copa: Sem inspeção há 30 dias" });
     expect(copa).not.toHaveClass("ring-slate-600/40");
     act(() => copa.focus());
@@ -911,7 +912,7 @@ describe("VisaoPlanta", () => {
   it("o nome da sala fica translúcido na planta e sólido quando apontado (STC-1180)", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([sala(1, "Copa", { planta: 10, rotulo: ROTULO })]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     const copa = await screen.findByRole("button", { name: "Copa: Sem inspeção há 30 dias" });
     expect(copa).toHaveClass("bg-white/45", "border-slate-400/40");
     act(() => copa.focus());
@@ -933,7 +934,7 @@ describe("VisaoPlanta", () => {
       sala(1, "Banheiro", { planta: 10, area: AREA }),
       sala(2, "Consultório 1", { planta: 10, area: suite }),
     ]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     await screen.findByRole("button", { name: /^Banheiro/ });
     // No SVG, o que vem depois fica por cima: a maior primeiro.
     const ordem = [...document.querySelectorAll("polygon")].map((area) =>
@@ -950,7 +951,7 @@ describe("VisaoPlanta", () => {
     vi.mocked(listarSalas).mockResolvedValue([
       sala(1, "Expurgo", { planta: 10, area: { pontos: EM_L } }),
     ]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     // O clique vale só dentro do polígono (o navegador acerta pela forma).
     expect(await screen.findByRole("button", { name: /^Expurgo/ })).toHaveAttribute(
       "points",
@@ -1058,9 +1059,23 @@ describe("VisaoPlanta", () => {
   it("quem só vê a unidade não vê enviar planta nem editar", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([]);
     vi.mocked(listarSalas).mockResolvedValue([]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     expect(await screen.findByText("A unidade ainda não tem planta.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Enviar planta" })).not.toBeInTheDocument();
+  });
+
+  it("a Arquitetura, que não gere, é convidada a enviar a planta (STC-1270)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([]);
+    vi.mocked(listarSalas).mockResolvedValue([]);
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: true });
+    expect(await screen.findByRole("button", { name: "Enviar planta" })).toBeInTheDocument();
+  });
+
+  it("a Arquitetura, que não gere, edita a planta que existe (STC-1270)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([]);
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: true });
+    expect(await screen.findByRole("button", { name: "Editar planta" })).toBeInTheDocument();
   });
 
   it("em 100% a planta cabe inteira na moldura, pela largura ou pela altura", async () => {
@@ -1086,7 +1101,7 @@ describe("VisaoPlanta", () => {
       const alta = { ...planta(12, "Anexo", 2), largura: 500, altura: 1000 };
       vi.mocked(listarPlantas).mockResolvedValue([TERREO, alta]);
       vi.mocked(listarSalas).mockResolvedValue([]);
-      renderizar({ pode_gerir: false });
+      renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
       const user = userEvent.setup();
 
       // Mais larga que alta (1000 x 500): a largura manda.
@@ -1122,7 +1137,7 @@ describe("VisaoPlanta", () => {
       sala(1, "Copa", { planta: 10, area: AREA, situacao: "nao_conforme" }),
       sala(2, "Recepção", { planta: 10, area: deslocada(0.4), situacao: "conforme" }),
     ]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     await screen.findByRole("button", { name: /^Copa/ });
     // O "!" é um ícone (SVG) no nome da sala.
     expect(screen.getByTestId("rotulo-1").querySelector("svg")).not.toBeNull();
@@ -1171,7 +1186,7 @@ describe("VisaoPlanta", () => {
     };
     vi.mocked(listarRondasDoDia).mockResolvedValue([emAndamento]);
     vi.mocked(buscarRonda).mockResolvedValue(detalhe);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
 
     const faixa = await screen.findByRole("status");
     expect(faixa).toHaveTextContent(/Ronda em andamento/);
@@ -1193,7 +1208,7 @@ describe("VisaoPlanta", () => {
   it("sem ronda em andamento, nem faixa nem selos", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([sala(1, "Copa", { planta: 10, area: AREA })]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     await screen.findByRole("button", { name: "Copa: Sem inspeção há 30 dias" });
     expect(screen.queryByText(/Ronda em andamento/)).not.toBeInTheDocument();
     expect(buscarRonda).not.toHaveBeenCalled();
@@ -1211,7 +1226,7 @@ describe("VisaoPlanta", () => {
   it("com planta, quem só vê não tem o botão Editar planta", async () => {
     vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
     vi.mocked(listarSalas).mockResolvedValue([sala(1, "Copa")]);
-    renderizar({ pode_gerir: false });
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
     await screen.findByAltText("Planta: Térreo");
     expect(screen.queryByRole("button", { name: "Editar planta" })).not.toBeInTheDocument();
     expect(screen.getByText(/1 sala ainda não está na planta\./)).toBeInTheDocument();
@@ -1224,7 +1239,7 @@ describe("VisaoPlanta", () => {
         sala(1, "Consultório 1", { planta: 10, area: AREA, situacao: "ocorrencia_aberta" }),
         sala(2, "Recepção", { planta: 10, area: deslocada(0.4), situacao: "conforme" }),
       ]);
-      renderizar({ pode_gerir: false });
+      renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
       return screen.findByRole("button", { name: "Consultório 1: Ocorrência aberta" });
     }
 
@@ -1334,7 +1349,7 @@ describe("VisaoPlanta", () => {
     it("planta com vetor: o SVG fica por cima da imagem; se não carregar, fica a imagem", async () => {
       vi.mocked(listarPlantas).mockResolvedValue([{ ...TERREO, svg: "/media/planta-10.svg" }]);
       vi.mocked(listarSalas).mockResolvedValue([]);
-      renderizar({ pode_gerir: false });
+      renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
       const vetor = await screen.findByTestId("planta-em-vetor");
       expect(vetor).toHaveAttribute("src", "/media/planta-10.svg");
       expect(screen.getByAltText("Planta: Térreo")).toBeInTheDocument();
@@ -1349,7 +1364,7 @@ describe("VisaoPlanta", () => {
         .mockResolvedValueOnce([{ ...TERREO, svg: "/media/planta-10.svg" }])
         .mockResolvedValue([{ ...TERREO, svg: "/media/planta-10-nova.svg" }]);
       vi.mocked(listarSalas).mockResolvedValue([]);
-      renderizar({ pode_gerir: false });
+      renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
       const vetor = await screen.findByTestId("planta-em-vetor");
       const antes = vi.mocked(listarPlantas).mock.calls.length;
       fireEvent.error(vetor);
@@ -1368,7 +1383,7 @@ describe("VisaoPlanta", () => {
         .mockResolvedValueOnce([TERREO])
         .mockRejectedValue(new Error("sem rede"));
       vi.mocked(listarSalas).mockResolvedValue([]);
-      renderizar({ pode_gerir: false });
+      renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
       const antes = vi.mocked(listarPlantas).mock.calls.length;
       fireEvent.error(await screen.findByAltText("Planta: Térreo"));
       await vi.waitFor(() => expect(vi.mocked(listarPlantas).mock.calls.length).toBe(antes + 1));
@@ -1382,7 +1397,7 @@ describe("VisaoPlanta", () => {
     it("planta sem vetor: só a imagem", async () => {
       vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
       vi.mocked(listarSalas).mockResolvedValue([]);
-      renderizar({ pode_gerir: false });
+      renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
       await screen.findByAltText("Planta: Térreo");
       expect(screen.queryByTestId("planta-em-vetor")).not.toBeInTheDocument();
     });
@@ -1435,7 +1450,7 @@ describe("VisaoPlanta", () => {
     it("o vetor só aparece depois de carregado: até lá, a imagem", async () => {
       vi.mocked(listarPlantas).mockResolvedValue([{ ...TERREO, svg: "/media/planta-10.svg" }]);
       vi.mocked(listarSalas).mockResolvedValue([]);
-      renderizar({ pode_gerir: false });
+      renderizar({ pode_gerir: false, pode_cuidar_da_planta: false });
       const vetor = await screen.findByTestId("planta-em-vetor");
       expect(vetor).toHaveClass("opacity-0");
       fireEvent.load(vetor);

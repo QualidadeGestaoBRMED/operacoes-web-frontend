@@ -107,6 +107,7 @@ function ConteudoDaSala({ sala, podeGerir }: { sala: Sala; podeGerir: boolean })
 function ItemSala({
   sala,
   podeGerir,
+  podeCuidar,
   aberta,
   onAlternar,
   onEditar,
@@ -127,7 +128,10 @@ function ItemSala({
    * (a unidade ainda não tem planta, ou as plantas não carregaram).
    */
   naPlanta: string | null;
+  /** Etiqueta, QR Code e equipamentos: quem gere a unidade. */
   podeGerir: boolean;
+  /** Editar, desativar e reativar a sala: quem cuida da planta (quem gere e a Arquitetura). */
+  podeCuidar: boolean;
   aberta: boolean;
   onAlternar: () => void;
   onEditar: () => void;
@@ -246,10 +250,11 @@ function ItemSala({
             )}
           </button>
         </div>
-        {podeGerir && (
+        {podeCuidar && (
           <div className="ml-auto flex shrink-0 items-center gap-1">
             {sala.ativa ? (
               <>
+                {podeGerir && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -261,6 +266,7 @@ function ItemSala({
                   <Printer aria-hidden className="size-3.5" />
                   {etiquetas.gerando === chaveEtiqueta ? "Gerando..." : "Etiqueta"}
                 </Button>
+                )}
                 <Button
                   type="button"
                   variant="ghost"
@@ -287,10 +293,12 @@ function ItemSala({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => setConfirmarReemissao(true)}>
-                      <QrCode aria-hidden className="size-3.5" />
-                      Reemitir QR Code
-                    </DropdownMenuItem>
+                    {podeGerir && (
+                      <DropdownMenuItem onSelect={() => setConfirmarReemissao(true)}>
+                        <QrCode aria-hidden className="size-3.5" />
+                        Reemitir QR Code
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem onSelect={() => void definirAtiva(false)}>
                       <Power aria-hidden className="size-3.5" />
                       Desativar sala
@@ -376,6 +384,8 @@ export function AbaSalasEquipamentos({
   const [busca, setBusca] = useState("");
   const etiquetas = useEtiquetas();
   const podeGerir = unidade.pode_gerir && unidade.ativa;
+  // Salas (nova, editar, ordenar, desativar): quem gere e a Arquitetura.
+  const podeCuidar = unidade.pode_cuidar_da_planta && unidade.ativa;
   const ativas = salas?.filter((sala) => sala.ativa).length ?? 0;
   const termo = normalizarBusca(busca.trim());
   const naOrdem = naOrdemDoRoteiro(salas ?? [], (sala) => sala.ativa);
@@ -385,7 +395,7 @@ export function AbaSalasEquipamentos({
   const visiveis = termo ? naOrdem.filter((sala) => normalizarBusca(sala.nome).includes(termo)) : naOrdem;
   // A ordem só muda com a lista inteira na tela: filtrada, arrastar uma sala
   // para "logo abaixo" de outra não diria onde ela fica entre as escondidas.
-  const podeOrdenar = podeGerir && !termo && ativas > 1;
+  const podeOrdenar = podeCuidar && !termo && ativas > 1;
 
   async function salvarOrdem(ids: number[]) {
     try {
@@ -400,6 +410,7 @@ export function AbaSalasEquipamentos({
       <ItemSala
         sala={sala}
         podeGerir={podeGerir}
+        podeCuidar={podeCuidar}
         aberta={abertas.has(sala.id)}
         onAlternar={() => alternar(sala.id)}
         onEditar={() => abrirJanela({ modo: "editar", sala })}
@@ -450,15 +461,16 @@ export function AbaSalasEquipamentos({
       {unidade.ativa && unidade.perfil?.ativo && (salas?.length ?? 0) > 0 && ativas === 0 && (
         <p className="rounded-md border border-amber-600/25 bg-amber-600/5 px-3 py-2 text-[12.5px] text-foreground">
           Nenhuma sala ativa: a unidade não recebe rondas até ter uma.
-          {podeGerir && " Reative uma sala ou cadastre uma nova."}
+          {podeCuidar && " Reative uma sala ou cadastre uma nova."}
         </p>
       )}
-      {podeGerir && (salas?.length ?? 0) > 0 && (
+      {podeCuidar && (salas?.length ?? 0) > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" size="sm" onClick={() => abrirJanela({ modo: "nova" })}>
             <Plus aria-hidden className="size-3.5" />
             Nova sala
           </Button>
+          {podeGerir && (
           <Button
             type="button"
             variant="outline"
@@ -470,6 +482,7 @@ export function AbaSalasEquipamentos({
             <Printer aria-hidden className="size-3.5" />
             {etiquetas.gerando === "unidade" ? "Gerando..." : "Etiquetas da unidade"}
           </Button>
+          )}
         </div>
       )}
 
@@ -490,7 +503,7 @@ export function AbaSalasEquipamentos({
         <div className="flex flex-col items-center gap-2 py-10 text-center text-muted-foreground">
           <DoorOpen aria-hidden className="size-8" />
           <span className="text-sm font-medium">Nenhuma sala cadastrada</span>
-          {podeGerir && (
+          {podeCuidar && (
             <>
               <span className="max-w-sm text-[12.5px]">
                 Cada sala ganha um QR Code para a ronda. Os equipamentos padrão do tipo de sala já
@@ -528,7 +541,7 @@ export function AbaSalasEquipamentos({
               </div>
             )}
           </div>
-          {termo && podeGerir && ativas > 1 && (
+          {termo && podeCuidar && ativas > 1 && (
             <p className="text-[12px] text-muted-foreground">Limpe a busca para mudar a ordem das salas.</p>
           )}
           {visiveis.length === 0 ? (
