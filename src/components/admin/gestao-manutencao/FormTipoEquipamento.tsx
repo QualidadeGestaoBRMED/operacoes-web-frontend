@@ -222,13 +222,15 @@ function Conteudo({
             <span className="text-sm font-medium">Itens de verificação</span>
             <p className="text-xs text-muted-foreground">
               O que o técnico confere na ronda. O critério, opcional, diz o que conta como
-              conforme. Ex.: Filtro limpo · critério: sem poeira visível ao tirar a tampa.
+              conforme. Ex.: Filtro limpo · critério: sem poeira visível ao tirar a tampa. A
+              orientação da foto, opcional, diz como fotografar o item.
             </p>
             {/* Só na edição: num tipo novo nenhum item foi respondido. */}
             {tipo && tipo.itens.length > 0 && (
               <p className="mt-1 text-xs text-muted-foreground">
-                Alterar um item que já foi respondido cria um item novo; as inspeções antigas
-                guardam o texto avaliado.
+                Alterar o texto ou o critério de um item que já foi respondido cria um item
+                novo; as inspeções antigas guardam o texto avaliado. A orientação da foto muda
+                no mesmo item.
               </p>
             )}
           </div>
@@ -280,17 +282,25 @@ function Conteudo({
                     )}
                     <div className="pr-10 pl-7">
                       {linha.comCriterio ? (
-                        <Textarea
-                          aria-label={`Critério do item ${indice + 1}`}
-                          value={linha.criterio}
-                          rows={2}
-                          placeholder="Critério de conformidade. Ex.: sem poeira visível ao tirar a tampa"
-                          autoFocus={linha.chave === focarCriterio}
-                          onChange={(evento) =>
-                            atualizarLinha(linha.chave, "criterio", evento.target.value)
-                          }
-                          className="min-h-0 resize-none text-[13px]"
-                        />
+                        <>
+                          <span
+                            aria-hidden
+                            className="mb-0.5 block text-[11.5px] font-medium text-muted-foreground"
+                          >
+                            Critério de conformidade
+                          </span>
+                          <Textarea
+                            aria-label={`Critério do item ${indice + 1}`}
+                            value={linha.criterio}
+                            rows={2}
+                            placeholder="Critério de conformidade. Ex.: sem poeira visível ao tirar a tampa"
+                            autoFocus={linha.chave === focarCriterio}
+                            onChange={(evento) =>
+                              atualizarLinha(linha.chave, "criterio", evento.target.value)
+                            }
+                            className="min-h-0 resize-none text-[13px]"
+                          />
+                        </>
                       ) : (
                         <button
                           type="button"
@@ -314,17 +324,25 @@ function Conteudo({
                         momento, sem criar item novo. */}
                     <div className="pr-10 pl-7">
                       {linha.comOrientacao ? (
-                        <Textarea
-                          aria-label={`Orientação da foto do item ${indice + 1}`}
-                          value={linha.orientacao}
-                          rows={2}
-                          placeholder="Orientação da foto. Ex.: de frente, com a tampa aberta e o filtro inteiro aparecendo"
-                          autoFocus={linha.chave === focarOrientacao}
-                          onChange={(evento) =>
-                            atualizarLinha(linha.chave, "orientacao", evento.target.value)
-                          }
-                          className="min-h-0 resize-none text-[13px]"
-                        />
+                        <>
+                          <span
+                            aria-hidden
+                            className="mb-0.5 block text-[11.5px] font-medium text-muted-foreground"
+                          >
+                            Orientação da foto
+                          </span>
+                          <Textarea
+                            aria-label={`Orientação da foto do item ${indice + 1}`}
+                            value={linha.orientacao}
+                            rows={2}
+                            placeholder="Orientação da foto. Ex.: de frente, com a tampa aberta e o filtro inteiro aparecendo"
+                            autoFocus={linha.chave === focarOrientacao}
+                            onChange={(evento) =>
+                              atualizarLinha(linha.chave, "orientacao", evento.target.value)
+                            }
+                            className="min-h-0 resize-none text-[13px]"
+                          />
+                        </>
                       ) : (
                         <button
                           type="button"
