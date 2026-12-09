@@ -60,7 +60,8 @@
 | STC-1050 Homologação no celular e piloto na unidade Rio de Janeiro, Centro | P8 | A fazer |
 | STC-1259 Só a gestão encerra a ronda, com motivo; ronda concluída na última sala | Decisão de 09/12 | ✅ Mergeada (PR #216) |
 | STC-1229 Orientação da foto em cada item do catálogo | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #217) |
-| STC-1261 Ajuda da Gestão de Manutenção atualizada para a entrega, com animações | Entrega de 09/12 | ✅ Concluída na branch |
+| STC-1261 Ajuda da Gestão de Manutenção atualizada para a entrega, com animações | Entrega de 09/12 | ✅ Mergeada |
+| STC-1266 Botão de ronda surpresa para o setor Arquitetura | Entrega de 09/12 | ✅ Concluída na branch |
 
 ---
 
@@ -755,3 +756,6 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Corrigidos: Como ver as suas rondas e Como fazer a ronda pelo QR Code (a ronda fecha na última sala, sem Encerrar para o técnico; foto obrigatória no Conforme; orientação da foto; QR de novo para finalizar, quando o controle está ligado nos Parâmetros), Como acompanhar as rondas (encerrar antes só pela gestão, com motivo; links para validação, ronda surpresa e Concordância) e Parâmetros de Manutenção (controle "QR Code também para finalizar a sala" e orientação da foto no item).
 - Novos: Como validar uma ronda, Como fazer uma ronda surpresa e Como ler a Concordância.
 - Animações em `public/ajuda/` (roteiro local `ferramentas/animacoes/manutencao-ajuda.mjs`, nomes anonimizados, sem gravar no banco: cada uma para antes do botão final): a validação com Discordo, o encerramento com motivo e a ronda surpresa.
+
+### Como ficou na STC-1266 (ronda surpresa da Arquitetura)
+- O botão "Ronda surpresa" em Rondas segue `pode_fazer_surpresa` da unidade, que o backend devolve para quem gere e para o setor Arquitetura (STC-1265). O resto das telas já segue `pode_gerir` e o alcance do menu: a Arquitetura vê o módulo inteiro sem os botões de gestão.
