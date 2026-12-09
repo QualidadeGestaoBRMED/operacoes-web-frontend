@@ -56,7 +56,7 @@
 | STC-1228 Ronda surpresa da gestão | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #212) |
 | STC-1230 Aba Concordância em Inspeções | Semanal de 02/12 (STC-1218) | ✅ Mergeada (PR #213) |
 | STC-1231 Cabeçalho e entrada do prestador no padrão visual do Atlas | P8 | ✅ Mergeada (PR #214) |
-| STC-1232 Nome escrito na planta coberto pela pílula da sala | Planta | Em andamento (espera a STC-1257 do backend) |
+| STC-1232 Nome escrito na planta coberto pela pílula da sala | Planta | ✅ Concluída na branch (backend: STC-1257) |
 | STC-1050 Homologação no celular e piloto na unidade Rio de Janeiro, Centro | P8 | A fazer |
 
 ---
@@ -732,6 +732,5 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 
 ### Como ficou na STC-1232 (nome escrito na planta embaixo da pílula)
 
-- Na sala marcada pelo nome, com o nome na pílula, uma máscara branca (`MascaraDoNomeNaPlanta`) cobre a área do nome escrito no PDF (`rotulo.largura/altura`), numa camada abaixo da área de toque e da pílula. Fica em % da planta, então acompanha o zoom.
+- Na sala marcada pelo nome, com o nome na pílula, uma máscara branca (`MascaraDoNomeNaPlanta`) cobre o rótulo escrito no PDF: o nome, o número no círculo e a linha da área (`rotulo_inteiro`, STC-1257), ou só o nome (`rotulo`) quando a sala não tem o rótulo inteiro. Fica numa camada abaixo da área de toque e da pílula, em % da planta, então acompanha o zoom.
 - Sem máscara: na sala que ficou só com o ponto colorido (o nome impresso é o que identifica a sala), na marcada por área desenhada e na que está sendo marcada de novo em Editar planta.
-- A linha da área ("ÁREA: 7,00 m²") e o número impresso da sala ficam fora da caixa do nome. A STC-1257 (backend) traz a caixa do rótulo inteiro; com ela, a máscara passa a cobrir os três.
