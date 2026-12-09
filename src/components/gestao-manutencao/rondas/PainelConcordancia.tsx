@@ -141,8 +141,8 @@ function colunas<T extends ContagemDaConcordancia & { nome: string }>(
     },
     {
       campo: "itens",
-      rotulo: "Itens",
-      largura: "w-20",
+      rotulo: "Itens conferidos",
+      largura: "w-44",
       chave: (item) => item.itens_validados,
       celula: (item) => <Numero valor={item.itens_validados} />,
     },
