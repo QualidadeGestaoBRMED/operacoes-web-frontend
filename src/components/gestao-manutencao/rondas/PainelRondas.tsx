@@ -197,9 +197,10 @@ function RondasDeQuemGere() {
     () => (unidades ?? []).toSorted((a, b) => a.nome.localeCompare(b.nome)),
     [unidades],
   );
-  // Nova ronda: só nas unidades ativas que a pessoa gere.
+  // Nova ronda: só nas unidades ativas em que a pessoa faz a ronda surpresa
+  // (quem gere e o setor Arquitetura).
   const unidadesParaNovaRonda = useMemo(
-    () => opcoesDeUnidade.filter((unidade) => unidade.pode_gerir && unidade.ativa),
+    () => opcoesDeUnidade.filter((unidade) => unidade.pode_fazer_surpresa && unidade.ativa),
     [opcoesDeUnidade],
   );
   const opcoesDeResponsavel = useMemo(() => {
@@ -561,7 +562,7 @@ function RondasDeQuemGere() {
                 Limpar filtros
               </button>
             )}
-            {/* A ronda surpresa da gestão (STC-1228), nas unidades que a pessoa gere. */}
+            {/* A ronda surpresa (STC-1228), nas unidades em que a pessoa a faz. */}
             {unidadesParaNovaRonda.length > 0 && (
               <Button
                 type="button"
