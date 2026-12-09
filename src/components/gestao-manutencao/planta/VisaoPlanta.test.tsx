@@ -1064,6 +1064,20 @@ describe("VisaoPlanta", () => {
     expect(screen.queryByRole("button", { name: "Enviar planta" })).not.toBeInTheDocument();
   });
 
+  it("a Arquitetura, que não gere, é convidada a enviar a planta (STC-1270)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([]);
+    vi.mocked(listarSalas).mockResolvedValue([]);
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: true });
+    expect(await screen.findByRole("button", { name: "Enviar planta" })).toBeInTheDocument();
+  });
+
+  it("a Arquitetura, que não gere, edita a planta que existe (STC-1270)", async () => {
+    vi.mocked(listarPlantas).mockResolvedValue([TERREO]);
+    vi.mocked(listarSalas).mockResolvedValue([]);
+    renderizar({ pode_gerir: false, pode_cuidar_da_planta: true });
+    expect(await screen.findByRole("button", { name: "Editar planta" })).toBeInTheDocument();
+  });
+
   it("em 100% a planta cabe inteira na moldura, pela largura ou pela altura", async () => {
     // A moldura livre mede 800 x 600 px; a planta deixa 8 px de folga de
     // cada lado para as bolinhas dos cantos (784 x 584).
