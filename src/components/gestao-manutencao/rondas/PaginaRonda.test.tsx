@@ -120,9 +120,8 @@ describe("PaginaRonda", () => {
     );
     // A pendente ainda não tem inspeção para abrir.
     expect(within(linhas[2]).queryByRole("link")).not.toBeInTheDocument();
-    // O responsável encerra a ronda em andamento.
-    await userEvent.setup().click(screen.getByRole("button", { name: "Encerrar ronda" }));
-    expect(screen.getByRole("dialog")).toHaveTextContent("Encerrar esta ronda");
+    // O responsável não encerra: a ronda fecha na última sala (STC-1258).
+    expect(screen.queryByRole("button", { name: "Encerrar ronda" })).not.toBeInTheDocument();
   });
 
   it("quem pode validar vê Validar ronda; a validada mostra quem validou (STC-1227)", async () => {
@@ -206,13 +205,11 @@ describe("PaginaRonda", () => {
     expect(screen.queryByText("Próxima sala")).not.toBeInTheDocument();
   });
 
-  it("com todas as salas finalizadas, Encerrar ronda vira o botão principal", async () => {
-    vi.mocked(buscarRonda).mockResolvedValue(
-      ronda({ salas: [sala(1, "Recepção", { inspecao: 30, situacao: "finalizada" })] }),
-    );
+  it("só quem gere vê Encerrar ronda e abre a confirmação", async () => {
+    vi.mocked(buscarRonda).mockResolvedValue(ronda({ pode_gerir: true }));
     renderizar();
-    const encerrar = await screen.findByRole("button", { name: "Encerrar ronda" });
-    expect(encerrar.getAttribute("data-variant") ?? encerrar.className).not.toMatch(/outline/);
+    await userEvent.setup().click(await screen.findByRole("button", { name: "Encerrar ronda" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Encerrar esta ronda");
   });
 
   it("quem gere libera a sala pendente sem QR Code, com justificativa", async () => {
@@ -296,7 +293,8 @@ describe("PaginaRonda", () => {
     });
 
     it("progresso no topo, a sala em inspeção em Agora e o roteiro como lista de conferência", async () => {
-      vi.mocked(buscarRonda).mockResolvedValue(ronda());
+      // Quem gere: com o Encerrar ronda abaixo do roteiro.
+      vi.mocked(buscarRonda).mockResolvedValue(ronda({ pode_gerir: true }));
       renderizar();
       expect(await screen.findByText("1 de 3 salas feitas · faltam 2")).toBeInTheDocument();
       expect(screen.queryByText("1 de 3 salas finalizadas")).not.toBeInTheDocument();
