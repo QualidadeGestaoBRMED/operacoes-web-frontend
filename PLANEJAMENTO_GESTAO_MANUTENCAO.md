@@ -58,6 +58,7 @@
 | STC-1231 Cabeçalho e entrada do prestador no padrão visual do Atlas | P8 | ✅ Concluída na branch |
 | STC-1232 Nome escrito na planta coberto pela pílula da sala | Planta | A fazer |
 | STC-1050 Homologação no celular e piloto na unidade Rio de Janeiro, Centro | P8 | A fazer |
+| STC-1259 Só a gestão encerra a ronda, com motivo; ronda concluída na última sala | Decisão de 09/12 | ✅ Concluída na branch (backend: STC-1258) |
 
 ---
 
@@ -729,3 +730,9 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Telas de entrada (`/prestador/entrar`, "Você é da BR MED?" e "Entrar como prestador"): sem cabeçalho, na moldura da tela de login. No celular, "Atlas" e "Plataforma de Operações · BR MED" acima do conteúdo; no computador, também o painel com o logo BR MED e o degradê.
 - O painel da marca saiu do login para `components/layout/PainelDaMarca.tsx`, usado pelas duas telas.
 - Conteúdo e fluxo das telas do prestador não mudaram.
+
+### Como ficou na STC-1259 (só a gestão encerra a ronda)
+- A ronda fecha sozinha ao finalizar a última sala (STC-1258). `podeEncerrar` passou a ser só Em andamento e `pode_gerir`: técnico e prestador não veem "Encerrar ronda" nos cartões de hoje, na lista de Rondas nem na página da ronda.
+- Finalizada a última sala, `SalaFinalizada` mostra "Ronda concluída. Todas as salas foram feitas." no lugar de "Encerre a ronda na tela da ronda".
+- Na confirmação de quem gere, com sala faltando, o campo "Por que as salas ficaram para trás?" é obrigatório (até 500 caracteres; espaços não contam) e vai para a API como `motivo`, que fica no histórico da ronda. Com todas as salas finalizadas, o campo não aparece.
+- Vai ao ar junto com a STC-1258: com o backend antigo, a ronda não fecharia na última sala e o técnico ficaria sem o botão.
