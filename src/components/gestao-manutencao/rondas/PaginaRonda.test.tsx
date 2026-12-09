@@ -248,6 +248,42 @@ describe("PaginaRonda", () => {
     expect(screen.queryByText(/Encerrada/)).not.toBeInTheDocument();
   });
 
+  it("remarcada depois de encerrada, ou refeita até a última sala, não mostra o motivo antigo", async () => {
+    const antigo = {
+      acao: "ronda_encerrada",
+      autor: "Nathalya Almeida",
+      valor_anterior: "",
+      valor_novo: "Não realizada",
+      justificativa: "Unidade fechada. 2 salas Não inspecionadas",
+      created_at: "2026-12-07T17:00:00-03:00",
+    };
+    const remarcada = {
+      acao: "ronda_remarcada",
+      autor: "Nathalya Almeida",
+      valor_anterior: "07/12/2026",
+      valor_novo: "08/12/2026",
+      justificativa: "",
+      created_at: "2026-12-07T17:05:00-03:00",
+    };
+    // De volta a Prevista.
+    vi.mocked(buscarRonda).mockResolvedValue(
+      ronda({ situacao: "prevista", historico: [remarcada, antigo] }),
+    );
+    const { unmount } = renderizar();
+    await screen.findByRole("heading", { name: "Niterói" });
+    expect(screen.queryByText(/Encerrada/)).not.toBeInTheDocument();
+    unmount();
+
+    // Refeita e fechada na última sala, sem motivo.
+    const fechada = { ...antigo, autor: "Paulo", valor_novo: "Realizada", justificativa: "" };
+    vi.mocked(buscarRonda).mockResolvedValue(
+      ronda({ situacao: "realizada", historico: [fechada, remarcada, antigo] }),
+    );
+    renderizar();
+    await screen.findByRole("heading", { name: "Niterói" });
+    expect(screen.queryByText(/Encerrada/)).not.toBeInTheDocument();
+  });
+
   it("só quem gere vê Encerrar ronda e abre a confirmação", async () => {
     vi.mocked(buscarRonda).mockResolvedValue(ronda({ pode_gerir: true }));
     renderizar();
