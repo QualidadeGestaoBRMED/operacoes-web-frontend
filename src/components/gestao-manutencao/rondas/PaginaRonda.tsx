@@ -338,6 +338,15 @@ export function PaginaRonda({ id }: { id: number }) {
     return ronda!.pode_gerir && deHojeEmCurso && sala.situacao === "pendente" && sala.origem !== "liberada_sem_qr";
   }
 
+  // O encerramento com sala faltando: o motivo de quem gere e a contagem
+  // das salas que ficaram para trás vêm na justificativa.
+  const encerramentoComFalta =
+    ronda.historico.find(
+      (registro) =>
+        (registro.acao === "ronda_encerrada" || registro.acao === "ronda_encerrada_automaticamente") &&
+        registro.justificativa,
+    ) ?? null;
+
   const botaoEncerrar = podeEncerrar(ronda) && (
     <Button
       type="button"
@@ -405,6 +414,17 @@ export function PaginaRonda({ id }: { id: number }) {
             {/* No celular, o Encerrar fica logo abaixo do roteiro. */}
             {!ehMobile && (botaoEncerrar || botaoValidar)}
           </div>
+          {encerramentoComFalta && (
+            // O motivo das salas que faltaram (STC-1259), onde o coordenador
+            // olha ao validar.
+            <p className="text-[13px] text-amber-900">
+              {encerramentoComFalta.autor
+                ? `Encerrada por ${encerramentoComFalta.autor}`
+                : "Encerrada automaticamente no fim do dia"}{" "}
+              em {formatarDataHora(encerramentoComFalta.created_at)}
+              {` · ${encerramentoComFalta.justificativa}`}
+            </p>
+          )}
           {ronda.validada_por && ronda.validada_em && (
             <p className="text-[13px] text-emerald-800">
               Validada por {ronda.validada_por} em {formatarDataHora(ronda.validada_em)}
