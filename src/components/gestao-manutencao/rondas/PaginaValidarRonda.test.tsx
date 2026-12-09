@@ -97,6 +97,7 @@ function inspecao(): InspecaoSala {
             id: 100,
             descricao: "Filtro limpo",
             criterio_conformidade: "",
+            orientacao_foto: "",
             resultado: "conforme",
             observacao: "",
             fotos: ["https://r2/filtro.jpg"],
@@ -105,6 +106,7 @@ function inspecao(): InspecaoSala {
             id: 101,
             descricao: "Sem ruído",
             criterio_conformidade: "",
+            orientacao_foto: "",
             resultado: "nao_conforme",
             observacao: "",
             fotos: [],
@@ -160,6 +162,23 @@ describe("PaginaValidarRonda", () => {
     expect(validarRonda).toHaveBeenCalledWith(3, []);
     expect(toast.success).toHaveBeenCalledWith("Ronda validada.");
     expect(push).toHaveBeenCalledWith("/modulos/gestao-manutencao/rondas/3");
+  });
+
+  it("o Conforme mostra o critério e a orientação da foto ao lado da foto (STC-1229)", async () => {
+    const comOrientacao = inspecao();
+    comOrientacao.equipamentos[0].itens = comOrientacao.equipamentos[0].itens.map((item) => ({
+      ...item,
+      criterio_conformidade: `Critério de ${item.descricao}`,
+      orientacao_foto: `Orientação de ${item.descricao}`,
+    }));
+    vi.mocked(buscarInspecao).mockResolvedValue(comOrientacao);
+    renderizar();
+    await abrirRecepcao();
+
+    expect(screen.getByText("Critério de Filtro limpo")).toBeInTheDocument();
+    expect(screen.getByText("Orientação de Filtro limpo")).toBeInTheDocument();
+    // O Não conforme não tem foto para conferir.
+    expect(screen.queryByText("Orientação de Sem ruído")).not.toBeInTheDocument();
   });
 
   it("só o Conforme recebe Discordo, e a divergência sem motivo não é enviada", async () => {

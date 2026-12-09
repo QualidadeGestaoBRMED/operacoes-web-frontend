@@ -40,8 +40,8 @@ const AR: TipoEquipamento = {
   categoria: "infraestrutura",
   ativo: true,
   itens: [
-    { id: 1, descricao: "Liga e resfria", criterio_conformidade: "", created_at: "" },
-    { id: 2, descricao: "Filtro limpo", criterio_conformidade: "Sem poeira", created_at: "" },
+    { id: 1, descricao: "Liga e resfria", criterio_conformidade: "", orientacao_foto: "", created_at: "" },
+    { id: 2, descricao: "Filtro limpo", criterio_conformidade: "Sem poeira", orientacao_foto: "", created_at: "" },
   ],
   itens_alterados_em: "2026-11-10T19:00:00Z",
 };
@@ -148,7 +148,7 @@ describe("Parâmetros de Manutenção · tipos de equipamento (STC-1032)", () =>
       expect(criarTipoEquipamento).toHaveBeenCalledWith({
         nome: "Cadeira",
         categoria: "mobiliario",
-        itens: [{ descricao: "Encosto firme", criterio_conformidade: "Não balança" }],
+        itens: [{ descricao: "Encosto firme", criterio_conformidade: "Não balança", orientacao_foto: "" }],
       }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -187,7 +187,38 @@ describe("Parâmetros de Manutenção · tipos de equipamento (STC-1032)", () =>
 
     await waitFor(() =>
       expect(atualizarTipoEquipamento).toHaveBeenCalledWith(10, {
-        itens: [{ id: 1, descricao: "Liga, resfria e drena", criterio_conformidade: "" }],
+        itens: [{ id: 1, descricao: "Liga, resfria e drena", criterio_conformidade: "", orientacao_foto: "" }],
+      }),
+    );
+  });
+
+  it("orientação da foto em cada item: inclui e grava junto com o checklist (STC-1229)", async () => {
+    const user = userEvent.setup();
+    vi.mocked(atualizarTipoEquipamento).mockResolvedValue(AR);
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Editar Ar-condicionado" }));
+    const dialogo = await screen.findByRole("dialog");
+    await user.click(
+      within(dialogo).getByRole("button", { name: "Incluir orientação da foto no item 2" }),
+    );
+    await user.type(
+      within(dialogo).getByLabelText("Orientação da foto do item 2"),
+      "  De frente, com a tampa aberta ",
+    );
+    await user.click(within(dialogo).getByRole("button", { name: "Salvar alterações" }));
+
+    await waitFor(() =>
+      expect(atualizarTipoEquipamento).toHaveBeenCalledWith(10, {
+        itens: [
+          { id: 1, descricao: "Liga e resfria", criterio_conformidade: "", orientacao_foto: "" },
+          {
+            id: 2,
+            descricao: "Filtro limpo",
+            criterio_conformidade: "Sem poeira",
+            orientacao_foto: "De frente, com a tampa aberta",
+          },
+        ],
       }),
     );
   });

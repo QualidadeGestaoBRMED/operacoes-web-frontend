@@ -8,6 +8,7 @@ function item(dados: Partial<ItemDaInspecao> = {}): ItemDaInspecao {
     id: 1,
     descricao: "Filtro limpo",
     criterio_conformidade: "",
+    orientacao_foto: "",
     resultado: null,
     observacao: "",
     fotos: [],
@@ -54,5 +55,22 @@ describe("RespostaDoItem na ronda surpresa (STC-1228)", () => {
   it("fora da surpresa, nada de comparação", () => {
     renderizar({}, "nao_conforme");
     expect(screen.queryByText(/Última ronda validada/)).not.toBeInTheDocument();
+  });
+});
+
+describe("RespostaDoItem: orientação da foto (STC-1229)", () => {
+  it("aparece junto do item, depois do critério", () => {
+    renderizar({ criterio_conformidade: "Sem poeira", orientacao_foto: "De frente, tampa aberta" });
+    const orientacao = screen.getByText("De frente, tampa aberta");
+    expect(orientacao.closest("p")).toHaveTextContent("Orientação da foto: De frente, tampa aberta");
+    expect(
+      screen.getByText("Sem poeira").compareDocumentPosition(orientacao) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("sem orientação, nada a mais no item", () => {
+    renderizar({});
+    expect(screen.queryByText(/Orientação da foto/)).not.toBeInTheDocument();
   });
 });

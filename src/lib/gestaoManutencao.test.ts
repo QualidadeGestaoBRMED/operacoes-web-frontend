@@ -290,6 +290,7 @@ describe("Situação do equipamento na última inspeção", () => {
     id: Math.random(),
     descricao: "Item",
     criterio_conformidade: "",
+    orientacao_foto: "",
     resultado,
     observacao: "",
     fotos: [] as string[],

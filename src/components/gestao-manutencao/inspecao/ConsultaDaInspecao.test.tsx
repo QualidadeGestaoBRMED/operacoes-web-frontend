@@ -10,9 +10,9 @@ const ar: EquipamentoDaInspecao = {
   categoria: "infraestrutura",
   identificacao: "PAT-1",
   itens: [
-    { id: 100, descricao: "Liga e resfria", criterio_conformidade: "", resultado: "nao_conforme", observacao: "", fotos: [] },
-    { id: 101, descricao: "Filtro limpo", criterio_conformidade: "", resultado: "conforme", observacao: "", fotos: [] },
-    { id: 102, descricao: "Dreno livre", criterio_conformidade: "", resultado: null, observacao: "", fotos: [] },
+    { id: 100, descricao: "Liga e resfria", criterio_conformidade: "", orientacao_foto: "", resultado: "nao_conforme", observacao: "", fotos: [] },
+    { id: 101, descricao: "Filtro limpo", criterio_conformidade: "", orientacao_foto: "", resultado: "conforme", observacao: "", fotos: [] },
+    { id: 102, descricao: "Dreno livre", criterio_conformidade: "", orientacao_foto: "", resultado: null, observacao: "", fotos: [] },
   ],
 };
 const luz: EquipamentoDaInspecao = {
@@ -20,7 +20,7 @@ const luz: EquipamentoDaInspecao = {
   tipo_equipamento_nome: "Iluminação",
   categoria: "infraestrutura",
   identificacao: "",
-  itens: [{ id: 110, descricao: "Lâmpadas acesas", criterio_conformidade: "", resultado: "nao_se_aplica", observacao: "", fotos: [] }],
+  itens: [{ id: 110, descricao: "Lâmpadas acesas", criterio_conformidade: "", orientacao_foto: "", resultado: "nao_se_aplica", observacao: "", fotos: [] }],
 };
 const grupos = [{ categoria: "infraestrutura" as const, equipamentos: [ar, luz] }];
 const nomes = new Map([
@@ -76,12 +76,13 @@ describe("ConsultaDaInspecao (STC-1119)", () => {
           id: 100,
           descricao: "Liga e resfria",
           criterio_conformidade: "",
+          orientacao_foto: "",
           resultado: "conforme",
           observacao: "Maca levada para conserto",
           fotos: ["https://r2/a.jpg", "https://r2/b.jpg"],
         },
         // Servidor anterior à STC-1219: sem `fotos` nem `observacao`.
-        { id: 101, descricao: "Filtro limpo", criterio_conformidade: "", resultado: "conforme" } as never,
+        { id: 101, descricao: "Filtro limpo", criterio_conformidade: "", orientacao_foto: "", resultado: "conforme" } as never,
       ],
     };
     render(
@@ -112,6 +113,7 @@ describe("ConsultaDaInspecao (STC-1119)", () => {
           id: 100,
           descricao: "Liga e resfria",
           criterio_conformidade: "",
+          orientacao_foto: "",
           resultado: "conforme",
           observacao: "Sem ruído",
           fotos: [],
@@ -121,6 +123,7 @@ describe("ConsultaDaInspecao (STC-1119)", () => {
           id: 101,
           descricao: "Filtro limpo",
           criterio_conformidade: "",
+          orientacao_foto: "",
           resultado: "conforme",
           observacao: "",
           fotos: ["https://r2/a.jpg"],
@@ -165,6 +168,7 @@ describe("ConsultaDaInspecao (STC-1119)", () => {
           id: 100,
           descricao: "Liga e resfria",
           criterio_conformidade: "",
+          orientacao_foto: "",
           resultado: "conforme",
           observacao: "Sem ruído",
           fotos: [],
