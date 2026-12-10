@@ -59,6 +59,35 @@ function valorDaOrdem(ordenacao: Ordenacao<CampoOrdenavelGrupos> | null): string
   );
 }
 
+/** O seletor de ordem do celular, ao lado do botão "Filtros" (STC-1212). */
+export function OrdenarRondasNoCelular({
+  ordenacao,
+  onOrdenar,
+}: {
+  ordenacao: Ordenacao<CampoOrdenavelGrupos> | null;
+  onOrdenar: (ordenacao: Ordenacao<CampoOrdenavelGrupos> | null) => void;
+}) {
+  return (
+    <Select
+      value={valorDaOrdem(ordenacao)}
+      onValueChange={(valor) =>
+        onOrdenar(ORDENS_NO_CELULAR.find((ordem) => ordem.valor === valor)?.ordenacao ?? null)
+      }
+    >
+      <SelectTrigger aria-label="Ordenar" className="h-9 w-full text-[13px]">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {ORDENS_NO_CELULAR.map((ordem) => (
+          <SelectItem key={ordem.valor} value={ordem.valor}>
+            {ordem.rotulo}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 function plural(quantidade: number, singular: string, varios: string) {
   return `${quantidade} ${quantidade === 1 ? singular : varios}`;
 }
@@ -196,6 +225,8 @@ export function VisaoPorRonda({
   abertaDeInicio,
   ehMobile,
   vazio,
+  ordenacao,
+  onOrdenacao,
 }: {
   /** Já filtradas. */
   ocorrencias: Ocorrencia[];
@@ -206,8 +237,10 @@ export function VisaoPorRonda({
   abertaDeInicio: string | null;
   ehMobile: boolean;
   vazio: { titulo: string; detalhe: string };
+  /** No painel: no celular, o seletor de ordem fica ao lado do botão "Filtros". */
+  ordenacao: Ordenacao<CampoOrdenavelGrupos> | null;
+  onOrdenacao: (ordenacao: Ordenacao<CampoOrdenavelGrupos> | null) => void;
 }) {
-  const [ordenacao, setOrdenacao] = useState<Ordenacao<CampoOrdenavelGrupos> | null>(null);
   const [abertas, setAbertas] = useState<Set<string>>(
     () => new Set(abertaDeInicio ? [abertaDeInicio] : []),
   );
@@ -223,7 +256,7 @@ export function VisaoPorRonda({
   }
 
   function ordenar(campo: CampoOrdenavelGrupos) {
-    setOrdenacao((atual) => proximaOrdenacao(atual, campo));
+    onOrdenacao(proximaOrdenacao(ordenacao, campo));
   }
 
   const aviso = (
@@ -242,28 +275,6 @@ export function VisaoPorRonda({
         aria-busy={atualizando || undefined}
         className={cn("relative flex flex-col gap-3 px-4 pb-6 transition-opacity", atualizando && "opacity-60")}
       >
-        <div className="flex items-center gap-2">
-          <span id="ordenar-ocorrencias" className="text-[12.5px] text-muted-foreground">
-            Ordenar
-          </span>
-          <Select
-            value={valorDaOrdem(ordenacao)}
-            onValueChange={(valor) =>
-              setOrdenacao(ORDENS_NO_CELULAR.find((ordem) => ordem.valor === valor)?.ordenacao ?? null)
-            }
-          >
-            <SelectTrigger aria-labelledby="ordenar-ocorrencias" className="h-9 flex-1 text-[13px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ORDENS_NO_CELULAR.map((ordem) => (
-                <SelectItem key={ordem.valor} value={ordem.valor}>
-                  {ordem.rotulo}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
         {carregandoPrimeiraVez ? (
           Array.from({ length: 3 }, (_, indice) => (
             <Skeleton key={indice} className="h-24 w-full rounded-lg" />
