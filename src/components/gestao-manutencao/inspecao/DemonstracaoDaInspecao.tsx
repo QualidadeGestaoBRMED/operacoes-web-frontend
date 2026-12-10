@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { isolarDaPagina } from "@/lib/isolarDaPagina";
 import { cn } from "@/lib/utils";
 
 /** Guardado no aparelho: quem já viu a demonstração não a vê de novo sozinho. */
@@ -68,25 +69,6 @@ function caixaDo(elemento: Element): Caixa {
   return { top: r.top - FOLGA, left: r.left - FOLGA, width: r.width + FOLGA * 2, height: r.height + FOLGA * 2 };
 }
 
-/**
- * Tira do alcance o resto da página (toque, Tab e leitor de tela) enquanto a
- * demonstração está aberta, como os modais fazem. Devolve como desfazer.
- */
-function isolar(manter: Element) {
-  const outros = [...document.body.children].filter(
-    (elemento) => elemento !== manter && !elemento.hasAttribute("inert"),
-  );
-  outros.forEach((elemento) => {
-    elemento.setAttribute("inert", "");
-    elemento.setAttribute("aria-hidden", "true");
-  });
-  return () =>
-    outros.forEach((elemento) => {
-      elemento.removeAttribute("inert");
-      elemento.removeAttribute("aria-hidden");
-    });
-}
-
 /** O próximo passo, a partir de `inicio`, cujo elemento está na tela. */
 function proximoComAlvo(inicio: number) {
   for (let passo = inicio; passo < PASSOS.length; passo++) {
@@ -113,7 +95,7 @@ export function DemonstracaoDaInspecao({ onFechar }: { onFechar: () => void }) {
   useEffect(() => {
     if (!raiz.current) return;
     const anterior = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const desfazer = isolar(raiz.current);
+    const desfazer = isolarDaPagina(raiz.current);
     raiz.current.querySelector<HTMLElement>("[data-avancar]")?.focus();
     return () => {
       desfazer();

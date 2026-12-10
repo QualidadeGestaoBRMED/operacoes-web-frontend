@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { QrCode, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { isolarDaPagina } from "@/lib/isolarDaPagina";
 import { cn } from "@/lib/utils";
 
 /** O mesmo caminho gravado nas etiquetas (backend, `etiquetas.CAMINHO_DA_SALA`). */
@@ -64,13 +65,26 @@ const TEMPO_DO_AVISO_MS = 3000;
 /** A câmera em tela cheia, com a mira. Para as trilhas da câmera ao fechar. */
 function Camera({ onFechar }: { onFechar: () => void }) {
   const router = useRouter();
+  const raiz = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const fechar = useRef<HTMLButtonElement>(null);
   const [situacao, setSituacao] = useState<Situacao>("abrindo");
   const [recusado, setRecusado] = useState(false);
 
+  // Isola a página e leva o foco para "Fechar"; ao fechar, o foco volta a
+  // quem estava com ele (o botão "Ler QR Code").
   useEffect(() => {
+    if (!raiz.current) return;
+    const anterior = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const desfazer = isolarDaPagina(raiz.current);
     fechar.current?.focus();
+    return () => {
+      desfazer();
+      if (anterior?.isConnected) anterior.focus();
+    };
+  }, []);
+
+  useEffect(() => {
     function aoTeclar(evento: KeyboardEvent) {
       if (evento.key === "Escape") onFechar();
     }
@@ -132,6 +146,7 @@ function Camera({ onFechar }: { onFechar: () => void }) {
 
   return (
     <div
+      ref={raiz}
       role="dialog"
       aria-modal="true"
       aria-label="Ler QR Code"
