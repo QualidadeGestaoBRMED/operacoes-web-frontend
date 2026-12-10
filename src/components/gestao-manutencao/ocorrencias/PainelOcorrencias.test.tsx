@@ -930,6 +930,10 @@ describe("Filtros numa folha no celular (STC-1212)", () => {
 });
 
 describe("Resumo em botões de contagem no celular (STC-1211)", () => {
+  // A linha de contexto começa pelo nome do botão em negrito: o texto fica
+  // dividido em elementos, e a busca é pelo parágrafo inteiro.
+  const linhaDoResumo = (texto: RegExp) =>
+    screen.findByText((_, elemento) => elemento?.tagName === "P" && texto.test(elemento.textContent ?? ""));
   const cartoes = () =>
     screen.getAllByRole("article").map((cartao) => within(cartao).getByText(/Problema \d/).textContent);
 
@@ -971,7 +975,7 @@ describe("Resumo em botões de contagem no celular (STC-1211)", () => {
     renderizar("status=todos");
     const registradas = await screen.findByRole("button", { name: "3 Registradas" });
     expect(registradas).toHaveAttribute("aria-pressed", "true");
-    expect(await screen.findByText("De 26/10/2026 a 24/11/2026 · 1 fora de rota")).toBeInTheDocument();
+    expect(await linhaDoResumo(/^Registradas nos últimos 30 dias · 1 fora de rota$/)).toBeInTheDocument();
     expect(cartoes()).toHaveLength(3);
     expect(screen.queryByText(/Problema 4/)).not.toBeInTheDocument();
   });
@@ -986,7 +990,7 @@ describe("Resumo em botões de contagem no celular (STC-1211)", () => {
     renderizar("unidade=2");
     expect(await screen.findByRole("button", { name: "0 Em aberto" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "1 Registradas" })).toBeInTheDocument();
-    expect(screen.getByText("Nenhuma em aberto")).toBeInTheDocument();
+    expect(await linhaDoResumo(/^Em aberto · nenhuma$/)).toBeInTheDocument();
   });
 
   it("a faixa do mais recorrente abre a Recorrência", async () => {
@@ -1005,9 +1009,23 @@ describe("Resumo em botões de contagem no celular (STC-1211)", () => {
     expect(screen.queryByRole("button", { name: /Mais recorrente/ })).not.toBeInTheDocument();
   });
 
-  it("com período escolhido, Em aberto fala das abertas no período", async () => {
+  it("abre em Em aberto com o tempo médio", async () => {
+    renderizar();
+    expect(await linhaDoResumo(/^Em aberto · há .+, em média$/)).toBeInTheDocument();
+  });
+
+  it("com período escolhido, a linha traz as datas", async () => {
     renderizar("data_de=2026-11-01&data_ate=2026-11-30");
-    expect(await screen.findByText(/em média, abertas no período/)).toBeInTheDocument();
+    expect(
+      await linhaDoResumo(/^Em aberto de 26\/10\/2026 a 24\/11\/2026 · há .+, em média$/),
+    ).toBeInTheDocument();
+  });
+
+  it("Concluídas traz o tempo médio até concluir", async () => {
+    renderizar("status=concluida");
+    expect(
+      await linhaDoResumo(/^Concluídas nos últimos 30 dias · em 5 h, em média$/),
+    ).toBeInTheDocument();
   });
 
   it("sem o resumo, por erro na busca, o Status volta para a folha", async () => {
