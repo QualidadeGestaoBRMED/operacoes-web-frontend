@@ -787,3 +787,10 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - "Por ocorrência" deixa de ser a tabela de 920 px: um cartão por ocorrência, com o equipamento (ou a sala) e o status no título, a sala e a unidade, a descrição, e por último a classificação, a data de abertura e o responsável. Tocar abre o detalhe. O "Ordenar" ganha as opções das colunas da tabela.
 - Datas dos cartões sempre com o ano; o dia de hoje aparece como "hoje".
 - Componente comum `OrdenarNoCelular` (`src/components/`), usado pelas duas visões e pronto para as Rondas (STC-1214). No computador, nada muda.
+
+### Como ficou na STC-1213 (Recorrência em uma lista no celular)
+- No celular (até 639 px), a barra fica `[ Filtros ] [ Período ] [ ? ]`. A folha tem Unidade (na URL, como antes) e Categoria em pílulas, e só vale em "Aplicar". O período fica fora da folha, no lugar do "Ordenar": a lista já vem pela quantidade. Ele tem "Últimos 7/30/90 dias" e "Escolher datas", que mostra os campos De e Até. Um período que não é de um toque (vindo do "Mais recorrente", por exemplo) aparece em datas no botão ("01/11 a 20/11"), com os campos à vista. O parágrafo de explicação vai para o "?".
+- Fichas Equipamento, Sala e Unidade (`ResumoEmBotoes`, com a de Equipamento mais larga), com a quantidade de itens de cada agrupamento. Abre em Equipamento. Trocar a ficha só troca o array que já veio da API, sem nova busca.
+- Uma lista por vez, na ordem da API: nome, local, barra proporcional ao primeiro e "N vezes"; tocar abre as Ocorrências filtradas (`rotaDaLista`). Acima, "3 equipamentos tiveram mais de uma ocorrência". O que apareceu uma vez só fica recolhido no fim ("Uma vez só: 11 equipamentos · Ver").
+- Sem ordenação por coluna no celular: é um ranking pela quantidade (exceção aceita na issue). Entre 640 e 1023 px e no computador, continuam as três tabelas.
+- Componente novo `RecorrenciaNoCelular`.
