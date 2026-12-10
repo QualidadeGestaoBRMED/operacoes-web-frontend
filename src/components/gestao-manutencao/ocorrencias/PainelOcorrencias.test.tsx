@@ -862,10 +862,19 @@ describe("Filtros numa folha no celular (STC-1212)", () => {
     expect(screen.queryByLabelText("De")).not.toBeInTheDocument();
   });
 
-  it("o botão conta os filtros aplicados", async () => {
+  it("o botão conta os filtros aplicados; o status fica nos botões do resumo (STC-1211)", async () => {
     renderizar("unidade=1&status=todos&data_de=2026-11-01");
     await screen.findByText(/Problema 1/);
-    expect(screen.getByRole("button", { name: "Filtros, 3 ativos" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filtros, 2 ativos" })).toBeInTheDocument();
+  });
+
+  it("sem os botões do resumo, o Status fica na folha e conta", async () => {
+    alcance.atual = "proprios";
+    const user = userEvent.setup();
+    renderizar("status=todos");
+    await screen.findByText(/Problema 1/);
+    await user.click(screen.getByRole("button", { name: "Filtros, 1 ativo" }));
+    expect(screen.getByRole("combobox", { name: "Status" })).toBeInTheDocument();
   });
 
   it("fechar sem Aplicar não muda a lista; Aplicar muda", async () => {
@@ -899,8 +908,10 @@ describe("Filtros numa folha no celular (STC-1212)", () => {
     await user.click(screen.getByRole("button", { name: /^Filtros/ }));
     await user.click(screen.getByRole("button", { name: "Limpar" }));
     expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByRole("combobox", { name: "Status" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Aplicar" }));
-    expect(replace).toHaveBeenLastCalledWith("/modulos/gestao-manutencao/ocorrencias", {
+    // O status é do botão do resumo: o Limpar da folha não mexe nele.
+    expect(replace).toHaveBeenLastCalledWith("/modulos/gestao-manutencao/ocorrencias?status=todos", {
       scroll: false,
     });
   });
@@ -915,5 +926,103 @@ describe("Filtros numa folha no celular (STC-1212)", () => {
     await user.type(screen.getByLabelText("Até"), "2026-11-10");
     expect(screen.getByRole("alert")).toHaveTextContent("A data final vem depois da inicial.");
     expect(screen.getByRole("button", { name: "Aplicar" })).toBeDisabled();
+  });
+});
+
+describe("Resumo em botões de contagem no celular (STC-1211)", () => {
+  const cartoes = () =>
+    screen.getAllByRole("article").map((cartao) => within(cartao).getByText(/Problema \d/).textContent);
+
+  beforeEach(() => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    vi.mocked(listarOcorrencias).mockResolvedValue([
+      ocorrencia(1),
+      ocorrencia(2, { status: "concluida", unidade: { id: 2, nome: "Santos" } }),
+      ocorrencia(3, { status: "aguardando_terceiro", origem: "avulsa" }),
+      // Antes do período do resumo (26/10 a 24/11): não é registrada nele.
+      ocorrencia(4, { status: "concluida", aberta_em: "2026-09-01T10:00:00-03:00" }),
+    ]);
+  });
+
+  it("troca os cartões por três botões e abre em Em aberto", async () => {
+    renderizar();
+    const resumo = await screen.findByRole("group", { name: "Resumo das ocorrências" });
+    expect(within(resumo).getByRole("button", { name: "2 Em aberto" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(within(resumo).getByRole("button", { name: "3 Registradas" })).toBeInTheDocument();
+    expect(within(resumo).getByRole("button", { name: "1 Concluídas" })).toBeInTheDocument();
+    expect(screen.queryByText("Resumo de 26/10/2026 a 24/11/2026 · todas as unidades")).not.toBeInTheDocument();
+    expect(cartoes()).toEqual(["Fora da ronda · Problema 1", "Fora da ronda · Problema 3"]);
+  });
+
+  it("tocar num botão troca o status na URL", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: "1 Concluídas" }));
+    expect(replace).toHaveBeenLastCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias?status=concluida",
+      { scroll: false },
+    );
+  });
+
+  it("Registradas mostra só as abertas no período, como o número do botão", async () => {
+    renderizar("status=todos");
+    const registradas = await screen.findByRole("button", { name: "3 Registradas" });
+    expect(registradas).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByText("De 26/10/2026 a 24/11/2026 · 1 fora de rota")).toBeInTheDocument();
+    expect(cartoes()).toHaveLength(3);
+    expect(screen.queryByText(/Problema 4/)).not.toBeInTheDocument();
+  });
+
+  it("Concluídas também fica no período", async () => {
+    renderizar("status=concluida");
+    await screen.findByRole("button", { name: "1 Concluídas" });
+    expect(cartoes()).toEqual(["Fora da ronda · Problema 2"]);
+  });
+
+  it("os números seguem os filtros da folha", async () => {
+    renderizar("unidade=2");
+    expect(await screen.findByRole("button", { name: "0 Em aberto" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1 Registradas" })).toBeInTheDocument();
+    expect(screen.getByText("Nenhuma em aberto")).toBeInTheDocument();
+  });
+
+  it("a faixa do mais recorrente abre a Recorrência", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await user.click(await screen.findByRole("button", { name: /Mais recorrente:.*Ver recorrência/ }));
+    expect(push).toHaveBeenCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias/recorrencia?data_de=2026-10-26&data_ate=2026-11-24",
+    );
+  });
+
+  it("sem equipamento repetido, a faixa não aparece", async () => {
+    comIndicadores({ equipamentos_mais_recorrentes: [] });
+    renderizar();
+    await screen.findByRole("group", { name: "Resumo das ocorrências" });
+    expect(screen.queryByRole("button", { name: /Mais recorrente/ })).not.toBeInTheDocument();
+  });
+
+  it("com período escolhido, Em aberto fala das abertas no período", async () => {
+    renderizar("data_de=2026-11-01&data_ate=2026-11-30");
+    expect(await screen.findByText(/em média, abertas no período/)).toBeInTheDocument();
+  });
+
+  it("sem o resumo, por erro na busca, o Status volta para a folha", async () => {
+    vi.mocked(buscarIndicadores).mockRejectedValue(new Error("falhou"));
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText(/Não foi possível carregar o resumo/);
+    await user.click(screen.getByRole("button", { name: "Filtros" }));
+    expect(screen.getByRole("combobox", { name: "Status" })).toBeInTheDocument();
+  });
+
+  it("no computador, continuam os cartões", async () => {
+    vi.mocked(useMediaQuery).mockReturnValue(false);
+    renderizar();
+    expect(await screen.findByText(/Resumo de 26\/10\/2026 a 24\/11\/2026/)).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Resumo das ocorrências" })).not.toBeInTheDocument();
   });
 });
