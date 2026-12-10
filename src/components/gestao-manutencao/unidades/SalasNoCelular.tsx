@@ -29,7 +29,16 @@ import { ModalSala } from "./FormSala";
 
 export type TipoDePendencia = "ocorrencia" | "nao_conforme" | "duracao_suspeita" | "sem_inspecao";
 
-export type Pendencia = { tipo: TipoDePendencia; texto: string; quantidade: number };
+/**
+ * `texto` é o resumo do cartão (o tipo e há quanto tempo); `detalhe`, quando
+ * há, diz qual é o problema, para a folha.
+ */
+export type Pendencia = {
+  tipo: TipoDePendencia;
+  texto: string;
+  quantidade: number;
+  detalhe?: string;
+};
 
 // A ordem em que o cartão escolhe o que mostrar e a lista agrupa as salas.
 const ORDEM: TipoDePendencia[] = ["ocorrencia", "nao_conforme", "duracao_suspeita", "sem_inspecao"];
@@ -41,11 +50,12 @@ const FICHAS: { tipo: TipoDePendencia; rotulo: string }[] = [
   { tipo: "sem_inspecao", rotulo: "Sem inspeção 30d" },
 ];
 
-const COR: Record<TipoDePendencia, string> = {
-  ocorrencia: "text-red-700",
-  nao_conforme: "text-amber-700",
-  duracao_suspeita: "text-amber-700",
-  sem_inspecao: "text-muted-foreground",
+// A cor fica só no ponto antes do texto do cartão.
+const PONTO: Record<TipoDePendencia, string> = {
+  ocorrencia: "bg-red-600",
+  nao_conforme: "bg-amber-500",
+  duracao_suspeita: "bg-amber-500",
+  sem_inspecao: "bg-muted-foreground/50",
 };
 
 function diasDesde(dataHora: string): number {
@@ -59,6 +69,19 @@ function haQuantoTempo(dataHora: string): string {
   if (dias === 0) return "hoje";
   if (dias === 1) return "ontem";
   return `há ${dias} dias`;
+}
+
+function plural(quantidade: number, singular: string, plural: string): string {
+  return `${quantidade} ${quantidade === 1 ? singular : plural}`;
+}
+
+// "2 ocorrências abertas · a mais antiga há 6 dias".
+function idadeDasOcorrencias(quantidade: number, abertaEm: string): string {
+  if (quantidade === 1) return haQuantoTempo(abertaEm);
+  const dias = diasDesde(abertaEm);
+  if (dias === 0) return "todas de hoje";
+  if (dias === 1) return "a mais antiga é de ontem";
+  return `a mais antiga há ${dias} dias`;
 }
 
 // "Pia entupida." vira "Pia entupida", para o " · há 3 dias" vir logo depois.
@@ -79,23 +102,27 @@ export function pendenciasDaSala(sala: Sala): Pendencia[] {
   if (pendencias) {
     const { ocorrencias_abertas: abertas, ocorrencia_mais_antiga: antiga } = pendencias;
     if (abertas > 0) {
+      const resumo = plural(abertas, "ocorrência aberta", "ocorrências abertas");
       lista.push({
         tipo: "ocorrencia",
-        texto: antiga
-          ? `${semPontoFinal(antiga.descricao)} · ${haQuantoTempo(antiga.aberta_em)}`
-          : abertas === 1
-            ? "Ocorrência aberta"
-            : `${abertas} ocorrências abertas`,
+        texto: antiga ? `${resumo} · ${idadeDasOcorrencias(abertas, antiga.aberta_em)}` : resumo,
         quantidade: abertas,
+        detalhe: antiga
+          ? `${semPontoFinal(antiga.descricao)} · ${haQuantoTempo(antiga.aberta_em)}`
+          : undefined,
       });
     }
     if (pendencias.nao_conformes > 0) {
       lista.push({
         tipo: "nao_conforme",
-        texto: [pendencias.primeiro_nao_conforme ?? "Não conforme", desde && `não conforme em ${desde}`]
+        texto: [
+          plural(pendencias.nao_conformes, "item não conforme", "itens não conformes"),
+          desde,
+        ]
           .filter(Boolean)
           .join(" · "),
         quantidade: pendencias.nao_conformes,
+        detalhe: pendencias.primeiro_nao_conforme ?? undefined,
       });
     }
     if (pendencias.duracao_suspeita) {
@@ -109,7 +136,7 @@ export function pendenciasDaSala(sala: Sala): Pendencia[] {
       });
     }
   } else if (sala.situacao === "ocorrencia_aberta") {
-    lista.push({ tipo: "ocorrencia", texto: "Ocorrência aberta", quantidade: 1 });
+    lista.push({ tipo: "ocorrencia", texto: "1 ocorrência aberta", quantidade: 1 });
   } else if (sala.situacao === "nao_conforme") {
     lista.push({ tipo: "nao_conforme", texto: "Não conforme na última inspeção", quantidade: 1 });
   }
@@ -123,16 +150,18 @@ export function pendenciasDaSala(sala: Sala): Pendencia[] {
   return lista;
 }
 
-/** "+1 ocorrência" quando o que sobra são outras ocorrências; senão "+N". */
+const RESTO: Record<TipoDePendencia, (quantidade: number) => string> = {
+  ocorrencia: (n) => `+${plural(n, "ocorrência", "ocorrências")}`,
+  nao_conforme: (n) => `+${plural(n, "não conforme", "não conformes")}`,
+  duracao_suspeita: () => "+duração suspeita",
+  sem_inspecao: () => "+sem inspeção",
+};
+
+/** O que a sala tem além da primeira pendência: "+1 não conforme · +duração suspeita". */
 function textoDoResto(pendencias: Pendencia[]): string | null {
-  const [primeira, ...outras] = pendencias;
-  const ocorrenciasAMais = primeira.tipo === "ocorrencia" ? primeira.quantidade - 1 : 0;
-  if (outras.length === 0) {
-    return ocorrenciasAMais > 0
-      ? `+${ocorrenciasAMais} ${ocorrenciasAMais === 1 ? "ocorrência" : "ocorrências"}`
-      : null;
-  }
-  return `+${ocorrenciasAMais + outras.length}`;
+  const outras = pendencias.slice(1);
+  if (outras.length === 0) return null;
+  return outras.map((pendencia) => RESTO[pendencia.tipo](pendencia.quantidade)).join(" · ");
 }
 
 function textoEmDia(sala: Sala): string {
@@ -158,15 +187,20 @@ function CartaoDaSala({ sala, onAbrir }: { sala: Sala; onAbrir: () => void }) {
         >
           {sala.nome}
         </span>
-        <span
-          className={cn(
-            "text-[12.5px] break-words",
-            primeira ? cn("font-medium", COR[primeira.tipo]) : "text-muted-foreground",
-          )}
-        >
-          {primeira ? primeira.texto : textoEmDia(sala)}
-          {resto && <span className="font-normal text-muted-foreground"> · {resto}</span>}
-        </span>
+        {primeira ? (
+          <span className="flex items-baseline gap-1.5 text-[12.5px] break-words text-foreground/80">
+            <span
+              aria-hidden
+              className={cn("size-2 shrink-0 translate-y-[-1px] rounded-full", PONTO[primeira.tipo])}
+            />
+            <span>
+              {primeira.texto}
+              {resto && <span className="text-muted-foreground"> · {resto}</span>}
+            </span>
+          </span>
+        ) : (
+          <span className="text-[12.5px] break-words text-muted-foreground">{textoEmDia(sala)}</span>
+        )}
       </button>
     </li>
   );
@@ -346,11 +380,18 @@ function ConteudoDaFolha({
         </Bloco>
       )}
 
-      {outras.map((pendencia) => (
-        <Bloco key={pendencia.tipo} titulo={TITULO_DA_PENDENCIA[pendencia.tipo]}>
-          <p className="text-[14px] break-words">{pendencia.texto}</p>
-        </Bloco>
-      ))}
+      {outras.map((pendencia) => {
+        const titulo =
+          pendencia.tipo === "ocorrencia"
+            ? plural(pendencia.quantidade, "ocorrência aberta", "ocorrências abertas")
+            : TITULO_DA_PENDENCIA[pendencia.tipo];
+        const corpo = pendencia.detalhe ?? pendencia.texto;
+        return (
+          <Bloco key={pendencia.tipo} titulo={titulo}>
+            {corpo !== titulo && <p className="text-[14px] break-words">{corpo}</p>}
+          </Bloco>
+        );
+      })}
 
       {ultima && (
         <Bloco titulo="Última inspeção">
@@ -563,12 +604,7 @@ export function SalasNoCelular({ unidade }: { unidade: UnidadeManutencaoDetalhe 
                 )}
               >
                 {opcao.rotulo}
-                <span
-                  className={cn(
-                    "font-bold tabular-nums",
-                    !ligada && opcao.quantidade > 0 && COR[opcao.tipo],
-                  )}
-                >
+                <span className={cn("font-semibold tabular-nums", !ligada && "text-muted-foreground")}>
                   {opcao.quantidade}
                 </span>
               </button>
