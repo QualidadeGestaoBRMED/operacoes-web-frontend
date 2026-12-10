@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CircleCheckBig, ClipboardList, Plus, Repeat, TriangleAlert, X } from "lucide-react";
 import { AlterarPrazoSection } from "@/components/demanda/AlterarPrazoSection";
 import { FiltrosNoCelular } from "@/components/FiltrosNoCelular";
+import { OrdenarNoCelular } from "@/components/OrdenarNoCelular";
 import { AtalhoDoResumo, ResumoEmBotoes } from "@/components/ResumoEmBotoes";
 import { CardIndicador } from "@/components/CardIndicador";
 import { Button } from "@/components/ui/button";
@@ -51,10 +52,15 @@ import { DetalheOcorrencia } from "./DetalheOcorrencia";
 import { ModalCancelarOcorrencia } from "./ModalCancelarOcorrencia";
 import { ModalNovaOcorrencia } from "./ModalNovaOcorrencia";
 import { TabelaOcorrencias } from "./TabelaOcorrencias";
-import { OrdenarRondasNoCelular, VisaoPorRonda } from "./VisaoPorRonda";
+import { OcorrenciasEmCartoes, ORDENS_DAS_OCORRENCIAS_NO_CELULAR } from "./OcorrenciasEmCartoes";
+import { ORDENS_DAS_RONDAS_NO_CELULAR, VisaoPorRonda } from "./VisaoPorRonda";
 
 const TODOS = "todos";
 type Visao = "ronda" | "ocorrencia";
+const OPCOES_DE_VISAO: [Visao, string][] = [
+  ["ronda", "Por ronda"],
+  ["ocorrencia", "Por ocorrência"],
+];
 /** Status "em aberto": tudo que ainda não foi Concluída nem Cancelada. */
 const EM_ABERTO = "abertas";
 const PERIODO_MAXIMO_DIAS = 366;
@@ -706,6 +712,12 @@ export function PainelOcorrencias() {
       mudancas.status = rascunho.status === statusPadrao ? null : rascunho.status;
       mudancas.recorrencia = null;
     }
+    // Filtrar não troca a visão, mesmo que o padrão mude junto: sem o
+    // equipamento (trocou a sala ou a unidade), o padrão volta a ser por
+    // ronda, e quem estava vendo por ocorrência continua por ocorrência.
+    const equipamentoDepois = "equipamento" in mudancas ? null : equipamento;
+    const padraoDepois: Visao = equipamentoDepois !== null ? "ocorrencia" : "ronda";
+    mudancas.visao = visao === padraoDepois ? null : visao;
     const naUrl = Object.entries(mudancas).filter(([nome, valor]) =>
       valor === null ? searchParams.has(nome) : searchParams.get(nome) !== valor,
     );
@@ -813,8 +825,10 @@ export function PainelOcorrencias() {
           largura="w-full"
           rotuloVisivel
         />
+        {/* Quem trata a ocorrência, não quem fez a ronda: o cartão da ronda
+            mostra o responsável pela ronda, e o rótulo evita a confusão. */}
         <Filtro
-          rotulo="Responsável"
+          rotulo="Responsável pela ocorrência"
           valor={atual.responsavel}
           onChange={(valor) => mudarRascunho({ responsavel: valor })}
           opcoes={opcoesDeResponsavel}
@@ -987,30 +1001,35 @@ export function PainelOcorrencias() {
     </button>
   );
 
+  // A visão não é filtro: troca na hora, fora da folha. No celular, ocupa a
+  // linha abaixo da barra.
+  const seletorDeVisao = (
+    <div
+      role="group"
+      aria-label="Ver as ocorrências"
+      className={cn("rounded-md bg-muted p-0.5", ehMobile ? "grid grid-cols-2" : "flex")}
+    >
+      {OPCOES_DE_VISAO.map(([valor, rotulo]) => (
+        <button
+          key={valor}
+          type="button"
+          aria-pressed={visao === valor}
+          onClick={() => mudarNaUrl("visao", valor === visaoPadrao ? null : valor)}
+          className={cn(
+            "rounded-md px-3 py-1 text-[12.5px] font-medium text-muted-foreground outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            visao === valor && "bg-card font-semibold text-foreground shadow-xs",
+          )}
+        >
+          {rotulo}
+        </button>
+      ))}
+    </div>
+  );
+
   // A visão e o Nova ocorrência juntos, à direita: quebram de linha juntos.
   const visaoENova = (
     <div className="flex w-full flex-wrap items-center gap-3 sm:ml-auto sm:w-auto">
-      <div role="group" aria-label="Ver as ocorrências" className="flex rounded-md bg-muted p-0.5">
-        {(
-          [
-            ["ronda", "Por ronda"],
-            ["ocorrencia", "Por ocorrência"],
-          ] as const
-        ).map(([valor, rotulo]) => (
-          <button
-            key={valor}
-            type="button"
-            aria-pressed={visao === valor}
-            onClick={() => mudarNaUrl("visao", valor === visaoPadrao ? null : valor)}
-            className={cn(
-              "rounded-md px-3 py-1 text-[12.5px] font-medium text-muted-foreground outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              visao === valor && "bg-card font-semibold text-foreground shadow-xs",
-            )}
-          >
-            {rotulo}
-          </button>
-        ))}
-      </div>
+      {seletorDeVisao}
       {unidadesDaNova.length > 0 && (
         <Button
           type="button"
@@ -1112,18 +1131,41 @@ export function PainelOcorrencias() {
                 onAplicar={aplicarRascunho}
                 podeAplicar={erroDoRascunho === null}
                 aoLado={
-                  visao === "ronda" ? (
-                    <OrdenarRondasNoCelular
-                      ordenacao={ordenacaoDasRondas}
-                      onOrdenar={setOrdenacaoDasRondas}
-                    />
-                  ) : null
+                  // [ Filtros ] [ Ordenar ] [ + Nova ] (STC-1215).
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      {visao === "ronda" ? (
+                        <OrdenarNoCelular
+                          opcoes={ORDENS_DAS_RONDAS_NO_CELULAR}
+                          ordenacao={ordenacaoDasRondas}
+                          onOrdenar={setOrdenacaoDasRondas}
+                        />
+                      ) : (
+                        <OrdenarNoCelular
+                          opcoes={ORDENS_DAS_OCORRENCIAS_NO_CELULAR}
+                          ordenacao={ordenacao}
+                          onOrdenar={setOrdenacao}
+                        />
+                      )}
+                    </div>
+                    {unidadesDaNova.length > 0 && (
+                      <Button
+                        type="button"
+                        className="h-9 shrink-0 gap-1 px-3 text-[13px]"
+                        aria-label="Nova ocorrência"
+                        onClick={() => setNovaAberta(true)}
+                      >
+                        <Plus aria-hidden className="size-4" />
+                        Nova
+                      </Button>
+                    )}
+                  </div>
                 }
               >
                 {rascunho && camposDaFolha(rascunho)}
               </FiltrosNoCelular>
+              {seletorDeVisao}
               {chipDoEquipamento}
-              {visaoENova}
               {avisos}
             </div>
           ) : (
@@ -1248,6 +1290,14 @@ export function PainelOcorrencias() {
               vazio={vazio}
               ordenacao={ordenacaoDasRondas}
               onOrdenacao={setOrdenacaoDasRondas}
+            />
+          ) : ehMobile ? (
+            <OcorrenciasEmCartoes
+              ocorrencias={linhas}
+              carregandoPrimeiraVez={carregandoPrimeiraVez}
+              atualizando={atualizando}
+              onAbrir={(ocorrencia) => mudarNaUrl("ocorrencia", String(ocorrencia.id))}
+              vazio={vazio}
             />
           ) : (
           <TabelaOcorrencias
