@@ -414,7 +414,7 @@ function RondasDeQuemGere() {
     botoesRapidos.push({
       valor: "hoje",
       numero: deHoje.length,
-      rotulo: deHoje.length === 1 ? "ronda hoje" : "rondas hoje",
+      rotulo: "Hoje",
       legenda:
         emAndamentoHoje > 0
           ? `${emAndamentoHoje} em andamento`
@@ -426,8 +426,8 @@ function RondasDeQuemGere() {
     botoesRapidos.push({
       valor: "duracao_suspeita",
       numero: salasComDuracaoSuspeita,
-      rotulo: salasComDuracaoSuspeita === 1 ? "sala suspeita" : "salas suspeitas",
-      legenda: `duração curta · ${comDuracaoSuspeita.length} ${comDuracaoSuspeita.length === 1 ? "ronda" : "rondas"}`,
+      rotulo: "Duração suspeita",
+      legenda: `${salasComDuracaoSuspeita === 1 ? "sala" : "salas"} em ${comDuracaoSuspeita.length} ${comDuracaoSuspeita.length === 1 ? "ronda" : "rondas"}`,
       cor: "laranja",
     });
   }
@@ -436,8 +436,8 @@ function RondasDeQuemGere() {
     botoesRapidos.push({
       valor: "validacao",
       numero: aguardandoValidacao,
-      rotulo: "a validar",
-      legenda: aguardandoValidacao === 1 ? "ronda encerrada" : "rondas encerradas",
+      rotulo: "A validar",
+      legenda: aguardandoValidacao === 1 ? "ronda" : "rondas",
       cor: "verde-agua",
     });
   }
@@ -538,6 +538,8 @@ function RondasDeQuemGere() {
       ) : (
         <Skeleton className="h-[190px] w-full rounded-lg" />
       )}
+      {/* Daqui para baixo, a lista e os controles dela. */}
+      <div aria-hidden className="border-t border-border" />
       <FiltrosNoCelular
         ativos={filtrosAtivosNoCelular}
         onAbrir={abrirFolha}
@@ -570,7 +572,8 @@ function RondasDeQuemGere() {
                 onClick={() => setSurpresaAberta(true)}
               >
                 <Plus aria-hidden className="size-4" />
-                Surpresa
+                {/* Abaixo de 360 px, só o "+": o Ordenar precisa do espaço. */}
+                <span className="hidden min-[360px]:inline">Surpresa</span>
               </Button>
             )}
           </div>

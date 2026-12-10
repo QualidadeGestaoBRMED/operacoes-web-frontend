@@ -200,7 +200,8 @@ export function ResumoDasRondasNoCelular({
                 >
                   {numero}
                 </span>
-                <span className="w-full truncate text-[12px]">{rotulo}</span>
+                {/* Em tela estreita, "não realizada" quebra em vez de cortar. */}
+                <span className="w-full text-[12px] leading-tight break-words">{rotulo}</span>
               </Botao>
             );
           })}
@@ -213,41 +214,34 @@ export function ResumoDasRondasNoCelular({
         )}
       </section>
 
+      {/* Atalhos de filtro, não indicadores: pílulas, como as caixas
+          "Só aguardando validação (N)" do computador. */}
       {botoes.length > 0 && (
-        <div role="group" aria-label="Filtros rápidos" className="grid grid-cols-2 gap-2">
-          {botoes.map((botao, indice) => {
+        <div role="group" aria-label="Filtros rápidos" className="flex flex-wrap gap-2">
+          {botoes.map((botao) => {
             const ligado = ativo === botao.valor;
             return (
-              <Botao
+              <button
                 key={botao.valor}
-                ativo={ligado}
+                type="button"
+                aria-pressed={ligado}
+                aria-label={`${botao.rotulo}: ${botao.numero}, ${botao.legenda}`}
                 onClick={() => onFiltrar(botao.valor)}
-                descricao={`${botao.numero} ${botao.rotulo}, ${botao.legenda}`}
-                // Sozinho, ou o último de três, ocupa a linha toda.
                 className={cn(
-                  botoes.length % 2 === 1 && indice === botoes.length - 1 && "col-span-2",
+                  "flex h-8 items-center gap-1.5 rounded-full border border-input bg-card px-3 text-[13px] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                  ligado && "border-primary bg-primary text-primary-foreground",
                 )}
               >
-                <span className="flex min-w-0 items-baseline gap-1.5">
-                  <span
-                    className={cn(
-                      "text-[17px] leading-tight font-bold tabular-nums",
-                      !ligado && COR_DO_BOTAO[botao.cor],
-                    )}
-                  >
-                    {botao.numero}
-                  </span>
-                  <span className="truncate text-[13px] font-medium">{botao.rotulo}</span>
-                </span>
+                {botao.rotulo}
                 <span
                   className={cn(
-                    "w-full truncate text-[12px]",
-                    ligado ? "text-primary-foreground/80" : "text-muted-foreground",
+                    "font-bold tabular-nums",
+                    !ligado && COR_DO_BOTAO[botao.cor],
                   )}
                 >
-                  {botao.legenda}
+                  {botao.numero}
                 </span>
-              </Botao>
+              </button>
             );
           })}
         </div>
