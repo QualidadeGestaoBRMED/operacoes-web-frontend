@@ -716,9 +716,12 @@ export function PainelOcorrencias() {
       mudancas.status = rascunho.status === statusPadrao ? null : rascunho.status;
       mudancas.recorrencia = null;
     }
-    if (rascunho.visao !== visao) {
-      mudancas.visao = rascunho.visao === visaoPadrao ? null : rascunho.visao;
-    }
+    // A visão escolhida na folha vale depois de aplicar, mesmo que o padrão
+    // mude junto: sem o equipamento (trocou a sala ou a unidade), o padrão
+    // volta a ser por ronda, e a escolha "Por ocorrência" precisa ir para a URL.
+    const equipamentoDepois = "equipamento" in mudancas ? null : equipamento;
+    const padraoDepois: Visao = equipamentoDepois !== null ? "ocorrencia" : "ronda";
+    mudancas.visao = rascunho.visao === padraoDepois ? null : rascunho.visao;
     const naUrl = Object.entries(mudancas).filter(([nome, valor]) =>
       valor === null ? searchParams.has(nome) : searchParams.get(nome) !== valor,
     );
