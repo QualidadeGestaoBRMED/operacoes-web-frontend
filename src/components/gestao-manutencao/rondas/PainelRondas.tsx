@@ -76,6 +76,15 @@ function numeroDaUrl(valor: string | null): number | null {
   return Number(valor);
 }
 
+function dataDaUrl(valor: string | null): string | null {
+  return valor && /^\d{4}-\d{2}-\d{2}$/.test(valor) ? valor : null;
+}
+
+/** A ronda que a Concordância conta como divergente (STC-1272). */
+function teveDivergencia(ronda: Ronda): boolean {
+  return ronda.validada_em !== null && ronda.itens_divergentes > 0 && ronda.origem !== "surpresa";
+}
+
 function diasEntre(de: string, ate: string): number {
   const [a1, m1, d1] = de.split("-").map(Number);
   const [a2, m2, d2] = ate.split("-").map(Number);
@@ -173,10 +182,22 @@ function RondasDeQuemGere() {
   const pathname = usePathname();
   const { user } = useAuth();
   const hoje = useHojeDasRondas();
-  const [dataDe, setDataDe] = useState(() => somarDias(hoje, -DIAS_ANTES));
-  const [dataAte, setDataAte] = useState(() => somarDias(hoje, DIAS_DEPOIS));
+  // O toque na Concordância do celular (STC-1272) manda na URL o período,
+  // o responsável e o recorte das validadas com divergência; depois disso,
+  // os filtros são da tela.
+  const [dataDe, setDataDe] = useState(
+    () => dataDaUrl(searchParams.get("data_de")) ?? somarDias(hoje, -DIAS_ANTES),
+  );
+  const [dataAte, setDataAte] = useState(
+    () => dataDaUrl(searchParams.get("data_ate")) ?? somarDias(hoje, DIAS_DEPOIS),
+  );
   const [situacao, setSituacao] = useState<SituacaoRonda | typeof TODAS>(TODAS);
-  const [responsavel, setResponsavel] = useState<string>(TODOS);
+  const [responsavel, setResponsavel] = useState<string>(
+    () => searchParams.get("responsavel") ?? TODOS,
+  );
+  const [soComDivergencia, setSoComDivergencia] = useState(
+    () => searchParams.get("divergencia") === "1",
+  );
   // Recorte do cartão Hoje; os outros cartões usam o filtro de situação.
   const [soHoje, setSoHoje] = useState(false);
   const [soDuracaoSuspeita, setSoDuracaoSuspeita] = useState(false);
@@ -354,10 +375,12 @@ function RondasDeQuemGere() {
       (ronda) =>
         (situacao === TODAS || ronda.situacao === situacao) &&
         (!soHoje || ronda.data_prevista === hoje) &&
-        (!filtrandoDuracaoSuspeita || (ronda.salas_duracao_suspeita ?? 0) > 0),
+        (!filtrandoDuracaoSuspeita || (ronda.salas_duracao_suspeita ?? 0) > 0) &&
+        (!soComDivergencia || teveDivergencia(ronda)),
     );
     return ordenarRondas(filtradas, ordenacao);
   }, [
+    soComDivergencia,
     aguardandoValidacaoNaVista,
     daUnidadeEResponsavel,
     doPainel,
@@ -458,6 +481,7 @@ function RondasDeQuemGere() {
     soHoje ||
     filtrandoDuracaoSuspeita ||
     filtrandoValidacao ||
+    soComDivergencia ||
     dataDe !== periodoPadrao.data_de ||
     dataAte !== periodoPadrao.data_ate;
 
@@ -502,6 +526,7 @@ function RondasDeQuemGere() {
     setSoDuracaoSuspeita(false);
     setSoAguardandoValidacao(false);
     setSoDoPainel(false);
+    setSoComDivergencia(false);
     if (unidadeFiltrada !== null) filtrarUnidade(TODAS);
   }
 
@@ -516,6 +541,8 @@ function RondasDeQuemGere() {
   // A unidade fica na URL: o atalho da tela Unidades abre a lista já filtrada.
   function filtrarUnidade(valor: string) {
     const params = new URLSearchParams(searchParams.toString());
+    // O que veio da Concordância só abre a tela: dali em diante vale o estado.
+    for (const nome of ["data_de", "data_ate", "responsavel", "divergencia"]) params.delete(nome);
     if (valor === TODAS) params.delete("unidade");
     else params.set("unidade", valor);
     const busca = params.toString();
@@ -939,6 +966,20 @@ function RondasDeQuemGere() {
               <Button type="button" variant="outline" size="sm" onClick={filaDeValidacao.recarregar}>
                 Tentar novamente
               </Button>
+            </div>
+          )}
+
+          {soComDivergencia && (
+            <div className="mx-4 mb-3 flex items-center justify-between gap-2 rounded-md border border-secondary/30 bg-secondary/5 px-3 py-2 text-[12.5px] text-foreground sm:mx-7">
+              <span>Só as rondas validadas com divergência</span>
+              <button
+                type="button"
+                onClick={() => setSoComDivergencia(false)}
+                className="flex shrink-0 items-center gap-1 font-semibold text-secondary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              >
+                <X aria-hidden className="size-3.5" />
+                Ver todas
+              </button>
             </div>
           )}
 

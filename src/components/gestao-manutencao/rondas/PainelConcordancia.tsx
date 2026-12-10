@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ClipboardCheck, X } from "lucide-react";
+import { CircleHelp, ClipboardCheck, X } from "lucide-react";
 import { CabecalhoOrdenavel } from "@/components/CabecalhoOrdenavel";
 import {
   CampoDeData,
@@ -11,6 +11,7 @@ import {
   numeroDaUrl,
 } from "@/components/gestao-manutencao/PeriodoDosIndicadores";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -22,7 +23,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useHojeDasRondas, useUnidadesManutencao } from "@/hooks/useGestaoManutencao";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useIndicadoresManutencao } from "@/hooks/useOcorrenciasManutencao";
-import { percentualLegivel, somarDias } from "@/lib/gestaoManutencao";
+import {
+  percentualLegivel,
+  rotaDasRondasDaConcordancia,
+  somarDias,
+} from "@/lib/gestaoManutencao";
 import { ordenarPor, proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
 import type {
@@ -30,8 +35,15 @@ import type {
   ConcordanciaPorResponsavel,
   ConcordanciaPorUnidade,
 } from "@/types/gestaoManutencao";
+import {
+  ConcordanciaNoCelular,
+  type ItemDaConcordancia,
+  type VisaoDaConcordancia,
+} from "./ConcordanciaNoCelular";
 
 const TODAS = "todas";
+const PERIODOS_RAPIDOS = [7, 30, 90];
+const ESCOLHER_DATAS = "datas";
 
 const CLASSE_TH =
   "sticky top-0 z-10 border-b border-border bg-muted px-3 py-2.5 text-left text-[13px] font-bold tracking-wide text-muted-foreground uppercase";
@@ -280,6 +292,10 @@ export function PainelConcordancia() {
   const [dataDe, setDataDe] = useState(periodoPadrao.de);
   const [dataAte, setDataAte] = useState(periodoPadrao.ate);
   const ehMobile = useMediaQuery("(max-width: 1023px)");
+  // No celular, uma lista por vez com as divergências primeiro (STC-1272).
+  const ehCelular = useMediaQuery("(max-width: 639px)");
+  const [escolhendoDatas, setEscolhendoDatas] = useState(false);
+  const [ajudaAberta, setAjudaAberta] = useState(false);
   const unidade = numeroDaUrl(searchParams.get("unidade"));
   const { unidades } = useUnidadesManutencao();
   const opcoesDeUnidade = useMemo(
@@ -333,6 +349,23 @@ export function PainelConcordancia() {
     () => colunas<ConcordanciaPorUnidade>("Unidade", () => undefined, ehMobile),
     [ehMobile],
   );
+
+  const periodoRapido =
+    dataAte === hoje
+      ? PERIODOS_RAPIDOS.find((dias) => dataDe === somarDias(hoje, -(dias - 1)))
+      : undefined;
+  const valorDoPeriodo =
+    escolhendoDatas || periodoRapido === undefined ? ESCOLHER_DATAS : String(periodoRapido);
+
+  function escolherPeriodo(valor: string) {
+    if (valor === ESCOLHER_DATAS) {
+      setEscolhendoDatas(true);
+      return;
+    }
+    setEscolhendoDatas(false);
+    setDataDe(somarDias(hoje, -(Number(valor) - 1)));
+    setDataAte(hoje);
+  }
 
   function conteudo() {
     if (mensagemErro) {
@@ -409,6 +442,174 @@ export function PainelConcordancia() {
           />
         </div>
       </>
+    );
+  }
+
+  if (ehCelular) {
+    /** Com divergência, as rondas que divergiram; sem, todas as do período. */
+    function rota(filtros: { unidade?: number; responsavel?: string }, divergencias: number) {
+      return rotaDasRondasDaConcordancia({
+        ...periodo,
+        ...filtros,
+        soComDivergencia: divergencias > 0,
+      });
+    }
+    const unidadeDaRota = unidade ?? undefined;
+    const itens: Record<VisaoDaConcordancia, ItemDaConcordancia[]> | null = concordancia
+      ? {
+          responsavel: concordancia.por_responsavel.map((item) => ({
+            chave: `${item.tipo}-${item.id}`,
+            nome: item.nome,
+            detalhe: item.tipo === "prestador" ? "Prestador" : undefined,
+            rondas: item.rondas_validadas,
+            itens: item.itens_validados,
+            divergencias: item.itens_divergentes,
+            percentual: item.percentual,
+            rota: rota(
+              { unidade: unidadeDaRota, responsavel: `${item.tipo}:${item.id}` },
+              item.itens_divergentes,
+            ),
+          })),
+          unidade: concordancia.por_unidade.map((item) => ({
+            chave: String(item.unidade),
+            nome: item.nome,
+            rondas: item.rondas_validadas,
+            itens: item.itens_validados,
+            divergencias: item.itens_divergentes,
+            percentual: item.percentual,
+            rota: rota({ unidade: item.unidade }, item.itens_divergentes),
+          })),
+        }
+      : null;
+    const semRondas = concordancia?.rondas_validadas === 0;
+    return (
+      <div className="flex h-full min-h-0 flex-col overflow-y-auto">
+        <div className="flex flex-col gap-3 px-4 pt-4 pb-6">
+          <div role="group" aria-label="Período" className="flex flex-wrap gap-1.5">
+            {[...PERIODOS_RAPIDOS.map((dias) => [String(dias), `${dias} dias`]), [ESCOLHER_DATAS, "Escolher datas"]].map(
+              ([valor, rotulo]) => (
+                <button
+                  key={valor}
+                  type="button"
+                  aria-pressed={valorDoPeriodo === valor}
+                  onClick={() => escolherPeriodo(valor)}
+                  className={cn(
+                    "h-9 rounded-full border border-input bg-card px-3.5 text-[13px] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                    valorDoPeriodo === valor && "border-primary bg-primary text-primary-foreground",
+                  )}
+                >
+                  {rotulo}
+                </button>
+              ),
+            )}
+          </div>
+          {valorDoPeriodo === ESCOLHER_DATAS && (
+            <div className="flex gap-3">
+              <CampoDeData id="concordancia-de" rotulo="De" valor={dataDe} onChange={setDataDe} invalido={Boolean(erroPeriodo)} />
+              <CampoDeData id="concordancia-ate" rotulo="Até" valor={dataAte} onChange={setDataAte} invalido={Boolean(erroPeriodo)} />
+            </div>
+          )}
+          {/* O seletor não dispara o "clique fora" da dica: sem fechar aqui,
+              a dica ficaria aberta por baixo das opções. */}
+          <Select
+            value={unidade === null ? TODAS : String(unidade)}
+            onValueChange={filtrarUnidade}
+            onOpenChange={(aberto) => aberto && setAjudaAberta(false)}
+          >
+            <SelectTrigger aria-label="Unidade" className="h-9 w-full text-[13px]">
+              <SelectValue placeholder="Unidade" />
+            </SelectTrigger>
+            <SelectContent position="popper" className="max-h-72">
+              <SelectItem value={TODAS}>Todas as unidades</SelectItem>
+              {unidade !== null && !opcoesDeUnidade.some((opcao) => opcao.id === unidade) && (
+                <SelectItem value={String(unidade)}>Unidade escolhida</SelectItem>
+              )}
+              {opcoesDeUnidade.map((opcao) => (
+                <SelectItem key={opcao.id} value={String(opcao.id)}>
+                  {opcao.nome}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {erroPeriodo && (
+            <p role="alert" className="text-[12.5px] text-destructive">
+              {erroPeriodo} Os números abaixo são do último período válido.
+            </p>
+          )}
+          {mensagemErro || (indicadores && !indicadores.rondas) || semRondas ? (
+            <div className="-mx-4">{conteudo()}</div>
+          ) : (
+            <>
+              <section
+                aria-label="Concordância no período"
+                className="flex flex-col gap-2 rounded-lg border border-border bg-card px-4 py-3.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-medium text-muted-foreground">
+                    Concordância nas rondas validadas
+                  </span>
+                  <Popover open={ajudaAberta} onOpenChange={setAjudaAberta}>
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="size-8 shrink-0 p-0"
+                        aria-label="Como a concordância é contada"
+                      >
+                        <CircleHelp aria-hidden className="size-4" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="end" className="w-72 text-[12.5px] leading-relaxed">
+                      <p className="mb-1.5 text-[13px] font-semibold text-foreground">Como contamos</p>
+                      <ul className="flex list-disc flex-col gap-1 pl-4">
+                        <li>
+                          Quanto o coordenador confirmou, ao validar a ronda, do que o técnico ou
+                          prestador registrou.
+                        </li>
+                        <li>Entram as rondas do período já validadas, sem a ronda surpresa.</li>
+                        <li>
+                          Cada item Conforme de que o coordenador discordou é uma divergência.
+                        </li>
+                      </ul>
+                    </PopoverContent>
+                  </Popover>
+                </div>
+                {concordancia && !carregando ? (
+                  <>
+                    <span className="text-[28px] leading-none font-bold tabular-nums text-foreground">
+                      {concordancia.percentual === null
+                        ? "Sem itens conferidos"
+                        : textoDoPercentual(concordancia.percentual)}
+                    </span>
+                    {concordancia.percentual !== null && (
+                      <span aria-hidden className="flex h-1.5 w-full overflow-hidden rounded-full bg-amber-600/70">
+                        <span
+                          className="block h-full bg-secondary"
+                          style={{ width: `${concordancia.percentual}%` }}
+                        />
+                      </span>
+                    )}
+                    <span className="text-[12.5px] text-muted-foreground">
+                      {plural(concordancia.rondas_validadas, "ronda", "rondas")} ·{" "}
+                      {plural(concordancia.itens_validados, "item", "itens")} ·{" "}
+                      <strong className="font-semibold text-amber-700">
+                        {plural(concordancia.itens_divergentes, "divergência", "divergências")}
+                      </strong>
+                    </span>
+                  </>
+                ) : (
+                  <Skeleton className="h-12 w-full" />
+                )}
+              </section>
+              <ConcordanciaNoCelular
+                itens={itens}
+                carregando={carregando || !concordancia}
+                atualizando={Boolean(erroPeriodo)}
+              />
+            </>
+          )}
+        </div>
+      </div>
     );
   }
 

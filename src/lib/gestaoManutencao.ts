@@ -91,6 +91,25 @@ export function rotaDasRondasDaUnidade(unidade: number): string {
   return `${ROTA_RONDAS}?unidade=${unidade}`;
 }
 
+/**
+ * Rondas do período de um técnico ou prestador (`responsavel` como
+ * "usuario:12") ou de uma unidade, só as validadas com divergência quando
+ * `soComDivergencia`: o toque na lista da Concordância no celular (STC-1272).
+ */
+export function rotaDasRondasDaConcordancia(filtros: {
+  data_de: string;
+  data_ate: string;
+  unidade?: number;
+  responsavel?: string;
+  soComDivergencia: boolean;
+}): string {
+  const params = new URLSearchParams({ data_de: filtros.data_de, data_ate: filtros.data_ate });
+  if (filtros.soComDivergencia) params.set("divergencia", "1");
+  if (filtros.unidade !== undefined) params.set("unidade", String(filtros.unidade));
+  if (filtros.responsavel) params.set("responsavel", filtros.responsavel);
+  return `${ROTA_RONDAS}?${params}`;
+}
+
 // ── Unidades e perfil ──────────────────────────────────────────────────
 
 export async function listarUnidadesManutencao(): Promise<UnidadeManutencao[]> {
