@@ -101,8 +101,6 @@ type Rascunho = {
   status: FiltroStatus;
   classificacao: ClassificacaoOcorrencia | typeof TODOS;
   responsavel: string;
-  /** "Mostrar" (STC-1215): não é filtro, não conta no botão e o Limpar não mexe. */
-  visao: Visao;
 };
 
 function numeroDaUrl(valor: string | null): number | null {
@@ -668,12 +666,11 @@ export function PainelOcorrencias() {
       status,
       classificacao,
       responsavel,
-      visao,
     });
   }
 
   function limparRascunho() {
-    setRascunho((atual) => ({
+    setRascunho({
       dataDe: "",
       dataAte: "",
       unidade: TODOS,
@@ -682,8 +679,7 @@ export function PainelOcorrencias() {
       status: resumoEmBotoes ? status : statusPadrao,
       classificacao: TODOS,
       responsavel: TODOS,
-      visao: atual?.visao ?? visao,
-    }));
+    });
   }
 
   function mudarRascunho(mudancas: Partial<Rascunho>) {
@@ -716,12 +712,12 @@ export function PainelOcorrencias() {
       mudancas.status = rascunho.status === statusPadrao ? null : rascunho.status;
       mudancas.recorrencia = null;
     }
-    // A visão escolhida na folha vale depois de aplicar, mesmo que o padrão
-    // mude junto: sem o equipamento (trocou a sala ou a unidade), o padrão
-    // volta a ser por ronda, e a escolha "Por ocorrência" precisa ir para a URL.
+    // Filtrar não troca a visão, mesmo que o padrão mude junto: sem o
+    // equipamento (trocou a sala ou a unidade), o padrão volta a ser por
+    // ronda, e quem estava vendo por ocorrência continua por ocorrência.
     const equipamentoDepois = "equipamento" in mudancas ? null : equipamento;
     const padraoDepois: Visao = equipamentoDepois !== null ? "ocorrencia" : "ronda";
-    mudancas.visao = rascunho.visao === padraoDepois ? null : rascunho.visao;
+    mudancas.visao = visao === padraoDepois ? null : visao;
     const naUrl = Object.entries(mudancas).filter(([nome, valor]) =>
       valor === null ? searchParams.has(nome) : searchParams.get(nome) !== valor,
     );
@@ -759,33 +755,6 @@ export function PainelOcorrencias() {
   function camposDaFolha(atual: Rascunho) {
     return (
       <>
-        {/* A visão fica no topo, separada dos filtros: não filtra, só muda a
-            forma da lista. */}
-        <div className="flex w-full flex-col gap-1.5 border-b border-border pb-3">
-          <span id="mostrar-ocorrencias" className="text-[12.5px] font-medium text-muted-foreground">
-            Mostrar
-          </span>
-          <div
-            role="group"
-            aria-labelledby="mostrar-ocorrencias"
-            className="grid grid-cols-2 rounded-md bg-muted p-0.5"
-          >
-            {OPCOES_DE_VISAO.map(([valor, rotulo]) => (
-              <button
-                key={valor}
-                type="button"
-                aria-pressed={atual.visao === valor}
-                onClick={() => mudarRascunho({ visao: valor })}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-[13px] font-medium text-muted-foreground outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                  atual.visao === valor && "bg-card font-semibold text-foreground shadow-xs",
-                )}
-              >
-                {rotulo}
-              </button>
-            ))}
-          </div>
-        </div>
         {ronda === null && (
           <>
             <CampoDeData
@@ -856,8 +825,10 @@ export function PainelOcorrencias() {
           largura="w-full"
           rotuloVisivel
         />
+        {/* Quem trata a ocorrência, não quem fez a ronda: o cartão da ronda
+            mostra o responsável pela ronda, e o rótulo evita a confusão. */}
         <Filtro
-          rotulo="Responsável"
+          rotulo="Responsável pela ocorrência"
           valor={atual.responsavel}
           onChange={(valor) => mudarRascunho({ responsavel: valor })}
           opcoes={opcoesDeResponsavel}
@@ -1030,25 +1001,35 @@ export function PainelOcorrencias() {
     </button>
   );
 
+  // A visão não é filtro: troca na hora, fora da folha. No celular, ocupa a
+  // linha abaixo da barra.
+  const seletorDeVisao = (
+    <div
+      role="group"
+      aria-label="Ver as ocorrências"
+      className={cn("rounded-md bg-muted p-0.5", ehMobile ? "grid grid-cols-2" : "flex")}
+    >
+      {OPCOES_DE_VISAO.map(([valor, rotulo]) => (
+        <button
+          key={valor}
+          type="button"
+          aria-pressed={visao === valor}
+          onClick={() => mudarNaUrl("visao", valor === visaoPadrao ? null : valor)}
+          className={cn(
+            "rounded-md px-3 py-1 text-[12.5px] font-medium text-muted-foreground outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            visao === valor && "bg-card font-semibold text-foreground shadow-xs",
+          )}
+        >
+          {rotulo}
+        </button>
+      ))}
+    </div>
+  );
+
   // A visão e o Nova ocorrência juntos, à direita: quebram de linha juntos.
   const visaoENova = (
     <div className="flex w-full flex-wrap items-center gap-3 sm:ml-auto sm:w-auto">
-      <div role="group" aria-label="Ver as ocorrências" className="flex rounded-md bg-muted p-0.5">
-        {OPCOES_DE_VISAO.map(([valor, rotulo]) => (
-          <button
-            key={valor}
-            type="button"
-            aria-pressed={visao === valor}
-            onClick={() => mudarNaUrl("visao", valor === visaoPadrao ? null : valor)}
-            className={cn(
-              "rounded-md px-3 py-1 text-[12.5px] font-medium text-muted-foreground outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-              visao === valor && "bg-card font-semibold text-foreground shadow-xs",
-            )}
-          >
-            {rotulo}
-          </button>
-        ))}
-      </div>
+      {seletorDeVisao}
       {unidadesDaNova.length > 0 && (
         <Button
           type="button"
@@ -1183,6 +1164,7 @@ export function PainelOcorrencias() {
               >
                 {rascunho && camposDaFolha(rascunho)}
               </FiltrosNoCelular>
+              {seletorDeVisao}
               {chipDoEquipamento}
               {avisos}
             </div>
