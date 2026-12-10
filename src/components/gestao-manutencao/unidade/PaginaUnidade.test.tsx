@@ -159,4 +159,14 @@ describe("PaginaUnidade", () => {
       scroll: false,
     });
   });
+
+  it("?perfil=abrir não abre o perfil para quem só consulta nem em unidade desativada", async () => {
+    const { unmount } = renderizar({ perfil: null, pode_gerir: false }, 0, "perfil=abrir");
+    await screen.findByRole("heading", { name: "Niterói" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    unmount();
+    renderizar({ perfil: null, ativa: false }, 0, "perfil=abrir");
+    await screen.findByRole("heading", { name: "Niterói" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
 });
