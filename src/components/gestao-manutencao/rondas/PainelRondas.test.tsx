@@ -841,9 +841,9 @@ describe("Rondas no celular (STC-1214)", () => {
         ? [aValidar]
         : [...ENCERRADAS, ronda(9, { data_prevista: "2026-11-11", situacao: "realizada", salas_total: 3, salas_finalizadas: 3, salas_duracao_suspeita: 2 })],
     );
-    const hoje = await screen.findByRole("button", { name: "2 rondas hoje, 1 em andamento" });
-    const suspeitas = screen.getByRole("button", { name: "2 salas suspeitas, duração curta · 1 ronda" });
-    const validar = await screen.findByRole("button", { name: "1 a validar, ronda encerrada" });
+    const hoje = await screen.findByRole("button", { name: "Hoje: 2, 1 em andamento" });
+    const suspeitas = screen.getByRole("button", { name: "Duração suspeita: 2, salas em 1 ronda" });
+    const validar = await screen.findByRole("button", { name: "A validar: 1, ronda" });
 
     await user.click(hoje);
     expect(screen.getByText("2 rondas")).toBeInTheDocument();
