@@ -3,9 +3,11 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Repeat, X } from "lucide-react";
+import { CircleHelp, Repeat, X } from "lucide-react";
 import { CabecalhoOrdenavel } from "@/components/CabecalhoOrdenavel";
+import { FiltrosNoCelular } from "@/components/FiltrosNoCelular";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -28,6 +30,11 @@ import { ROTA_OCORRENCIAS } from "@/lib/ocorrenciasManutencao";
 import { ROTULO_CATEGORIA, somarDias } from "@/lib/gestaoManutencao";
 import { ordenarPor, proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
+import {
+  RecorrenciaNoCelular,
+  type AgrupamentoDaRecorrencia,
+  type ItemDaRecorrencia,
+} from "./RecorrenciaNoCelular";
 import type {
   CategoriaEquipamento,
   RecorrenciaPorEquipamento,
@@ -36,6 +43,18 @@ import type {
 } from "@/types/gestaoManutencao";
 
 const TODAS = "todas";
+
+/** Períodos de um toque no celular, contados até hoje, hoje incluído. */
+const PERIODOS_RAPIDOS = [7, 30, 90];
+const ESCOLHER_DATAS = "datas";
+
+/** "05/11" de "2026-11-05": o botão do período é estreito. */
+function diaEMes(data: string): string {
+  const [, mes, dia] = data.split("-");
+  return `${dia}/${mes}`;
+}
+
+type Rascunho = { unidade: string; categoria: CategoriaEquipamento | typeof TODAS };
 
 const CLASSE_TH =
   "sticky top-0 z-10 border-b border-border bg-muted px-3 py-2.5 text-left text-[13px] font-bold tracking-wide text-muted-foreground uppercase";
@@ -264,6 +283,10 @@ export function PainelRecorrencia() {
   const [dataAte, setDataAte] = useState(() => dataDaUrl(searchParams.get("data_ate")) ?? hoje);
   const [categoria, setCategoria] = useState<CategoriaEquipamento | typeof TODAS>(TODAS);
   const ehMobile = useMediaQuery("(max-width: 1023px)");
+  // No celular, uma lista por vez em vez das três tabelas (STC-1213).
+  const ehCelular = useMediaQuery("(max-width: 639px)");
+  const [rascunho, setRascunho] = useState<Rascunho | null>(null);
+  const [escolhendoDatas, setEscolhendoDatas] = useState(false);
   const unidade = numeroDaUrl(searchParams.get("unidade"));
   const { unidades } = useUnidadesManutencao();
   const opcoesDeUnidade = useMemo(
@@ -316,6 +339,40 @@ export function PainelRecorrencia() {
     router.replace(busca ? `${pathname}?${busca}` : pathname, { scroll: false });
   }
 
+  const periodoRapido =
+    dataAte === hoje
+      ? PERIODOS_RAPIDOS.find((dias) => dataDe === somarDias(hoje, -(dias - 1)))
+      : undefined;
+  // Um período que não é de um toque (vindo da URL, ou escolhido nos campos)
+  // aparece em datas no botão, e os campos ficam à vista.
+  const valorDoPeriodo =
+    escolhendoDatas || periodoRapido === undefined ? ESCOLHER_DATAS : String(periodoRapido);
+  const rotuloDoPeriodo =
+    valorDoPeriodo !== ESCOLHER_DATAS
+      ? `Últimos ${periodoRapido} dias`
+      : dataDe && dataAte
+        ? `${diaEMes(dataDe)} a ${diaEMes(dataAte)}`
+        : "Escolher datas";
+
+  function escolherPeriodo(valor: string) {
+    if (valor === ESCOLHER_DATAS) {
+      setEscolhendoDatas(true);
+      return;
+    }
+    setEscolhendoDatas(false);
+    setDataDe(somarDias(hoje, -(Number(valor) - 1)));
+    setDataAte(hoje);
+  }
+
+  const filtrosAtivosNoCelular = (unidade !== null ? 1 : 0) + (categoria !== TODAS ? 1 : 0);
+
+  function aplicarRascunho() {
+    if (!rascunho) return;
+    setCategoria(rascunho.categoria);
+    const unidadeAtual = unidade === null ? TODAS : String(unidade);
+    if (rascunho.unidade !== unidadeAtual) filtrarUnidade(rascunho.unidade);
+  }
+
   function limparFiltros() {
     setDataDe(periodoPadrao.de);
     setDataAte(periodoPadrao.ate);
@@ -329,6 +386,175 @@ export function PainelRecorrencia() {
   // da URL, por exemplo) em vez de só repetir a busca.
   const falhouSemDados = Boolean(mensagemErro) && !recorrencia;
   const carregando = carregandoPrimeiraVez || !recorrencia;
+  const avisoDoPeriodo = erroPeriodo && (
+    <p role="alert" className="w-full text-[12.5px] text-destructive">
+      {erroPeriodo} Os números abaixo são do último período válido.
+    </p>
+  );
+  const avisoDeFalha = (
+    <div
+      role="alert"
+      className="mx-4 flex flex-col items-center justify-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-center text-sm text-destructive sm:mx-7"
+    >
+      Não foi possível carregar a recorrência: {mensagemErro}
+      <Button type="button" variant="outline" size="sm" onClick={recarregar}>
+        Tentar novamente
+      </Button>
+    </div>
+  );
+
+  if (ehCelular) {
+    const itensNoCelular: Record<AgrupamentoDaRecorrencia, ItemDaRecorrencia[]> | null =
+      recorrencia
+        ? {
+            equipamento: recorrencia.por_equipamento.map((item) => ({
+              id: item.equipamento,
+              nome: item.nome,
+              local: `${item.sala_nome} · ${item.unidade_nome}`,
+              quantidade: item.quantidade,
+              rota: rotaDaLista({
+                unidade: item.unidade,
+                sala: item.sala,
+                equipamento: item.equipamento,
+              }),
+            })),
+            sala: recorrencia.por_sala.map((item) => ({
+              id: item.sala,
+              nome: item.nome,
+              local: item.unidade_nome,
+              quantidade: item.quantidade,
+              rota: rotaDaLista({ unidade: item.unidade, sala: item.sala }),
+            })),
+            unidade: recorrencia.por_unidade.map((item) => ({
+              id: item.unidade,
+              nome: item.nome,
+              quantidade: item.quantidade,
+              rota: rotaDaLista({ unidade: item.unidade }),
+            })),
+          }
+        : null;
+    return (
+      <div className="flex h-full min-h-0 flex-col overflow-y-auto">
+        <div className="flex flex-col gap-3 px-4 pt-4 pb-3">
+          {/* [ Filtros ] [ Período ] [ ? ]: a lista já vem pela quantidade,
+              então no lugar do "Ordenar" fica o período. */}
+          <FiltrosNoCelular
+            ativos={filtrosAtivosNoCelular}
+            onAbrir={() =>
+              setRascunho({ unidade: unidade === null ? TODAS : String(unidade), categoria })
+            }
+            onLimpar={() => setRascunho({ unidade: TODAS, categoria: TODAS })}
+            onAplicar={aplicarRascunho}
+            aoLado={
+              <div className="flex items-center gap-2">
+                <Select value={valorDoPeriodo} onValueChange={escolherPeriodo}>
+                  <SelectTrigger aria-label="Período" className="h-9 min-w-0 flex-1 text-[13px]">
+                    <SelectValue>{rotuloDoPeriodo}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PERIODOS_RAPIDOS.map((dias) => (
+                      <SelectItem key={dias} value={String(dias)}>
+                        Últimos {dias} dias
+                      </SelectItem>
+                    ))}
+                    <SelectItem value={ESCOLHER_DATAS}>Escolher datas</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="size-9 shrink-0 p-0"
+                      aria-label="Como a recorrência é contada"
+                    >
+                      <CircleHelp aria-hidden className="size-4" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-72 text-[12.5px] leading-relaxed">
+                    Ocorrências registradas no período, sem as canceladas e sem as constatações
+                    ligadas a uma ocorrência que já estava aberta. Com a categoria escolhida, só as
+                    de equipamento. Toque numa linha para ver as ocorrências dela.
+                  </PopoverContent>
+                </Popover>
+              </div>
+            }
+          >
+            {rascunho && (
+              <>
+                <div className="flex w-full flex-col gap-1.5">
+                  <span className="text-[12.5px] font-medium text-muted-foreground">Unidade</span>
+                  <Select
+                    value={rascunho.unidade}
+                    onValueChange={(valor) => setRascunho({ ...rascunho, unidade: valor })}
+                  >
+                    <SelectTrigger aria-label="Unidade" className="h-9 w-full text-[13px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper" className="max-h-72">
+                      <SelectItem value={TODAS}>Todas as unidades</SelectItem>
+                      {rascunho.unidade !== TODAS &&
+                        !opcoesDeUnidade.some((opcao) => String(opcao.id) === rascunho.unidade) && (
+                          <SelectItem value={rascunho.unidade}>Unidade escolhida</SelectItem>
+                        )}
+                      {opcoesDeUnidade.map((opcao) => (
+                        <SelectItem key={opcao.id} value={String(opcao.id)}>
+                          {opcao.nome}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex w-full flex-col gap-1.5">
+                  <span className="text-[12.5px] font-medium text-muted-foreground">Categoria</span>
+                  {/* São poucas: um toque em vez de abrir uma lista. */}
+                  <div role="group" aria-label="Categoria" className="flex flex-wrap gap-2">
+                    {(
+                      [[TODAS, "Todas"], ...Object.entries(ROTULO_CATEGORIA)] as [
+                        CategoriaEquipamento | typeof TODAS,
+                        string,
+                      ][]
+                    ).map(([valor, rotulo]) => (
+                      <button
+                        key={valor}
+                        type="button"
+                        aria-pressed={rascunho.categoria === valor}
+                        onClick={() => setRascunho({ ...rascunho, categoria: valor })}
+                        className={cn(
+                          "h-9 rounded-full border border-input bg-card px-3.5 text-[13px] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                          rascunho.categoria === valor &&
+                            "border-primary bg-primary text-primary-foreground",
+                        )}
+                      >
+                        {rotulo}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+          </FiltrosNoCelular>
+          {valorDoPeriodo === ESCOLHER_DATAS && (
+            <div className="flex gap-3">
+              <CampoDeData id="recorrencia-de" rotulo="De" valor={dataDe} onChange={setDataDe} invalido={Boolean(erroPeriodo)} />
+              <CampoDeData id="recorrencia-ate" rotulo="Até" valor={dataAte} onChange={setDataAte} invalido={Boolean(erroPeriodo)} />
+            </div>
+          )}
+          {avisoDoPeriodo}
+        </div>
+        {falhouSemDados ? (
+          avisoDeFalha
+        ) : (
+          <RecorrenciaNoCelular
+            itens={itensNoCelular}
+            carregando={carregando}
+            atualizando={atualizando || Boolean(erroPeriodo)}
+          />
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className={cn("flex h-full min-h-0 flex-col", ehMobile && "overflow-y-auto")}>
       <div className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-4 sm:px-7">
@@ -381,23 +607,11 @@ export function PainelRecorrencia() {
           uma ocorrência que já estava aberta. Com a categoria escolhida, só as de equipamento.
           Clique numa linha para ver as ocorrências dela.
         </p>
-        {erroPeriodo && (
-          <p role="alert" className="w-full text-[12.5px] text-destructive">
-            {erroPeriodo} Os números abaixo são do último período válido.
-          </p>
-        )}
+        {avisoDoPeriodo}
       </div>
 
       {falhouSemDados ? (
-        <div
-          role="alert"
-          className="mx-4 flex flex-col items-center justify-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-center text-sm text-destructive sm:mx-7"
-        >
-          Não foi possível carregar a recorrência: {mensagemErro}
-          <Button type="button" variant="outline" size="sm" onClick={recarregar}>
-            Tentar novamente
-          </Button>
-        </div>
+        avisoDeFalha
       ) : (
         <>
           <div
