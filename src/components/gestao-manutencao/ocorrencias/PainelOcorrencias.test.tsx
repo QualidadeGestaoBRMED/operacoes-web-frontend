@@ -1100,6 +1100,29 @@ describe("Por ocorrência em cartões no celular (STC-1215)", () => {
     expect(screen.getByRole("button", { name: "Filtros" })).toBeInTheDocument();
   });
 
+  it("vindo da Recorrência, trocar a sala na folha mantém a visão Por ocorrência", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarOcorrencias).mockResolvedValue([
+      ocorrencia(1),
+      ocorrencia(5, { sala: { id: 11, nome: "Copa" }, equipamento: null }),
+    ]);
+    renderizar("equipamento=5&status=todos");
+    await screen.findByText("Problema 1");
+
+    await user.click(screen.getByRole("button", { name: /^Filtros/ }));
+    expect(
+      within(screen.getByRole("group", { name: "Mostrar" })).getByRole("button", { name: "Por ocorrência" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await user.click(screen.getByRole("combobox", { name: "Sala" }));
+    await user.click(await screen.findByRole("option", { name: "Copa" }));
+    await user.click(screen.getByRole("button", { name: "Aplicar" }));
+    // Sem o equipamento, o padrão vira Por ronda: a escolha vai para a URL.
+    expect(replace).toHaveBeenLastCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias?status=todos&visao=ocorrencia",
+      { scroll: false },
+    );
+  });
+
   it("o Nova ocorrência fica na barra, ao lado do Ordenar", async () => {
     vi.mocked(listarUnidadesManutencao).mockResolvedValue([
       { id: 1, nome: "Niterói", ativa: true },
