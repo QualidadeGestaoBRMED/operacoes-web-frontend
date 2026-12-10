@@ -218,7 +218,7 @@ function Camera({ onFechar }: { onFechar: () => void }) {
             </span>
           )}
           <span className="rounded-lg bg-secondary/8 px-3 py-2.5 text-[14px]">
-            Enquanto isso, a câmera do próprio celular continua lendo a etiqueta, como hoje.
+            Você também pode ler o QR Code com a câmera do próprio celular.
           </span>
           <Button type="button" className="h-11 text-[15px]" onClick={onFechar}>
             Entendi

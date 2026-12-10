@@ -115,7 +115,7 @@ describe("LerQrCode", () => {
     await userEvent.click(screen.getByRole("button", { name: "Ler QR Code" }));
 
     expect(await screen.findByText("A câmera está bloqueada para o Atlas")).toBeInTheDocument();
-    expect(screen.getByText(/a câmera do próprio celular continua lendo/)).toBeInTheDocument();
+    expect(screen.getByText(/ler o QR Code com a câmera do próprio celular/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Entendi" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
