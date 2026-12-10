@@ -1077,30 +1077,23 @@ describe("Por ocorrência em cartões no celular (STC-1215)", () => {
     }
   });
 
-  it("o seletor de visão fica na folha, como Mostrar, e o Limpar não mexe nele", async () => {
+  it("a visão fica fora da folha e troca na hora", async () => {
     const user = userEvent.setup();
     renderizar();
     await screen.findByText("Problema 1");
-    expect(screen.queryByRole("button", { name: "Por ocorrência" })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Filtros" }));
-    const mostrar = screen.getByRole("group", { name: "Mostrar" });
-    await user.click(within(mostrar).getByRole("button", { name: "Por ocorrência" }));
-    await user.click(screen.getByRole("button", { name: "Limpar" }));
-    expect(within(mostrar).getByRole("button", { name: "Por ocorrência" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    await user.click(screen.getByRole("button", { name: "Aplicar" }));
+    const visao = screen.getByRole("group", { name: "Ver as ocorrências" });
+    await user.click(within(visao).getByRole("button", { name: "Por ocorrência" }));
     expect(replace).toHaveBeenLastCalledWith(
       "/modulos/gestao-manutencao/ocorrencias?visao=ocorrencia",
       { scroll: false },
     );
-    // Não é filtro: o botão continua sem contagem.
-    expect(screen.getByRole("button", { name: "Filtros" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Filtros" }));
+    expect(screen.queryByRole("group", { name: "Mostrar" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Responsável pela ocorrência" })).toBeInTheDocument();
   });
 
-  it("vindo da Recorrência, trocar a sala na folha mantém a visão Por ocorrência", async () => {
+  it("vindo da Recorrência, filtrar na folha não troca a visão Por ocorrência", async () => {
     const user = userEvent.setup();
     vi.mocked(listarOcorrencias).mockResolvedValue([
       ocorrencia(1),
@@ -1110,9 +1103,6 @@ describe("Por ocorrência em cartões no celular (STC-1215)", () => {
     await screen.findByText("Problema 1");
 
     await user.click(screen.getByRole("button", { name: /^Filtros/ }));
-    expect(
-      within(screen.getByRole("group", { name: "Mostrar" })).getByRole("button", { name: "Por ocorrência" }),
-    ).toHaveAttribute("aria-pressed", "true");
     await user.click(screen.getByRole("combobox", { name: "Sala" }));
     await user.click(await screen.findByRole("option", { name: "Copa" }));
     await user.click(screen.getByRole("button", { name: "Aplicar" }));
