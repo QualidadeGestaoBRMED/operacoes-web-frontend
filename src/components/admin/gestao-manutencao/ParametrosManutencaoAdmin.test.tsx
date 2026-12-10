@@ -564,3 +564,97 @@ describe("Parâmetros de Manutenção · falhas (STC-1032)", () => {
     });
   });
 });
+
+describe("Parâmetros de Manutenção no celular (STC-1275)", () => {
+  const PARAMETROS: ParametrosManutencao = {
+    duracao_suspeita_ativa: true,
+    tempo_minimo_sala_segundos: 60,
+    foto_inicio_obrigatoria: false,
+    fotos_so_camera: false,
+    qr_para_finalizar: false,
+    validacao_conclusao: false,
+    foto_conclusao_obrigatoria: true,
+    horizonte_rondas_dias: 30,
+  };
+
+  beforeEach(() => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    vi.mocked(buscarParametrosManutencao).mockResolvedValue(PARAMETROS);
+  });
+
+  it("abas curtas e equipamentos em cartões, com fichas que filtram e inativos recolhidos", async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    expect(screen.getByRole("tab", { name: "Equipamentos" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Controles" })).toBeInTheDocument();
+    const lista = await screen.findByRole("list", { name: "Equipamentos" });
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(within(lista).getByText("Infraestrutura · 2 itens de verificação")).toBeInTheDocument();
+    expect(within(lista).getAllByRole("button").map((botao) => botao.textContent)).toEqual([
+      expect.stringContaining("Ar-condicionado"),
+      expect.stringContaining("Maca"),
+    ]);
+    expect(screen.queryByText("Balança")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Inativos · 1/ }));
+    expect(screen.getByText("Balança")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Mobiliário/ }));
+    expect(screen.queryByText("Ar-condicionado")).not.toBeInTheDocument();
+    expect(screen.getByText("Maca")).toBeInTheDocument();
+  });
+
+  it("tocar no cartão abre o formulário de hoje, com Desativar no rodapé", async () => {
+    const user = userEvent.setup();
+    vi.mocked(atualizarTipoEquipamento).mockResolvedValue({ ...AR, ativo: false });
+    renderizar();
+
+    await user.click(await screen.findByRole("button", { name: "Abrir Ar-condicionado" }));
+    const dialogo = await screen.findByRole("dialog");
+    await user.click(within(dialogo).getByRole("button", { name: "Desativar" }));
+
+    expect(atualizarTipoEquipamento).toHaveBeenCalledWith(10, { ativo: false });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("tipos de sala dizem quantos equipamentos a sala nova traz", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarTiposSala).mockResolvedValue([
+      CONSULTORIO,
+      { id: 2, nome: "Banheiro", ativo: true, equipamentos_padrao: [] },
+    ]);
+    renderizar();
+
+    await user.click(screen.getByRole("tab", { name: "Tipos de sala" }));
+    const lista = await screen.findByRole("list", { name: "Tipos de sala" });
+    expect(within(lista).getByText("Vem vazia")).toBeInTheDocument();
+    expect(within(lista).getByText("Vem com 2 equipamentos")).toBeInTheDocument();
+  });
+
+  it("Controles: a chave mudada fica marcada e a barra de salvar aparece com a contagem", async () => {
+    const user = userEvent.setup();
+    vi.mocked(salvarParametrosManutencao).mockResolvedValue({
+      ...PARAMETROS,
+      qr_para_finalizar: true,
+    });
+    renderizar();
+    await user.click(screen.getByRole("tab", { name: "Controles" }));
+    await screen.findByRole("heading", { name: "Na ronda" });
+    expect(screen.getByText("Além do botão, o técnico lê de novo o QR Code da sala.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Salvar" })).not.toBeInTheDocument();
+
+    const chave = screen.getByRole("switch", { name: "QR Code também para finalizar a sala" });
+    await user.click(chave);
+    expect(chave.closest("li")).toHaveAttribute("data-alterada");
+    expect(screen.getByText("1 alteração")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(salvarParametrosManutencao).toHaveBeenCalledWith({ qr_para_finalizar: true });
+    expect(toast.success).toHaveBeenCalledWith("Controles salvos. Valem para as próximas salas.");
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Salvar" })).not.toBeInTheDocument(),
+    );
+    expect(chave.closest("li")).not.toHaveAttribute("data-alterada");
+  });
+});
