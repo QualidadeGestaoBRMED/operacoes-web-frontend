@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CircleCheckBig, ClipboardList, Plus, Repeat, TriangleAlert, X } from "lucide-react";
 import { AlterarPrazoSection } from "@/components/demanda/AlterarPrazoSection";
 import { FiltrosNoCelular } from "@/components/FiltrosNoCelular";
+import { AtalhoDoResumo, ResumoEmBotoes } from "@/components/ResumoEmBotoes";
 import { CardIndicador } from "@/components/CardIndicador";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,6 +61,29 @@ const PERIODO_MAXIMO_DIAS = 366;
 const ESPACO_ABAIXO_DA_TABELA = 12 + 18 + 28;
 
 type FiltroStatus = StatusOcorrencia | typeof EM_ABERTO | typeof TODOS;
+
+/**
+ * No celular, os botões do resumo (STC-1211) substituem o filtro de status:
+ * cada um é um status da lista, e Registradas e Concluídas também ficam no
+ * período do resumo, para o número do botão ser o que a lista mostra.
+ */
+type Recorte = "em_aberto" | "registradas" | "concluidas";
+const STATUS_DO_RECORTE: Record<Recorte, FiltroStatus> = {
+  em_aberto: EM_ABERTO,
+  registradas: TODOS,
+  concluidas: "concluida",
+};
+
+const DIA_EM_SAO_PAULO = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
+
+/** A data de abertura no período (AAAA-MM-DD), no fuso do backend. */
+function abertaNoPeriodo(
+  ocorrencia: Ocorrencia,
+  periodo: { data_de: string; data_ate: string },
+): boolean {
+  const dia = DIA_EM_SAO_PAULO.format(new Date(ocorrencia.aberta_em));
+  return dia >= periodo.data_de && dia <= periodo.data_ate;
+}
 
 /** Os filtros escolhidos na folha do celular antes do "Aplicar". */
 type Rascunho = {
@@ -443,19 +467,54 @@ export function PainelOcorrencias() {
     [todas],
   );
 
+  const semStatus = useMemo(
+    () =>
+      daUnidade.filter(
+        (o) =>
+          (sala === TODOS || String(o.sala?.id) === sala) &&
+          (equipamento === null || o.equipamento?.id === equipamento) &&
+          (categoria === TODOS || o.equipamento?.categoria === categoria) &&
+          (classificacao === TODOS || o.classificacao_tratativa === classificacao) &&
+          (responsavel === TODOS || String(o.responsavel?.id) === responsavel),
+      ),
+    [daUnidade, sala, equipamento, categoria, classificacao, responsavel],
+  );
+
+  // No celular, quem vê os cartões vê os botões de contagem no lugar deles.
+  // Sem o resumo (erro ao buscar), o Status volta para a folha.
+  const resumoEmBotoes = ehMobile && veOsCartoes && !(erroIndicadores && !indicadores);
+  const periodoDoResumo = indicadores?.periodo ?? null;
+  const recorte =
+    (Object.keys(STATUS_DO_RECORTE) as Recorte[]).find(
+      (opcao) => STATUS_DO_RECORTE[opcao] === status,
+    ) ?? null;
+  const periodoDoRecorte =
+    resumoEmBotoes && (recorte === "registradas" || recorte === "concluidas")
+      ? periodoDoResumo
+      : null;
+
   const linhas = useMemo(() => {
-    const filtradas = daUnidade.filter(
+    const filtradas = semStatus.filter(
       (o) =>
-        (sala === TODOS || String(o.sala?.id) === sala) &&
-        (equipamento === null || o.equipamento?.id === equipamento) &&
-        (categoria === TODOS || o.equipamento?.categoria === categoria) &&
-        (classificacao === TODOS || o.classificacao_tratativa === classificacao) &&
-        (responsavel === TODOS || String(o.responsavel?.id) === responsavel) &&
         (status === TODOS ||
-          (status === EM_ABERTO ? !STATUS_FINAIS_OCORRENCIA.includes(o.status) : o.status === status)),
+          (status === EM_ABERTO ? !STATUS_FINAIS_OCORRENCIA.includes(o.status) : o.status === status)) &&
+        (periodoDoRecorte === null || abertaNoPeriodo(o, periodoDoRecorte)),
     );
     return ordenarOcorrencias(filtradas, ordenacao);
-  }, [daUnidade, sala, equipamento, categoria, classificacao, responsavel, status, ordenacao]);
+  }, [semStatus, status, periodoDoRecorte, ordenacao]);
+
+  // Contadas sobre a lista com os outros filtros: o número de cada botão é o
+  // que a lista mostra ao tocar nele.
+  const contagensDoResumo = useMemo(() => {
+    if (!periodoDoResumo) return null;
+    const abertas = semStatus.filter((o) => !STATUS_FINAIS_OCORRENCIA.includes(o.status));
+    const registradas = semStatus.filter((o) => abertaNoPeriodo(o, periodoDoResumo));
+    return {
+      abertas,
+      registradas,
+      concluidas: registradas.filter((o) => o.status === "concluida"),
+    };
+  }, [semStatus, periodoDoResumo]);
   const nomeDoEquipamento = useMemo(
     () =>
       equipamento === null
@@ -585,7 +644,8 @@ export function PainelOcorrencias() {
     unidade !== null,
     sala !== TODOS,
     categoria !== TODOS,
-    status !== statusPadrao,
+    // Com os botões do resumo, o status fica neles, fora da folha.
+    !resumoEmBotoes && status !== statusPadrao,
     classificacao !== TODOS,
     responsavel !== TODOS,
   ].filter(Boolean).length;
@@ -610,7 +670,7 @@ export function PainelOcorrencias() {
       unidade: TODOS,
       sala: TODOS,
       categoria: TODOS,
-      status: statusPadrao,
+      status: resumoEmBotoes ? status : statusPadrao,
       classificacao: TODOS,
       responsavel: TODOS,
     });
@@ -733,15 +793,17 @@ export function PainelOcorrencias() {
           largura="w-full"
           rotuloVisivel
         />
-        <Filtro
-          rotulo="Status"
-          valor={atual.status}
-          onChange={(valor) => mudarRascunho({ status: valor })}
-          opcoes={opcoesDeStatus}
-          todos="Todos os status"
-          largura="w-full"
-          rotuloVisivel
-        />
+        {!resumoEmBotoes && (
+          <Filtro
+            rotulo="Status"
+            valor={atual.status}
+            onChange={(valor) => mudarRascunho({ status: valor })}
+            opcoes={opcoesDeStatus}
+            todos="Todos os status"
+            largura="w-full"
+            rotuloVisivel
+          />
+        )}
         <Filtro
           rotulo="Classificação"
           valor={atual.classificacao}
@@ -763,6 +825,87 @@ export function PainelOcorrencias() {
       </>
     );
   }
+
+  function escolherRecorte(opcao: Recorte) {
+    const valor = STATUS_DO_RECORTE[opcao];
+    mudarVariosNaUrl({ status: valor === statusPadrao ? null : valor, recorrencia: null });
+  }
+
+  function contextoDoRecorte(): string {
+    if (!indicadores || !contagensDoResumo) return "";
+    const { data_de: de, data_ate: ate } = indicadores.periodo;
+    const doPeriodo = `De ${formatarDataISO(de)} a ${formatarDataISO(ate)}`;
+    if (recorte === "em_aberto") {
+      const { abertas } = contagensDoResumo;
+      if (abertas.length === 0) return "Nenhuma em aberto";
+      const agora = Date.now();
+      const media =
+        abertas.reduce((soma, o) => soma + (agora - new Date(o.aberta_em).getTime()), 0) /
+        abertas.length /
+        1000;
+      // Sem período, a lista traz as em aberto de qualquer data; com ele, só
+      // as abertas no período.
+      const desde = dataDe || dataAte ? "abertas no período" : "de qualquer data";
+      return `Há ${tempoLegivel(Math.max(media, 0))} em média, ${desde}`;
+    }
+    if (recorte === "registradas") {
+      const foraDeRota = contagensDoResumo.registradas.filter((o) => o.origem === "avulsa").length;
+      return `${doPeriodo} · ${foraDeRota} fora de rota`;
+    }
+    if (recorte === "concluidas") {
+      const { concluidas, tempo_medio_ate_conclusao_segundos: tempo } = indicadores.ocorrencias;
+      if (contagensDoResumo.concluidas.length === 0) return `${doPeriodo} · nenhuma concluída`;
+      if (concluidas === 0 || tempo === null) return doPeriodo;
+      return `${doPeriodo} · em ${tempoLegivel(tempo)} em média`;
+    }
+    return status === TODOS || status === EM_ABERTO
+      ? ""
+      : `Só as com status ${ROTULO_STATUS_OCORRENCIA[status]}`;
+  }
+
+  const topoDaRecorrencia = indicadores?.ocorrencias.equipamentos_mais_recorrentes[0];
+  const maisRecorrente =
+    topoDaRecorrencia && topoDaRecorrencia.quantidade >= 2 ? topoDaRecorrencia : undefined;
+
+  const resumoNoCelular = indicadores && contagensDoResumo && !carregandoPrimeiraVez && (
+    <div className="flex flex-col gap-2 px-4 pt-4">
+      <ResumoEmBotoes
+        rotulo="Resumo das ocorrências"
+        opcoes={[
+          {
+            valor: "em_aberto" as const,
+            rotulo: "Em aberto",
+            quantidade: contagensDoResumo.abertas.length,
+            cor: contagensDoResumo.abertas.length > 0 ? "atencao" : "neutro",
+          },
+          {
+            valor: "registradas" as const,
+            rotulo: "Registradas",
+            quantidade: contagensDoResumo.registradas.length,
+            cor: contagensDoResumo.registradas.length > 0 ? "andamento" : "neutro",
+          },
+          {
+            valor: "concluidas" as const,
+            rotulo: "Concluídas",
+            quantidade: contagensDoResumo.concluidas.length,
+            cor: "neutro",
+          },
+        ]}
+        selecionado={recorte}
+        onSelecionar={escolherRecorte}
+        contexto={contextoDoRecorte()}
+      />
+      {maisRecorrente && (
+        <AtalhoDoResumo
+          destaque={`${maisRecorrente.quantidade} vezes:`}
+          texto={`${maisRecorrente.nome} · ${maisRecorrente.sala_nome}`}
+          acao="Ver"
+          descricao={`Mais recorrente: ${maisRecorrente.nome}, ${maisRecorrente.quantidade} ocorrências, ${maisRecorrente.sala_nome}. Ver recorrência`}
+          onClick={() => router.push(rotaDaRecorrencia(indicadores.periodo, unidade))}
+        />
+      )}
+    </div>
+  );
 
   const filtroDaRonda = (
     <>
@@ -888,7 +1031,15 @@ export function PainelOcorrencias() {
           )}
           {/* O espaço dos cartões fica reservado enquanto carregam, para os
               filtros e a lista não pularem quando eles chegam. */}
-          {veOsCartoes && carregandoIndicadores && (
+          {resumoEmBotoes && (carregandoIndicadores || carregandoPrimeiraVez) && (
+            <div role="status" aria-busy className="flex flex-col gap-2 px-4 pt-4">
+              <span className="sr-only">Carregando o resumo das ocorrências</span>
+              <Skeleton className="h-9 w-full rounded-full" />
+              <Skeleton className="h-4 w-48" />
+            </div>
+          )}
+          {resumoEmBotoes && resumoNoCelular}
+          {veOsCartoes && !resumoEmBotoes && carregandoIndicadores && (
             <div
               role="status"
               aria-busy
@@ -901,7 +1052,7 @@ export function PainelOcorrencias() {
               ))}
             </div>
           )}
-          {indicadores && (
+          {indicadores && !resumoEmBotoes && (
             <CartoesOcorrencias
               indicadores={indicadores.ocorrencias}
               periodo={indicadores.periodo}
