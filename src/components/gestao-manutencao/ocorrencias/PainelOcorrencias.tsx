@@ -883,7 +883,10 @@ export function PainelOcorrencias() {
             : "";
       return (
         <>
-          {nome("Concluídas")} {doPeriodo}
+          {/* Das registradas no período, as já concluídas: a mesma conta do
+              cartão do computador, não as concluídas no período. O número é
+              o do botão Registradas, que diz o período. */}
+          {nome("Concluídas")}, das {contagensDoResumo.registradas.length} registradas
           {detalhe}
         </>
       );
