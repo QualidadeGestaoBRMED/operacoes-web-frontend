@@ -818,7 +818,7 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 
 ### Como ficou na STC-1272 (Concordância com as divergências primeiro no celular)
 - No celular (até 639px), a aba Concordância troca as duas tabelas por uma lista por vez, no componente `ConcordanciaNoCelular`. O tablet continua com as tabelas encolhidas e o computador não muda.
-- Período em fichas (7, 30 e 90 dias e "Escolher datas", que mostra De e Até), com a unidade num seletor logo abaixo.
-- No topo, um cartão com o percentual grande, uma barra e "N rondas · N itens · N divergências". A explicação da conta fica no "?" ("Como contamos").
+- Topo numa linha, como na Recorrência: "Filtros" (com a unidade, que vale ao aplicar) e o seletor de período (últimos 7, 30 ou 90 dias, ou "Escolher datas", que mostra De e Até). Ficam antes do cartão porque mudam o número dele.
+- Cartão com "Concordância · dd/mm a dd/mm", o percentual grande, uma barra e "N rondas · N itens · N divergências". A explicação da conta fica no "?" ("Como contamos"). Um separador divide o cartão da lista.
 - "Por técnico | Por unidade" troca a lista. Primeiro vem quem teve divergência, pelo número de divergências e com a barra proporcional ao maior. Quem não teve fica recolhido em "Sem divergência: N · Ver".
 - Tocar num cartão abre a aba Rondas no mesmo período (`data_de` e `data_ate`), com o responsável (`responsavel=usuario:7` ou `prestador:3`) ou a unidade. Com divergência, a URL leva `divergencia=1`, e a lista mostra só as rondas validadas com divergência, sem a surpresa, com a faixa "Só as rondas validadas com divergência · Ver todas". Sem divergência, abre todas as rondas do período. Mudar a unidade nas Rondas tira esses parâmetros da URL.
