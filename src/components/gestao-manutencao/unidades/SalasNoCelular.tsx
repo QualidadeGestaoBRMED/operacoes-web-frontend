@@ -2,23 +2,30 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { DoorOpen, Pencil, Plus, Search } from "lucide-react";
+import { ChevronRight, DoorOpen, Pencil, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useSalasManutencao } from "@/hooks/useGestaoManutencao";
+import {
+  useEquipamentosDaSala,
+  useInspecao,
+  useSalasManutencao,
+} from "@/hooks/useGestaoManutencao";
 import {
   dataCurta,
+  duracaoLegivel,
   hojeDasRondas,
+  horaCurta,
   naOrdemDoRoteiro,
   normalizarBusca,
+  rotaDaInspecao,
 } from "@/lib/gestaoManutencao";
-import { ROTA_OCORRENCIAS } from "@/lib/ocorrenciasManutencao";
+import { ROTA_OCORRENCIAS, rotaDaOcorrencia } from "@/lib/ocorrenciasManutencao";
 import { cn } from "@/lib/utils";
 import type { Sala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
 import { diaDaDataHora } from "../ocorrencias/datasNoCartao";
-import { ConteudoDaSala } from "./AbaSalasEquipamentos";
+import { EquipamentosDaSala } from "./EquipamentosDaSala";
 import { ModalSala } from "./FormSala";
 
 export type TipoDePendencia = "ocorrencia" | "nao_conforme" | "duracao_suspeita" | "sem_inspecao";
@@ -201,69 +208,220 @@ function GrupoRecolhido({
   );
 }
 
+function Linha({
+  rotulo,
+  children,
+  href,
+}: {
+  rotulo: string;
+  children: React.ReactNode;
+  href?: string;
+}) {
+  const corpo = (
+    <>
+      <span className="text-[12px] text-muted-foreground">{rotulo}</span>
+      <span className="text-[13.5px] break-words">{children}</span>
+    </>
+  );
+  return href ? (
+    <Link
+      href={href}
+      className="flex items-center justify-between gap-3 py-2.5 focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+    >
+      <span className="flex min-w-0 flex-col gap-0.5">{corpo}</span>
+      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </Link>
+  ) : (
+    <div className="flex flex-col gap-0.5 py-2.5">{corpo}</div>
+  );
+}
+
+/**
+ * A sala tocada (STC-1276): só leitura, em texto neutro. As ocorrências
+ * abertas (tocar abre cada uma), a última inspeção numa linha e os
+ * equipamentos pelo nome, marcando só o que deu não conforme. Editar fica
+ * na outra folha.
+ */
 function FolhaDaSala({
   sala,
   unidade,
-  podeGerir,
-  podeCuidar,
+  podeEditar,
   onFechar,
   onEditar,
 }: {
   sala: Sala | null;
   unidade: UnidadeManutencaoDetalhe;
-  podeGerir: boolean;
-  podeCuidar: boolean;
+  podeEditar: boolean;
   onFechar: () => void;
   onEditar: (sala: Sala) => void;
 }) {
-  const pendencias = sala ? pendenciasDaSala(sala) : [];
+  return (
+    <Sheet open={sala !== null} onOpenChange={(aberta) => !aberta && onFechar()}>
+      <SheetContent>
+        {sala && (
+          <ConteudoDaFolha
+            sala={sala}
+            unidade={unidade}
+            podeEditar={podeEditar}
+            onEditar={onEditar}
+          />
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function ConteudoDaFolha({
+  sala,
+  unidade,
+  podeEditar,
+  onEditar,
+}: {
+  sala: Sala;
+  unidade: UnidadeManutencaoDetalhe;
+  podeEditar: boolean;
+  onEditar: (sala: Sala) => void;
+}) {
+  const ultima = sala.ultima_inspecao;
+  const { inspecao } = useInspecao(ultima?.id ?? null);
+  const { equipamentos } = useEquipamentosDaSala(sala.id);
+  const ativos = (equipamentos ?? []).filter((equipamento) => equipamento.ativo);
+  const nomeDoEquipamento = new Map(
+    ativos.map((equipamento) => [equipamento.id, equipamento.tipo_equipamento_nome]),
+  );
+  const comNaoConforme = new Set(
+    (inspecao?.equipamentos ?? [])
+      .filter((equipamento) => equipamento.itens.some((item) => item.resultado === "nao_conforme"))
+      .map((equipamento) => equipamento.id),
+  );
+  const naoConformes = comNaoConforme.size;
+  const pendencias = pendenciasDaSala(sala);
+  // A lista da inspeção traz todas as ocorrências abertas da sala; sem
+  // inspeção (ou antes de ela chegar), o resumo da lista.
+  const ocorrencias = inspecao?.ocorrencias_abertas ?? [];
+  const outras = pendencias.filter(
+    (pendencia) =>
+      pendencia.tipo === "duracao_suspeita" ||
+      pendencia.tipo === "sem_inspecao" ||
+      (pendencia.tipo === "ocorrencia" && ocorrencias.length === 0),
+  );
   const temOcorrencia = pendencias.some((pendencia) => pendencia.tipo === "ocorrencia");
+
+  return (
+    <div className="scrollbar-discreta flex flex-col gap-3 overflow-y-auto px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
+      <div className="flex flex-col gap-0.5 pr-8">
+        <SheetTitle className="text-[17px] font-semibold">{sala.nome}</SheetTitle>
+        <SheetDescription className="text-[12.5px]">
+          {sala.tipo_sala_nome}
+          {!sala.ativa && " · desativada"}
+        </SheetDescription>
+      </div>
+
+      <div className="flex flex-col divide-y divide-border">
+        {ocorrencias.map((ocorrencia) => (
+          <Linha
+            key={ocorrencia.id}
+            rotulo={[
+              ocorrencia.equipamento !== null ? nomeDoEquipamento.get(ocorrencia.equipamento) : null,
+              `aberta ${haQuantoTempo(ocorrencia.aberta_em)}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            href={rotaDaOcorrencia(ocorrencia.id)}
+          >
+            {semPontoFinal(ocorrencia.descricao)}
+          </Linha>
+        ))}
+        {outras.map((pendencia) => (
+          <div key={pendencia.tipo} className="py-2.5 text-[13.5px] break-words">
+            {pendencia.texto}
+          </div>
+        ))}
+        {ultima && (
+          <Linha rotulo="Última inspeção" href={rotaDaInspecao(ultima.id)}>
+            {[
+              `${dataCurta(ultima.fim)} às ${horaCurta(ultima.fim)}`,
+              inspecao?.duracao_segundos != null && duracaoLegivel(inspecao.duracao_segundos),
+              inspecao &&
+                (naoConformes === 0
+                  ? "conforme"
+                  : `${naoConformes} ${naoConformes === 1 ? "não conforme" : "não conformes"}`),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Linha>
+        )}
+        {equipamentos && (
+          <Linha rotulo={`Equipamentos · ${ativos.length}`}>
+            {ativos.length === 0
+              ? "Nenhum cadastrado"
+              : ativos.map((equipamento, indice) => (
+                  <span key={equipamento.id}>
+                    {indice > 0 && ", "}
+                    {equipamento.tipo_equipamento_nome}
+                    {comNaoConforme.has(equipamento.id) && (
+                      <span className="text-muted-foreground"> (não conforme)</span>
+                    )}
+                  </span>
+                ))}
+          </Linha>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-2 pt-1">
+        {temOcorrencia && (
+          <Button asChild variant="outline" size="sm">
+            <Link href={`${ROTA_OCORRENCIAS}?unidade=${unidade.id}&sala=${sala.id}`}>
+              Ocorrências da sala
+            </Link>
+          </Button>
+        )}
+        {podeEditar && sala.ativa && (
+          <Button type="button" variant="outline" size="sm" onClick={() => onEditar(sala)}>
+            <Pencil aria-hidden className="size-3.5" />
+            Editar
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Editar a sala no celular: nome e tipo (a janela de hoje) e os equipamentos
+ * (incluir, tirar, ordem), o que no computador fica na sala aberta.
+ */
+function FolhaDeEdicao({
+  sala,
+  podeGerir,
+  onFechar,
+  onNomeETipo,
+}: {
+  sala: Sala | null;
+  podeGerir: boolean;
+  onFechar: () => void;
+  onNomeETipo: (sala: Sala) => void;
+}) {
   return (
     <Sheet open={sala !== null} onOpenChange={(aberta) => !aberta && onFechar()}>
       <SheetContent>
         {sala && (
           <div className="scrollbar-discreta flex flex-col gap-4 overflow-y-auto px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
-            <div className="flex flex-col gap-1 pr-8">
-              <SheetTitle className="text-[17px] font-semibold">{sala.nome}</SheetTitle>
-              <SheetDescription className="text-[12.5px]">
-                {sala.tipo_sala_nome}
-                {!sala.ativa && " · desativada"}
-              </SheetDescription>
+            <div className="flex flex-col gap-0.5 pr-8">
+              <SheetTitle className="text-[17px] font-semibold">Editar {sala.nome}</SheetTitle>
+              <SheetDescription className="text-[12.5px]">{sala.tipo_sala_nome}</SheetDescription>
             </div>
-            {pendencias.length > 0 && (
-              <ul className="flex flex-col gap-1.5">
-                {pendencias.map((pendencia) => (
-                  <li
-                    key={pendencia.tipo}
-                    className={cn("text-[13px] font-medium break-words", COR[pendencia.tipo])}
-                  >
-                    {pendencia.texto}
-                    {pendencia.tipo === "ocorrencia" && pendencia.quantidade > 1 && (
-                      <span className="font-normal text-muted-foreground">
-                        {" "}
-                        · {pendencia.quantidade} abertas
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <ConteudoDaSala sala={sala} podeGerir={podeGerir} />
-            <div className="flex flex-wrap gap-2 pt-1">
-              {temOcorrencia && (
-                <Button asChild variant="outline" size="sm">
-                  <Link href={`${ROTA_OCORRENCIAS}?unidade=${unidade.id}&sala=${sala.id}`}>
-                    Ocorrências da sala
-                  </Link>
-                </Button>
-              )}
-              {podeCuidar && sala.ativa && (
-                <Button type="button" variant="outline" size="sm" onClick={() => onEditar(sala)}>
-                  <Pencil aria-hidden className="size-3.5" />
-                  Editar
-                </Button>
-              )}
-            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-fit"
+              onClick={() => onNomeETipo(sala)}
+            >
+              <Pencil aria-hidden className="size-3.5" />
+              Nome e tipo
+            </Button>
+            <EquipamentosDaSala sala={sala} podeGerir={podeGerir} />
           </div>
         )}
       </SheetContent>
@@ -286,6 +444,8 @@ export function SalasNoCelular({ unidade }: { unidade: UnidadeManutencaoDetalhe 
   const [abertaId, setAbertaId] = useState<number | null>(null);
   const aberta = salas?.find((sala) => sala.id === abertaId) ?? null;
   const setAberta = (sala: Sala | null) => setAbertaId(sala?.id ?? null);
+  const [editandoId, setEditandoId] = useState<number | null>(null);
+  const editando = salas?.find((sala) => sala.id === editandoId) ?? null;
   const [janela, setJanela] = useState<{ aberta: boolean; sala?: Sala }>({ aberta: false });
   const podeGerir = unidade.pode_gerir && unidade.ativa;
   const podeCuidar = unidade.pode_cuidar_da_planta && unidade.ativa;
@@ -334,7 +494,7 @@ export function SalasNoCelular({ unidade }: { unidade: UnidadeManutencaoDetalhe 
 
   function abrirDaFolha(sala: Sala) {
     setAberta(null);
-    setJanela({ aberta: true, sala });
+    setEditandoId(sala.id);
   }
 
   return (
@@ -450,10 +610,15 @@ export function SalasNoCelular({ unidade }: { unidade: UnidadeManutencaoDetalhe 
       <FolhaDaSala
         sala={aberta}
         unidade={unidade}
-        podeGerir={podeGerir}
-        podeCuidar={podeCuidar}
+        podeEditar={podeCuidar}
         onFechar={() => setAberta(null)}
         onEditar={abrirDaFolha}
+      />
+      <FolhaDeEdicao
+        sala={editando}
+        podeGerir={podeGerir}
+        onFechar={() => setEditandoId(null)}
+        onNomeETipo={(sala) => setJanela({ aberta: true, sala })}
       />
       <ModalSala
         aberto={janela.aberta}
