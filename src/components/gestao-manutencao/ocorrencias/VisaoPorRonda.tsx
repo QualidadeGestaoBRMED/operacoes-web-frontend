@@ -3,13 +3,7 @@
 import { Fragment, useState } from "react";
 import { ChevronDown, ClipboardCheck } from "lucide-react";
 import { CabecalhoOrdenavel } from "@/components/CabecalhoOrdenavel";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import type { OrdemNoCelular } from "@/components/OrdenarNoCelular";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatarDataISO } from "@/lib/gestaoRH";
 import { hojeDasRondas } from "@/lib/gestaoManutencao";
@@ -26,6 +20,7 @@ import {
 import { proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
 import type { Ocorrencia, RondaDaOcorrencia } from "@/types/gestaoManutencao";
+import { dataNoCartao, prazoEmPalavras } from "./datasNoCartao";
 import { SeloStatusOcorrencia } from "./SeloStatusOcorrencia";
 
 const COLUNAS: { rotulo: string; largura: string; campo: CampoOrdenavelGrupos | null }[] = [
@@ -41,52 +36,13 @@ const CLASSE_TH =
   "sticky top-0 z-10 border-b border-border bg-muted px-3 py-2.5 text-left text-[13px] font-bold tracking-wide text-muted-foreground uppercase";
 
 // No celular, sem cabeçalho de coluna: a ordenação vai num seletor.
-const ORDENS_NO_CELULAR: { valor: string; rotulo: string; ordenacao: Ordenacao<CampoOrdenavelGrupos> | null }[] = [
+export const ORDENS_DAS_RONDAS_NO_CELULAR: OrdemNoCelular<CampoOrdenavelGrupos>[] = [
   { valor: "recentes", rotulo: "Mais recentes", ordenacao: null },
   { valor: "antigas", rotulo: "Mais antigas", ordenacao: { campo: "data", direcao: "asc" } },
   { valor: "em-aberto", rotulo: "Mais em aberto", ordenacao: { campo: "situacao", direcao: "desc" } },
   { valor: "prazo", rotulo: "Prazo mais próximo", ordenacao: { campo: "prazo", direcao: "asc" } },
   { valor: "unidade", rotulo: "Unidade (A a Z)", ordenacao: { campo: "unidade", direcao: "asc" } },
 ];
-
-function valorDaOrdem(ordenacao: Ordenacao<CampoOrdenavelGrupos> | null): string {
-  return (
-    ORDENS_NO_CELULAR.find(
-      (ordem) =>
-        ordem.ordenacao?.campo === ordenacao?.campo &&
-        ordem.ordenacao?.direcao === ordenacao?.direcao,
-    )?.valor ?? "recentes"
-  );
-}
-
-/** O seletor de ordem do celular, ao lado do botão "Filtros" (STC-1212). */
-export function OrdenarRondasNoCelular({
-  ordenacao,
-  onOrdenar,
-}: {
-  ordenacao: Ordenacao<CampoOrdenavelGrupos> | null;
-  onOrdenar: (ordenacao: Ordenacao<CampoOrdenavelGrupos> | null) => void;
-}) {
-  return (
-    <Select
-      value={valorDaOrdem(ordenacao)}
-      onValueChange={(valor) =>
-        onOrdenar(ORDENS_NO_CELULAR.find((ordem) => ordem.valor === valor)?.ordenacao ?? null)
-      }
-    >
-      <SelectTrigger aria-label="Ordenar" className="h-9 w-full text-[13px]">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {ORDENS_NO_CELULAR.map((ordem) => (
-          <SelectItem key={ordem.valor} value={ordem.valor}>
-            {ordem.rotulo}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
 
 function plural(quantidade: number, singular: string, varios: string) {
   return `${quantidade} ${quantidade === 1 ? singular : varios}`;
@@ -127,6 +83,44 @@ function Prazo({ grupo }: { grupo: GrupoDeOcorrencias }) {
       {formatarDataISO(grupo.prazo)}
       {vencido && <span className="sr-only"> (vencido)</span>}
     </span>
+  );
+}
+
+/**
+ * No celular, o prazo dito em palavras (STC-1215), com a data ao lado,
+ * menor. Em vermelho só quando venceu e ainda há algo em aberto.
+ */
+function PrazoNoCartao({ grupo, prazo }: { grupo: GrupoDeOcorrencias; prazo: string }) {
+  const vencido = prazo < hojeDasRondas() && emAbertoNoGrupo(grupo) > 0;
+  return (
+    <span className="flex flex-wrap items-baseline gap-x-1.5 text-[12.5px]">
+      <span className={cn("font-medium text-muted-foreground", vencido && "font-semibold text-red-700")}>
+        {prazoEmPalavras(prazo)}
+      </span>
+      <span className="text-[11.5px] text-muted-foreground tabular-nums">
+        prazo {formatarDataISO(prazo)}
+      </span>
+    </span>
+  );
+}
+
+/** A linha embaixo da unidade: de quando e de quem é, e quantas. */
+function LinhaDoGrupo({ grupo }: { grupo: GrupoDeOcorrencias }) {
+  if (grupo.tipo === "avulsa") {
+    return (
+      <>
+        Fora da ronda · {dataNoCartao(dataDoGrupo(grupo))} · {localDaOcorrencia(grupo.ocorrencia)}
+      </>
+    );
+  }
+  const quantasCanceladas = canceladas(grupo.ocorrencias);
+  return (
+    <>
+      Ronda de {dataNoCartao(dataDoGrupo(grupo), true)} · {grupo.ronda.responsavel} ·{" "}
+      {plural(pendenciasDaRonda(grupo.ronda).total, "não conformidade", "não conformidades")}
+      {/* As canceladas não entram no total; com o filtro que as mostra, ficam à parte. */}
+      {quantasCanceladas > 0 && ` · ${plural(quantasCanceladas, "cancelada", "canceladas")}`}
+    </>
   );
 }
 
@@ -290,40 +284,43 @@ export function VisaoPorRonda({
                 key={grupo.chave}
                 className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3"
               >
+                {/* Mesmo molde do cartão das Rondas (STC-1215): a unidade no
+                    título, a situação ao lado, de quando e de quem embaixo. */}
                 <button
                   type="button"
                   aria-expanded={grupo.tipo === "ronda" ? aberta : undefined}
                   onClick={() =>
                     grupo.tipo === "ronda" ? alternar(grupo.chave) : onAbrir(grupo.ocorrencia)
                   }
-                  className="flex flex-col gap-1.5 rounded text-left focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+                  className="flex flex-col gap-1 rounded text-left focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
                 >
                   <span className="flex items-start justify-between gap-2">
-                    <span className="text-[12.5px] text-muted-foreground">
-                      {formatarDataISO(dataDoGrupo(grupo))} · {unidade.nome}
+                    <span className="min-w-0 text-[15px] font-semibold break-words">
+                      {unidade.nome}
                     </span>
-                    {grupo.tipo === "ronda" && (
-                      <ChevronDown
-                        aria-hidden
-                        className={cn("size-4 shrink-0 transition-transform", aberta && "rotate-180")}
-                      />
-                    )}
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      {grupo.tipo === "ronda" ? (
+                        <SituacaoDaRonda ronda={grupo.ronda} />
+                      ) : (
+                        <SeloStatusOcorrencia status={grupo.ocorrencia.status} />
+                      )}
+                      {grupo.tipo === "ronda" && (
+                        <ChevronDown
+                          aria-hidden
+                          className={cn("size-4 shrink-0 transition-transform", aberta && "rotate-180")}
+                        />
+                      )}
+                    </span>
                   </span>
-                  <span>
-                    <ResumoDoGrupo grupo={grupo} />
+                  <span className="text-[12.5px] break-words text-muted-foreground">
+                    <LinhaDoGrupo grupo={grupo} />
                   </span>
-                  <span className="flex flex-wrap items-center gap-2">
-                    {grupo.tipo === "ronda" ? (
-                      <SituacaoDaRonda ronda={grupo.ronda} />
-                    ) : (
-                      <SeloStatusOcorrencia status={grupo.ocorrencia.status} />
-                    )}
-                    {grupo.prazo && (
-                      <span className="text-[12px] text-muted-foreground">
-                        Prazo do card: <Prazo grupo={grupo} />
-                      </span>
-                    )}
-                  </span>
+                  {grupo.tipo === "avulsa" && (
+                    <span className="line-clamp-2 text-[13px] break-words">
+                      {grupo.ocorrencia.descricao}
+                    </span>
+                  )}
+                  {grupo.prazo && <PrazoNoCartao grupo={grupo} prazo={grupo.prazo} />}
                 </button>
                 {grupo.tipo === "ronda" && aberta && (
                   <OcorrenciasDaRonda grupo={grupo} onAbrir={onAbrir} />
