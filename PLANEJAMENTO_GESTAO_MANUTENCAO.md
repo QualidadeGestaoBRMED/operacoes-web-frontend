@@ -771,3 +771,12 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - O Status fica na folha até a STC-1211 trazer os botões de contagem, que o substituem no celular.
 - O filtro por equipamento (atalho da Recorrência) e o da ronda (card do Gestor de Demandas) continuam à mostra, fora da folha.
 - `FiltrosNoCelular` (em `src/components/`) é comum a todo o Atlas e não depende da Gestão de Manutenção. As outras telas entram uma por vez, cada uma no seu redesenho.
+
+### Como ficou na STC-1211 (resumo em botões de contagem no celular)
+- No celular, para quem vê os cartões, os 4 cartões das Ocorrências dão lugar a três botões: Em aberto, Registradas e Concluídas. A tela abre em Em aberto. No computador, nada muda.
+- Os botões são o filtro de status do celular: Em aberto é o padrão, Registradas é "todos os status" e Concluídas é "concluída", todos guardados no `status` da URL. Registradas e Concluídas também recortam a lista pelo período do resumo (sem período escolhido, os últimos 30 dias).
+- O número de cada botão é contado sobre a lista carregada, com os outros filtros da folha: é o que a lista mostra ao tocar nele. Sem filtros, bate com os cartões do computador.
+- Embaixo, uma linha de contexto que começa pelo nome do botão escolhido, em negrito, com a métrica antes do período: "**Em aberto** · há 8 dias, em média", "**Registradas** nos últimos 30 dias · 3 fora de rota", "**Concluídas**, das 20 registradas · em 4 dias, em média" (das registradas no período, as já concluídas, como o cartão do computador). Com período escolhido na folha, as datas completas entram no lugar de "nos últimos 30 dias".
+- O "Mais recorrente" virou uma faixa de fundo suave, sem borda ("3 vezes: Ar-condicionado · Consultório 1 · Ver ›"), que abre a Recorrência com o mesmo período e a mesma unidade. Sem equipamento repetido, a faixa some.
+- O Status saiu da folha de filtros e da contagem do botão "Filtros". Volta para a folha quando não há botões: para quem não vê os cartões, com o filtro da ronda ou com erro ao buscar o resumo.
+- Componentes comuns: `ResumoEmBotoes` e `AtalhoDoResumo` (`src/components/ResumoEmBotoes.tsx`), e o `CardIndicador`, que saiu da pasta da Gestão RH para `src/components/`.

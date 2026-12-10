@@ -2,7 +2,7 @@ import { AlertTriangle, CalendarClock, CalendarX2, PauseCircle, UserRoundCog } f
 import { Skeleton } from "@/components/ui/skeleton";
 import { textoDias } from "@/lib/gestaoRHFerias";
 import type { CardsFerias as Cards } from "@/types/gestaoRH";
-import { CardIndicador } from "./CardIndicador";
+import { CardIndicador } from "@/components/CardIndicador";
 
 const GRADE = "grid grid-cols-2 gap-3 px-4 pt-4 sm:grid-cols-3 sm:px-7 xl:grid-cols-5";
 

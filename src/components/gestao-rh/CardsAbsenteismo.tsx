@@ -10,7 +10,7 @@ import {
 import { formatarDiferencaDeHoras, formatarHoras } from "@/lib/gestaoRHHorasExtras";
 import type { FaixaAbsenteismo, PainelAbsenteismo } from "@/types/gestaoRH";
 import { cn } from "@/lib/utils";
-import { CardIndicador } from "./CardIndicador";
+import { CardIndicador } from "@/components/CardIndicador";
 
 // No celular, 2 cards por linha; a variação quebra em até duas linhas na
 // meia largura. Com faixas, 6 cards: 3 por linha até telas bem largas, onde
