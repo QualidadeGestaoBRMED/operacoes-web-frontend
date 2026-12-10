@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CircleCheckBig, ClipboardList, Plus, Repeat, TriangleAlert, X } from "lucide-react";
 import { AlterarPrazoSection } from "@/components/demanda/AlterarPrazoSection";
@@ -831,35 +831,64 @@ export function PainelOcorrencias() {
     mudarVariosNaUrl({ status: valor === statusPadrao ? null : valor, recorrencia: null });
   }
 
-  function contextoDoRecorte(): string {
-    if (!indicadores || !contagensDoResumo) return "";
+  /**
+   * A linha embaixo dos botões: começa pelo nome do botão escolhido, para se
+   * ligar a ele, e traz a métrica antes do período.
+   */
+  function contextoDoRecorte(): ReactNode {
+    if (!indicadores || !contagensDoResumo) return null;
     const { data_de: de, data_ate: ate } = indicadores.periodo;
-    const doPeriodo = `De ${formatarDataISO(de)} a ${formatarDataISO(ate)}`;
+    // Sem período escolhido, o resumo é o padrão do backend: os últimos 30 dias.
+    const escolheuPeriodo = Boolean(dataDe || dataAte);
+    const doPeriodo = escolheuPeriodo
+      ? `de ${formatarDataISO(de)} a ${formatarDataISO(ate)}`
+      : "nos últimos 30 dias";
+    const nome = (texto: string) => (
+      <strong className="font-semibold text-foreground">{texto}</strong>
+    );
     if (recorte === "em_aberto") {
       const { abertas } = contagensDoResumo;
-      if (abertas.length === 0) return "Nenhuma em aberto";
+      // Sem período, a lista traz as em aberto de qualquer data; com ele, só
+      // as abertas no período.
+      const onde = escolheuPeriodo ? ` ${doPeriodo}` : "";
+      if (abertas.length === 0) return <>{nome("Em aberto")}{onde} · nenhuma</>;
       const agora = Date.now();
       const media =
         abertas.reduce((soma, o) => soma + (agora - new Date(o.aberta_em).getTime()), 0) /
         abertas.length /
         1000;
-      // Sem período, a lista traz as em aberto de qualquer data; com ele, só
-      // as abertas no período.
-      const desde = dataDe || dataAte ? "abertas no período" : "de qualquer data";
-      return `Há ${tempoLegivel(Math.max(media, 0))} em média, ${desde}`;
+      return (
+        <>
+          {nome("Em aberto")}
+          {onde} · há {tempoLegivel(Math.max(media, 0))}, em média
+        </>
+      );
     }
     if (recorte === "registradas") {
       const foraDeRota = contagensDoResumo.registradas.filter((o) => o.origem === "avulsa").length;
-      return `${doPeriodo} · ${foraDeRota} fora de rota`;
+      return (
+        <>
+          {nome("Registradas")} {doPeriodo} · {foraDeRota} fora de rota
+        </>
+      );
     }
     if (recorte === "concluidas") {
-      const { concluidas, tempo_medio_ate_conclusao_segundos: tempo } = indicadores.ocorrencias;
-      if (contagensDoResumo.concluidas.length === 0) return `${doPeriodo} · nenhuma concluída`;
-      if (concluidas === 0 || tempo === null) return doPeriodo;
-      return `${doPeriodo} · em ${tempoLegivel(tempo)} em média`;
+      const { tempo_medio_ate_conclusao_segundos: tempo } = indicadores.ocorrencias;
+      const detalhe =
+        contagensDoResumo.concluidas.length === 0
+          ? " · nenhuma"
+          : tempo !== null
+            ? ` · em ${tempoLegivel(tempo)}, em média`
+            : "";
+      return (
+        <>
+          {nome("Concluídas")} {doPeriodo}
+          {detalhe}
+        </>
+      );
     }
     return status === TODOS || status === EM_ABERTO
-      ? ""
+      ? null
       : `Só as com status ${ROTULO_STATUS_OCORRENCIA[status]}`;
   }
 

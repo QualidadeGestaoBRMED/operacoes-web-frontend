@@ -90,7 +90,7 @@ export function AtalhoDoResumo({
       type="button"
       aria-label={descricao}
       onClick={onClick}
-      className="flex min-w-0 items-center gap-1.5 rounded-lg border border-dashed border-amber-700/40 bg-amber-700/10 px-3 py-2 text-left text-[12.5px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="flex min-w-0 items-center gap-1.5 rounded-lg bg-amber-700/8 px-3 py-2 text-left text-[12.5px] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <span className="shrink-0 font-semibold text-amber-700">{destaque}</span>
       <span className="min-w-0 truncate">{texto}</span>
