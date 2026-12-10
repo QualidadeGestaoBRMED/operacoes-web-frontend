@@ -596,11 +596,21 @@ describe("Parâmetros de Manutenção no celular (STC-1275)", () => {
       expect.stringContaining("Maca"),
     ]);
     expect(screen.queryByText("Balança")).not.toBeInTheDocument();
+    // A ficha conta os ativos, os cartões à vista; a Balança, inativa, fica
+    // na contagem dos inativos.
+    const categorias = screen.getByRole("group", { name: "Categoria" });
+    expect(within(categorias).getByRole("button", { name: /Todos/ })).toHaveTextContent("Todos2");
+    expect(within(categorias).queryByRole("button", { name: /Outros/ })).not.toBeInTheDocument();
+    // O cartão diz o nome e o detalhe ao leitor de tela.
+    expect(
+      within(lista).getByRole("button", { name: /Ar-condicionado.*2 itens de verificação/ }),
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Inativos · 1/ }));
     expect(screen.getByText("Balança")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /Mobiliário/ }));
+    const fichas = screen.getByRole("group", { name: "Categoria" });
+    await user.click(within(fichas).getByRole("button", { name: /Mobiliário/ }));
     expect(screen.queryByText("Ar-condicionado")).not.toBeInTheDocument();
     expect(screen.getByText("Maca")).toBeInTheDocument();
   });
@@ -610,7 +620,7 @@ describe("Parâmetros de Manutenção no celular (STC-1275)", () => {
     vi.mocked(atualizarTipoEquipamento).mockResolvedValue({ ...AR, ativo: false });
     renderizar();
 
-    await user.click(await screen.findByRole("button", { name: "Abrir Ar-condicionado" }));
+    await user.click(await screen.findByRole("button", { name: /Ar-condicionado/ }));
     const dialogo = await screen.findByRole("dialog");
     await user.click(within(dialogo).getByRole("button", { name: "Desativar" }));
 
@@ -656,5 +666,50 @@ describe("Parâmetros de Manutenção no celular (STC-1275)", () => {
       expect(screen.queryByRole("button", { name: "Salvar" })).not.toBeInTheDocument(),
     );
     expect(chave.closest("li")).not.toHaveAttribute("data-alterada");
+  });
+
+  it("Controles: Cancelar desfaz a alteração e tira a barra", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await user.click(screen.getByRole("tab", { name: "Controles" }));
+    await screen.findByRole("heading", { name: "Na ronda" });
+
+    const chave = screen.getByRole("switch", { name: "Fotos só pela câmera" });
+    await user.click(chave);
+    expect(screen.getByText("1 alteração")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+
+    expect(chave).not.toBeChecked();
+    expect(chave.closest("li")).not.toHaveAttribute("data-alterada");
+    expect(screen.queryByRole("button", { name: "Salvar" })).not.toBeInTheDocument();
+  });
+
+  it("Controles: tempo mínimo igual em outra escrita não conta como alteração", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await user.click(screen.getByRole("tab", { name: "Controles" }));
+    await screen.findByRole("heading", { name: "Na ronda" });
+
+    await user.clear(screen.getByLabelText("Tempo mínimo por sala"));
+    await user.type(screen.getByLabelText("Tempo mínimo por sala"), "1.0");
+
+    expect(screen.queryByText(/alteraç/)).not.toBeInTheDocument();
+    const chave = screen.getByRole("switch", { name: "Sinalizar duração suspeita" });
+    expect(chave.closest("li")).not.toHaveAttribute("data-alterada");
+  });
+
+  it("Controles: falha ao salvar mantém a barra para tentar de novo", async () => {
+    const user = userEvent.setup();
+    vi.mocked(salvarParametrosManutencao).mockRejectedValue(new Error("Sem conexão"));
+    renderizar();
+    await user.click(screen.getByRole("tab", { name: "Controles" }));
+    await screen.findByRole("heading", { name: "Na ronda" });
+
+    await user.click(screen.getByRole("switch", { name: "Validação da conclusão" }));
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+
+    expect(toast.error).toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: "Salvar" })).toBeEnabled();
+    expect(screen.getByText("1 alteração")).toBeInTheDocument();
   });
 });
