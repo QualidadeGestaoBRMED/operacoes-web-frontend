@@ -787,3 +787,14 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - "Por ocorrência" deixa de ser a tabela de 920 px: um cartão por ocorrência, com o equipamento (ou a sala) e o status no título, a sala e a unidade, a descrição, e por último a classificação, a data de abertura e o responsável. Tocar abre o detalhe. O "Ordenar" ganha as opções das colunas da tabela.
 - Datas dos cartões sempre com o ano; o dia de hoje aparece como "hoje".
 - Componente comum `OrdenarNoCelular` (`src/components/`), usado pelas duas visões e pronto para as Rondas (STC-1214). No computador, nada muda.
+
+### Como ficou na STC-1217 (Ler QR Code dentro do Atlas)
+- É uma adição: a câmera do próprio celular continua abrindo o link da etiqueta, como antes.
+- No celular, o botão "Ler QR Code" aparece em três lugares, só para o responsável e só na ronda de hoje:
+  - no cartão da ronda prevista de hoje, na tela inicial do técnico ("Para começar, leia o QR Code de qualquer sala.");
+  - na página da ronda antes de começar e, em andamento sem sala aberta, no aviso "Para a próxima sala, leia o QR Code da porta.";
+  - abaixo do "Agora", como botão secundário, enquanto uma sala está em inspeção e ainda há salas por fazer.
+- O botão abre a câmera traseira em tela cheia, com a mira. Ao ler a etiqueta de uma sala, vai direto para a página da sala dentro do Atlas aberto. Um QR Code que não é de sala mostra "Este QR Code não é de uma sala do Atlas" por 3 segundos, não abre nada e continua lendo.
+- Vale só o caminho da sala (`/modulos/gestao-manutencao/sala/{código}`), qualquer que seja o domínio do link. O app sempre navega para o caminho interno, nunca para o endereço lido. Assim, a etiqueta impressa com o endereço de produção abre também numa prévia, e um link de fora com esse caminho só leva a uma página do próprio Atlas. Por isso não se compara a origem com a da página.
+- Câmera bloqueada: um painel com o passo a passo para iPhone e Android, lembrando que a câmera do celular continua lendo a etiqueta. Sem câmera ou fora do https (por exemplo, pelo IP da rede local), outro texto, com o mesmo lembrete. A biblioteca troca a permissão negada por "Camera not found.", então a tela pergunta ao navegador se a câmera foi negada.
+- Biblioteca `qr-scanner` 1.4.2, carregada só quando a pessoa toca no botão (cerca de 16 kB gzip, com o leitor). Onde o navegador não tem leitor próprio (o Safari do iPhone), a leitura roda num worker criado de uma blob URL. Por isso a CSP ganhou `worker-src 'self' blob:`. Só a página cria essa URL, e script de fora continua barrado pelo nonce.
