@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CircleHelp, ClipboardCheck, X } from "lucide-react";
 import { CabecalhoOrdenavel } from "@/components/CabecalhoOrdenavel";
+import { FiltrosNoCelular } from "@/components/FiltrosNoCelular";
 import {
   CampoDeData,
   DIAS_DO_PADRAO,
@@ -89,6 +90,12 @@ function Percentual({ valor, detalhe }: { valor: number | null; detalhe?: string
       {detalhe && <span className="block text-[12px] text-muted-foreground">{detalhe}</span>}
     </>
   );
+}
+
+/** "05/11" de "2026-11-05": o título do cartão é curto. */
+function diaEMes(data: string): string {
+  const [, mes, dia] = data.split("-");
+  return `${dia}/${mes}`;
 }
 
 function plural(quantidade: number, singular: string, plural: string) {
@@ -296,6 +303,7 @@ export function PainelConcordancia() {
   const ehCelular = useMediaQuery("(max-width: 639px)");
   const [escolhendoDatas, setEscolhendoDatas] = useState(false);
   const [ajudaAberta, setAjudaAberta] = useState(false);
+  const [rascunhoDaUnidade, setRascunhoDaUnidade] = useState<string | null>(null);
   const unidade = numeroDaUrl(searchParams.get("unidade"));
   const { unidades } = useUnidadesManutencao();
   const opcoesDeUnidade = useMemo(
@@ -485,52 +493,73 @@ export function PainelConcordancia() {
     return (
       <div className="flex h-full min-h-0 flex-col overflow-y-auto">
         <div className="flex flex-col gap-3 px-4 pt-4 pb-6">
-          <div role="group" aria-label="Período" className="flex flex-wrap gap-1.5">
-            {[...PERIODOS_RAPIDOS.map((dias) => [String(dias), `${dias} dias`]), [ESCOLHER_DATAS, "Escolher datas"]].map(
-              ([valor, rotulo]) => (
-                <button
-                  key={valor}
-                  type="button"
-                  aria-pressed={valorDoPeriodo === valor}
-                  onClick={() => escolherPeriodo(valor)}
-                  className={cn(
-                    "h-9 rounded-full border border-input bg-card px-3.5 text-[13px] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                    valorDoPeriodo === valor && "border-primary bg-primary text-primary-foreground",
-                  )}
-                >
-                  {rotulo}
-                </button>
-              ),
+          {/* [ Filtros ] [ Período ]: o período e a unidade mudam o número do
+              cartão, então ficam antes dele, numa linha só. */}
+          <FiltrosNoCelular
+            ativos={unidade !== null ? 1 : 0}
+            onAbrir={() => setRascunhoDaUnidade(unidade === null ? TODAS : String(unidade))}
+            onLimpar={() => setRascunhoDaUnidade(TODAS)}
+            onAplicar={() => {
+              const atual = unidade === null ? TODAS : String(unidade);
+              if (rascunhoDaUnidade !== null && rascunhoDaUnidade !== atual) {
+                filtrarUnidade(rascunhoDaUnidade);
+              }
+            }}
+            aoLado={
+              <div className="flex">
+              <Select
+                value={valorDoPeriodo}
+                onValueChange={escolherPeriodo}
+                onOpenChange={(aberto) => aberto && setAjudaAberta(false)}
+              >
+                <SelectTrigger aria-label="Período" className="h-9 min-w-0 flex-1 text-[13px]">
+                  <SelectValue>
+                    {valorDoPeriodo === ESCOLHER_DATAS
+                      ? `${diaEMes(dataDe)} a ${diaEMes(dataAte)}`
+                      : `Últimos ${periodoRapido} dias`}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {PERIODOS_RAPIDOS.map((dias) => (
+                    <SelectItem key={dias} value={String(dias)}>
+                      Últimos {dias} dias
+                    </SelectItem>
+                  ))}
+                  <SelectItem value={ESCOLHER_DATAS}>Escolher datas</SelectItem>
+                </SelectContent>
+              </Select>
+              </div>
+            }
+          >
+            {rascunhoDaUnidade !== null && (
+              <div className="flex w-full flex-col gap-1.5">
+                <span className="text-[12.5px] font-medium text-muted-foreground">Unidade</span>
+                <Select value={rascunhoDaUnidade} onValueChange={setRascunhoDaUnidade}>
+                  <SelectTrigger aria-label="Unidade" className="h-9 w-full text-[13px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper" className="max-h-72">
+                    <SelectItem value={TODAS}>Todas as unidades</SelectItem>
+                    {rascunhoDaUnidade !== TODAS &&
+                      !opcoesDeUnidade.some((opcao) => String(opcao.id) === rascunhoDaUnidade) && (
+                        <SelectItem value={rascunhoDaUnidade}>Unidade escolhida</SelectItem>
+                      )}
+                    {opcoesDeUnidade.map((opcao) => (
+                      <SelectItem key={opcao.id} value={String(opcao.id)}>
+                        {opcao.nome}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             )}
-          </div>
+          </FiltrosNoCelular>
           {valorDoPeriodo === ESCOLHER_DATAS && (
             <div className="flex gap-3">
               <CampoDeData id="concordancia-de" rotulo="De" valor={dataDe} onChange={setDataDe} invalido={Boolean(erroPeriodo)} />
               <CampoDeData id="concordancia-ate" rotulo="Até" valor={dataAte} onChange={setDataAte} invalido={Boolean(erroPeriodo)} />
             </div>
           )}
-          {/* O seletor não dispara o "clique fora" da dica: sem fechar aqui,
-              a dica ficaria aberta por baixo das opções. */}
-          <Select
-            value={unidade === null ? TODAS : String(unidade)}
-            onValueChange={filtrarUnidade}
-            onOpenChange={(aberto) => aberto && setAjudaAberta(false)}
-          >
-            <SelectTrigger aria-label="Unidade" className="h-9 w-full text-[13px]">
-              <SelectValue placeholder="Unidade" />
-            </SelectTrigger>
-            <SelectContent position="popper" className="max-h-72">
-              <SelectItem value={TODAS}>Todas as unidades</SelectItem>
-              {unidade !== null && !opcoesDeUnidade.some((opcao) => opcao.id === unidade) && (
-                <SelectItem value={String(unidade)}>Unidade escolhida</SelectItem>
-              )}
-              {opcoesDeUnidade.map((opcao) => (
-                <SelectItem key={opcao.id} value={String(opcao.id)}>
-                  {opcao.nome}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
           {erroPeriodo && (
             <p role="alert" className="text-[12.5px] text-destructive">
               {erroPeriodo} Os números abaixo são do último período válido.
@@ -546,7 +575,10 @@ export function PainelConcordancia() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[13px] font-medium text-muted-foreground">
-                    Concordância nas rondas validadas
+                    Concordância ·{" "}
+                    <span className="tabular-nums">
+                      {diaEMes(periodo.data_de)} a {diaEMes(periodo.data_ate)}
+                    </span>
                   </span>
                   <Popover open={ajudaAberta} onOpenChange={setAjudaAberta}>
                     <PopoverTrigger asChild>
@@ -601,6 +633,8 @@ export function PainelConcordancia() {
                   <Skeleton className="h-12 w-full" />
                 )}
               </section>
+              {/* Daqui para baixo, a lista e o que troca a lista. */}
+              <div aria-hidden className="border-t border-border" />
               <ConcordanciaNoCelular
                 itens={itens}
                 carregando={carregando || !concordancia}
