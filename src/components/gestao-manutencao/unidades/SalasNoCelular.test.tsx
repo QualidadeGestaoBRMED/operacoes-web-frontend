@@ -2,7 +2,12 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PendenciasDaSala, Sala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
+import type {
+  Equipamento,
+  PendenciasDaSala,
+  Sala,
+  UnidadeManutencaoDetalhe,
+} from "@/types/gestaoManutencao";
 import { pendenciasDaSala, SalasNoCelular } from "./SalasNoCelular";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -122,7 +127,18 @@ function nomesDosCartoes() {
 }
 
 beforeEach(() => {
-  vi.mocked(listarEquipamentos).mockResolvedValue([]);
+  vi.mocked(listarEquipamentos).mockResolvedValue([
+    {
+      id: 30,
+      sala: 2,
+      tipo_equipamento: 10,
+      tipo_equipamento_nome: "Ar-condicionado",
+      categoria: "infraestrutura",
+      identificacao: "",
+      ativo: true,
+      ordem: 0,
+    } as unknown as Equipamento,
+  ]);
   vi.mocked(listarTiposSala).mockResolvedValue([]);
   vi.mocked(listarTiposEquipamento).mockResolvedValue([]);
   vi.mocked(buscarInspecao).mockRejectedValue(new Error("sem inspeção no teste"));
@@ -201,17 +217,21 @@ describe("SalasNoCelular (STC-1276)", () => {
     expect(nomesDosCartoes()).toEqual(["DML"]);
   });
 
-  it("tocar abre a folha com as pendências, Ocorrências da sala e Editar", async () => {
+  it("tocar abre a folha de leitura; Editar abre a folha de edição com os equipamentos", async () => {
     const user = userEvent.setup();
     renderizar([COM_OCORRENCIA_ANTIGA]);
     await user.click(await screen.findByRole("button", { name: /^Sanitário/ }));
     const folha = await screen.findByRole("dialog", { name: "Sanitário" });
-    expect(within(folha).getByText(/2 abertas/)).toBeInTheDocument();
+    // Sem a inspeção (o teste não a carrega), o resumo da lista.
+    expect(within(folha).getByText("Descarga com vazamento · há 8 dias")).toBeInTheDocument();
+    expect(within(folha).getByText("Ar-condicionado")).toBeInTheDocument();
     expect(within(folha).getByRole("link", { name: "Ocorrências da sala" })).toHaveAttribute(
       "href",
       "/modulos/gestao-manutencao/ocorrencias?unidade=1&sala=2",
     );
     await user.click(within(folha).getByRole("button", { name: "Editar" }));
-    expect(await screen.findByRole("dialog", { name: "Editar Sanitário" })).toBeInTheDocument();
+    const edicao = await screen.findByRole("dialog", { name: "Editar Sanitário" });
+    expect(within(edicao).getByRole("button", { name: /Nome e tipo/ })).toBeInTheDocument();
+    expect(await within(edicao).findByText("Ar-condicionado")).toBeInTheDocument();
   });
 });
