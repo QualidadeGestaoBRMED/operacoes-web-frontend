@@ -206,7 +206,7 @@ function Camera({ onFechar }: { onFechar: () => void }) {
                   <b>iPhone:</b> Ajustes › Safari › Câmera › Permitir
                 </li>
                 <li>
-                  <b>Android:</b> toque no cadeado ao lado do endereço › Permissões › Câmera
+                  <b>Android:</b> no Chrome, ⋮ › Configurações › Configurações do site › Câmera (vale também para o Atlas instalado)
                 </li>
               </ul>
             </>
