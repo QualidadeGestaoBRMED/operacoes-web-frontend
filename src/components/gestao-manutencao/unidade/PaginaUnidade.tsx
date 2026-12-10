@@ -3,7 +3,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, CalendarCheck, DoorOpen, HardHat, MapPinned, Settings2 } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CalendarCheck,
+  DoorOpen,
+  HardHat,
+  MapPinned,
+  MoreHorizontal,
+  Settings2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,6 +21,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -19,6 +34,7 @@ import {
   useUnidadeManutencao,
   useUnidadesManutencao,
 } from "@/hooks/useGestaoManutencao";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { formatarDataISO } from "@/lib/gestaoRH";
 import {
   motivosSemRondas,
@@ -33,6 +49,8 @@ import { VisaoPlanta } from "../planta/VisaoPlanta";
 import { AbaPerfilManutencao } from "../unidades/AbaPerfilManutencao";
 import { AbaPrestadores } from "../unidades/AbaPrestadores";
 import { AbaSalasEquipamentos } from "../unidades/AbaSalasEquipamentos";
+import { SalasNoCelular } from "../unidades/SalasNoCelular";
+import { textoDasRondas, textoDoPerfil } from "../unidades/UnidadesEmCartoes";
 
 type Aba = "planta" | "salas" | "prestadores";
 
@@ -128,11 +146,15 @@ function ModalPerfil({
 function Abas({
   unidade,
   onAbrirPerfil,
+  ehCelular,
 }: {
   unidade: UnidadeManutencaoDetalhe;
   onAbrirPerfil: () => void;
+  /** Sem a planta (STC-1276): Salas e equipamentos em lista, e Prestadores. */
+  ehCelular: boolean;
 }) {
-  const { plantas } = usePlantas(unidade.id);
+  // No celular a planta nem é buscada (a imagem pode passar de 6 MB).
+  const { plantas } = usePlantas(ehCelular ? null : unidade.id);
   // ?aba=salas (vindo do painel da sala na Planta das unidades) abre em
   // Salas. Sem ela, sem planta, também; decidido uma vez, quando as plantas
   // chegam, para não trocar a aba de quem já escolheu.
@@ -141,7 +163,7 @@ function Abas({
   useEffect(() => {
     if (aba === null && plantas) setAba(plantas.length > 0 ? "planta" : "salas");
   }, [aba, plantas]);
-  const ativa = aba ?? "planta";
+  const ativa = ehCelular ? (aba === "prestadores" ? "prestadores" : "salas") : (aba ?? "planta");
   // "Marcar na planta" do aviso de sala cadastrada (STC-1113).
   const [marcarNaPlanta, setMarcarNaPlanta] = useState<Sala | null>(null);
 
@@ -155,10 +177,12 @@ function Abas({
         variant="line"
         className="h-11 w-full justify-start gap-4 rounded-none border-b border-border bg-transparent px-4 sm:px-7"
       >
-        <TabsTrigger value="planta" className={CLASSE_ABA}>
-          <MapPinned aria-hidden className="size-3.5" />
-          Planta
-        </TabsTrigger>
+        {!ehCelular && (
+          <TabsTrigger value="planta" className={CLASSE_ABA}>
+            <MapPinned aria-hidden className="size-3.5" />
+            Planta
+          </TabsTrigger>
+        )}
         <TabsTrigger value="salas" className={CLASSE_ABA}>
           <DoorOpen aria-hidden className="size-3.5" />
           Salas e equipamentos
@@ -174,32 +198,38 @@ function Abas({
           descarta a sala nova em cadastro nem o andar e o zoom da planta. */}
       {/* Ativa em coluna flexível, para a planta vazia ocupar a altura que
           sobra; a inativa fica escondida pelo atributo `hidden`. */}
-      <TabsContent
-        value="planta"
-        forceMount
-        hidden={ativa !== "planta"}
-        className="flex-1 flex-col px-4 py-4 data-[state=active]:flex sm:px-7"
-      >
-        <VisaoPlanta
-          unidade={unidade}
-          onVerNaLista={() => setAba("salas")}
-          salaParaMarcar={marcarNaPlanta}
-        />
-      </TabsContent>
+      {!ehCelular && (
+        <TabsContent
+          value="planta"
+          forceMount
+          hidden={ativa !== "planta"}
+          className="flex-1 flex-col px-4 py-4 data-[state=active]:flex sm:px-7"
+        >
+          <VisaoPlanta
+            unidade={unidade}
+            onVerNaLista={() => setAba("salas")}
+            salaParaMarcar={marcarNaPlanta}
+          />
+        </TabsContent>
+      )}
       <TabsContent
         value="salas"
         forceMount
         hidden={ativa !== "salas"}
         className="px-4 py-4 sm:px-7"
       >
-        {/* Sem `onIrParaPerfil`: o aviso de perfil fica só no cabeçalho. */}
-        <AbaSalasEquipamentos
-          unidade={unidade}
-          onMarcarNaPlanta={(sala) => {
-            setMarcarNaPlanta(sala);
-            setAba("planta");
-          }}
-        />
+        {ehCelular ? (
+          <SalasNoCelular unidade={unidade} />
+        ) : (
+          // Sem `onIrParaPerfil`: o aviso de perfil fica só no cabeçalho.
+          <AbaSalasEquipamentos
+            unidade={unidade}
+            onMarcarNaPlanta={(sala) => {
+              setMarcarNaPlanta(sala);
+              setAba("planta");
+            }}
+          />
+        )}
       </TabsContent>
       {/* Só montada quando aberta: a lista de prestadores (com contato e
           código de acesso) é buscada só por quem a abre. */}
@@ -234,6 +264,7 @@ export function PaginaUnidade({
   // ?perfil=abrir ("Cadastrar perfil" da lista no celular) já abre o perfil,
   // uma vez, e só para quem gere a unidade ativa: o mesmo de quem vê o aviso.
   const [pedidoDaUrlAtendido, setPedidoDaUrlAtendido] = useState(false);
+  const ehCelular = useMediaQuery("(max-width: 639px)");
   // Quem tem uma unidade só chega direto aqui: voltar para a lista o traria
   // de volta.
   const comVolta = !noSeletor && (unidades?.length ?? 0) > 1;
@@ -280,51 +311,128 @@ export function PaginaUnidade({
 
   return (
     <div className="scrollbar-discreta flex h-full min-h-0 flex-col overflow-y-auto">
-      <header className="flex flex-col gap-4 px-4 pt-4 sm:px-7">
-        {comVolta && (
-          <Link
-            href={ROTA_UNIDADES}
-            className="inline-flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
-          >
-            <ArrowLeft aria-hidden className="size-3.5" />
-            Unidades
-          </Link>
-        )}
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold">{unidade.nome}</h1>
-            {!unidade.ativa && (
-              <p className="text-[12.5px] text-muted-foreground">Unidade desativada</p>
-            )}
+      {ehCelular ? (
+        <header className="flex flex-col gap-1.5 px-4 pt-3">
+          {comVolta && (
+            <Link
+              href={ROTA_UNIDADES}
+              className="inline-flex w-fit items-center gap-1 text-[13px] font-semibold text-secondary focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+            >
+              <ArrowLeft aria-hidden className="size-3.5" />
+              Unidades
+            </Link>
+          )}
+          <div className="flex items-start justify-between gap-2">
+            <h1 className="min-w-0 text-xl font-semibold break-words">{unidade.nome}</h1>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="size-9 shrink-0"
+                  aria-label={`Mais opções de ${unidade.nome}`}
+                >
+                  <MoreHorizontal aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setPerfilAberto(true)}>
+                  <Settings2 aria-hidden />
+                  Perfil de manutenção
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href={rotaDasRondasDaUnidade(unidade.id)}>
+                    <CalendarCheck aria-hidden />
+                    Ver as rondas
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href={`${ROTA_OCORRENCIAS}?unidade=${unidade.id}`}>
+                    <AlertTriangle aria-hidden />
+                    Ver as ocorrências
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setPerfilAberto(true)}>
-              <Settings2 aria-hidden />
-              Perfil de manutenção
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link href={rotaDasRondasDaUnidade(unidade.id)}>
-                <CalendarCheck aria-hidden />
-                Ver as rondas
-              </Link>
-            </Button>
+          {!unidade.ativa && <p className="text-[12.5px] text-muted-foreground">Unidade desativada</p>}
+          <p className="text-[12.5px] break-words text-muted-foreground">{textoDoPerfil(unidade)}</p>
+          <p className="text-[12.5px] text-muted-foreground tabular-nums">{textoDasRondas(unidade)}</p>
+          {unidade.perfil && !unidade.perfil.ativo && (
+            <p className="mt-1 rounded-md bg-amber-600/10 px-3 py-2 text-[12.5px] text-amber-900">
+              <strong>Perfil desativado:</strong> sem rondas programadas
+            </p>
+          )}
+          {aviso && (
+            <div
+              role="status"
+              className="mt-1 flex flex-col gap-2 rounded-md border border-amber-600/25 bg-amber-600/5 px-3 py-2 text-[12.5px]"
+            >
+              {aviso}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="w-fit"
+                onClick={() => setPerfilAberto(true)}
+              >
+                Abrir o perfil
+              </Button>
+            </div>
+          )}
+        </header>
+      ) : (
+        <header className="flex flex-col gap-4 px-4 pt-4 sm:px-7">
+          {comVolta && (
+            <Link
+              href={ROTA_UNIDADES}
+              className="inline-flex w-fit items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+            >
+              <ArrowLeft aria-hidden className="size-3.5" />
+              Unidades
+            </Link>
+          )}
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h1 className="truncate text-xl font-semibold">{unidade.nome}</h1>
+              {!unidade.ativa && (
+                <p className="text-[12.5px] text-muted-foreground">Unidade desativada</p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setPerfilAberto(true)}>
+                <Settings2 aria-hidden />
+                Perfil de manutenção
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href={rotaDasRondasDaUnidade(unidade.id)}>
+                  <CalendarCheck aria-hidden />
+                  Ver as rondas
+                </Link>
+              </Button>
+            </div>
           </div>
-        </div>
-        <ResumoDaUnidade unidade={unidade} />
-        {aviso && (
-          <div
-            role="status"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-600/25 bg-amber-600/5 px-3 py-2 text-[12.5px]"
-          >
-            {aviso}
-            <Button type="button" size="sm" variant="outline" onClick={() => setPerfilAberto(true)}>
-              Abrir o perfil
-            </Button>
-          </div>
-        )}
-      </header>
+          <ResumoDaUnidade unidade={unidade} />
+          {aviso && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-600/25 bg-amber-600/5 px-3 py-2 text-[12.5px]"
+            >
+              {aviso}
+              <Button type="button" size="sm" variant="outline" onClick={() => setPerfilAberto(true)}>
+                Abrir o perfil
+              </Button>
+            </div>
+          )}
+        </header>
+      )}
       <div className="flex flex-1 flex-col pt-3">
-        <Abas unidade={unidade} onAbrirPerfil={() => setPerfilAberto(true)} />
+        <Abas
+          unidade={unidade}
+          onAbrirPerfil={() => setPerfilAberto(true)}
+          ehCelular={ehCelular}
+        />
       </div>
       <ModalPerfil unidade={unidade} aberto={perfilAberto || abertoPelaUrl} onFechar={fecharPerfil} />
     </div>

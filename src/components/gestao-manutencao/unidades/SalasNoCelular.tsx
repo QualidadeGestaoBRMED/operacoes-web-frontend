@@ -1,0 +1,468 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { DoorOpen, Pencil, Plus, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useSalasManutencao } from "@/hooks/useGestaoManutencao";
+import {
+  dataCurta,
+  hojeDasRondas,
+  naOrdemDoRoteiro,
+  normalizarBusca,
+} from "@/lib/gestaoManutencao";
+import { ROTA_OCORRENCIAS } from "@/lib/ocorrenciasManutencao";
+import { cn } from "@/lib/utils";
+import type { Sala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
+import { diaDaDataHora } from "../ocorrencias/datasNoCartao";
+import { ConteudoDaSala } from "./AbaSalasEquipamentos";
+import { ModalSala } from "./FormSala";
+
+export type TipoDePendencia = "ocorrencia" | "nao_conforme" | "duracao_suspeita" | "sem_inspecao";
+
+export type Pendencia = { tipo: TipoDePendencia; texto: string; quantidade: number };
+
+// A ordem em que o cartão escolhe o que mostrar e a lista agrupa as salas.
+const ORDEM: TipoDePendencia[] = ["ocorrencia", "nao_conforme", "duracao_suspeita", "sem_inspecao"];
+
+const FICHAS: { tipo: TipoDePendencia; rotulo: string }[] = [
+  { tipo: "ocorrencia", rotulo: "Ocorrência" },
+  { tipo: "nao_conforme", rotulo: "Não conforme" },
+  { tipo: "duracao_suspeita", rotulo: "Duração suspeita" },
+  { tipo: "sem_inspecao", rotulo: "Sem inspeção 30d" },
+];
+
+const COR: Record<TipoDePendencia, string> = {
+  ocorrencia: "text-red-700",
+  nao_conforme: "text-amber-700",
+  duracao_suspeita: "text-amber-700",
+  sem_inspecao: "text-muted-foreground",
+};
+
+function diasDesde(dataHora: string): number {
+  const dia = Date.parse(`${diaDaDataHora(dataHora)}T00:00:00Z`);
+  const hoje = Date.parse(`${hojeDasRondas()}T00:00:00Z`);
+  return Math.max(0, Math.round((hoje - dia) / 86_400_000));
+}
+
+function haQuantoTempo(dataHora: string): string {
+  const dias = diasDesde(dataHora);
+  if (dias === 0) return "hoje";
+  if (dias === 1) return "ontem";
+  return `há ${dias} dias`;
+}
+
+// "Pia entupida." vira "Pia entupida", para o " · há 3 dias" vir logo depois.
+function semPontoFinal(texto: string): string {
+  return texto.trim().replace(/[.;]+$/, "");
+}
+
+/**
+ * O que a sala ativa tem pendente, na ordem de prioridade (STC-1276). Sem
+ * `pendencias` na resposta, só a situação da sala.
+ */
+export function pendenciasDaSala(sala: Sala): Pendencia[] {
+  if (!sala.ativa) return [];
+  const lista: Pendencia[] = [];
+  const pendencias = sala.pendencias;
+  const desde = sala.ultima_inspecao ? dataCurta(sala.ultima_inspecao.fim) : null;
+
+  if (pendencias) {
+    const { ocorrencias_abertas: abertas, ocorrencia_mais_antiga: antiga } = pendencias;
+    if (abertas > 0) {
+      lista.push({
+        tipo: "ocorrencia",
+        texto: antiga
+          ? `${semPontoFinal(antiga.descricao)} · ${haQuantoTempo(antiga.aberta_em)}`
+          : abertas === 1
+            ? "Ocorrência aberta"
+            : `${abertas} ocorrências abertas`,
+        quantidade: abertas,
+      });
+    }
+    if (pendencias.nao_conformes > 0) {
+      lista.push({
+        tipo: "nao_conforme",
+        texto: [pendencias.primeiro_nao_conforme ?? "Não conforme", desde && `não conforme em ${desde}`]
+          .filter(Boolean)
+          .join(" · "),
+        quantidade: pendencias.nao_conformes,
+      });
+    }
+    if (pendencias.duracao_suspeita) {
+      const { minutos, responsavel, fim } = pendencias.duracao_suspeita;
+      lista.push({
+        tipo: "duracao_suspeita",
+        texto: [`Inspeção de ${Math.max(1, minutos)} min`, responsavel, dataCurta(fim)]
+          .filter(Boolean)
+          .join(" · "),
+        quantidade: 1,
+      });
+    }
+  } else if (sala.situacao === "ocorrencia_aberta") {
+    lista.push({ tipo: "ocorrencia", texto: "Ocorrência aberta", quantidade: 1 });
+  } else if (sala.situacao === "nao_conforme") {
+    lista.push({ tipo: "nao_conforme", texto: "Não conforme na última inspeção", quantidade: 1 });
+  }
+  if (sala.situacao === "sem_inspecao") {
+    lista.push({
+      tipo: "sem_inspecao",
+      texto: desde ? `Sem inspeção desde ${desde}` : "Nunca inspecionada",
+      quantidade: 1,
+    });
+  }
+  return lista;
+}
+
+/** "+1 ocorrência" quando o que sobra são outras ocorrências; senão "+N". */
+function textoDoResto(pendencias: Pendencia[]): string | null {
+  const [primeira, ...outras] = pendencias;
+  const ocorrenciasAMais = primeira.tipo === "ocorrencia" ? primeira.quantidade - 1 : 0;
+  if (outras.length === 0) {
+    return ocorrenciasAMais > 0
+      ? `+${ocorrenciasAMais} ${ocorrenciasAMais === 1 ? "ocorrência" : "ocorrências"}`
+      : null;
+  }
+  return `+${ocorrenciasAMais + outras.length}`;
+}
+
+function textoEmDia(sala: Sala): string {
+  if (!sala.ativa) return "Desativada";
+  return sala.ultima_inspecao
+    ? `Conforme · inspecionada ${dataCurta(sala.ultima_inspecao.fim)}`
+    : "Conforme";
+}
+
+function CartaoDaSala({ sala, onAbrir }: { sala: Sala; onAbrir: () => void }) {
+  const pendencias = pendenciasDaSala(sala);
+  const primeira = pendencias[0];
+  const resto = primeira ? textoDoResto(pendencias) : null;
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onAbrir}
+        className="flex w-full flex-col gap-0.5 rounded-lg border border-border bg-card px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+      >
+        <span
+          className={cn("text-[14.5px] font-semibold break-words", !sala.ativa && "text-muted-foreground")}
+        >
+          {sala.nome}
+        </span>
+        <span
+          className={cn(
+            "text-[12.5px] break-words",
+            primeira ? cn("font-medium", COR[primeira.tipo]) : "text-muted-foreground",
+          )}
+        >
+          {primeira ? primeira.texto : textoEmDia(sala)}
+          {resto && <span className="font-normal text-muted-foreground"> · {resto}</span>}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function GrupoRecolhido({
+  titulo,
+  salas,
+  onAbrir,
+}: {
+  titulo: string;
+  salas: Sala[];
+  onAbrir: (sala: Sala) => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  if (salas.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-2">
+      <button
+        type="button"
+        aria-expanded={aberto}
+        onClick={() => setAberto((atual) => !atual)}
+        className="flex w-fit items-center gap-1 rounded text-[12.5px] text-muted-foreground focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+      >
+        <span className="font-semibold text-foreground">
+          {titulo} · {salas.length}
+        </span>
+        <span className="font-semibold text-secondary">· {aberto ? "Esconder" : "Ver"}</span>
+      </button>
+      {aberto && (
+        <ul className="flex flex-col gap-2">
+          {salas.map((sala) => (
+            <CartaoDaSala key={sala.id} sala={sala} onAbrir={() => onAbrir(sala)} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function FolhaDaSala({
+  sala,
+  unidade,
+  podeGerir,
+  podeCuidar,
+  onFechar,
+  onEditar,
+}: {
+  sala: Sala | null;
+  unidade: UnidadeManutencaoDetalhe;
+  podeGerir: boolean;
+  podeCuidar: boolean;
+  onFechar: () => void;
+  onEditar: (sala: Sala) => void;
+}) {
+  const pendencias = sala ? pendenciasDaSala(sala) : [];
+  const temOcorrencia = pendencias.some((pendencia) => pendencia.tipo === "ocorrencia");
+  return (
+    <Sheet open={sala !== null} onOpenChange={(aberta) => !aberta && onFechar()}>
+      <SheetContent>
+        {sala && (
+          <div className="scrollbar-discreta flex flex-col gap-4 overflow-y-auto px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
+            <div className="flex flex-col gap-1 pr-8">
+              <SheetTitle className="text-[17px] font-semibold">{sala.nome}</SheetTitle>
+              <SheetDescription className="text-[12.5px]">
+                {sala.tipo_sala_nome}
+                {!sala.ativa && " · desativada"}
+              </SheetDescription>
+            </div>
+            {pendencias.length > 0 && (
+              <ul className="flex flex-col gap-1.5">
+                {pendencias.map((pendencia) => (
+                  <li
+                    key={pendencia.tipo}
+                    className={cn("text-[13px] font-medium break-words", COR[pendencia.tipo])}
+                  >
+                    {pendencia.texto}
+                    {pendencia.tipo === "ocorrencia" && pendencia.quantidade > 1 && (
+                      <span className="font-normal text-muted-foreground">
+                        {" "}
+                        · {pendencia.quantidade} abertas
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <ConteudoDaSala sala={sala} podeGerir={podeGerir} />
+            <div className="flex flex-wrap gap-2 pt-1">
+              {temOcorrencia && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`${ROTA_OCORRENCIAS}?unidade=${unidade.id}&sala=${sala.id}`}>
+                    Ocorrências da sala
+                  </Link>
+                </Button>
+              )}
+              {podeCuidar && sala.ativa && (
+                <Button type="button" variant="outline" size="sm" onClick={() => onEditar(sala)}>
+                  <Pencil aria-hidden className="size-3.5" />
+                  Editar
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/**
+ * A aba Salas e equipamentos no celular (STC-1276): sem a planta, uma lista
+ * com as salas que pedem algo primeiro e, em cada uma, o que está pendente.
+ * Fichas filtram por pendência; "Em dia" e as desativadas ficam recolhidas.
+ * Tocar abre a folha da sala. Arrastar a ordem e as etiquetas ficam no
+ * computador.
+ */
+export function SalasNoCelular({ unidade }: { unidade: UnidadeManutencaoDetalhe }) {
+  const { salas, mensagemErro, recarregar, criar, atualizar } = useSalasManutencao(unidade.id);
+  const [busca, setBusca] = useState("");
+  const [ficha, setFicha] = useState<TipoDePendencia | null>(null);
+  // Pelo id: a folha mostra a sala da lista atual, que muda ao salvar.
+  const [abertaId, setAbertaId] = useState<number | null>(null);
+  const aberta = salas?.find((sala) => sala.id === abertaId) ?? null;
+  const setAberta = (sala: Sala | null) => setAbertaId(sala?.id ?? null);
+  const [janela, setJanela] = useState<{ aberta: boolean; sala?: Sala }>({ aberta: false });
+  const podeGerir = unidade.pode_gerir && unidade.ativa;
+  const podeCuidar = unidade.pode_cuidar_da_planta && unidade.ativa;
+  const termo = normalizarBusca(busca.trim());
+
+  const comPendencias = useMemo(
+    () =>
+      naOrdemDoRoteiro(salas ?? [], (sala) => sala.ativa).map((sala) => ({
+        sala,
+        pendencias: pendenciasDaSala(sala),
+      })),
+    [salas],
+  );
+
+  const fichas = FICHAS.filter((opcao) => opcao.tipo !== "duracao_suspeita" || unidade.pode_gerir).map(
+    (opcao) => ({
+      ...opcao,
+      quantidade: comPendencias.filter(({ pendencias }) =>
+        pendencias.some((pendencia) => pendencia.tipo === opcao.tipo),
+      ).length,
+    }),
+  );
+
+  const filtradas = comPendencias.filter(
+    ({ sala, pendencias }) =>
+      (!termo || normalizarBusca(sala.nome).includes(termo)) &&
+      (!ficha || pendencias.some((pendencia) => pendencia.tipo === ficha)),
+  );
+  // Pela pendência mais séria; entre as ocorrências, a mais antiga primeiro.
+  const pedemAlgo = filtradas
+    .filter(({ pendencias }) => pendencias.length > 0)
+    .toSorted((a, b) => {
+      const porTipo = ORDEM.indexOf(a.pendencias[0].tipo) - ORDEM.indexOf(b.pendencias[0].tipo);
+      if (porTipo !== 0 || a.pendencias[0].tipo !== "ocorrencia") return porTipo;
+      const aberturaA = a.sala.pendencias?.ocorrencia_mais_antiga?.aberta_em ?? "";
+      const aberturaB = b.sala.pendencias?.ocorrencia_mais_antiga?.aberta_em ?? "";
+      return aberturaA.localeCompare(aberturaB);
+    })
+    .map(({ sala }) => sala);
+  const emDia = filtradas
+    .filter(({ sala, pendencias }) => sala.ativa && pendencias.length === 0)
+    .map(({ sala }) => sala);
+  const desativadas = filtradas.filter(({ sala }) => !sala.ativa).map(({ sala }) => sala);
+  // Com busca, o que ela achou aparece inteiro, sem grupo recolhido.
+  const tudoAberto = termo !== "";
+
+  function abrirDaFolha(sala: Sala) {
+    setAberta(null);
+    setJanela({ aberta: true, sala });
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {unidade.pode_gerir && !unidade.ativa && (
+        <p className="rounded-md border border-border bg-muted px-3 py-2 text-[12.5px] text-muted-foreground">
+          Unidade desativada: as salas ficam só para consulta.
+        </p>
+      )}
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            type="search"
+            value={busca}
+            onChange={(evento) => setBusca(evento.target.value)}
+            placeholder={salas ? `Buscar sala · ${salas.length} ${salas.length === 1 ? "sala" : "salas"}` : "Buscar sala"}
+            aria-label="Buscar sala pelo nome"
+            className="h-9 pl-8 text-[13px]"
+          />
+        </div>
+        {podeCuidar && (
+          <Button
+            type="button"
+            className="h-9 shrink-0 gap-1 px-3 text-[13px]"
+            onClick={() => setJanela({ aberta: true })}
+          >
+            <Plus aria-hidden className="size-4" />
+            Nova sala
+          </Button>
+        )}
+      </div>
+
+      {salas && salas.length > 0 && (
+        <div role="group" aria-label="Pendência" className="flex flex-wrap gap-1.5">
+          {fichas.map((opcao) => {
+            const ligada = ficha === opcao.tipo;
+            return (
+              <button
+                key={opcao.tipo}
+                type="button"
+                aria-pressed={ligada}
+                onClick={() => setFicha(ligada ? null : opcao.tipo)}
+                className={cn(
+                  "flex h-8 items-center gap-1.5 rounded-full border border-input bg-card px-3 text-[12.5px] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                  ligada && "border-primary bg-primary text-primary-foreground",
+                )}
+              >
+                {opcao.rotulo}
+                <span
+                  className={cn(
+                    "font-bold tabular-nums",
+                    !ligada && opcao.quantidade > 0 && COR[opcao.tipo],
+                  )}
+                >
+                  {opcao.quantidade}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {mensagemErro && !salas ? (
+        <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-destructive">
+          Não foi possível carregar as salas: {mensagemErro}
+          <Button type="button" variant="outline" size="sm" onClick={recarregar}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : !salas ? (
+        <div className="flex flex-col gap-2">
+          {Array.from({ length: 4 }, (_, indice) => (
+            <Skeleton key={indice} className="h-14 w-full rounded-lg" />
+          ))}
+        </div>
+      ) : salas.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 py-10 text-center text-muted-foreground">
+          <DoorOpen aria-hidden className="size-8" />
+          <span className="text-sm font-medium">Nenhuma sala cadastrada</span>
+        </div>
+      ) : filtradas.length === 0 ? (
+        <p className="py-6 text-center text-[13px] text-muted-foreground">
+          {termo ? `Nenhuma sala com "${busca.trim()}".` : "Nenhuma sala com essa pendência."}
+        </p>
+      ) : (
+        <>
+          {pedemAlgo.length > 0 && (
+            <ul className="flex flex-col gap-2">
+              {pedemAlgo.map((sala) => (
+                <CartaoDaSala key={sala.id} sala={sala} onAbrir={() => setAberta(sala)} />
+              ))}
+            </ul>
+          )}
+          {tudoAberto ? (
+            <ul className="flex flex-col gap-2">
+              {[...emDia, ...desativadas].map((sala) => (
+                <CartaoDaSala key={sala.id} sala={sala} onAbrir={() => setAberta(sala)} />
+              ))}
+            </ul>
+          ) : (
+            <>
+              <GrupoRecolhido titulo="Em dia" salas={emDia} onAbrir={setAberta} />
+              <GrupoRecolhido titulo="Desativadas" salas={desativadas} onAbrir={setAberta} />
+            </>
+          )}
+        </>
+      )}
+
+      <FolhaDaSala
+        sala={aberta}
+        unidade={unidade}
+        podeGerir={podeGerir}
+        podeCuidar={podeCuidar}
+        onFechar={() => setAberta(null)}
+        onEditar={abrirDaFolha}
+      />
+      <ModalSala
+        aberto={janela.aberta}
+        unidade={unidade.id}
+        sala={janela.sala}
+        onCriar={criar}
+        onAtualizar={atualizar}
+        onFechar={() => setJanela((atual) => ({ ...atual, aberta: false }))}
+      />
+    </div>
+  );
+}

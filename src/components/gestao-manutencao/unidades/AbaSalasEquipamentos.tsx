@@ -69,7 +69,7 @@ function useEtiquetas() {
  * finalizada (data, duração e não conformidades) e, em cada equipamento, o
  * resultado nela. Só busca a inspeção com a sala aberta.
  */
-function ConteudoDaSala({ sala, podeGerir }: { sala: Sala; podeGerir: boolean }) {
+export function ConteudoDaSala({ sala, podeGerir }: { sala: Sala; podeGerir: boolean }) {
   const { inspecao, mensagemErro } = useInspecao(sala.ultima_inspecao?.id ?? null);
   const naoConformidades =
     inspecao?.equipamentos
