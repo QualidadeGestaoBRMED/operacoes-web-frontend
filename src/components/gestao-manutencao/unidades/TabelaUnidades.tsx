@@ -67,8 +67,6 @@ interface TabelaUnidadesProps {
   comDuracaoSuspeita: boolean;
   ordenacao: Ordenacao<CampoOrdenavelUnidades> | null;
   onOrdenar: (campo: CampoOrdenavelUnidades) => void;
-  /** Celular: a página rola inteira, sem a moldura de altura travada. */
-  rolagemNaPagina?: boolean;
   atualizando?: boolean;
   onAbrir: (unidade: UnidadeManutencao) => void;
   /** De useAlturaSemLinhaCortada no painel: a moldura mostra só linhas inteiras. */
@@ -82,7 +80,6 @@ export function TabelaUnidades({
   comDuracaoSuspeita,
   ordenacao,
   onOrdenar,
-  rolagemNaPagina = false,
   atualizando = false,
   onAbrir,
   refTabela,
@@ -104,22 +101,17 @@ export function TabelaUnidades({
   ];
 
   return (
-    // No celular a tabela cresce inteira e a página rola; no computador ela
-    // ocupa o espaço que sobra e rola por dentro.
-    <div
-      className={cn(
-        "flex flex-col px-4 pb-6 sm:px-7 sm:pb-7",
-        rolagemNaPagina ? "shrink-0" : "min-h-0 flex-1",
-      )}
-    >
+    // A tabela ocupa o espaço que sobra e rola por dentro (no celular, a
+    // lista vai em cartões).
+    <div className="flex min-h-0 flex-1 flex-col px-4 pb-6 sm:px-7 sm:pb-7">
       {/* Mesmo padrão das tabelas do Gestão RH e da Matriz: moldura travada
           em linhas inteiras, rolagem por dentro e cabeçalho fixo. */}
       <div
-        style={{ maxHeight: rolagemNaPagina ? undefined : maxHeight }}
+        style={{ maxHeight }}
         aria-busy={atualizando || undefined}
         className={cn(
           "flex flex-col overflow-hidden rounded-lg border border-border bg-card transition-opacity",
-          !rolagemNaPagina && "min-h-0 flex-1",
+          "min-h-0 flex-1",
           atualizando && "opacity-60",
         )}
       >

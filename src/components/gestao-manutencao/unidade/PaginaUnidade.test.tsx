@@ -6,8 +6,11 @@ import type { UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
 import { PaginaUnidade } from "./PaginaUnidade";
 
 const busca = { atual: "" };
+const { substituir } = vi.hoisted(() => ({ substituir: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(busca.atual),
+  useRouter: () => ({ replace: substituir, push: vi.fn() }),
+  usePathname: () => "/modulos/gestao-manutencao/unidades/1",
 }));
 
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
@@ -144,5 +147,26 @@ describe("PaginaUnidade", () => {
     renderizar({ responsavel_valido: false, pode_gerir: false });
     await screen.findByRole("heading", { name: "Niterói" });
     expect(screen.queryByText(/não vale mais/)).not.toBeInTheDocument();
+  });
+
+  it("?perfil=abrir já abre o perfil; fechar tira o parâmetro e mantém os outros", async () => {
+    substituir.mockClear();
+    renderizar({ perfil: null, responsavel: null }, 0, "perfil=abrir&aba=salas");
+    expect(await screen.findByRole("dialog", { name: "Perfil de manutenção" })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(substituir).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades/1?aba=salas", {
+      scroll: false,
+    });
+  });
+
+  it("?perfil=abrir não abre o perfil para quem só consulta nem em unidade desativada", async () => {
+    const { unmount } = renderizar({ perfil: null, pode_gerir: false }, 0, "perfil=abrir");
+    await screen.findByRole("heading", { name: "Niterói" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    unmount();
+    renderizar({ perfil: null, ativa: false }, 0, "perfil=abrir");
+    await screen.findByRole("heading", { name: "Niterói" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

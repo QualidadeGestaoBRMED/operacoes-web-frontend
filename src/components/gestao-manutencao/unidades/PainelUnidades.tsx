@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, CalendarOff, Search, Settings2, Timer } from "lucide-react";
 import { CardIndicador } from "@/components/CardIndicador";
+import { FiltrosNoCelular } from "@/components/FiltrosNoCelular";
+import { OrdenarNoCelular } from "@/components/OrdenarNoCelular";
+import { ResumoEmBotoes } from "@/components/ResumoEmBotoes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +25,7 @@ import {
   normalizarBusca,
   ordenarUnidades,
   rotaDaUnidade,
+  rotaDoPerfilDaUnidade,
   semRondas,
   type CampoOrdenavelUnidades,
 } from "@/lib/gestaoManutencao";
@@ -30,6 +34,7 @@ import { cn } from "@/lib/utils";
 import type { UnidadeManutencao } from "@/types/gestaoManutencao";
 import { TabelaUnidades } from "./TabelaUnidades";
 import { ToggleListaPlanta } from "./ToggleListaPlanta";
+import { ORDENS_DAS_UNIDADES_NO_CELULAR, UnidadesEmCartoes } from "./UnidadesEmCartoes";
 
 function numeroDaUrl(valor: string | null): number | null {
   if (!valor || !/^\d+$/.test(valor)) return null;
@@ -63,6 +68,14 @@ const SO_PARA_QUEM_GERE = new Set<Situacao>([
   "com_duracao_suspeita",
 ]);
 
+// No celular, estas têm botão no resumo; as outras só ficam na folha de filtros.
+const COM_BOTAO = new Set<Situacao>([
+  "sem_perfil",
+  "sem_rondas",
+  "com_ocorrencias",
+  "com_duracao_suspeita",
+]);
+
 // Cada filtro conta o mesmo que o cartão dele: "sem perfil" é o que falta
 // configurar, então só as unidades ativas.
 function naSituacao(unidade: UnidadeManutencao, situacao: Situacao): boolean {
@@ -92,6 +105,7 @@ export function PainelUnidades() {
   const { unidades, carregandoPrimeiraVez, mensagemErro, recarregar } = useUnidadesManutencao();
   const [busca, setBusca] = useState("");
   const [situacao, setSituacao] = useState<Situacao>("todas");
+  const [situacaoNaFolha, setSituacaoNaFolha] = useState<Situacao>("todas");
   const [ordenacao, setOrdenacao] = useState<Ordenacao<CampoOrdenavelUnidades> | null>(null);
   const ehMobile = useMediaQuery("(max-width: 639px)");
   // O hook mede até o fim do painel; abaixo da tabela ainda vêm o contador
@@ -144,9 +158,118 @@ export function PainelUnidades() {
     router.push(rotaDaUnidade(unidade.id));
   }
 
+  const opcoesDeSituacao = OPCOES_SITUACAO.filter(
+    (opcao) => gereAlguma || !SO_PARA_QUEM_GERE.has(opcao.valor),
+  );
+
+  // Celular (STC-1274): os indicadores viram botões de contagem, e a busca,
+  // os filtros e a ordem ficam abaixo de uma linha divisória.
+  const controlesNoCelular = (
+    <div className="flex flex-col gap-3 px-4 pt-4 pb-4">
+      {unidades && (
+        <ResumoEmBotoes
+          rotulo="Resumo das unidades"
+          colunas="repeat(2, minmax(0, 1fr))"
+          opcoes={[
+            {
+              valor: "sem_perfil" as Situacao,
+              rotulo: "sem perfil",
+              quantidade: semPerfil,
+              cor: semPerfil > 0 ? "atencao" : "neutro",
+            },
+            ...(gereAlguma
+              ? [
+                  {
+                    valor: "sem_rondas" as Situacao,
+                    rotulo: "sem rondas",
+                    quantidade: unidadesSemRondas,
+                    cor: unidadesSemRondas > 0 ? ("atencao" as const) : ("neutro" as const),
+                  },
+                ]
+              : []),
+            {
+              valor: "com_ocorrencias" as Situacao,
+              rotulo: ocorrencias === 1 ? "ocorrência aberta" : "ocorrências abertas",
+              quantidade: ocorrencias,
+              cor: ocorrencias > 0 ? "vencido" : "neutro",
+            },
+            ...(gereAlguma
+              ? [
+                  {
+                    valor: "com_duracao_suspeita" as Situacao,
+                    rotulo: "duração suspeita",
+                    quantidade: salasSuspeitas,
+                    cor: salasSuspeitas > 0 ? ("atencao" as const) : ("neutro" as const),
+                  },
+                ]
+              : []),
+          ]}
+          selecionado={COM_BOTAO.has(situacao) ? situacao : null}
+          onSelecionar={filtrarPeloCartao}
+        />
+      )}
+      {/* Daqui para baixo, a lista e os controles dela. */}
+      <div aria-hidden className="border-t border-border" />
+      <FiltrosNoCelular
+        // Situação de botão já aparece marcada no resumo.
+        ativos={situacao !== "todas" && !COM_BOTAO.has(situacao) ? 1 : 0}
+        onAbrir={() => setSituacaoNaFolha(situacao)}
+        onLimpar={() => setSituacaoNaFolha("todas")}
+        onAplicar={() => setSituacao(situacaoNaFolha)}
+        aoLado={
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <Label htmlFor="busca-unidades-manutencao" className="sr-only">
+                Buscar unidade
+              </Label>
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                id="busca-unidades-manutencao"
+                value={busca}
+                onChange={(evento) => setBusca(evento.target.value)}
+                placeholder="Buscar"
+                className="h-9 pl-8 text-[13px]"
+              />
+            </div>
+            <div className="w-[118px] shrink-0">
+              <OrdenarNoCelular
+                opcoes={ORDENS_DAS_UNIDADES_NO_CELULAR}
+                ordenacao={ordenacao}
+                onOrdenar={setOrdenacao}
+              />
+            </div>
+          </div>
+        }
+      >
+        <div className="flex w-full flex-col gap-1.5">
+          <span className="text-[12.5px] font-medium text-muted-foreground">Situação</span>
+          <Select
+            value={situacaoNaFolha}
+            onValueChange={(valor) => setSituacaoNaFolha(valor as Situacao)}
+          >
+            <SelectTrigger aria-label="Situação" className="h-9 w-full text-[13px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper">
+              {opcoesDeSituacao.map((opcao) => (
+                <SelectItem key={opcao.valor} value={opcao.valor}>
+                  {opcao.rotulo}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </FiltrosNoCelular>
+    </div>
+  );
+
   return (
     <div ref={refPai} className={cn("flex h-full min-h-0 flex-col", ehMobile && "overflow-y-auto")}>
-      <ToggleListaPlanta ativo="lista" />
+      {/* No celular não há a Planta: Unidades é só a lista. */}
+      {!ehMobile && <ToggleListaPlanta ativo="lista" />}
       {mensagemErro && !unidades ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-sm text-destructive">
           Não foi possível carregar as unidades: {mensagemErro}
@@ -156,7 +279,8 @@ export function PainelUnidades() {
         </div>
       ) : (
         <>
-          {unidades && (
+          {ehMobile && controlesNoCelular}
+          {!ehMobile && unidades && (
             <div
               className={cn(
                 "grid grid-cols-2 gap-3 px-4 pt-4 sm:px-7",
@@ -222,38 +346,38 @@ export function PainelUnidades() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-7">
-            <div className="relative min-w-[180px] flex-1 sm:max-w-sm">
-              <Label htmlFor="busca-unidades-manutencao" className="sr-only">
-                Buscar unidade
-              </Label>
-              <Search
-                aria-hidden
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
-                id="busca-unidades-manutencao"
-                value={busca}
-                onChange={(evento) => setBusca(evento.target.value)}
-                placeholder="Buscar por unidade ou responsável..."
-                className="h-9 pl-9"
-              />
+          {!ehMobile && (
+            <div className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-7">
+              <div className="relative min-w-[180px] flex-1 sm:max-w-sm">
+                <Label htmlFor="busca-unidades-manutencao" className="sr-only">
+                  Buscar unidade
+                </Label>
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  id="busca-unidades-manutencao"
+                  value={busca}
+                  onChange={(evento) => setBusca(evento.target.value)}
+                  placeholder="Buscar por unidade ou responsável..."
+                  className="h-9 pl-9"
+                />
+              </div>
+              <Select value={situacao} onValueChange={(valor) => setSituacao(valor as Situacao)}>
+                <SelectTrigger size="sm" className="h-8 w-full sm:w-auto" aria-label="Situação">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper">
+                  {opcoesDeSituacao.map((opcao) => (
+                    <SelectItem key={opcao.valor} value={opcao.valor}>
+                      {opcao.rotulo}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-            <Select value={situacao} onValueChange={(valor) => setSituacao(valor as Situacao)}>
-              <SelectTrigger size="sm" className="h-8 w-full sm:w-auto" aria-label="Situação">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper">
-                {OPCOES_SITUACAO.filter(
-                  (opcao) => gereAlguma || !SO_PARA_QUEM_GERE.has(opcao.valor),
-                ).map((opcao) => (
-                  <SelectItem key={opcao.valor} value={opcao.valor}>
-                    {opcao.rotulo}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          )}
 
           {mensagemErro && (
             <div
@@ -267,17 +391,25 @@ export function PainelUnidades() {
             </div>
           )}
 
-          <TabelaUnidades
-            unidades={linhas}
-            carregandoPrimeiraVez={carregandoPrimeiraVez}
-            comDuracaoSuspeita={gereAlguma}
-            ordenacao={ordenacao}
-            onOrdenar={(campo) => setOrdenacao((atual) => proximaOrdenacao(atual, campo))}
-            rolagemNaPagina={ehMobile}
-            onAbrir={abrir}
-            refTabela={refTabela}
-            maxHeight={maxHeight}
-          />
+          {ehMobile ? (
+            <UnidadesEmCartoes
+              unidades={linhas}
+              carregandoPrimeiraVez={carregandoPrimeiraVez}
+              onAbrir={abrir}
+              onCadastrarPerfil={(unidade) => router.push(rotaDoPerfilDaUnidade(unidade.id))}
+            />
+          ) : (
+            <TabelaUnidades
+              unidades={linhas}
+              carregandoPrimeiraVez={carregandoPrimeiraVez}
+              comDuracaoSuspeita={gereAlguma}
+              ordenacao={ordenacao}
+              onOrdenar={(campo) => setOrdenacao((atual) => proximaOrdenacao(atual, campo))}
+              onAbrir={abrir}
+              refTabela={refTabela}
+              maxHeight={maxHeight}
+            />
+          )}
         </>
       )}
 

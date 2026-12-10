@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, CalendarCheck, DoorOpen, HardHat, MapPinned, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -227,7 +227,13 @@ export function PaginaUnidade({
 }) {
   const { unidade, isLoading, mensagemErro, recarregar } = useUnidadeManutencao(unidadeId);
   const { unidades } = useUnidadesManutencao();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const [perfilAberto, setPerfilAberto] = useState(false);
+  // ?perfil=abrir ("Cadastrar perfil" da lista no celular) já abre o perfil,
+  // uma vez, e só para quem gere a unidade ativa: o mesmo de quem vê o aviso.
+  const [pedidoDaUrlAtendido, setPedidoDaUrlAtendido] = useState(false);
   // Quem tem uma unidade só chega direto aqui: voltar para a lista o traria
   // de volta.
   const comVolta = !noSeletor && (unidades?.length ?? 0) > 1;
@@ -254,6 +260,23 @@ export function PaginaUnidade({
   }
 
   const aviso = avisoDoPerfil(unidade);
+
+  // Fechar tira o ?perfil=abrir, para recarregar a página não reabrir.
+  const abertoPelaUrl =
+    searchParams.get("perfil") === "abrir" &&
+    !pedidoDaUrlAtendido &&
+    unidade.pode_gerir &&
+    unidade.ativa;
+
+  function fecharPerfil() {
+    setPerfilAberto(false);
+    setPedidoDaUrlAtendido(true);
+    if (searchParams.get("perfil") === null) return;
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("perfil");
+    const busca = params.toString();
+    router.replace(busca ? `${pathname}?${busca}` : pathname, { scroll: false });
+  }
 
   return (
     <div className="scrollbar-discreta flex h-full min-h-0 flex-col overflow-y-auto">
@@ -303,7 +326,7 @@ export function PaginaUnidade({
       <div className="flex flex-1 flex-col pt-3">
         <Abas unidade={unidade} onAbrirPerfil={() => setPerfilAberto(true)} />
       </div>
-      <ModalPerfil unidade={unidade} aberto={perfilAberto} onFechar={() => setPerfilAberto(false)} />
+      <ModalPerfil unidade={unidade} aberto={perfilAberto || abertoPelaUrl} onFechar={fecharPerfil} />
     </div>
   );
 }
