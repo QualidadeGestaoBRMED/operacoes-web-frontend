@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CircleCheckBig, ClipboardList, Plus, Repeat, TriangleAlert, X } from "lucide-react";
 import { AlterarPrazoSection } from "@/components/demanda/AlterarPrazoSection";
+import { FiltrosNoCelular } from "@/components/FiltrosNoCelular";
 import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +33,7 @@ import {
   ROTA_RECORRENCIA,
   ROTULO_STATUS_OCORRENCIA,
   STATUS_FINAIS_OCORRENCIA,
+  type CampoOrdenavelGrupos,
   type CampoOrdenavelOcorrencias,
 } from "@/lib/ocorrenciasManutencao";
 import { proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
@@ -48,7 +50,7 @@ import { DetalheOcorrencia } from "./DetalheOcorrencia";
 import { ModalCancelarOcorrencia } from "./ModalCancelarOcorrencia";
 import { ModalNovaOcorrencia } from "./ModalNovaOcorrencia";
 import { TabelaOcorrencias } from "./TabelaOcorrencias";
-import { VisaoPorRonda } from "./VisaoPorRonda";
+import { OrdenarRondasNoCelular, VisaoPorRonda } from "./VisaoPorRonda";
 
 const TODOS = "todos";
 type Visao = "ronda" | "ocorrencia";
@@ -58,6 +60,18 @@ const PERIODO_MAXIMO_DIAS = 366;
 const ESPACO_ABAIXO_DA_TABELA = 12 + 18 + 28;
 
 type FiltroStatus = StatusOcorrencia | typeof EM_ABERTO | typeof TODOS;
+
+/** Os filtros escolhidos na folha do celular antes do "Aplicar". */
+type Rascunho = {
+  dataDe: string;
+  dataAte: string;
+  unidade: string;
+  sala: string;
+  categoria: CategoriaEquipamento | typeof TODOS;
+  status: FiltroStatus;
+  classificacao: ClassificacaoOcorrencia | typeof TODOS;
+  responsavel: string;
+};
 
 function numeroDaUrl(valor: string | null): number | null {
   if (!valor || !/^\d+$/.test(valor)) return null;
@@ -80,6 +94,16 @@ function diasEntre(de: string, ate: string): number {
   const [a1, m1, d1] = de.split("-").map(Number);
   const [a2, m2, d2] = ate.split("-").map(Number);
   return (Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) / 86_400_000;
+}
+
+/** Período incompleto vale; ao contrário ou longo demais, não. */
+function erroDoPeriodo(de: string, ate: string): string | null {
+  if (!de || !ate) return null;
+  if (ate < de) return "A data final vem depois da inicial.";
+  if (diasEntre(de, ate) > PERIODO_MAXIMO_DIAS) {
+    return `Escolha um período de até ${PERIODO_MAXIMO_DIAS} dias.`;
+  }
+  return null;
 }
 
 function CampoDeData({
@@ -124,6 +148,7 @@ function Filtro<T extends string>({
   opcoes,
   todos,
   largura = "sm:w-48",
+  rotuloVisivel = false,
 }: {
   rotulo: string;
   valor: T;
@@ -131,11 +156,26 @@ function Filtro<T extends string>({
   opcoes: [string, string][];
   todos: string;
   largura?: string;
+  /** Na folha do celular, o nome do filtro vai escrito antes do valor. */
+  rotuloVisivel?: boolean;
 }) {
   return (
     <Select value={valor} onValueChange={(proximo) => onChange(proximo as T)}>
-      <SelectTrigger size="sm" className={cn("h-8 w-[calc(50%-6px)]", largura)} aria-label={rotulo}>
-        <SelectValue />
+      <SelectTrigger
+        size="sm"
+        className={cn("h-8 w-[calc(50%-6px)]", largura, rotuloVisivel && "h-10")}
+        aria-label={rotulo}
+      >
+        {rotuloVisivel ? (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="shrink-0 text-muted-foreground">{rotulo}</span>
+            <span className="truncate">
+              <SelectValue />
+            </span>
+          </span>
+        ) : (
+          <SelectValue />
+        )}
       </SelectTrigger>
       <SelectContent position="popper" className="max-h-72">
         <SelectItem value={TODOS}>{todos}</SelectItem>
@@ -299,6 +339,11 @@ export function PainelOcorrencias() {
   );
   const [responsavel, setResponsavel] = useState<string>(TODOS);
   const [ordenacao, setOrdenacao] = useState<Ordenacao<CampoOrdenavelOcorrencias> | null>(null);
+  // Aqui e não na visão por ronda: no celular, o seletor de ordem fica ao
+  // lado do botão "Filtros".
+  const [ordenacaoDasRondas, setOrdenacaoDasRondas] =
+    useState<Ordenacao<CampoOrdenavelGrupos> | null>(null);
+  const [rascunho, setRascunho] = useState<Rascunho | null>(null);
   const [cancelando, setCancelando] = useState<OcorrenciaDetalhe | null>(null);
   const [novaAberta, setNovaAberta] = useState(false);
   const { unidades } = useUnidadesManutencao();
@@ -317,10 +362,17 @@ export function PainelOcorrencias() {
   const unidade = numeroDaUrl(searchParams.get("unidade"));
   // A sala é da unidade: trocar a unidade por qualquer caminho (seletor,
   // botão voltar, atalho de Unidades com a tela aberta) volta a sala ao padrão.
+  // A folha do celular aplica unidade e sala juntas: a sala escolhida fica
+  // guardada até a unidade nova chegar pela URL.
   const [unidadeDaSala, setUnidadeDaSala] = useState(unidade);
+  const [salaDaUnidadeNova, setSalaDaUnidadeNova] = useState<{
+    unidade: number | null;
+    sala: string;
+  } | null>(null);
   if (unidadeDaSala !== unidade) {
     setUnidadeDaSala(unidade);
-    setSala(TODOS);
+    setSala(salaDaUnidadeNova?.unidade === unidade ? salaDaUnidadeNova.sala : TODOS);
+    setSalaDaUnidadeNova(null);
   }
   // A ronda vem do card no Gestor de Demandas (STC-1146): a lista traz todas
   // as dela, em qualquer status e data, e por isso abre em "Todos os status".
@@ -350,12 +402,7 @@ export function PainelOcorrencias() {
 
   // Sem período, o backend devolve as abertas e as encerradas dos últimos 90
   // dias. Período incompleto ou inválido não vai para a busca.
-  const erroPeriodo =
-    dataDe && dataAte && dataAte < dataDe
-      ? "A data final vem depois da inicial."
-      : dataDe && dataAte && diasEntre(dataDe, dataAte) > PERIODO_MAXIMO_DIAS
-        ? `Escolha um período de até ${PERIODO_MAXIMO_DIAS} dias.`
-        : null;
+  const erroPeriodo = erroDoPeriodo(dataDe, dataAte);
   const [periodo, setPeriodo] = useState<{ data_de?: string; data_ate?: string }>({});
   const periodoValido = erroPeriodo ? null : { data_de: dataDe || undefined, data_ate: dataAte || undefined };
   if (
@@ -531,6 +578,292 @@ export function PainelOcorrencias() {
     router.replace(busca ? `${pathname}?${busca}` : pathname, { scroll: false });
   }
 
+  // No celular, a contagem do botão "Filtros": os filtros aplicados que estão
+  // na folha. O período conta como um.
+  const filtrosAtivosNoCelular = [
+    ronda === null && Boolean(dataDe || dataAte),
+    unidade !== null,
+    sala !== TODOS,
+    categoria !== TODOS,
+    status !== statusPadrao,
+    classificacao !== TODOS,
+    responsavel !== TODOS,
+  ].filter(Boolean).length;
+
+  function abrirFolha() {
+    setRascunho({
+      dataDe,
+      dataAte,
+      unidade: unidade === null ? TODOS : String(unidade),
+      sala,
+      categoria,
+      status,
+      classificacao,
+      responsavel,
+    });
+  }
+
+  function limparRascunho() {
+    setRascunho({
+      dataDe: "",
+      dataAte: "",
+      unidade: TODOS,
+      sala: TODOS,
+      categoria: TODOS,
+      status: statusPadrao,
+      classificacao: TODOS,
+      responsavel: TODOS,
+    });
+  }
+
+  function mudarRascunho(mudancas: Partial<Rascunho>) {
+    setRascunho((atual) => (atual ? { ...atual, ...mudancas } : atual));
+  }
+
+  /** Faz o mesmo que os campos do computador fariam, um por um. */
+  function aplicarRascunho() {
+    if (!rascunho) return;
+    const unidadeNova = rascunho.unidade === TODOS ? null : Number(rascunho.unidade);
+    const mudouUnidade = unidadeNova !== unidade;
+    setDataDe(rascunho.dataDe);
+    setDataAte(rascunho.dataAte);
+    setCategoria(rascunho.categoria);
+    setClassificacao(rascunho.classificacao);
+    setResponsavel(rascunho.responsavel);
+    if (mudouUnidade) setSalaDaUnidadeNova({ unidade: unidadeNova, sala: rascunho.sala });
+    else setSala(rascunho.sala);
+
+    const mudancas: Record<string, string | null> = {};
+    if (rascunho.dataDe !== dataDe) mudancas.data_de = null;
+    if (rascunho.dataAte !== dataAte) mudancas.data_ate = null;
+    if (rascunho.categoria !== categoria) mudancas.categoria = null;
+    if (mudouUnidade || rascunho.sala !== sala) {
+      mudancas.sala = null;
+      mudancas.equipamento = null;
+    }
+    if (mudouUnidade) mudancas.unidade = unidadeNova === null ? null : String(unidadeNova);
+    if (rascunho.status !== status) {
+      mudancas.status = rascunho.status === statusPadrao ? null : rascunho.status;
+      mudancas.recorrencia = null;
+    }
+    const naUrl = Object.entries(mudancas).filter(([nome, valor]) =>
+      valor === null ? searchParams.has(nome) : searchParams.get(nome) !== valor,
+    );
+    if (naUrl.length > 0) mudarVariosNaUrl(Object.fromEntries(naUrl));
+  }
+
+  const erroDoRascunho = rascunho ? erroDoPeriodo(rascunho.dataDe, rascunho.dataAte) : null;
+  const unidadeDoRascunho = rascunho?.unidade ?? TODOS;
+  const opcoesDeSalaDoRascunho = useMemo(
+    () =>
+      opcoesUnicas(
+        todas.filter(
+          (o) => unidadeDoRascunho === TODOS || String(o.unidade.id) === unidadeDoRascunho,
+        ),
+        (o) => o.sala,
+      ),
+    [todas, unidadeDoRascunho],
+  );
+
+  const opcoesDeUnidadeNoFiltro: [string, string][] =
+    unidade !== null && !opcoesDeUnidade.some(([id]) => id === String(unidade))
+      ? [[String(unidade), "Unidade escolhida"], ...opcoesDeUnidade]
+      : opcoesDeUnidade;
+  const opcoesDeStatus: [string, string][] = [
+    [EM_ABERTO, "Em aberto"],
+    ...ORDEM_STATUS_OCORRENCIA.map((valor): [string, string] => [
+      valor,
+      ROTULO_STATUS_OCORRENCIA[valor],
+    ]),
+  ];
+  const opcoesDeClassificacao: [string, string][] = ORDEM_CLASSIFICACAO_OCORRENCIA.map(
+    (valor) => [valor, ROTULO_CLASSIFICACAO_OCORRENCIA[valor]],
+  );
+
+  function camposDaFolha(atual: Rascunho) {
+    return (
+      <>
+        {ronda === null && (
+          <>
+            <CampoDeData
+              id="ocorrencias-de-folha"
+              rotulo="De"
+              valor={atual.dataDe}
+              onChange={(valor) => mudarRascunho({ dataDe: valor })}
+              invalido={Boolean(erroDoRascunho)}
+            />
+            <CampoDeData
+              id="ocorrencias-ate-folha"
+              rotulo="Até"
+              valor={atual.dataAte}
+              onChange={(valor) => mudarRascunho({ dataAte: valor })}
+              invalido={Boolean(erroDoRascunho)}
+            />
+            {erroDoRascunho && (
+              <p role="alert" className="w-full text-[12.5px] text-destructive">
+                {erroDoRascunho}
+              </p>
+            )}
+          </>
+        )}
+        <Filtro
+          rotulo="Unidade"
+          valor={atual.unidade}
+          onChange={(valor) => mudarRascunho({ unidade: valor, sala: TODOS })}
+          opcoes={opcoesDeUnidadeNoFiltro}
+          todos="Todas as unidades"
+          largura="w-full"
+          rotuloVisivel
+        />
+        <Filtro
+          rotulo="Sala"
+          valor={atual.sala}
+          onChange={(valor) => mudarRascunho({ sala: valor })}
+          opcoes={opcoesDeSalaDoRascunho}
+          todos="Todas as salas"
+          largura="w-full"
+          rotuloVisivel
+        />
+        <Filtro
+          rotulo="Categoria"
+          valor={atual.categoria}
+          onChange={(valor) => mudarRascunho({ categoria: valor })}
+          opcoes={Object.entries(ROTULO_CATEGORIA)}
+          todos="Todas as categorias"
+          largura="w-full"
+          rotuloVisivel
+        />
+        <Filtro
+          rotulo="Status"
+          valor={atual.status}
+          onChange={(valor) => mudarRascunho({ status: valor })}
+          opcoes={opcoesDeStatus}
+          todos="Todos os status"
+          largura="w-full"
+          rotuloVisivel
+        />
+        <Filtro
+          rotulo="Classificação"
+          valor={atual.classificacao}
+          onChange={(valor) => mudarRascunho({ classificacao: valor })}
+          opcoes={opcoesDeClassificacao}
+          todos="Todas"
+          largura="w-full"
+          rotuloVisivel
+        />
+        <Filtro
+          rotulo="Responsável"
+          valor={atual.responsavel}
+          onChange={(valor) => mudarRascunho({ responsavel: valor })}
+          opcoes={opcoesDeResponsavel}
+          todos="Todos"
+          largura="w-full"
+          rotuloVisivel
+        />
+      </>
+    );
+  }
+
+  const filtroDaRonda = (
+    <>
+      <button
+        type="button"
+        onClick={() => mudarVariosNaUrl({ ronda: null, status: null })}
+        aria-label={`Tirar o filtro: ${rotuloDaRonda}`}
+        className="flex h-8 max-w-full items-center gap-1.5 rounded-md border border-input bg-muted px-3 text-xs font-medium shadow-xs"
+      >
+        <span className="truncate">{rotuloDaRonda}</span>
+        <X aria-hidden className="size-3.5 shrink-0" />
+      </button>
+      {/* O prazo do card da ronda no Gestor de Demandas (STC-1159): o card
+          leva a esta lista, e o prazo é alterado aqui. */}
+      {daRonda?.card?.prazo && (
+        <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+          <span className="text-muted-foreground">
+            Prazo do card:{" "}
+            <span className="font-semibold text-foreground">
+              {formatarDataISO(daRonda.card.prazo)}
+            </span>
+          </span>
+          {daRonda.card.pode_alterar_prazo && (
+            <AlterarPrazoSection
+              demandaId={daRonda.card.demanda}
+              prazo={daRonda.card.prazo}
+              onAlterado={recarregarRonda}
+              flutuante
+            />
+          )}
+        </div>
+      )}
+    </>
+  );
+
+  // Fica à mostra também no celular: diz por que a lista encolheu.
+  const chipDoEquipamento = equipamento !== null && (
+    <button
+      type="button"
+      onClick={() => mudarNaUrl("equipamento", null)}
+      aria-label={`Tirar o filtro do equipamento ${nomeDoEquipamento}`}
+      className="flex h-8 max-w-full items-center gap-1.5 self-start rounded-md border border-input bg-muted px-3 text-xs font-medium shadow-xs sm:self-auto"
+    >
+      <span className="truncate">Equipamento: {nomeDoEquipamento}</span>
+      <X aria-hidden className="size-3.5 shrink-0" />
+    </button>
+  );
+
+  // A visão e o Nova ocorrência juntos, à direita: quebram de linha juntos.
+  const visaoENova = (
+    <div className="flex w-full flex-wrap items-center gap-3 sm:ml-auto sm:w-auto">
+      <div role="group" aria-label="Ver as ocorrências" className="flex rounded-md bg-muted p-0.5">
+        {(
+          [
+            ["ronda", "Por ronda"],
+            ["ocorrencia", "Por ocorrência"],
+          ] as const
+        ).map(([valor, rotulo]) => (
+          <button
+            key={valor}
+            type="button"
+            aria-pressed={visao === valor}
+            onClick={() => mudarNaUrl("visao", valor === visaoPadrao ? null : valor)}
+            className={cn(
+              "rounded-md px-3 py-1 text-[12.5px] font-medium text-muted-foreground outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              visao === valor && "bg-card font-semibold text-foreground shadow-xs",
+            )}
+          >
+            {rotulo}
+          </button>
+        ))}
+      </div>
+      {unidadesDaNova.length > 0 && (
+        <Button
+          type="button"
+          size="sm"
+          className="h-8 w-full sm:w-auto"
+          onClick={() => setNovaAberta(true)}
+        >
+          <Plus aria-hidden className="size-4" />
+          Nova ocorrência
+        </Button>
+      )}
+    </div>
+  );
+
+  const avisos = (
+    <>
+      {erroPeriodo && ronda === null && (
+        <p role="alert" className="w-full text-[12.5px] text-destructive">
+          {erroPeriodo}
+        </p>
+      )}
+      {veioDaRecorrencia && (
+        <p className="w-full text-[12px] text-muted-foreground">
+          Inclui as canceladas, que a Recorrência não conta.
+        </p>
+      )}
+    </>
+  );
+
   return (
     <div ref={refPai} className={cn("flex h-full min-h-0 flex-col", ehMobile && "overflow-y-auto")}>
       {mensagemErro && !ocorrencias ? (
@@ -581,197 +914,131 @@ export function PainelOcorrencias() {
             />
           )}
 
-          {/* Sala e Categoria, de texto curto, mais estreitas: numa tela larga
-              os oito filtros cabem na primeira linha e o botão fica embaixo, à
-              direita. */}
-          <div className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-4 sm:px-7">
-            {ronda !== null ? (
-              // Com a ronda, o período não vale: ela já diz o dia.
-              <>
+          {ehMobile ? (
+            // No celular, os filtros vão para a folha (STC-1212); a ordem fica
+            // ao lado do botão, a um toque.
+            <div className="flex flex-col gap-3 px-4 pt-4 pb-4">
+              {ronda !== null && (
+                <div className="flex flex-wrap items-center gap-3">{filtroDaRonda}</div>
+              )}
+              <FiltrosNoCelular
+                ativos={filtrosAtivosNoCelular}
+                onAbrir={abrirFolha}
+                onLimpar={limparRascunho}
+                onAplicar={aplicarRascunho}
+                podeAplicar={erroDoRascunho === null}
+                aoLado={
+                  visao === "ronda" ? (
+                    <OrdenarRondasNoCelular
+                      ordenacao={ordenacaoDasRondas}
+                      onOrdenar={setOrdenacaoDasRondas}
+                    />
+                  ) : null
+                }
+              >
+                {rascunho && camposDaFolha(rascunho)}
+              </FiltrosNoCelular>
+              {chipDoEquipamento}
+              {visaoENova}
+              {avisos}
+            </div>
+          ) : (
+            // Sala e Categoria, de texto curto, mais estreitas: numa tela larga
+            // os oito filtros cabem na primeira linha e o botão fica embaixo, à
+            // direita.
+            <div className="flex flex-wrap items-center gap-3 px-4 pt-4 pb-4 sm:px-7">
+              {ronda !== null ? (
+                // Com a ronda, o período não vale: ela já diz o dia.
+                filtroDaRonda
+              ) : (
+                <>
+                  <CampoDeData
+                    id="ocorrencias-de"
+                    rotulo="De"
+                    valor={dataDe}
+                    onChange={(valor) => {
+                      setDataDe(valor);
+                      tirarDaUrl("data_de");
+                    }}
+                    invalido={Boolean(erroPeriodo)}
+                  />
+                  <CampoDeData
+                    id="ocorrencias-ate"
+                    rotulo="Até"
+                    valor={dataAte}
+                    onChange={(valor) => {
+                      setDataAte(valor);
+                      tirarDaUrl("data_ate");
+                    }}
+                    invalido={Boolean(erroPeriodo)}
+                  />
+                </>
+              )}
+              <Filtro
+                rotulo="Unidade"
+                valor={unidade === null ? TODOS : String(unidade)}
+                onChange={filtrarUnidade}
+                opcoes={opcoesDeUnidadeNoFiltro}
+                todos="Todas as unidades"
+                largura="w-full sm:w-56"
+              />
+              <Filtro
+                rotulo="Sala"
+                valor={sala}
+                onChange={filtrarSala}
+                opcoes={opcoesDeSala}
+                todos="Todas as salas"
+                largura="sm:w-44"
+              />
+              <Filtro
+                rotulo="Categoria"
+                valor={categoria}
+                onChange={(valor) => {
+                  setCategoria(valor);
+                  tirarDaUrl("categoria");
+                }}
+                opcoes={Object.entries(ROTULO_CATEGORIA)}
+                todos="Todas as categorias"
+                largura="sm:w-44"
+              />
+              <Filtro
+                rotulo="Status"
+                valor={status}
+                onChange={(valor) =>
+                  mudarVariosNaUrl({ status: valor === statusPadrao ? null : valor, recorrencia: null })
+                }
+                opcoes={opcoesDeStatus}
+                todos="Todos os status"
+              />
+              <Filtro
+                rotulo="Classificação"
+                valor={classificacao}
+                onChange={setClassificacao}
+                opcoes={opcoesDeClassificacao}
+                todos="Todas as classificações"
+              />
+              <Filtro
+                rotulo="Responsável"
+                valor={responsavel}
+                onChange={setResponsavel}
+                opcoes={opcoesDeResponsavel}
+                todos="Todos os responsáveis"
+              />
+              {chipDoEquipamento}
+              {temFiltrosAtivos && (
                 <button
                   type="button"
-                  onClick={() => mudarVariosNaUrl({ ronda: null, status: null })}
-                  aria-label={`Tirar o filtro: ${rotuloDaRonda}`}
-                  className="flex h-8 max-w-full items-center gap-1.5 rounded-md border border-input bg-muted px-3 text-xs font-medium shadow-xs"
+                  onClick={limparFiltros}
+                  className="flex items-center gap-1 text-xs font-medium text-secondary hover:underline"
                 >
-                  <span className="truncate">{rotuloDaRonda}</span>
-                  <X aria-hidden className="size-3.5 shrink-0" />
+                  <X aria-hidden className="size-3.5" />
+                  Limpar filtros
                 </button>
-                {/* O prazo do card da ronda no Gestor de Demandas (STC-1159): o
-                    card leva a esta lista, e o prazo é alterado aqui. */}
-                {daRonda?.card?.prazo && (
-                  <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
-                    <span className="text-muted-foreground">
-                      Prazo do card:{" "}
-                      <span className="font-semibold text-foreground">
-                        {formatarDataISO(daRonda.card.prazo)}
-                      </span>
-                    </span>
-                    {daRonda.card.pode_alterar_prazo && (
-                      <AlterarPrazoSection
-                        demandaId={daRonda.card.demanda}
-                        prazo={daRonda.card.prazo}
-                        onAlterado={recarregarRonda}
-                        flutuante
-                      />
-                    )}
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <CampoDeData
-                  id="ocorrencias-de"
-                  rotulo="De"
-                  valor={dataDe}
-                  onChange={(valor) => {
-                    setDataDe(valor);
-                    tirarDaUrl("data_de");
-                  }}
-                  invalido={Boolean(erroPeriodo)}
-                />
-                <CampoDeData
-                  id="ocorrencias-ate"
-                  rotulo="Até"
-                  valor={dataAte}
-                  onChange={(valor) => {
-                    setDataAte(valor);
-                    tirarDaUrl("data_ate");
-                  }}
-                  invalido={Boolean(erroPeriodo)}
-                />
-              </>
-            )}
-            <Filtro
-              rotulo="Unidade"
-              valor={unidade === null ? TODOS : String(unidade)}
-              onChange={filtrarUnidade}
-              opcoes={
-                unidade !== null && !opcoesDeUnidade.some(([id]) => id === String(unidade))
-                  ? [[String(unidade), "Unidade escolhida"], ...opcoesDeUnidade]
-                  : opcoesDeUnidade
-              }
-              todos="Todas as unidades"
-              largura="w-full sm:w-56"
-            />
-            <Filtro
-              rotulo="Sala"
-              valor={sala}
-              onChange={filtrarSala}
-              opcoes={opcoesDeSala}
-              todos="Todas as salas"
-              largura="sm:w-44"
-            />
-            <Filtro
-              rotulo="Categoria"
-              valor={categoria}
-              onChange={(valor) => {
-                setCategoria(valor);
-                tirarDaUrl("categoria");
-              }}
-              opcoes={Object.entries(ROTULO_CATEGORIA)}
-              todos="Todas as categorias"
-              largura="sm:w-44"
-            />
-            <Filtro
-              rotulo="Status"
-              valor={status}
-              onChange={(valor) =>
-                mudarVariosNaUrl({ status: valor === statusPadrao ? null : valor, recorrencia: null })
-              }
-              opcoes={[
-                [EM_ABERTO, "Em aberto"],
-                ...ORDEM_STATUS_OCORRENCIA.map((valor): [string, string] => [
-                  valor,
-                  ROTULO_STATUS_OCORRENCIA[valor],
-                ]),
-              ]}
-              todos="Todos os status"
-            />
-            <Filtro
-              rotulo="Classificação"
-              valor={classificacao}
-              onChange={setClassificacao}
-              opcoes={ORDEM_CLASSIFICACAO_OCORRENCIA.map((valor) => [
-                valor,
-                ROTULO_CLASSIFICACAO_OCORRENCIA[valor],
-              ])}
-              todos="Todas as classificações"
-            />
-            <Filtro
-              rotulo="Responsável"
-              valor={responsavel}
-              onChange={setResponsavel}
-              opcoes={opcoesDeResponsavel}
-              todos="Todos os responsáveis"
-            />
-            {equipamento !== null && (
-              <button
-                type="button"
-                onClick={() => mudarNaUrl("equipamento", null)}
-                aria-label={`Tirar o filtro do equipamento ${nomeDoEquipamento}`}
-                className="flex h-8 max-w-full items-center gap-1.5 rounded-md border border-input bg-muted px-3 text-xs font-medium shadow-xs"
-              >
-                <span className="truncate">Equipamento: {nomeDoEquipamento}</span>
-                <X aria-hidden className="size-3.5 shrink-0" />
-              </button>
-            )}
-            {temFiltrosAtivos && (
-              <button
-                type="button"
-                onClick={limparFiltros}
-                className="flex items-center gap-1 text-xs font-medium text-secondary hover:underline"
-              >
-                <X aria-hidden className="size-3.5" />
-                Limpar filtros
-              </button>
-            )}
-            {/* A visão e o Nova ocorrência juntos, à direita: quebram de linha juntos. */}
-            <div className="flex w-full flex-wrap items-center gap-3 sm:ml-auto sm:w-auto">
-            <div role="group" aria-label="Ver as ocorrências" className="flex rounded-md bg-muted p-0.5">
-              {(
-                [
-                  ["ronda", "Por ronda"],
-                  ["ocorrencia", "Por ocorrência"],
-                ] as const
-              ).map(([valor, rotulo]) => (
-                <button
-                  key={valor}
-                  type="button"
-                  aria-pressed={visao === valor}
-                  onClick={() => mudarNaUrl("visao", valor === visaoPadrao ? null : valor)}
-                  className={cn(
-                    "rounded-md px-3 py-1 text-[12.5px] font-medium text-muted-foreground outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                    visao === valor && "bg-card font-semibold text-foreground shadow-xs",
-                  )}
-                >
-                  {rotulo}
-                </button>
-              ))}
+              )}
+              {visaoENova}
+              {avisos}
             </div>
-            {unidadesDaNova.length > 0 && (
-              <Button
-                type="button"
-                size="sm"
-                className="h-8 w-full sm:w-auto"
-                onClick={() => setNovaAberta(true)}
-              >
-                <Plus aria-hidden className="size-4" />
-                Nova ocorrência
-              </Button>
-            )}
-            </div>
-            {erroPeriodo && ronda === null && (
-              <p role="alert" className="w-full text-[12.5px] text-destructive">
-                {erroPeriodo}
-              </p>
-            )}
-            {veioDaRecorrencia && (
-              <p className="w-full text-[12px] text-muted-foreground">
-                Inclui as canceladas, que a Recorrência não conta.
-              </p>
-            )}
-          </div>
+          )}
 
           {mensagemErro && (
             <div
@@ -795,6 +1062,8 @@ export function PainelOcorrencias() {
               abertaDeInicio={ronda !== null ? chaveDaRonda(ronda) : null}
               ehMobile={ehMobile}
               vazio={vazio}
+              ordenacao={ordenacaoDasRondas}
+              onOrdenacao={setOrdenacaoDasRondas}
             />
           ) : (
           <TabelaOcorrencias

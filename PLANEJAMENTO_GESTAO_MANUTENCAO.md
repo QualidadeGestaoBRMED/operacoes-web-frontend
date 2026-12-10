@@ -764,3 +764,10 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 ### Como ficou na STC-1270 (planta e salas da Arquitetura)
 - A tela da planta (enviar, editar, marcar salas) segue `pode_cuidar_da_planta`, que o backend devolve para quem gere e para o setor Arquitetura (STC-1269).
 - Na aba Salas e equipamentos, nova sala, editar, ordenar, desativar e reativar seguem `pode_cuidar_da_planta`; etiquetas, Reemitir QR Code e equipamentos continuam com `pode_gerir`.
+
+### Como ficou na STC-1212 (filtros numa folha no celular)
+- No celular, as Ocorrências mostram uma linha com o botão "Filtros" (com a quantidade de filtros aplicados; o período conta como um) e, na visão por ronda, o "Ordenar" ao lado. No computador, nada muda.
+- O botão abre uma folha que sobe de baixo com período, Unidade, Sala, Categoria, Status, Classificação e Responsável. As escolhas são um rascunho: só valem em "Aplicar"; "Limpar" volta o rascunho ao padrão; fechar sem aplicar não muda a lista. Período ao contrário ou longo demais não deixa aplicar.
+- O Status fica na folha até a STC-1211 trazer os botões de contagem, que o substituem no celular.
+- O filtro por equipamento (atalho da Recorrência) e o da ronda (card do Gestor de Demandas) continuam à mostra, fora da folha.
+- `FiltrosNoCelular` (em `src/components/`) é comum a todo o Atlas e não depende da Gestão de Manutenção. As outras telas entram uma por vez, cada uma no seu redesenho.
