@@ -17,6 +17,7 @@ import {
 } from "@/lib/gestaoManutencao";
 import type { Ronda } from "@/types/gestaoManutencao";
 import { BarraEmTrechos, TRECHO_VAZIO } from "../BarraEmTrechos";
+import { LerQrCode } from "../LerQrCode";
 import { ModalNovaOcorrencia } from "../ocorrencias/ModalNovaOcorrencia";
 import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
 import { SeloSituacaoRonda } from "./SeloSituacaoRonda";
@@ -137,9 +138,14 @@ function CartaoRonda({
       ) : (
         ronda.situacao === "prevista" &&
         ronda.data_prevista === hoje && (
-          <p className="text-[13px] text-muted-foreground">
-            Para começar, leia o QR Code da primeira sala.
-          </p>
+          // A ronda começa na primeira sala lida (STC-1217): o botão fica por
+          // cima do link que cobre o cartão.
+          <div className="relative z-10 flex flex-col gap-2">
+            <p className="text-[13px] text-muted-foreground">
+              Para começar, leia o QR Code de qualquer sala.
+            </p>
+            {ehMobile && <LerQrCode />}
+          </div>
         )
       )}
       {continuar ? (
