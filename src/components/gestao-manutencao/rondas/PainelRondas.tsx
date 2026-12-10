@@ -5,10 +5,13 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarCheck, CalendarClock, CalendarX, CircleDashed, DoorOpen, Eye, Plus, Timer, X } from "lucide-react";
 import { CardIndicador } from "@/components/CardIndicador";
+import { FiltrosNoCelular } from "@/components/FiltrosNoCelular";
+import { OrdenarNoCelular } from "@/components/OrdenarNoCelular";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -43,6 +46,17 @@ import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
 import { ModalNovaRonda } from "./ModalNovaRonda";
 import { ModalRemarcarRonda } from "./ModalRemarcarRonda";
 import { ModalRondaSurpresa } from "./ModalRondaSurpresa";
+import {
+  ResumoDasRondasNoCelular,
+  type BotaoRapido,
+  type FiltroRapido,
+  type SituacaoEncerrada,
+} from "./ResumoDasRondasNoCelular";
+import {
+  hojePrimeiro,
+  ORDENS_DA_LISTA_DE_RONDAS_NO_CELULAR,
+  RondasEmCartoes,
+} from "./RondasEmCartoes";
 import { TabelaRondas } from "./TabelaRondas";
 
 // A janela que abre a tela: a semana que passou (o que ficou sem fazer) e a
@@ -67,6 +81,37 @@ function diasEntre(de: string, ate: string): number {
   const [a2, m2, d2] = ate.split("-").map(Number);
   return (Date.UTC(a2, m2 - 1, d2) - Date.UTC(a1, m1 - 1, d1)) / 86_400_000;
 }
+
+/** O que impede o período de ir para a API, ou nulo. */
+function erroDoPeriodo(dataDe: string, dataAte: string): string | null {
+  if (!dataDe || !dataAte) return "Informe as duas datas.";
+  if (dataAte < dataDe) return "A data final vem depois da inicial.";
+  if (diasEntre(dataDe, dataAte) > PERIODO_MAXIMO_DIAS) {
+    return `Escolha um período de até ${PERIODO_MAXIMO_DIAS} dias.`;
+  }
+  return null;
+}
+
+/** "27/11" de "2026-11-27": o título do painel do celular é curto. */
+function diaEMes(data: string): string {
+  const [, mes, dia] = data.split("-");
+  return `${dia}/${mes}`;
+}
+
+const SITUACOES_ENCERRADAS: SituacaoEncerrada[] = [
+  "realizada",
+  "realizada_parcialmente",
+  "nao_realizada",
+];
+
+/** Os filtros da folha do celular, antes de aplicar (STC-1214). */
+type Rascunho = {
+  dataDe: string;
+  dataAte: string;
+  unidade: string;
+  responsavel: string;
+  situacao: SituacaoRonda | typeof TODAS;
+};
 
 function CampoDeData({
   id,
@@ -144,14 +189,13 @@ function RondasDeQuemGere() {
   const ehMobile = useMediaQuery("(max-width: 639px)");
   const { refPai, refTabela, maxHeight } = useAlturaSemLinhaCortada(-ESPACO_ABAIXO_DA_TABELA);
 
+  // No celular (STC-1214): o quadro do painel ligado filtra a situação só
+  // nas rondas que o painel conta (programadas e manuais).
+  const [soDoPainel, setSoDoPainel] = useState(false);
+  const [rascunho, setRascunho] = useState<Rascunho | null>(null);
+
   // Período inválido não vai para a API: a lista fica no último válido.
-  const erroPeriodo = !dataDe || !dataAte
-    ? "Informe as duas datas."
-    : dataAte < dataDe
-      ? "A data final vem depois da inicial."
-      : diasEntre(dataDe, dataAte) > PERIODO_MAXIMO_DIAS
-        ? `Escolha um período de até ${PERIODO_MAXIMO_DIAS} dias.`
-        : null;
+  const erroPeriodo = erroDoPeriodo(dataDe, dataAte);
   const [periodo, setPeriodo] = useState({ data_de: dataDe, data_ate: dataAte });
   if (!erroPeriodo && (periodo.data_de !== dataDe || periodo.data_ate !== dataAte)) {
     setPeriodo({ data_de: dataDe, data_ate: dataAte });
@@ -284,8 +328,28 @@ function RondasDeQuemGere() {
   const aguardandoValidacao = aguardandoValidacaoNaVista.length;
   const filtrandoValidacao = soAguardandoValidacao && veValidacao;
 
+  // O painel do celular conta as mesmas rondas do Cumprimento: programadas e
+  // manuais (a surpresa e a não programada ficam fora), das unidades que a
+  // pessoa gere. Da lista, e não dos indicadores, para o número de cada
+  // quadro bater com a lista ao tocar nele.
+  const quadroLigado =
+    ehMobile && soDoPainel && (SITUACOES_ENCERRADAS as string[]).includes(situacao);
+  const doPainel = useMemo(
+    () =>
+      daUnidadeEResponsavel.filter(
+        (ronda) =>
+          (ronda.origem === "programada" || ronda.origem === "manual") &&
+          (!gereAUnidadeFiltrada || ronda.pode_gerir),
+      ),
+    [daUnidadeEResponsavel, gereAUnidadeFiltrada],
+  );
+
   const linhas = useMemo(() => {
-    const base = filtrandoValidacao ? aguardandoValidacaoNaVista : daUnidadeEResponsavel;
+    const base = filtrandoValidacao
+      ? aguardandoValidacaoNaVista
+      : quadroLigado
+        ? doPainel
+        : daUnidadeEResponsavel;
     const filtradas = base.filter(
       (ronda) =>
         (situacao === TODAS || ronda.situacao === situacao) &&
@@ -296,6 +360,8 @@ function RondasDeQuemGere() {
   }, [
     aguardandoValidacaoNaVista,
     daUnidadeEResponsavel,
+    doPainel,
+    quadroLigado,
     situacao,
     soHoje,
     filtrandoDuracaoSuspeita,
@@ -303,6 +369,78 @@ function RondasDeQuemGere() {
     hoje,
     ordenacao,
   ]);
+
+  const contagemDoPainel = {
+    realizada: doPainel.filter((ronda) => ronda.situacao === "realizada").length,
+    realizada_parcialmente: doPainel.filter((ronda) => ronda.situacao === "realizada_parcialmente")
+      .length,
+    nao_realizada: doPainel.filter((ronda) => ronda.situacao === "nao_realizada").length,
+    // A não realizada não tem salas; a realizada não deixa nenhuma para trás.
+    salasNaoInspecionadas: mostraCumprimento
+      ? doPainel
+          .filter((ronda) => ronda.situacao === "realizada_parcialmente")
+          .reduce(
+            (soma, ronda) => soma + (ronda.salas_total ?? 0) - (ronda.salas_finalizadas ?? 0),
+            0,
+          )
+      : null,
+  };
+
+  const filtroRapido: FiltroRapido | null = quadroLigado
+    ? (situacao as SituacaoEncerrada)
+    : soHoje
+      ? "hoje"
+      : filtrandoDuracaoSuspeita
+        ? "duracao_suspeita"
+        : filtrandoValidacao
+          ? "validacao"
+          : null;
+
+  // Um filtro rápido por vez; tocar no ligado volta para todas.
+  function escolherFiltroRapido(alvo: FiltroRapido) {
+    const desligar = filtroRapido === alvo;
+    const ehQuadro = (SITUACOES_ENCERRADAS as string[]).includes(alvo);
+    setSoHoje(!desligar && alvo === "hoje");
+    setSoDuracaoSuspeita(!desligar && alvo === "duracao_suspeita");
+    setSoAguardandoValidacao(!desligar && alvo === "validacao");
+    setSoDoPainel(!desligar && ehQuadro);
+    if (ehQuadro) setSituacao(desligar ? TODAS : (alvo as SituacaoEncerrada));
+    else if (quadroLigado) setSituacao(TODAS);
+  }
+
+  // Um botão sem nada a mostrar some, menos o que está ligado.
+  const botoesRapidos: BotaoRapido[] = [];
+  if (deHoje.length > 0 || soHoje) {
+    botoesRapidos.push({
+      valor: "hoje",
+      numero: deHoje.length,
+      rotulo: "Hoje",
+      legenda:
+        emAndamentoHoje > 0
+          ? `${emAndamentoHoje} em andamento`
+          : `${previstasHoje} ${previstasHoje === 1 ? "prevista" : "previstas"}`,
+      cor: "azul",
+    });
+  }
+  if (veDuracaoSuspeita && (salasComDuracaoSuspeita > 0 || filtrandoDuracaoSuspeita)) {
+    botoesRapidos.push({
+      valor: "duracao_suspeita",
+      numero: salasComDuracaoSuspeita,
+      rotulo: "Duração suspeita",
+      legenda: `${salasComDuracaoSuspeita === 1 ? "sala" : "salas"} em ${comDuracaoSuspeita.length} ${comDuracaoSuspeita.length === 1 ? "ronda" : "rondas"}`,
+      cor: "laranja",
+    });
+  }
+  // Sem número enquanto carrega ou se falhou: um 0 diria que não há nada.
+  if (veValidacao && aguardandoDaApi && (aguardandoValidacao > 0 || filtrandoValidacao)) {
+    botoesRapidos.push({
+      valor: "validacao",
+      numero: aguardandoValidacao,
+      rotulo: "A validar",
+      legenda: aguardandoValidacao === 1 ? "ronda" : "rondas",
+      cor: "verde-agua",
+    });
+  }
 
   // Clicar no cartão já selecionado volta para todas.
   function filtrarSituacaoPeloCartao(alvo: SituacaoRonda) {
@@ -323,6 +461,38 @@ function RondasDeQuemGere() {
     dataDe !== periodoPadrao.data_de ||
     dataAte !== periodoPadrao.data_ate;
 
+  // Situação ligada por um quadro não conta na folha: o quadro já mostra.
+  const filtrosAtivosNoCelular =
+    (unidadeFiltrada !== null ? 1 : 0) +
+    (responsavel !== TODOS ? 1 : 0) +
+    (situacao !== TODAS && !quadroLigado ? 1 : 0) +
+    (dataDe !== periodoPadrao.data_de || dataAte !== periodoPadrao.data_ate ? 1 : 0);
+  const erroDoRascunho = rascunho ? erroDoPeriodo(rascunho.dataDe, rascunho.dataAte) : null;
+
+  function abrirFolha() {
+    setRascunho({
+      dataDe,
+      dataAte,
+      unidade: unidadeFiltrada === null ? TODAS : String(unidadeFiltrada),
+      responsavel,
+      situacao,
+    });
+  }
+
+  function aplicarRascunho() {
+    if (!rascunho || erroDoRascunho) return;
+    setDataDe(rascunho.dataDe);
+    setDataAte(rascunho.dataAte);
+    setResponsavel(rascunho.responsavel);
+    // Outra situação na folha desliga o quadro, que só vale nas do painel.
+    if (rascunho.situacao !== situacao) {
+      setSituacao(rascunho.situacao);
+      setSoDoPainel(false);
+    }
+    const unidadeAtual = unidadeFiltrada === null ? TODAS : String(unidadeFiltrada);
+    if (rascunho.unidade !== unidadeAtual) filtrarUnidade(rascunho.unidade);
+  }
+
   function limparFiltros() {
     setDataDe(periodoPadrao.data_de);
     setDataAte(periodoPadrao.data_ate);
@@ -331,6 +501,7 @@ function RondasDeQuemGere() {
     setSoHoje(false);
     setSoDuracaoSuspeita(false);
     setSoAguardandoValidacao(false);
+    setSoDoPainel(false);
     if (unidadeFiltrada !== null) filtrarUnidade(TODAS);
   }
 
@@ -351,6 +522,156 @@ function RondasDeQuemGere() {
     router.replace(busca ? `${pathname}?${busca}` : pathname, { scroll: false });
   }
 
+  // Topo das Rondas no celular (STC-1214): painel de cumprimento, botões
+  // rápidos e a barra [ Filtros ] [ Ordenar ] [ + Surpresa ].
+  const topoNoCelular = (
+    <div className="flex flex-col gap-3 px-4 pt-4 pb-3">
+      {rondas ? (
+        <ResumoDasRondasNoCelular
+          periodo={`${diaEMes(periodo.data_de)} a ${diaEMes(periodo.data_ate)}`}
+          contagem={contagemDoPainel}
+          mostraCumprimento={mostraCumprimento}
+          botoes={botoesRapidos}
+          ativo={filtroRapido}
+          onFiltrar={escolherFiltroRapido}
+        />
+      ) : (
+        <Skeleton className="h-[190px] w-full rounded-lg" />
+      )}
+      {/* Daqui para baixo, a lista e os controles dela. */}
+      <div aria-hidden className="border-t border-border" />
+      <FiltrosNoCelular
+        ativos={filtrosAtivosNoCelular}
+        onAbrir={abrirFolha}
+        onLimpar={() =>
+          setRascunho({
+            dataDe: periodoPadrao.data_de,
+            dataAte: periodoPadrao.data_ate,
+            unidade: TODAS,
+            responsavel: TODOS,
+            situacao: TODAS,
+          })
+        }
+        onAplicar={aplicarRascunho}
+        podeAplicar={erroDoRascunho === null}
+        aoLado={
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <OrdenarNoCelular
+                opcoes={ORDENS_DA_LISTA_DE_RONDAS_NO_CELULAR}
+                ordenacao={ordenacao}
+                onOrdenar={setOrdenacao}
+              />
+            </div>
+            {unidadesParaSurpresa.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-9 shrink-0 gap-1 px-3 text-[13px]"
+                aria-label="Ronda surpresa"
+                onClick={() => setSurpresaAberta(true)}
+              >
+                <Plus aria-hidden className="size-4" />
+                {/* Abaixo de 360 px, só o "+": o Ordenar precisa do espaço. */}
+                <span className="hidden min-[360px]:inline">Surpresa</span>
+              </Button>
+            )}
+          </div>
+        }
+      >
+        {rascunho && (
+          <>
+            <div className="flex w-full flex-col gap-1.5">
+              <span className="text-[12.5px] font-medium text-muted-foreground">Período</span>
+              <div className="flex gap-3">
+                <CampoDeData
+                  id="rondas-folha-de"
+                  rotulo="De"
+                  valor={rascunho.dataDe}
+                  onChange={(valor) => setRascunho({ ...rascunho, dataDe: valor })}
+                  invalido={Boolean(erroDoRascunho)}
+                />
+                <CampoDeData
+                  id="rondas-folha-ate"
+                  rotulo="Até"
+                  valor={rascunho.dataAte}
+                  onChange={(valor) => setRascunho({ ...rascunho, dataAte: valor })}
+                  invalido={Boolean(erroDoRascunho)}
+                />
+              </div>
+              {erroDoRascunho && (
+                <p role="alert" className="text-[12.5px] text-destructive">
+                  {erroDoRascunho}
+                </p>
+              )}
+            </div>
+            {(
+              [
+                {
+                  rotulo: "Unidade",
+                  valor: rascunho.unidade,
+                  onChange: (valor: string) => setRascunho({ ...rascunho, unidade: valor }),
+                  opcoes: [
+                    [TODAS, "Todas as unidades"],
+                    ...(rascunho.unidade !== TODAS &&
+                    !opcoesDeUnidade.some((unidade) => String(unidade.id) === rascunho.unidade)
+                      ? [[rascunho.unidade, nomeDaUnidadeFiltrada]]
+                      : []),
+                    ...opcoesDeUnidade.map((unidade) => [String(unidade.id), unidade.nome]),
+                  ],
+                },
+                {
+                  rotulo: "Responsável",
+                  valor: rascunho.responsavel,
+                  onChange: (valor: string) => setRascunho({ ...rascunho, responsavel: valor }),
+                  opcoes: [[TODOS, "Todos os responsáveis"], ...opcoesDeResponsavel],
+                },
+                {
+                  rotulo: "Situação",
+                  valor: rascunho.situacao,
+                  onChange: (valor: string) =>
+                    setRascunho({ ...rascunho, situacao: valor as SituacaoRonda | typeof TODAS }),
+                  opcoes: [
+                    [TODAS, "Todas as situações"],
+                    ...ORDEM_SITUACAO_RONDA.map((valor) => [valor, ROTULO_SITUACAO_RONDA[valor]]),
+                  ],
+                },
+              ] as {
+                rotulo: string;
+                valor: string;
+                onChange: (valor: string) => void;
+                opcoes: [string, string][];
+              }[]
+            ).map((campo) => (
+              <div key={campo.rotulo} className="flex w-full flex-col gap-1.5">
+                <span className="text-[12.5px] font-medium text-muted-foreground">
+                  {campo.rotulo}
+                </span>
+                <Select value={campo.valor} onValueChange={campo.onChange}>
+                  <SelectTrigger aria-label={campo.rotulo} className="h-9 w-full text-[13px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper" className="max-h-72">
+                    {campo.opcoes.map(([valor, nome]) => (
+                      <SelectItem key={valor} value={valor}>
+                        {nome}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            ))}
+          </>
+        )}
+      </FiltrosNoCelular>
+      {erroPeriodo && (
+        <p role="alert" className="w-full text-[12.5px] text-destructive">
+          {erroPeriodo}
+        </p>
+      )}
+    </div>
+  );
+
   return (
     <div ref={refPai} className={cn("flex h-full min-h-0 flex-col", ehMobile && "overflow-y-auto")}>
       {mensagemErro && !rondas ? (
@@ -362,6 +683,8 @@ function RondasDeQuemGere() {
         </div>
       ) : (
         <>
+          {ehMobile ? topoNoCelular : (
+          <>
           {rondas && (
             // Seis cartões numa linha só a partir de 2xl, com o rótulo em duas
             // linhas, como no Absenteísmo: abaixo disso o rótulo não cabe, e
@@ -592,6 +915,8 @@ function RondasDeQuemGere() {
               </p>
             )}
           </div>
+          </>
+          )}
 
           {mensagemErro && (
             <div
@@ -617,6 +942,18 @@ function RondasDeQuemGere() {
             </div>
           )}
 
+          {ehMobile ? (
+            <RondasEmCartoes
+              rondas={ordenacao ? linhas : hojePrimeiro(linhas, hoje)}
+              hoje={hoje}
+              carregandoPrimeiraVez={
+                carregandoPrimeiraVez || (filtrandoValidacao && filaDeValidacao.carregando)
+              }
+              atualizando={atualizando}
+              onRemarcar={setRemarcando}
+              onEncerrar={setEncerrando}
+            />
+          ) : (
           <TabelaRondas
             rondas={linhas}
             hoje={hoje}
@@ -630,6 +967,7 @@ function RondasDeQuemGere() {
             refTabela={refTabela}
             maxHeight={maxHeight}
           />
+          )}
         </>
       )}
 

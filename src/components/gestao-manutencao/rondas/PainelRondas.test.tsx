@@ -793,3 +793,142 @@ describe("Rondas do profissional", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("Rondas no celular (STC-1214)", () => {
+  beforeEach(() => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+  });
+
+  // Hoje é 13/11/2026.
+  const ENCERRADAS = [
+    ronda(1, { data_prevista: "2026-11-10", situacao: "realizada", salas_total: 5, salas_finalizadas: 5 }),
+    ronda(2, { data_prevista: "2026-11-11", situacao: "realizada_parcialmente", salas_total: 5, salas_finalizadas: 3 }),
+    ronda(3, { data_prevista: "2026-11-12", origem: "manual", situacao: "nao_realizada" }),
+    // Fora do painel, como no Cumprimento: surpresa e não programada.
+    ronda(4, { data_prevista: "2026-11-12", origem: "surpresa", situacao: "realizada_parcialmente", salas_total: 4, salas_finalizadas: 1 }),
+    ronda(5, { data_prevista: "2026-11-09", origem: "nao_programada", situacao: "realizada_parcialmente", salas_total: 6, salas_finalizadas: 1 }),
+    ronda(6, { data_prevista: "2026-11-13", situacao: "em_andamento", salas_total: 4, salas_finalizadas: 1, inicio: "2026-11-13T11:12:00Z" }),
+    ronda(7, { data_prevista: "2026-11-13" }),
+  ];
+
+  it("o painel conta só as programadas e manuais, e o quadro mostra exatamente essas rondas", async () => {
+    const user = userEvent.setup();
+    renderizar(ENCERRADAS);
+    const painel = await screen.findByRole("region", { name: "Rondas encerradas" });
+    expect(painel).toHaveTextContent("33,3%cumpridas · 1 de 3 realizada por completo");
+    expect(painel).toHaveTextContent("2 salas ficaram sem inspeção nas parciais");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByText("7 rondas")).toBeInTheDocument();
+
+    const parcial = within(painel).getByRole("button", { name: "1 parcial" });
+    await user.click(parcial);
+    expect(parcial).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("1 ronda")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /11\/11\/2026/ })).toBeInTheDocument();
+    expect(painel).toHaveTextContent("Com sala que ficou para trás");
+    // O quadro não conta como filtro da folha.
+    expect(screen.getByRole("button", { name: "Filtros" })).toBeInTheDocument();
+
+    await user.click(parcial);
+    expect(screen.getByText("7 rondas")).toBeInTheDocument();
+  });
+
+  it("um filtro rápido por vez, entre os quadros e os botões", async () => {
+    const user = userEvent.setup();
+    const aValidar = ronda(8, { data_prevista: "2026-11-10", situacao: "realizada", salas_total: 2, salas_finalizadas: 2, pode_validar: true });
+    renderizar([], "", undefined, (filtro) =>
+      (filtro as { validacao?: string }).validacao === "pendente"
+        ? [aValidar]
+        : [...ENCERRADAS, ronda(9, { data_prevista: "2026-11-11", situacao: "realizada", salas_total: 3, salas_finalizadas: 3, salas_duracao_suspeita: 2 })],
+    );
+    const hoje = await screen.findByRole("button", { name: "Hoje: 2, 1 em andamento" });
+    const suspeitas = screen.getByRole("button", { name: "Duração suspeita: 2, salas em 1 ronda" });
+    const validar = await screen.findByRole("button", { name: "A validar: 1, ronda" });
+
+    await user.click(hoje);
+    expect(screen.getByText("2 rondas")).toBeInTheDocument();
+    await user.click(suspeitas);
+    expect(hoje).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("1 ronda")).toBeInTheDocument();
+    await user.click(validar);
+    expect(suspeitas).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("link", { name: /10\/11\/2026/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "1 não realizada" }));
+    expect(validar).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("1 ronda")).toBeInTheDocument();
+    expect(screen.getByText("Só voltam a valer se remarcadas")).toBeInTheDocument();
+  });
+
+  it("cartões com data completa, hoje primeiro, e Remarcar direto na não realizada", async () => {
+    const user = userEvent.setup();
+    renderizar(ENCERRADAS);
+    const lista = await screen.findByRole("list", { name: "Rondas" });
+    const titulos = within(lista)
+      .getAllByRole("link", { name: /^Abrir a ronda/ })
+      .map((link) => link.getAttribute("aria-label")?.match(/\d\d\/\d\d\/\d{4}/)?.[0]);
+    // Hoje, depois as que passaram da mais recente para trás.
+    expect(titulos).toEqual(["13/11/2026", "13/11/2026", "12/11/2026", "12/11/2026", "11/11/2026", "10/11/2026", "09/11/2026"]);
+
+    const emAndamento = screen.getByRole("progressbar", { name: "Salas finalizadas" }).closest("li")!;
+    expect(emAndamento).toHaveTextContent("hoje · Carlos Souza · desde 08:12");
+    expect(emAndamento).toHaveTextContent("1 de 4 salas");
+    // Só a não realizada que pode ser remarcada tem o botão no cartão.
+    const remarcar = screen.getByRole("button", { name: "Remarcar" });
+    const manual = remarcar.closest("li")!;
+    expect(manual).toHaveTextContent("12/11/2026 qui · Carlos Souza · Fora da programação");
+    await user.click(remarcar);
+    expect(screen.getByTestId("remarcar")).toHaveTextContent("3");
+    expect(push).not.toHaveBeenCalled();
+
+    await user.click(manual);
+    expect(push).toHaveBeenCalledWith("/modulos/gestao-manutencao/rondas/3");
+  });
+
+  it("a folha tem período, unidade, responsável e situação, e só vale ao aplicar", async () => {
+    const user = userEvent.setup();
+    renderizar(ENCERRADAS);
+    await screen.findByRole("region", { name: "Rondas encerradas" });
+
+    await user.click(screen.getByRole("button", { name: "Filtros" }));
+    expect(screen.getByLabelText("De")).toHaveValue("2026-11-06");
+    await user.click(screen.getByRole("combobox", { name: "Situação" }));
+    await user.click(await screen.findByRole("option", { name: "Prevista" }));
+    expect(screen.getByText("7 rondas")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(screen.getByText("1 ronda")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filtros, 1 ativo" })).toBeInTheDocument();
+  });
+
+  it("período invertido na folha não deixa aplicar", async () => {
+    const user = userEvent.setup();
+    renderizar(ENCERRADAS);
+    await screen.findByRole("region", { name: "Rondas encerradas" });
+
+    await user.click(screen.getByRole("button", { name: "Filtros" }));
+    const ate = screen.getByLabelText("Até");
+    await user.clear(ate);
+    await user.type(ate, "2026-11-01");
+
+    expect(screen.getByRole("alert")).toHaveTextContent("A data final vem depois da inicial.");
+    expect(screen.getByRole("button", { name: "Aplicar" })).toBeDisabled();
+  });
+
+  it("unidade escolhida que a pessoa não gere: o painel fica só com os quadros", async () => {
+    renderizar(
+      [ronda(1, { unidade: 2, unidade_nome: "Macaé", data_prevista: "2026-11-10", situacao: "nao_realizada", pode_gerir: false })],
+      "unidade=2",
+      [unidade(1, "Niterói"), unidade(2, "Macaé", { pode_gerir: false })],
+    );
+    const painel = await screen.findByRole("region", { name: "Rondas encerradas" });
+    expect(within(painel).getByRole("button", { name: "1 não realizada" })).toBeInTheDocument();
+    expect(painel).not.toHaveTextContent("cumpridas");
+    expect(painel).not.toHaveTextContent("sem inspeção");
+  });
+
+  it("+ Surpresa na barra para quem faz ronda surpresa", async () => {
+    renderizar(ENCERRADAS);
+    expect(await screen.findByRole("button", { name: "Ronda surpresa" })).toHaveTextContent("Surpresa");
+  });
+});
