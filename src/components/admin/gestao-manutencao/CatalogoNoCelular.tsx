@@ -20,7 +20,6 @@ function Cartao({ item, onAbrir }: { item: ItemDoCatalogo; onAbrir: () => void }
       <button
         type="button"
         onClick={onAbrir}
-        aria-label={`Abrir ${item.nome}`}
         className="flex w-full items-center gap-3 rounded-lg border border-border bg-card px-3.5 py-3 text-left outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 active:bg-secondary/5"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">

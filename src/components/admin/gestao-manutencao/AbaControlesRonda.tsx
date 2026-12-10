@@ -203,10 +203,12 @@ export function AbaControlesRonda() {
   }
   if (isLoading || !edicao) return <Skeleton className="h-96 w-full" />;
 
-  const salvo = base ? edicaoDe(base) : edicao;
-  const alteracoes = base ? Object.keys(mudancas(edicao, base)).length : 0;
-  function alterada(chave: Chave, alemDisso = false) {
-    return ehCelular && (edicao![chave] !== salvo[chave] || alemDisso);
+  // A marcação e a contagem saem da mesma conta do envio: "1" e "1.0" no
+  // tempo mínimo não contam como alteração.
+  const campos = base ? Object.keys(mudancas(edicao, base)) : [];
+  const alteracoes = campos.length;
+  function alterada(...nomes: (keyof ParametrosManutencao)[]) {
+    return ehCelular && nomes.some((nome) => campos.includes(nome));
   }
 
   return (
@@ -237,10 +239,7 @@ export function AbaControlesRonda() {
                     ? "Sala finalizada em menos tempo que o mínimo."
                     : "Marca a sala finalizada em menos tempo que o mínimo. A marca aparece só para quem gere a unidade."
                 }
-                alterada={alterada(
-                  "duracao_suspeita_ativa",
-                  edicao.duracao_suspeita_ativa && edicao.tempoMinimo !== salvo.tempoMinimo,
-                )}
+                alterada={alterada("duracao_suspeita_ativa", "tempo_minimo_sala_segundos")}
                 marcada={edicao.duracao_suspeita_ativa}
                 onMudar={(marcada) => alterar({ duracao_suspeita_ativa: marcada })}
               >

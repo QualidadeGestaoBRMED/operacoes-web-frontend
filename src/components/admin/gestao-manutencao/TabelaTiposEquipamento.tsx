@@ -145,12 +145,15 @@ export function TabelaTiposEquipamento() {
     const daCategoria = daBusca.filter(
       (tipo) => categoria === "todas" || tipo.categoria === categoria,
     );
+    // A ficha conta os ativos, os cartões à vista; os inativos têm a
+    // própria contagem no fim da lista.
+    const ativosDaBusca = daBusca.filter((tipo) => tipo.ativo);
     const fichas = [
-      { valor: "todas", rotulo: "Todos", quantidade: daBusca.length },
+      { valor: "todas", rotulo: "Todos", quantidade: ativosDaBusca.length },
       ...ORDEM_CATEGORIA.map((valor) => ({
         valor,
         rotulo: ROTULO_CATEGORIA[valor],
-        quantidade: daBusca.filter((tipo) => tipo.categoria === valor).length,
+        quantidade: ativosDaBusca.filter((tipo) => tipo.categoria === valor).length,
       })).filter((ficha) => ficha.quantidade > 0 || ficha.valor === categoria),
     ];
     return (
