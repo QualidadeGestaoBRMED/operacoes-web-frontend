@@ -791,49 +791,44 @@ describe("Por ronda (STC-1161)", () => {
     expect(screen.getByText("06/01/2026")).not.toHaveClass("text-red-700");
   });
 
-  it("no celular, em cartões que abrem as ocorrências da ronda", async () => {
+  it("no celular, o cartão traz a unidade no título e abre as ocorrências da ronda (STC-1215)", async () => {
     vi.mocked(useMediaQuery).mockReturnValue(true);
     const user = userEvent.setup();
     renderizar("status=todos", "padrao");
 
-    const cartao = (await screen.findByText("Ronda de Paulo")).closest("article") as HTMLElement;
+    const linha = await screen.findByText(/^Ronda de 24\/11\/2026 ter · Paulo · 3 não conformidades$/);
+    const cartao = linha.closest("article") as HTMLElement;
+    expect(within(cartao).getByText("Niterói")).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
-    const abrir = within(cartao).getByRole("button", { expanded: false });
-    await user.click(abrir);
+    await user.click(within(cartao).getByRole("button", { expanded: false }));
     expect(within(cartao).getByText("Problema 1")).toBeInTheDocument();
-    expect(within(cartao).getByText(/Prazo do card/)).toBeInTheDocument();
   });
 
-  it("no celular, o (vencido) do prazo fica preso na lista, sem esticar a página (STC-1210)", async () => {
+  it("no celular, o prazo vem em palavras, em vermelho com algo em aberto (STC-1215)", async () => {
     vi.mocked(useMediaQuery).mockReturnValue(true);
-    vi.mocked(listarOcorrencias).mockResolvedValue([
-      ocorrencia(1, { ...daRonda, prazo_do_card: "2026-01-05" }),
-    ]);
     renderizar("status=todos", "padrao");
 
-    const aviso = await screen.findByText("(vencido)");
-    expect(aviso).toHaveClass("sr-only");
-    // O sr-only é absolute: o ancestral posicionado mais próximo tem de ser a
-    // lista, senão ele se posiciona pelo body, fica parado enquanto a lista
-    // rola e o celular arrasta o app para alcançá-lo.
-    const lista = aviso.closest(".relative");
-    expect(lista).not.toBeNull();
-    expect(lista).toContainElement(screen.getByText("Ronda de Paulo"));
+    const cartao = (await screen.findByText(/^Ronda de 24\/11\/2026/)).closest("article") as HTMLElement;
+    expect(within(cartao).getByText(/^Venceu há \d+ dias$/)).toHaveClass("text-red-700");
+    expect(within(cartao).getByText("prazo 01/12/2026")).toBeInTheDocument();
+    expect(screen.queryByText(/Prazo do card/)).not.toBeInTheDocument();
   });
 
-  it("no celular, a ordenação vai num seletor (code review)", async () => {
+  it("no celular, a ordenação vai num seletor ao lado do Filtros", async () => {
     vi.mocked(useMediaQuery).mockReturnValue(true);
     const user = userEvent.setup();
     renderizar("status=todos", "padrao");
-    await screen.findByText("Ronda de Paulo");
-    const titulos = () =>
-      screen.getAllByRole("article").map((cartao) => within(cartao).getAllByText(/Ronda de|Fora da ronda/)[0].textContent);
+    await screen.findByText(/^Ronda de 24\/11\/2026/);
+    const linhas = () =>
+      screen
+        .getAllByRole("article")
+        .map((cartao) => within(cartao).getByText(/^(Ronda de|Fora da ronda)/).textContent);
     // Mais recentes: a fora da ronda (18/11) vem depois da ronda de 24/11.
-    expect(titulos()[0]).toBe("Ronda de Paulo");
+    expect(linhas()[0]).toMatch(/^Ronda de/);
 
     await user.click(screen.getByRole("combobox", { name: "Ordenar" }));
     await user.click(await screen.findByRole("option", { name: "Mais antigas" }));
-    expect(titulos()[0]).toMatch(/Fora da ronda/);
+    expect(linhas()[0]).toMatch(/^Fora da ronda · 18\/11\/2026/);
   });
 
   it("resposta sem o campo ronda não quebra a tela (code review)", async () => {
@@ -881,7 +876,7 @@ describe("Filtros numa folha no celular (STC-1212)", () => {
     const user = userEvent.setup();
     renderizar();
     await screen.findByText(/Problema 1/);
-    expect(cartoes()).toEqual(["Fora da ronda · Problema 1", "Fora da ronda · Problema 3"]);
+    expect(cartoes()).toEqual(["Problema 1", "Problema 3"]);
 
     await user.click(screen.getByRole("button", { name: "Filtros" }));
     await user.click(screen.getByRole("combobox", { name: "Classificação" }));
@@ -896,7 +891,7 @@ describe("Filtros numa folha no celular (STC-1212)", () => {
     await user.click(screen.getByRole("combobox", { name: "Classificação" }));
     await user.click(await screen.findByRole("option", { name: "Depende de terceiro" }));
     await user.click(screen.getByRole("button", { name: "Aplicar" }));
-    expect(cartoes()).toEqual(["Fora da ronda · Problema 3"]);
+    expect(cartoes()).toEqual(["Problema 3"]);
     expect(screen.getByRole("button", { name: "Filtros, 1 ativo" })).toBeInTheDocument();
   });
 
@@ -958,7 +953,7 @@ describe("Resumo em botões de contagem no celular (STC-1211)", () => {
     expect(within(resumo).getByRole("button", { name: "3 Registradas" })).toBeInTheDocument();
     expect(within(resumo).getByRole("button", { name: "1 Concluídas" })).toBeInTheDocument();
     expect(screen.queryByText("Resumo de 26/10/2026 a 24/11/2026 · todas as unidades")).not.toBeInTheDocument();
-    expect(cartoes()).toEqual(["Fora da ronda · Problema 1", "Fora da ronda · Problema 3"]);
+    expect(cartoes()).toEqual(["Problema 1", "Problema 3"]);
   });
 
   it("tocar num botão troca o status na URL", async () => {
@@ -983,7 +978,7 @@ describe("Resumo em botões de contagem no celular (STC-1211)", () => {
   it("Concluídas também fica no período", async () => {
     renderizar("status=concluida");
     await screen.findByRole("button", { name: "1 Concluídas" });
-    expect(cartoes()).toEqual(["Fora da ronda · Problema 2"]);
+    expect(cartoes()).toEqual(["Problema 2"]);
   });
 
   it("os números seguem os filtros da folha", async () => {
@@ -1042,5 +1037,76 @@ describe("Resumo em botões de contagem no celular (STC-1211)", () => {
     renderizar();
     expect(await screen.findByText(/Resumo de 26\/10\/2026 a 24\/11\/2026/)).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Resumo das ocorrências" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Por ocorrência em cartões no celular (STC-1215)", () => {
+  beforeEach(() => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+  });
+
+  it("um cartão por ocorrência, com o que a tabela mostra, sem rolar para o lado", async () => {
+    renderizar("", "ocorrencia");
+    const titulo = (await screen.findAllByText("Ar-condicionado"))[0];
+    const cartao = titulo.closest("article") as HTMLElement;
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(within(cartao).getByText("Recepção · Niterói")).toBeInTheDocument();
+    expect(within(cartao).getByText("Problema 1")).toBeInTheDocument();
+    expect(within(cartao).getByText("Correção imediata · 18/11/2026 · Carlos Souza")).toBeInTheDocument();
+    expect(within(cartao).getByText("Aberta")).toBeInTheDocument();
+    expect(screen.getByText("2 ocorrências")).toBeInTheDocument();
+  });
+
+  it("tocar no cartão abre o detalhe", async () => {
+    const user = userEvent.setup();
+    renderizar("", "ocorrencia");
+    await user.click((await screen.findByText("Problema 3")).closest("button") as HTMLElement);
+    expect(replace).toHaveBeenLastCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias?visao=ocorrencia&ocorrencia=3",
+      { scroll: false },
+    );
+  });
+
+  it("a ordem tem as colunas da tabela", async () => {
+    const user = userEvent.setup();
+    renderizar("", "ocorrencia");
+    await screen.findByText("Problema 1");
+    await user.click(screen.getByRole("combobox", { name: "Ordenar" }));
+    for (const nome of ["Mais recentes", "Mais antigas", "Status", "Classificação", "Responsável (A a Z)"]) {
+      expect(await screen.findByRole("option", { name: nome })).toBeInTheDocument();
+    }
+  });
+
+  it("o seletor de visão fica na folha, como Mostrar, e o Limpar não mexe nele", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText("Problema 1");
+    expect(screen.queryByRole("button", { name: "Por ocorrência" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Filtros" }));
+    const mostrar = screen.getByRole("group", { name: "Mostrar" });
+    await user.click(within(mostrar).getByRole("button", { name: "Por ocorrência" }));
+    await user.click(screen.getByRole("button", { name: "Limpar" }));
+    expect(within(mostrar).getByRole("button", { name: "Por ocorrência" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(replace).toHaveBeenLastCalledWith(
+      "/modulos/gestao-manutencao/ocorrencias?visao=ocorrencia",
+      { scroll: false },
+    );
+    // Não é filtro: o botão continua sem contagem.
+    expect(screen.getByRole("button", { name: "Filtros" })).toBeInTheDocument();
+  });
+
+  it("o Nova ocorrência fica na barra, ao lado do Ordenar", async () => {
+    vi.mocked(listarUnidadesManutencao).mockResolvedValue([
+      { id: 1, nome: "Niterói", ativa: true },
+    ] as unknown as Awaited<ReturnType<typeof listarUnidadesManutencao>>);
+    renderizar();
+    const nova = await screen.findByRole("button", { name: "Nova ocorrência" });
+    expect(nova).toHaveTextContent("Nova");
+    expect(nova.parentElement).toContainElement(screen.getByRole("combobox", { name: "Ordenar" }));
   });
 });
