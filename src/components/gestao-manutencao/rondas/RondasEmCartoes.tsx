@@ -180,7 +180,7 @@ function CartaoDaRonda({
           type="button"
           variant="outline"
           size="sm"
-          className="mt-0.5 h-8 w-fit gap-1.5 text-[13px]"
+          className="mt-0.5 h-10 w-fit gap-1.5 px-4 text-[13px]"
           onClick={(evento) => {
             evento.stopPropagation();
             onRemarcar(ronda);
