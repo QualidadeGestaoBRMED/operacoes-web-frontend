@@ -1024,7 +1024,7 @@ describe("Resumo em botões de contagem no celular (STC-1211)", () => {
   it("Concluídas traz o tempo médio até concluir", async () => {
     renderizar("status=concluida");
     expect(
-      await linhaDoResumo(/^Concluídas nos últimos 30 dias · em 5 h, em média$/),
+      await linhaDoResumo(/^Concluídas, das 3 registradas · em 5 h, em média$/),
     ).toBeInTheDocument();
   });
 
