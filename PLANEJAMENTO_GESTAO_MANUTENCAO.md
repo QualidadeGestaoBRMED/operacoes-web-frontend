@@ -788,6 +788,22 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - Datas dos cartões sempre com o ano; o dia de hoje aparece como "hoje".
 - Componente comum `OrdenarNoCelular` (`src/components/`), usado pelas duas visões e pronto para as Rondas (STC-1214). No computador, nada muda.
 
+### Como ficou na STC-1213 (Recorrência em uma lista no celular)
+- No celular (até 639 px), a barra fica `[ Filtros ] [ Período ] [ ? ]`. A folha tem Unidade (na URL, como antes) e Categoria em pílulas, e só vale em "Aplicar". O período fica fora da folha, no lugar do "Ordenar": a lista já vem pela quantidade. Ele tem "Últimos 7/30/90 dias" e "Escolher datas", que mostra os campos De e Até. Um período que não é de um toque (vindo do "Mais recorrente", por exemplo) aparece em datas no botão ("01/11 a 20/11"), com os campos à vista. O parágrafo de explicação vai para o "?".
+- Fichas Equipamento, Sala e Unidade (`ResumoEmBotoes`, com a de Equipamento mais larga), com a quantidade de itens de cada agrupamento. Abre em Equipamento. Trocar a ficha só troca o array que já veio da API, sem nova busca.
+- Uma lista por vez, na ordem da API: nome, local, barra proporcional ao primeiro e "N vezes"; tocar abre as Ocorrências filtradas (`rotaDaLista`). Acima, "3 equipamentos tiveram mais de uma ocorrência". O que apareceu uma vez só fica recolhido no fim ("Uma vez só: 11 equipamentos · Ver").
+- Sem ordenação por coluna no celular: é um ranking pela quantidade (exceção aceita na issue). Entre 640 e 1023 px e no computador, continuam as três tabelas.
+- Componente novo `RecorrenciaNoCelular`.
+
+### Como ficou na STC-1214 (Rondas com painel de cumprimento e cartões no celular)
+- Painel "Rondas encerradas", com o período ao lado: o cumprimento em número grande ("50% cumpridas · 2 de 4 realizadas por completo"), a barra dividida em verde, laranja e vermelho, e três quadros (realizadas, parciais, não realizadas) que filtram a lista. A frase do pé muda com o quadro: sem quadro, "N salas ficaram sem inspeção nas parciais".
+- **O painel conta só as rondas programadas e manuais** das unidades que a pessoa gere, como o Cumprimento da API (decidido em 10/12/2026). A conta é feita na lista, e o quadro filtra o mesmo recorte: o número dele bate com a lista ao tocar. A surpresa e a não programada ficam fora do painel e aparecem pela Situação da folha. Por isso o quadro "parcial" pode diferir do cartão "Realizadas parcialmente" do computador, que conta todas as origens. Com filtro de responsável, o percentual segue o filtro, e o do computador não.
+- Quem não gere a unidade escolhida vê só os quadros, sem percentual, barra e salas, como o computador esconde Cumprimento e Salas.
+- Filtros rápidos embaixo do painel, em pílulas: "Hoje N", "Duração suspeita N" (salas) e "A validar N" (STC-1227). São atalhos de filtro, não indicadores: o formato de pílula e o texto seguem as caixas do computador, e o detalhe ("1 em andamento", "salas em 1 ronda") fica para o leitor de tela. Uma pílula sem nada some, menos a que está ligada. Um filtro rápido por vez, entre quadros e pílulas; tocar de novo volta para todas. Uma linha divisória separa o resumo da lista e dos controles dela (decidido em 10/12/2026).
+- Barra `[ Filtros ] [ Ordenar ] [ + Surpresa ]` (o botão da STC-1228 vai para a barra, decidido em 10/12/2026). Abaixo de 360 px, o botão fica só com o "+", e o rótulo do quadro "não realizada" quebra em duas linhas. A folha tem Período, Unidade, Responsável e Situação; as caixas "Só com duração suspeita" e "Só aguardando validação" viram as pílulas. A situação ligada por um quadro não conta no botão Filtros.
+- Cartão por ronda: unidade, selo e menu ⋯; data completa com o dia da semana ("hoje" no dia), responsável, horário, origem fora da programação e "Remarcada"; salas, duração suspeita, ocorrências abertas e "Aguardando validação". A em andamento tem barra de progresso, as de hoje ficam marcadas na borda, e a não realizada que pode ser remarcada mostra "Remarcar" no cartão.
+- Ordem padrão no celular, "Hoje primeiro": as de hoje, as que passaram (da mais recente para trás) e as que vêm. Componentes novos `ResumoDasRondasNoCelular` e `RondasEmCartoes`; `AcoesDaRonda` passa a ser exportado da tabela.
+
 ### Como ficou na STC-1217 (Ler QR Code dentro do Atlas)
 - É uma adição: a câmera do próprio celular continua abrindo o link da etiqueta, como antes.
 - No celular, o botão "Ler QR Code" aparece em três lugares, só para o responsável e só na ronda de hoje:
