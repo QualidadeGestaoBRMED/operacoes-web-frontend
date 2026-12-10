@@ -838,11 +838,12 @@ export function PainelOcorrencias() {
   function contextoDoRecorte(): ReactNode {
     if (!indicadores || !contagensDoResumo) return null;
     const { data_de: de, data_ate: ate } = indicadores.periodo;
-    // Sem período escolhido, o resumo é o padrão do backend: os últimos 30 dias.
+    // Sem período escolhido, o resumo é o padrão do backend: os últimos dias
+    // até hoje, contados pelas datas que ele devolve.
     const escolheuPeriodo = Boolean(dataDe || dataAte);
     const doPeriodo = escolheuPeriodo
       ? `de ${formatarDataISO(de)} a ${formatarDataISO(ate)}`
-      : "nos últimos 30 dias";
+      : `nos últimos ${diasEntre(de, ate) + 1} dias`;
     const nome = (texto: string) => (
       <strong className="font-semibold text-foreground">{texto}</strong>
     );

@@ -62,7 +62,12 @@ export function ResumoEmBotoes<T extends string>({
           );
         })}
       </div>
-      {contexto && <p className="text-[12px] text-muted-foreground">{contexto}</p>}
+      {/* Muda com o botão escolhido: o leitor de tela lê a linha nova. */}
+      {contexto && (
+        <p aria-live="polite" className="text-[12px] text-muted-foreground">
+          {contexto}
+        </p>
+      )}
     </div>
   );
 }
