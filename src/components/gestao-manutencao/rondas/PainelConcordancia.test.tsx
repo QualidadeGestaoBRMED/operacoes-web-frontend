@@ -307,20 +307,42 @@ describe("PainelConcordancia (STC-1230)", () => {
       );
     });
 
-    it("período rápido no lugar de De e Até", async () => {
+    it("período rápido no lugar de De e Até, e no título do cartão", async () => {
       const user = userEvent.setup();
       renderizar();
       await screen.findByText("Paulo");
       expect(screen.queryByLabelText("De")).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "30 dias" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("combobox", { name: "Período" })).toHaveTextContent("Últimos 30 dias");
+      expect(screen.getByText("10/11 a 09/12")).toBeInTheDocument();
 
-      await user.click(screen.getByRole("button", { name: "7 dias" }));
+      await user.click(screen.getByRole("combobox", { name: "Período" }));
+      await user.click(await screen.findByRole("option", { name: "Últimos 7 dias" }));
       expect(buscarIndicadores).toHaveBeenCalledWith(
         expect.objectContaining({ data_de: "2026-12-03", data_ate: "2026-12-09" }),
       );
 
-      await user.click(screen.getByRole("button", { name: "Escolher datas" }));
+      await user.click(screen.getByRole("combobox", { name: "Período" }));
+      await user.click(await screen.findByRole("option", { name: "Escolher datas" }));
       expect(screen.getByLabelText("De")).toBeInTheDocument();
+    });
+
+    it("a unidade fica em Filtros e só vale ao aplicar", async () => {
+      const user = userEvent.setup();
+      vi.mocked(listarUnidadesManutencao).mockResolvedValue([
+        { id: 1, nome: "Niterói", pode_gerir: true },
+      ] as Awaited<ReturnType<typeof listarUnidadesManutencao>>);
+      renderizar();
+      await screen.findByText("Paulo");
+      expect(screen.queryByRole("combobox", { name: "Unidade" })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Filtros" }));
+      await user.click(await screen.findByRole("combobox", { name: "Unidade" }));
+      await user.click(await screen.findByRole("option", { name: "Niterói" }));
+      expect(replace).not.toHaveBeenCalled();
+      await user.click(screen.getByRole("button", { name: "Aplicar" }));
+      expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/concordancia?unidade=1", {
+        scroll: false,
+      });
     });
   });
 });
