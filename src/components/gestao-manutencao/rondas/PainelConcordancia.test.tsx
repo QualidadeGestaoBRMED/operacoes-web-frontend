@@ -82,6 +82,13 @@ function renderizar(busca = "") {
   return { rerenderizar: () => rerender(arvore()) };
 }
 
+/** Tablet: a tabela encolhida; celular: a lista da STC-1272. */
+function tela(largura: "tablet" | "celular") {
+  vi.mocked(useMediaQuery).mockImplementation(
+    (consulta) => largura === "celular" || consulta === "(max-width: 1023px)",
+  );
+}
+
 function nomesDa(secao: string) {
   const tabela = screen.getByRole("region", { name: secao });
   return within(tabela)
@@ -165,7 +172,7 @@ describe("PainelConcordancia (STC-1230)", () => {
     const tabela = screen.getByRole("region", { name: "Por técnico ou prestador" });
     await user.click(within(tabela).getByRole("button", { name: /Divergências/ }));
 
-    vi.mocked(useMediaQuery).mockReturnValue(true);
+    tela("tablet");
     rerenderizar();
 
     expect(nomesDa("Por técnico ou prestador")).toEqual(["Paulo", "Refrigeração Sul"]);
@@ -199,8 +206,8 @@ describe("PainelConcordancia (STC-1230)", () => {
     expect(buscarIndicadores).toHaveBeenCalledWith(expect.objectContaining({ unidade: 9 }));
   });
 
-  it("no celular, só o nome e o percentual, com os números embaixo", async () => {
-    vi.mocked(useMediaQuery).mockReturnValue(true);
+  it("no tablet, só o nome e o percentual, com os números embaixo", async () => {
+    tela("tablet");
     renderizar();
     await screen.findByText("Paulo");
     const tabela = screen.getByRole("region", { name: "Por técnico ou prestador" });
@@ -222,5 +229,98 @@ describe("PainelConcordancia (STC-1230)", () => {
     expect(buscarIndicadores).not.toHaveBeenCalledWith(
       expect.objectContaining({ data_de: "2026-12-20" }),
     );
+  });
+
+  describe("no celular (STC-1272)", () => {
+    const COM_UM_SEM_DIVERGENCIA: ConcordanciaDaValidacao = {
+      ...CONCORDANCIA,
+      por_responsavel: [
+        { ...CONCORDANCIA.por_responsavel[0], itens_divergentes: 1, percentual: 95 },
+        { ...CONCORDANCIA.por_responsavel[1], itens_divergentes: 3, percentual: 90 },
+        {
+          tipo: "usuario",
+          id: 8,
+          nome: "Ana",
+          rondas_validadas: 1,
+          itens_validados: 10,
+          itens_divergentes: 0,
+          percentual: 100,
+        },
+      ],
+    };
+
+    beforeEach(() => {
+      tela("celular");
+      vi.mocked(buscarIndicadores).mockResolvedValue(
+        indicadores({ concordancia: COM_UM_SEM_DIVERGENCIA }),
+      );
+    });
+
+    it("percentual em destaque, explicação no ? e sem as tabelas", async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      const topo = await screen.findByRole("region", { name: "Concordância no período" });
+      expect(within(topo).getByText("92%")).toBeInTheDocument();
+      expect(within(topo).getByText("4 divergências")).toBeInTheDocument();
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+      expect(screen.queryByText(/Cada item Conforme/)).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Como a concordância é contada" }));
+      expect(await screen.findByText(/Cada item Conforme/)).toBeInTheDocument();
+    });
+
+    it("quem mais divergiu primeiro; quem não divergiu, recolhido", async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      const lista = await screen.findByRole("list", { name: "técnicos com divergência" });
+      const links = within(lista).getAllByRole("link");
+      expect(links.map((link) => link.querySelector("span")?.textContent)).toEqual([
+        "Refrigeração Sul",
+        "Paulo",
+      ]);
+      expect(within(links[0]).getByText("90% · Prestador · 1 ronda · 30 itens")).toBeInTheDocument();
+      expect(screen.getByText("2 de 3 técnicos")).toBeInTheDocument();
+      expect(screen.queryByText("Ana")).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: /Sem divergência: 1 técnico/ }));
+      expect(screen.getByText("Ana")).toBeInTheDocument();
+    });
+
+    it("tocar abre as rondas do período, só as com divergência quando houve", async () => {
+      const user = userEvent.setup();
+      renderizar();
+
+      const paulo = (await screen.findByText("Paulo")).closest("a")!;
+      expect(paulo).toHaveAttribute(
+        "href",
+        "/modulos/gestao-manutencao?data_de=2026-11-10&data_ate=2026-12-09&divergencia=1&responsavel=usuario%3A7",
+      );
+      await user.click(screen.getByRole("button", { name: /Sem divergência/ }));
+      expect(screen.getByText("Ana").closest("a")!.getAttribute("href")).not.toContain("divergencia");
+
+      await user.click(screen.getByRole("button", { name: "Por unidade" }));
+      expect(screen.getByText("Niterói").closest("a")).toHaveAttribute(
+        "href",
+        "/modulos/gestao-manutencao?data_de=2026-11-10&data_ate=2026-12-09&divergencia=1&unidade=1",
+      );
+    });
+
+    it("período rápido no lugar de De e Até", async () => {
+      const user = userEvent.setup();
+      renderizar();
+      await screen.findByText("Paulo");
+      expect(screen.queryByLabelText("De")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "30 dias" })).toHaveAttribute("aria-pressed", "true");
+
+      await user.click(screen.getByRole("button", { name: "7 dias" }));
+      expect(buscarIndicadores).toHaveBeenCalledWith(
+        expect.objectContaining({ data_de: "2026-12-03", data_ate: "2026-12-09" }),
+      );
+
+      await user.click(screen.getByRole("button", { name: "Escolher datas" }));
+      expect(screen.getByLabelText("De")).toBeInTheDocument();
+    });
   });
 });
