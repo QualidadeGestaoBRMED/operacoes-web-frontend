@@ -28,6 +28,7 @@ import { ordenarPor, proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
 import type { TipoEquipamento, TipoEquipamentoPayload } from "@/types/gestaoManutencao";
 import { ItensDeVerificacao } from "@/components/gestao-manutencao/ItensDeVerificacao";
+import { CatalogoNoCelular } from "./CatalogoNoCelular";
 import { FormTipoEquipamento } from "./FormTipoEquipamento";
 
 const FILTROS_SITUACAO = ["todos", "ativos", "inativos"] as const;
@@ -115,6 +116,114 @@ export function TabelaTiposEquipamento() {
     } catch (erro) {
       toast.error(extrairMensagemErro(erro));
     }
+  }
+
+  const formulario = (
+    <FormTipoEquipamento
+      aberto={editando !== null}
+      tipo={editando === "novo" ? null : editando}
+      onFechar={() => setEditando(null)}
+      onGravar={gravarERecarregarNoErro}
+      onAlternarAtivo={
+        ehMobile && editando && editando !== "novo"
+          ? () => {
+              setEditando(null);
+              void alternarAtivo(editando);
+            }
+          : undefined
+      }
+    />
+  );
+
+  // No celular (STC-1275): cartões por nome, fichas de categoria que filtram
+  // e os inativos recolhidos no fim, em vez da tabela que rola para o lado.
+  if (ehMobile) {
+    const termo = normalizarBusca(busca.trim());
+    const daBusca = (tiposEquipamento ?? [])
+      .filter((tipo) => !termo || normalizarBusca(tipo.nome).includes(termo))
+      .toSorted((a, b) => a.nome.localeCompare(b.nome));
+    const daCategoria = daBusca.filter(
+      (tipo) => categoria === "todas" || tipo.categoria === categoria,
+    );
+    // A ficha conta os ativos, os cartões à vista; os inativos têm a
+    // própria contagem no fim da lista.
+    const ativosDaBusca = daBusca.filter((tipo) => tipo.ativo);
+    const fichas = [
+      { valor: "todas", rotulo: "Todos", quantidade: ativosDaBusca.length },
+      ...ORDEM_CATEGORIA.map((valor) => ({
+        valor,
+        rotulo: ROTULO_CATEGORIA[valor],
+        quantidade: ativosDaBusca.filter((tipo) => tipo.categoria === valor).length,
+      })).filter((ficha) => ficha.quantidade > 0 || ficha.valor === categoria),
+    ];
+    return (
+      <div className="flex min-w-0 flex-col">
+        {mensagemErro ? (
+          <div className="flex flex-col items-start gap-2 text-sm text-destructive">
+            Não foi possível carregar os equipamentos: {mensagemErro}
+            <Button size="sm" variant="outline" onClick={recarregar}>
+              Tentar novamente
+            </Button>
+          </div>
+        ) : isLoading || !tiposEquipamento ? (
+          <p className="text-sm text-muted-foreground">Carregando...</p>
+        ) : (
+          <CatalogoNoCelular
+            rotulo="Equipamentos"
+            busca={busca}
+            onBuscar={setBusca}
+            ajuda={
+              <p>
+                O que a ronda verifica em cada sala: equipamentos e também a estrutura, como
+                paredes, piso e teto (categoria Infraestrutura).
+              </p>
+            }
+            onNovo={() => setEditando("novo")}
+            fichas={
+              <div role="group" aria-label="Categoria" className="flex flex-wrap gap-1.5">
+                {fichas.map((ficha) => (
+                  <button
+                    key={ficha.valor}
+                    type="button"
+                    aria-pressed={categoria === ficha.valor}
+                    onClick={() => setCategoria(ficha.valor)}
+                    className={cn(
+                      "flex h-9 items-center gap-1.5 rounded-full border border-input bg-card px-3.5 text-[13px] outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                      categoria === ficha.valor && "border-primary bg-primary text-primary-foreground",
+                    )}
+                  >
+                    {ficha.rotulo}
+                    <span className="font-bold tabular-nums">{ficha.quantidade}</span>
+                  </button>
+                ))}
+              </div>
+            }
+            itens={daCategoria.map((tipo) => ({
+              id: tipo.id,
+              nome: tipo.nome,
+              ativo: tipo.ativo,
+              detalhe: (
+                <>
+                  {ROTULO_CATEGORIA[tipo.categoria]} ·{" "}
+                  {tipo.itens.length === 0 ? (
+                    <span className="text-amber-700">nenhum item de verificação</span>
+                  ) : (
+                    `${tipo.itens.length} ${tipo.itens.length === 1 ? "item" : "itens"} de verificação`
+                  )}
+                </>
+              ),
+            }))}
+            onAbrir={(id) => setEditando(tiposEquipamento.find((tipo) => tipo.id === id) ?? null)}
+            semResultado={
+              tiposEquipamento.length === 0
+                ? "Nenhum equipamento cadastrado ainda."
+                : "Nenhum equipamento encontrado."
+            }
+          />
+        )}
+        {formulario}
+      </div>
+    );
   }
 
   return (
@@ -301,12 +410,7 @@ export function TabelaTiposEquipamento() {
         </div>
       )}
 
-      <FormTipoEquipamento
-        aberto={editando !== null}
-        tipo={editando === "novo" ? null : editando}
-        onFechar={() => setEditando(null)}
-        onGravar={gravarERecarregarNoErro}
-      />
+      {formulario}
     </div>
   );
 }

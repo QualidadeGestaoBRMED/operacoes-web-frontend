@@ -11,6 +11,9 @@ export const PAGINAS: PaginaConfig[] = [
   { prefixo: "/modulos/legalizacao", titulo: "Legalização" },
   { prefixo: "/modulos/gestao-rh", titulo: "Gestão RH" },
   { prefixo: "/modulos/gestao-manutencao", titulo: "Gestão de Manutenção" },
+  // Os Parâmetros de Manutenção moram na Administração, mas abrem pelas abas
+  // do módulo: o topo diz o módulo (STC-1275).
+  { prefixo: "/admin/permissoes/parametros-manutencao", titulo: "Gestão de Manutenção" },
   { prefixo: "/novidades", titulo: "Novidades" },
   { prefixo: "/ajuda", titulo: "Ajuda" },
 ];
