@@ -376,10 +376,23 @@ describe("PainelRecorrencia no celular (STC-1213)", () => {
     const user = userEvent.setup();
     renderizar();
     await screen.findByRole("link", { name: /Ar-condicionado 1/ });
-    expect(screen.queryByText(/sem as canceladas/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Não contam as canceladas/)).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Como a recorrência é contada" }));
-    expect(await screen.findByText(/sem as canceladas/)).toBeInTheDocument();
+    expect(await screen.findByText(/Não contam as canceladas/)).toBeInTheDocument();
+  });
+
+  it("abrir o período fecha a dica, que não fica por baixo das opções", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByRole("link", { name: /Ar-condicionado 1/ });
+    await user.click(screen.getByRole("button", { name: "Como a recorrência é contada" }));
+    expect(await screen.findByText(/Não contam as canceladas/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("combobox", { name: "Período" }));
+
+    expect(await screen.findByRole("option", { name: "Últimos 7 dias" })).toBeInTheDocument();
+    expect(screen.queryByText(/Não contam as canceladas/)).not.toBeInTheDocument();
   });
 
   it("sem ocorrência no período, a lista avisa uma vez", async () => {
