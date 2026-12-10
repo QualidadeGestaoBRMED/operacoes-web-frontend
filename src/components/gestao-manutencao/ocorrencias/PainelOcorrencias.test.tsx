@@ -844,3 +844,76 @@ describe("Por ronda (STC-1161)", () => {
     expect(await screen.findByText(/Fora da ronda · Problema 7/)).toBeInTheDocument();
   });
 });
+
+describe("Filtros numa folha no celular (STC-1212)", () => {
+  const cartoes = () =>
+    screen.getAllByRole("article").map((cartao) => within(cartao).getByText(/Problema \d/).textContent);
+
+  beforeEach(() => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+  });
+
+  it("mostra só o botão Filtros e o Ordenar, sem os campos", async () => {
+    renderizar();
+    await screen.findByText(/Problema 1/);
+    expect(screen.getByRole("button", { name: "Filtros" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Ordenar" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Unidade" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("De")).not.toBeInTheDocument();
+  });
+
+  it("o botão conta os filtros aplicados", async () => {
+    renderizar("unidade=1&status=todos&data_de=2026-11-01");
+    await screen.findByText(/Problema 1/);
+    expect(screen.getByRole("button", { name: "Filtros, 3 ativos" })).toBeInTheDocument();
+  });
+
+  it("fechar sem Aplicar não muda a lista; Aplicar muda", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText(/Problema 1/);
+    expect(cartoes()).toEqual(["Fora da ronda · Problema 1", "Fora da ronda · Problema 3"]);
+
+    await user.click(screen.getByRole("button", { name: "Filtros" }));
+    await user.click(screen.getByRole("combobox", { name: "Classificação" }));
+    await user.click(await screen.findByRole("option", { name: "Depende de terceiro" }));
+    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    expect(cartoes()).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Filtros" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Filtros" }));
+    // O rascunho recomeça dos filtros aplicados.
+    expect(screen.getByRole("combobox", { name: "Classificação" })).toHaveTextContent("Todas");
+    await user.click(screen.getByRole("combobox", { name: "Classificação" }));
+    await user.click(await screen.findByRole("option", { name: "Depende de terceiro" }));
+    await user.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(cartoes()).toEqual(["Fora da ronda · Problema 3"]);
+    expect(screen.getByRole("button", { name: "Filtros, 1 ativo" })).toBeInTheDocument();
+  });
+
+  it("a unidade aplicada vai para a URL; Limpar volta tudo ao padrão", async () => {
+    const user = userEvent.setup();
+    renderizar("unidade=1&status=todos");
+    await screen.findByText(/Problema 1/);
+
+    await user.click(screen.getByRole("button", { name: /^Filtros/ }));
+    await user.click(screen.getByRole("button", { name: "Limpar" }));
+    expect(replace).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(replace).toHaveBeenLastCalledWith("/modulos/gestao-manutencao/ocorrencias", {
+      scroll: false,
+    });
+  });
+
+  it("não aplica um período ao contrário", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByText(/Problema 1/);
+
+    await user.click(screen.getByRole("button", { name: "Filtros" }));
+    await user.type(screen.getByLabelText("De"), "2026-11-20");
+    await user.type(screen.getByLabelText("Até"), "2026-11-10");
+    expect(screen.getByRole("alert")).toHaveTextContent("A data final vem depois da inicial.");
+    expect(screen.getByRole("button", { name: "Aplicar" })).toBeDisabled();
+  });
+});
