@@ -216,6 +216,11 @@ export function rotaDaUnidade(unidade: number): string {
   return `${ROTA_UNIDADES}/${unidade}`;
 }
 
+/** A página da unidade com o perfil de manutenção já aberto. */
+export function rotaDoPerfilDaUnidade(unidade: number): string {
+  return `${rotaDaUnidade(unidade)}?perfil=abrir`;
+}
+
 /**
  * Planta das unidades, para quem vê várias (Lista | Planta, STC-1098): a
  * visão padrão de Unidades. A Lista (a tabela) fica em `/unidades/lista`.
