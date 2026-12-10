@@ -287,6 +287,7 @@ export function PainelRecorrencia() {
   const ehCelular = useMediaQuery("(max-width: 639px)");
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
   const [escolhendoDatas, setEscolhendoDatas] = useState(false);
+  const [ajudaAberta, setAjudaAberta] = useState(false);
   const unidade = numeroDaUrl(searchParams.get("unidade"));
   const { unidades } = useUnidadesManutencao();
   const opcoesDeUnidade = useMemo(
@@ -447,7 +448,13 @@ export function PainelRecorrencia() {
             onAplicar={aplicarRascunho}
             aoLado={
               <div className="flex items-center gap-2">
-                <Select value={valorDoPeriodo} onValueChange={escolherPeriodo}>
+                {/* O seletor não dispara o "clique fora" da dica: sem fechar
+                    aqui, a dica ficaria aberta por baixo das opções. */}
+                <Select
+                  value={valorDoPeriodo}
+                  onValueChange={escolherPeriodo}
+                  onOpenChange={(aberto) => aberto && setAjudaAberta(false)}
+                >
                   <SelectTrigger aria-label="Período" className="h-9 min-w-0 flex-1 text-[13px]">
                     <SelectValue>{rotuloDoPeriodo}</SelectValue>
                   </SelectTrigger>
@@ -460,7 +467,7 @@ export function PainelRecorrencia() {
                     <SelectItem value={ESCOLHER_DATAS}>Escolher datas</SelectItem>
                   </SelectContent>
                 </Select>
-                <Popover>
+                <Popover open={ajudaAberta} onOpenChange={setAjudaAberta}>
                   <PopoverTrigger asChild>
                     <Button
                       type="button"
@@ -471,10 +478,18 @@ export function PainelRecorrencia() {
                       <CircleHelp aria-hidden className="size-4" />
                     </Button>
                   </PopoverTrigger>
+                  {/* A regra da conta em itens curtos: no celular, um parágrafo
+                      corrido numa caixa estreita fica difícil de ler. */}
                   <PopoverContent align="end" className="w-72 text-[12.5px] leading-relaxed">
-                    Ocorrências registradas no período, sem as canceladas e sem as constatações
-                    ligadas a uma ocorrência que já estava aberta. Com a categoria escolhida, só as
-                    de equipamento. Toque numa linha para ver as ocorrências dela.
+                    <p className="mb-1.5 text-[13px] font-semibold text-foreground">Como contamos</p>
+                    <ul className="flex list-disc flex-col gap-1 pl-4">
+                      <li>Cada ocorrência registrada no período conta uma vez.</li>
+                      <li>
+                        Não contam as canceladas, nem a mesma falha vista de novo enquanto a
+                        ocorrência dela ainda estava aberta.
+                      </li>
+                      <li>Com uma categoria escolhida, só entram as de equipamento.</li>
+                    </ul>
                   </PopoverContent>
                 </Popover>
               </div>
