@@ -263,6 +263,34 @@ describe("Rondas de quem gere", () => {
     expect(screen.getByTestId("remarcar")).toHaveTextContent("1");
   });
 
+  it("o toque na Concordância abre as validadas com divergência do responsável (STC-1272)", async () => {
+    const validada = { validada_em: "2026-11-05T10:00:00Z", situacao: "realizada" as const };
+    renderizar(
+      [
+        ronda(1, { ...validada, data_prevista: "2026-11-02", itens_divergentes: 2 }),
+        ronda(2, { ...validada, data_prevista: "2026-11-03" }),
+        ronda(3, { data_prevista: "2026-11-04", itens_divergentes: 1 }),
+        ronda(4, {
+          ...validada,
+          data_prevista: "2026-11-01",
+          itens_divergentes: 1,
+          responsavel: { tipo: "prestador", id: 3, nome: "Refrigeração Sul" },
+        }),
+      ],
+      "data_de=2026-10-15&data_ate=2026-11-13&divergencia=1&responsavel=usuario%3A7",
+    );
+    expect(await screen.findByText("02/11/2026")).toBeInTheDocument();
+    expect(listarRondas).toHaveBeenCalledWith({ data_de: "2026-10-15", data_ate: "2026-11-13" });
+    expect(screen.queryByText("03/11/2026")).not.toBeInTheDocument();
+    expect(screen.queryByText("04/11/2026")).not.toBeInTheDocument();
+    expect(screen.queryByText("01/11/2026")).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Ver todas" }));
+    expect(screen.getByText("03/11/2026")).toBeInTheDocument();
+    expect(screen.getByText("04/11/2026")).toBeInTheDocument();
+  });
+
   it("a unidade vem da URL (atalho da tela Unidades)", async () => {
     renderizar([ronda(1), ronda(2, { unidade: 2, unidade_nome: "Macaé", data_prevista: "2026-11-17" })], "unidade=2");
     expect(await screen.findByText("17/11/2026")).toBeInTheDocument();
