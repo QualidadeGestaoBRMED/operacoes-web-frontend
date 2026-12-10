@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRouter, useSearchParams } from "next/navigation";
 import { SWRConfig } from "swr";
@@ -19,6 +19,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
 }));
 
 import { buscarRecorrencia, listarUnidadesManutencao } from "@/lib/gestaoManutencao";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 const replace = vi.fn();
 const push = vi.fn();
@@ -254,5 +255,156 @@ describe("PainelRecorrencia (STC-1048)", () => {
     expect(screen.getByLabelText("De")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Unidade" })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Por unidade" })).not.toBeInTheDocument();
+  });
+});
+
+describe("PainelRecorrencia no celular (STC-1213)", () => {
+  const LISTA =
+    "/modulos/gestao-manutencao/ocorrencias?data_de=2026-10-26&data_ate=2026-11-24&status=todos";
+
+  beforeEach(() => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+  });
+
+  it("abre em Equipamento, uma lista só, e o que apareceu uma vez fica recolhido", async () => {
+    const user = userEvent.setup();
+    renderizar();
+
+    const ar = await screen.findByRole("link", { name: /Ar-condicionado 1/ });
+    expect(ar).toHaveAttribute("href", `${LISTA}&unidade=1&sala=10&equipamento=5&recorrencia=1`);
+    expect(ar).toHaveTextContent("Recepção · Niterói");
+    expect(ar).toHaveTextContent("3vezes");
+    const fichas = screen.getByRole("group", { name: "Agrupar por" });
+    expect(within(fichas).getByRole("button", { name: "2 Equipamento" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByText(/teve mais de uma ocorrência/)).toHaveTextContent(
+      "1 equipamento teve mais de uma ocorrência",
+    );
+    // Sem as três tabelas do computador.
+    expect(screen.queryByRole("region", { name: "Por unidade" })).not.toBeInTheDocument();
+
+    expect(screen.queryByRole("link", { name: /Cadeira/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Uma vez só: 1 equipamento/ }));
+    expect(screen.getByRole("link", { name: /Cadeira/ })).toHaveTextContent("1vez");
+  });
+
+  it("trocar a ficha troca a lista sem refazer a busca", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByRole("link", { name: /Ar-condicionado 1/ });
+    const chamadas = vi.mocked(buscarRecorrencia).mock.calls.length;
+
+    await user.click(screen.getByRole("button", { name: "2 Unidade" }));
+
+    expect(screen.getByRole("link", { name: /Niterói/ })).toHaveAttribute(
+      "href",
+      `${LISTA}&unidade=1&recorrencia=1`,
+    );
+    expect(screen.getByRole("link", { name: /Macaé/ })).toBeInTheDocument();
+    expect(screen.getByText(/tiveram mais de uma ocorrência/)).toHaveTextContent(
+      "2 unidades tiveram mais de uma ocorrência",
+    );
+    expect(screen.queryByRole("button", { name: /Uma vez só/ })).not.toBeInTheDocument();
+    expect(buscarRecorrencia).toHaveBeenCalledTimes(chamadas);
+  });
+
+  it("a folha tem Unidade e Categoria em pílulas, e só vale ao aplicar", async () => {
+    const user = userEvent.setup();
+    renderizar("unidade=1");
+    await screen.findByRole("link", { name: /Ar-condicionado 1/ });
+    expect(screen.getByRole("button", { name: "Filtros, 1 ativo" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Filtros, 1 ativo" }));
+    const categoria = await screen.findByRole("group", { name: "Categoria" });
+    await user.click(within(categoria).getByRole("button", { name: "Mobiliário" }));
+    expect(buscarRecorrencia).not.toHaveBeenCalledWith(
+      expect.objectContaining({ categoria: "mobiliario" }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(buscarRecorrencia).toHaveBeenLastCalledWith(
+      expect.objectContaining({ unidade: 1, categoria: "mobiliario" }),
+    );
+    expect(replace).not.toHaveBeenCalled();
+
+    // Limpar tira a unidade da URL ao aplicar.
+    await user.click(screen.getByRole("button", { name: "Filtros, 2 ativos" }));
+    await user.click(await screen.findByRole("button", { name: "Limpar" }));
+    await user.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(replace).toHaveBeenCalledWith("/modulos/gestao-manutencao/ocorrencias/recorrencia", {
+      scroll: false,
+    });
+    await waitFor(() =>
+      expect(buscarRecorrencia).toHaveBeenLastCalledWith(
+        expect.objectContaining({ categoria: undefined }),
+      ),
+    );
+  });
+
+  it("o período fica ao lado dos Filtros, com opções de um toque", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByRole("link", { name: /Ar-condicionado 1/ });
+    const periodo = screen.getByRole("combobox", { name: "Período" });
+    expect(periodo).toHaveTextContent("Últimos 30 dias");
+    expect(screen.queryByLabelText("De")).not.toBeInTheDocument();
+
+    await user.click(periodo);
+    await user.click(await screen.findByRole("option", { name: "Últimos 7 dias" }));
+    expect(buscarRecorrencia).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data_de: "2026-11-18", data_ate: "2026-11-24" }),
+    );
+
+    await user.click(screen.getByRole("combobox", { name: "Período" }));
+    await user.click(await screen.findByRole("option", { name: "Escolher datas" }));
+    expect(screen.getByLabelText("De")).toHaveValue("2026-11-18");
+    expect(screen.getByRole("combobox", { name: "Período" })).toHaveTextContent("18/11 a 24/11");
+  });
+
+  it("vindo do Mais recorrente, um período que não é de um toque aparece em datas", async () => {
+    renderizar("data_de=2026-11-01&data_ate=2026-11-20");
+    await screen.findByRole("link", { name: /Ar-condicionado 1/ });
+
+    expect(screen.getByRole("combobox", { name: "Período" })).toHaveTextContent("01/11 a 20/11");
+    expect(screen.getByLabelText("De")).toHaveValue("2026-11-01");
+    expect(screen.getByLabelText("Até")).toHaveValue("2026-11-20");
+  });
+
+  it("a explicação da conta sai da tela e vai para o ?", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByRole("link", { name: /Ar-condicionado 1/ });
+    expect(screen.queryByText(/Não contam as canceladas/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Como a recorrência é contada" }));
+    expect(await screen.findByText(/Não contam as canceladas/)).toBeInTheDocument();
+  });
+
+  it("abrir o período fecha a dica, que não fica por baixo das opções", async () => {
+    const user = userEvent.setup();
+    renderizar();
+    await screen.findByRole("link", { name: /Ar-condicionado 1/ });
+    await user.click(screen.getByRole("button", { name: "Como a recorrência é contada" }));
+    expect(await screen.findByText(/Não contam as canceladas/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("combobox", { name: "Período" }));
+
+    expect(await screen.findByRole("option", { name: "Últimos 7 dias" })).toBeInTheDocument();
+    expect(screen.queryByText(/Não contam as canceladas/)).not.toBeInTheDocument();
+  });
+
+  it("sem ocorrência no período, a lista avisa uma vez", async () => {
+    vi.mocked(buscarRecorrencia).mockResolvedValue({
+      ...RECORRENCIA,
+      por_unidade: [],
+      por_sala: [],
+      por_equipamento: [],
+    });
+    renderizar();
+
+    expect(await screen.findAllByText("Nenhuma ocorrência no período.")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "0 Equipamento" })).toBeInTheDocument();
   });
 });

@@ -23,6 +23,7 @@ export function ResumoEmBotoes<T extends string>({
   selecionado,
   onSelecionar,
   contexto,
+  colunas,
 }: {
   /** Nome do grupo para o leitor de tela. */
   rotulo: string;
@@ -31,6 +32,9 @@ export function ResumoEmBotoes<T extends string>({
   selecionado: T | null;
   onSelecionar: (valor: T) => void;
   contexto?: ReactNode;
+  /** Larguras das colunas (`grid-template-columns`), quando um rótulo é mais
+   * longo que os outros. Sem ela, colunas iguais. */
+  colunas?: string;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -38,7 +42,7 @@ export function ResumoEmBotoes<T extends string>({
         role="group"
         aria-label={rotulo}
         className="grid gap-1.5"
-        style={{ gridTemplateColumns: `repeat(${opcoes.length}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: colunas ?? `repeat(${opcoes.length}, minmax(0, 1fr))` }}
       >
         {opcoes.map((opcao) => {
           const ativo = opcao.valor === selecionado;
