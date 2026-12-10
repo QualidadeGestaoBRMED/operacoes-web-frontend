@@ -168,4 +168,21 @@ describe("LerQrCode", () => {
     await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+
+  it("com a câmera aberta, a página de trás sai do alcance; ao fechar, o foco volta ao botão", async () => {
+    const { container } = render(<LerQrCode />);
+    const botao = screen.getByRole("button", { name: "Ler QR Code" });
+    await userEvent.click(botao);
+    await screen.findByText("Aponte para o QR Code da sala");
+
+    expect(container).toHaveAttribute("inert");
+    expect(container).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("dialog")).not.toHaveAttribute("inert");
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(container).not.toHaveAttribute("inert");
+    expect(container).not.toHaveAttribute("aria-hidden");
+    expect(botao).toHaveFocus();
+  });
 });
