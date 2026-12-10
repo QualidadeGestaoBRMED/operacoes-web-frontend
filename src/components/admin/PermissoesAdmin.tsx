@@ -625,7 +625,15 @@ export function PermissoesAdmin() {
           própria; um select cresce em altura (1 opção a mais na lista), não
           em largura, então não sobrecarrega o cabeçalho quando uma 3ª seção
           aparecer. Sem subtítulo -- "Administração" já é suficiente. */}
-      <div className="flex flex-col gap-2 pb-5 sm:flex-row sm:items-center sm:justify-between">
+      {/* No celular, os Parâmetros de Manutenção chegam pelas abas do módulo,
+          que já dizem onde a pessoa está: sem "Administração" e sem o
+          seletor (STC-1275). As outras seções seguem por Mais > Administração. */}
+      <div
+        className={cn(
+          "flex flex-col gap-2 pb-5 sm:flex-row sm:items-center sm:justify-between",
+          ehMobile && abaEfetiva === "parametros-manutencao" && "hidden",
+        )}
+      >
         <div className="flex items-center gap-2.5">
           <ShieldCheck className="size-5 shrink-0 text-secondary" />
           <h1 className="text-lg font-semibold text-foreground">

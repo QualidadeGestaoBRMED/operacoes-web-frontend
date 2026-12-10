@@ -78,19 +78,29 @@ export function FormTipoEquipamento({
   tipo,
   onFechar,
   onGravar,
+  onAlternarAtivo,
 }: {
   aberto: boolean;
   /** null: tipo novo. */
   tipo: TipoEquipamento | null;
   onFechar: () => void;
   onGravar: (id: number | null, payload: TipoEquipamentoPayload) => Promise<unknown>;
+  /** No celular (STC-1275), onde a lista não tem o botão: ativa ou desativa
+   * o tipo, no rodapé. No computador fica na tabela. */
+  onAlternarAtivo?: () => void;
 }) {
   return (
     <Dialog open={aberto} onOpenChange={(open) => !open && onFechar()}>
       <DialogContent className="flex max-h-[85vh] max-w-[min(38rem,calc(100%-2rem))] flex-col gap-0 overflow-hidden p-0">
         {/* key: cada abertura começa do tipo como está agora. */}
         {aberto && (
-          <Conteudo key={tipo?.id ?? "novo"} tipo={tipo} onFechar={onFechar} onGravar={onGravar} />
+          <Conteudo
+            key={tipo?.id ?? "novo"}
+            tipo={tipo}
+            onFechar={onFechar}
+            onGravar={onGravar}
+            onAlternarAtivo={onAlternarAtivo}
+          />
         )}
       </DialogContent>
     </Dialog>
@@ -98,6 +108,7 @@ export function FormTipoEquipamento({
 }
 
 function Conteudo({
+  onAlternarAtivo,
   tipo,
   onFechar,
   onGravar,
@@ -105,6 +116,7 @@ function Conteudo({
   tipo: TipoEquipamento | null;
   onFechar: () => void;
   onGravar: (id: number | null, payload: TipoEquipamentoPayload) => Promise<unknown>;
+  onAlternarAtivo?: () => void;
 }) {
   const [nome, setNome] = useState(tipo?.nome ?? "");
   const [categoria, setCategoria] = useState<CategoriaEquipamento | "">(tipo?.categoria ?? "");
@@ -395,6 +407,17 @@ function Conteudo({
       </fieldset>
 
       <DialogFooter className="border-t border-border px-6 py-4">
+        {tipo && onAlternarAtivo && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="sm:mr-auto"
+            disabled={salvando}
+            onClick={onAlternarAtivo}
+          >
+            {tipo.ativo ? "Desativar" : "Ativar"}
+          </Button>
+        )}
         <Button type="button" variant="outline" disabled={salvando} onClick={onFechar}>
           Cancelar
         </Button>

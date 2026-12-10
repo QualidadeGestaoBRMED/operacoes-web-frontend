@@ -26,6 +26,7 @@ import { normalizarBusca, ROTA_UNIDADES } from "@/lib/gestaoManutencao";
 import { ordenarPor, proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { cn } from "@/lib/utils";
 import type { TipoSala, TipoSalaPayload } from "@/types/gestaoManutencao";
+import { CatalogoNoCelular } from "./CatalogoNoCelular";
 import { FormTipoSala } from "./FormTipoSala";
 
 const FILTROS_SITUACAO = ["todos", "ativos", "inativos"] as const;
@@ -121,6 +122,87 @@ export function TabelaTiposSala() {
     } catch (erro) {
       toast.error(extrairMensagemErro(erro));
     }
+  }
+
+  const formulario = (
+    <FormTipoSala
+      aberto={editando !== null}
+      tipo={editando === "novo" ? null : editando}
+      tiposEquipamento={tiposEquipamento}
+      erroTiposEquipamento={erroTiposEquipamento}
+      onFechar={() => setEditando(null)}
+      onGravar={gravarERecarregarNoErro}
+      onAlternarAtivo={
+        ehMobile && editando && editando !== "novo"
+          ? () => {
+              setEditando(null);
+              void alternarAtivo(editando);
+            }
+          : undefined
+      }
+    />
+  );
+
+  // No celular (STC-1275): cartões por nome, com quantos equipamentos a sala
+  // nova traz (quais são, aparece ao tocar), e os inativos recolhidos no fim.
+  if (ehMobile) {
+    const termo = normalizarBusca(busca.trim());
+    const daBusca = (tiposSala ?? [])
+      .filter((tipo) => !termo || normalizarBusca(tipo.nome).includes(termo))
+      .toSorted((a, b) => a.nome.localeCompare(b.nome));
+    return (
+      <div className="flex min-w-0 flex-col">
+        {mensagemErro ? (
+          <div className="flex flex-col items-start gap-2 text-sm text-destructive">
+            Não foi possível carregar os tipos de sala: {mensagemErro}
+            <Button size="sm" variant="outline" onClick={recarregar}>
+              Tentar novamente
+            </Button>
+          </div>
+        ) : isLoading || !tiposSala ? (
+          <p className="text-sm text-muted-foreground">Carregando...</p>
+        ) : (
+          <CatalogoNoCelular
+            rotulo="Tipos de sala"
+            busca={busca}
+            onBuscar={setBusca}
+            ajuda={
+              <p>
+                Modelos usados ao cadastrar as salas de cada unidade: ao criar uma sala em{" "}
+                <Link
+                  href={ROTA_UNIDADES}
+                  className="font-medium text-foreground underline underline-offset-2"
+                >
+                  Unidades
+                </Link>{" "}
+                e escolher o tipo, a lista dela já vem preenchida com o que está aqui. Mudar um
+                tipo não altera as salas que já existem.
+              </p>
+            }
+            onNovo={() => setEditando("novo")}
+            itens={daBusca.map((tipo) => {
+              const total = totalDeEquipamentos(tipo);
+              return {
+                id: tipo.id,
+                nome: tipo.nome,
+                ativo: tipo.ativo,
+                detalhe:
+                  total === 0
+                    ? "Vem vazia"
+                    : `Vem com ${total} ${total === 1 ? "equipamento" : "equipamentos"}`,
+              };
+            })}
+            onAbrir={(id) => setEditando(tiposSala.find((tipo) => tipo.id === id) ?? null)}
+            semResultado={
+              tiposSala.length === 0
+                ? "Nenhum tipo de sala ainda. Crie um (ex.: Consultório) com o que essas salas costumam ter."
+                : "Nenhum tipo de sala encontrado."
+            }
+          />
+        )}
+        {formulario}
+      </div>
+    );
   }
 
   return (
@@ -298,14 +380,7 @@ export function TabelaTiposSala() {
         </div>
       )}
 
-      <FormTipoSala
-        aberto={editando !== null}
-        tipo={editando === "novo" ? null : editando}
-        tiposEquipamento={tiposEquipamento}
-        erroTiposEquipamento={erroTiposEquipamento}
-        onFechar={() => setEditando(null)}
-        onGravar={gravarERecarregarNoErro}
-      />
+      {formulario}
     </div>
   );
 }

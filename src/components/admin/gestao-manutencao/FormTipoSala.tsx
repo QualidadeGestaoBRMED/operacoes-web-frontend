@@ -38,6 +38,7 @@ export function FormTipoSala({
   erroTiposEquipamento,
   onFechar,
   onGravar,
+  onAlternarAtivo,
 }: {
   aberto: boolean;
   /** null: tipo novo. */
@@ -47,6 +48,9 @@ export function FormTipoSala({
   erroTiposEquipamento?: string | null;
   onFechar: () => void;
   onGravar: (id: number | null, payload: TipoSalaPayload) => Promise<unknown>;
+  /** No celular (STC-1275), onde a lista não tem o botão: ativa ou desativa
+   * o tipo, no rodapé. No computador fica na tabela. */
+  onAlternarAtivo?: () => void;
 }) {
   return (
     <Dialog open={aberto} onOpenChange={(open) => !open && onFechar()}>
@@ -58,6 +62,7 @@ export function FormTipoSala({
             tiposEquipamento={tiposEquipamento}
             onFechar={onFechar}
             onGravar={onGravar}
+            onAlternarAtivo={onAlternarAtivo}
           />
         ) : (
           <div className="space-y-3 p-6">
@@ -80,6 +85,7 @@ export function FormTipoSala({
 }
 
 function Conteudo({
+  onAlternarAtivo,
   tipo,
   tiposEquipamento,
   onFechar,
@@ -89,6 +95,7 @@ function Conteudo({
   tiposEquipamento: TipoEquipamento[];
   onFechar: () => void;
   onGravar: (id: number | null, payload: TipoSalaPayload) => Promise<unknown>;
+  onAlternarAtivo?: () => void;
 }) {
   const ativos = new Set(tiposEquipamento.filter((item) => item.ativo).map((item) => item.id));
   const padroes = tipo?.equipamentos_padrao ?? [];
@@ -239,6 +246,17 @@ function Conteudo({
       </fieldset>
 
       <DialogFooter className="border-t border-border px-6 py-4">
+        {tipo && onAlternarAtivo && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="sm:mr-auto"
+            disabled={salvando}
+            onClick={onAlternarAtivo}
+          >
+            {tipo.ativo ? "Desativar" : "Ativar"}
+          </Button>
+        )}
         <Button type="button" variant="outline" disabled={salvando} onClick={onFechar}>
           Cancelar
         </Button>

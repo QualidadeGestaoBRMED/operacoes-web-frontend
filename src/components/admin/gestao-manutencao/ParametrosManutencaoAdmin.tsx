@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { AbaControlesRonda } from "./AbaControlesRonda";
 import { TabelaTiposEquipamento } from "./TabelaTiposEquipamento";
 import { TabelaTiposSala } from "./TabelaTiposSala";
@@ -19,6 +20,8 @@ type AbaParametros = "tipos-equipamento" | "tipos-sala" | "controles-ronda";
  */
 export function ParametrosManutencaoAdmin({ hidden }: { hidden?: boolean }) {
   const [aba, setAba] = useState<AbaParametros>("tipos-equipamento");
+  // No celular, nomes curtos que cabem em 360 px sem rolar (STC-1275).
+  const ehCelular = useMediaQuery("(max-width: 639px)");
 
   return (
     <div hidden={hidden} className="flex min-h-0 flex-1 flex-col overflow-y-auto sm:overflow-visible">
@@ -33,13 +36,13 @@ export function ParametrosManutencaoAdmin({ hidden }: { hidden?: boolean }) {
           className="scrollbar-discreta h-11 w-full max-w-full shrink-0 justify-start gap-5 overflow-x-auto overflow-y-hidden rounded-none border-b border-border bg-transparent"
         >
           <TabsTrigger value="tipos-equipamento" className={CLASSE_ABA}>
-            Equipamentos e estrutura
+            {ehCelular ? "Equipamentos" : "Equipamentos e estrutura"}
           </TabsTrigger>
           <TabsTrigger value="tipos-sala" className={CLASSE_ABA}>
             Tipos de sala
           </TabsTrigger>
           <TabsTrigger value="controles-ronda" className={CLASSE_ABA}>
-            Controles da ronda
+            {ehCelular ? "Controles" : "Controles da ronda"}
           </TabsTrigger>
         </TabsList>
 
