@@ -35,6 +35,7 @@ import {
 import { rotaDasOcorrenciasDaRonda } from "@/lib/ocorrenciasManutencao";
 import { cn, formatarDataHora } from "@/lib/utils";
 import type { RondaDetalhe, SalaDaRonda } from "@/types/gestaoManutencao";
+import { LerQrCode } from "../LerQrCode";
 import { SeloSituacaoSalaDaRonda } from "../inspecao/SeloSituacaoSalaDaRonda";
 import { ModalEncerrarRonda } from "./ModalEncerrarRonda";
 import { ModalLiberarSemQr } from "./ModalLiberarSemQr";
@@ -330,6 +331,9 @@ export function PaginaRonda({ id }: { id: number }) {
   const emInspecao = ronda.salas.find((sala) => sala.situacao === "em_inspecao") ?? null;
   const avisoDeComeco =
     ronda.situacao === "prevista" && ehResponsavel && ronda.data_prevista === hoje;
+  // Ronda de hoje em andamento, com sala por fazer: o botão de ler a próxima.
+  const leProximaSala =
+    ehResponsavel && ronda.data_prevista === hoje && ronda.situacao === "em_andamento" && primeiraPendente !== null;
 
   function podeIniciarLiberada(sala: SalaDaRonda) {
     return ehResponsavel && deHojeEmCurso && sala.origem === "liberada_sem_qr" && sala.situacao === "pendente";
@@ -516,12 +520,21 @@ export function PaginaRonda({ id }: { id: number }) {
                 )}
               </section>
             ) : (
-              avisoDeComeco && (
-                <p className="rounded-md border border-secondary/30 bg-secondary/5 px-3 py-2 text-[13px]">
-                  Para começar, leia o QR Code de qualquer sala. A ordem abaixo é o roteiro sugerido.
-                </p>
+              (avisoDeComeco || leProximaSala) && (
+                // A leitura pelo Atlas (STC-1217), sem sair do app instalado;
+                // a câmera do celular continua valendo.
+                <div className="flex flex-col gap-2 rounded-lg border border-secondary/30 bg-secondary/5 p-3">
+                  <p className="text-[13px]">
+                    {avisoDeComeco
+                      ? "Para começar, leia o QR Code de qualquer sala."
+                      : "Para a próxima sala, leia o QR Code dela."}{" "}
+                    A ordem abaixo é o roteiro sugerido.
+                  </p>
+                  <LerQrCode />
+                </div>
               )
             )}
+            {emInspecao && leProximaSala && <LerQrCode variante="secundario" />}
             {ronda.salas.length === 0 ? (
               <p className="py-6 text-center text-[13px] text-muted-foreground">A unidade não tem sala ativa.</p>
             ) : (

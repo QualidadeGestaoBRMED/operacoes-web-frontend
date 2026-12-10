@@ -30,6 +30,14 @@ describe("construirCsp", () => {
     expect(csp).toContain("frame-ancestors 'none'");
   });
 
+  // O leitor de QR Code (STC-1217) decodifica num worker de blob URL quando
+  // o navegador não tem o leitor nativo (iPhone).
+  it("permite worker-src só de 'self' e blob:", () => {
+    const csp = construirCsp("qualquer");
+
+    expect(csp).toContain("worker-src 'self' blob:");
+  });
+
   it("mantém style-src com 'unsafe-inline' (decisão documentada, style={{}} dinâmico)", () => {
     const csp = construirCsp("qualquer");
 

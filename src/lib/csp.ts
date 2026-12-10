@@ -88,6 +88,11 @@ export function construirCsp(nonce: string): string {
     // E2E); com R2, o preview embeda a URL assinada do PDF direto do bucket
     // (comBucket, acima). Nenhuma outra origem.
     comBucket("frame-src 'self' blob:"),
+    // Ler QR Code (STC-1217): sem o leitor nativo do navegador (o Safari do
+    // iPhone não tem), a biblioteca decodifica num worker criado de uma blob
+    // URL montada pela própria página. Sem "blob:", a câmera abre e nunca lê.
+    // Só a página cria essa URL, e script de fora segue barrado pelo nonce.
+    "worker-src 'self' blob:",
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",

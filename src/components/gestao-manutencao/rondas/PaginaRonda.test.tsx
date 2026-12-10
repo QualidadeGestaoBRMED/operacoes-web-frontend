@@ -418,6 +418,55 @@ describe("PaginaRonda", () => {
       expect(screen.queryByRole("region", { name: "Agora" })).not.toBeInTheDocument();
       expect(screen.getByText(/Para começar, leia o QR Code de qualquer sala/)).toBeInTheDocument();
       expect(screen.queryByText("Pendente")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Ler QR Code" })).toBeInTheDocument();
+    });
+
+    it("Ler QR Code pelo Atlas: abaixo de Agora e, sem sala aberta, para a próxima (STC-1217)", async () => {
+      vi.mocked(buscarRonda).mockResolvedValue(ronda());
+      const { unmount } = renderizar();
+      await screen.findByRole("region", { name: "Agora" });
+      expect(screen.getByRole("button", { name: "Ler QR Code" })).toBeInTheDocument();
+      unmount();
+
+      vi.mocked(buscarRonda).mockResolvedValue(
+        ronda({
+          salas: [
+            sala(1, "Recepção", { inspecao: 30, situacao: "finalizada" }),
+            sala(2, "Copa"),
+          ],
+        }),
+      );
+      renderizar();
+      expect(await screen.findByText(/Para a próxima sala, leia o QR Code dela/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Ler QR Code" })).toBeInTheDocument();
+    });
+
+    it("sem Ler QR Code para quem só acompanha, ronda de outro dia ou sem sala por fazer", async () => {
+      usuario.usuarioId = 1;
+      vi.mocked(buscarRonda).mockResolvedValue(ronda());
+      const { unmount } = renderizar();
+      await screen.findByText("1 de 3 salas feitas · faltam 2");
+      expect(screen.queryByRole("button", { name: "Ler QR Code" })).not.toBeInTheDocument();
+      unmount();
+
+      usuario.usuarioId = 9;
+      vi.mocked(buscarRonda).mockResolvedValue(ronda({ data_prevista: "2026-11-16" }));
+      const outroDia = renderizar();
+      await screen.findByText("1 de 3 salas feitas · faltam 2");
+      expect(screen.queryByRole("button", { name: "Ler QR Code" })).not.toBeInTheDocument();
+      outroDia.unmount();
+
+      vi.mocked(buscarRonda).mockResolvedValue(
+        ronda({
+          salas: [
+            sala(1, "Recepção", { inspecao: 30, situacao: "finalizada" }),
+            sala(2, "Copa", { inspecao: 31, situacao: "em_inspecao" }),
+          ],
+        }),
+      );
+      renderizar();
+      await screen.findByRole("region", { name: "Agora" });
+      expect(screen.queryByRole("button", { name: "Ler QR Code" })).not.toBeInTheDocument();
     });
   });
 });
