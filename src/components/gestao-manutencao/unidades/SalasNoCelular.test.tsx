@@ -145,9 +145,13 @@ beforeEach(() => {
 });
 
 describe("pendenciasDaSala (STC-1276)", () => {
-  it("diz o quê em cada pendência, sem o ponto final da descrição", () => {
-    expect(pendenciasDaSala(COM_OCORRENCIA_NOVA)[0].texto).toBe("Pia entupida · há 3 dias");
-    expect(pendenciasDaSala(NAO_CONFORME)[0].texto).toMatch(/^Cadeira 02 · Estofado · não conforme em \d\d\/\d\d$/);
+  it("o cartão diz o tipo e há quanto tempo; a folha, qual é o problema", () => {
+    const [ocorrencia] = pendenciasDaSala(COM_OCORRENCIA_NOVA);
+    expect(ocorrencia.texto).toBe("1 ocorrência aberta · há 3 dias");
+    expect(ocorrencia.detalhe).toBe("Pia entupida · há 3 dias");
+    const [naoConforme] = pendenciasDaSala(NAO_CONFORME);
+    expect(naoConforme.texto).toMatch(/^1 item não conforme · \d\d\/\d\d$/);
+    expect(naoConforme.detalhe).toBe("Cadeira 02 · Estofado");
     expect(pendenciasDaSala(SUSPEITA)[0].texto).toMatch(/^Inspeção de 1 min · Felipe · \d\d\/\d\d$/);
     expect(pendenciasDaSala(SEM_INSPECAO)[0].texto).toBe("Nunca inspecionada");
     expect(pendenciasDaSala(EM_DIA)).toEqual([]);
@@ -157,7 +161,7 @@ describe("pendenciasDaSala (STC-1276)", () => {
   it("sem pendencias na resposta, só a situação da sala", () => {
     const antiga = { ...COM_OCORRENCIA_NOVA, pendencias: undefined };
     expect(pendenciasDaSala(antiga)).toEqual([
-      { tipo: "ocorrencia", texto: "Ocorrência aberta", quantidade: 1 },
+      { tipo: "ocorrencia", texto: "1 ocorrência aberta", quantidade: 1 },
     ]);
   });
 });
@@ -167,9 +171,8 @@ describe("SalasNoCelular (STC-1276)", () => {
     renderizar([EM_DIA, SEM_INSPECAO, SUSPEITA, NAO_CONFORME, COM_OCORRENCIA_NOVA, COM_OCORRENCIA_ANTIGA, DESATIVADA]);
     await screen.findByText("Sanitário");
     expect(nomesDosCartoes()).toEqual(["Sanitário", "Copa", "Recepção", "Exame 05", "Cabine 01"]);
-    // A ocorrência a mais aparece como "+1 ocorrência".
     expect(screen.getByRole("button", { name: /^Sanitário/ })).toHaveTextContent(
-      "Descarga com vazamento · há 8 dias · +1 ocorrência",
+      "2 ocorrências abertas · a mais antiga há 8 dias",
     );
   });
 
@@ -224,7 +227,7 @@ describe("SalasNoCelular (STC-1276)", () => {
     const folha = await screen.findByRole("dialog", { name: "Sanitário" });
     // Sem a inspeção (o teste não a carrega), o resumo da lista.
     expect(within(folha).getByText("Descarga com vazamento · há 8 dias")).toBeInTheDocument();
-    expect(within(folha).getByRole("heading", { name: "Ocorrência aberta" })).toBeInTheDocument();
+    expect(within(folha).getByRole("heading", { name: "2 ocorrências abertas" })).toBeInTheDocument();
     expect(within(folha).getByRole("heading", { name: "Equipamentos (1)" })).toBeInTheDocument();
     expect(within(folha).getByText("Ar-condicionado")).toBeInTheDocument();
     expect(within(folha).queryByRole("link", { name: "Ocorrências da sala" })).not.toBeInTheDocument();
