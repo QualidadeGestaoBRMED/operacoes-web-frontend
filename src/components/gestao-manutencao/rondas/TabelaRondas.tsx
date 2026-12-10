@@ -128,7 +128,7 @@ function OcorrenciasDaRonda({ ronda }: { ronda: Ronda }) {
  * gere usa só por exceção (a ronda fecha sozinha na última sala, STC-1258),
  * não fica a um clique por engano.
  */
-function AcoesDaRonda({
+export function AcoesDaRonda({
   ronda,
   onRemarcar,
   onEncerrar,
