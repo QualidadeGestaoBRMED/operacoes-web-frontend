@@ -17,7 +17,8 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   listarUnidadesManutencao: vi.fn(),
 }));
 
-import { listarUnidadesManutencao } from "@/lib/gestaoManutencao";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { hojeDasRondas, listarUnidadesManutencao } from "@/lib/gestaoManutencao";
 
 const replace = vi.fn();
 const push = vi.fn();
@@ -72,6 +73,7 @@ function renderizar(unidades: UnidadeManutencao[], busca = "") {
 }
 
 beforeEach(() => {
+  vi.mocked(useMediaQuery).mockReturnValue(false);
   replace.mockReset();
   push.mockReset();
   vi.mocked(useRouter).mockReturnValue({ replace, push } as unknown as ReturnType<typeof useRouter>);
@@ -268,5 +270,109 @@ describe("PainelUnidades", () => {
     for (const nome of ["Sem rondas (responsável ou sala)", "Sem responsável", "Sem sala ativa"]) {
       expect(screen.queryByRole("option", { name: nome })).not.toBeInTheDocument();
     }
+  });
+});
+
+describe("PainelUnidades no celular (STC-1274)", () => {
+  beforeEach(() => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+  });
+
+  it("cartões com perfil, rondas e o que pede ação; sem o seletor Lista e Planta", async () => {
+    // Data do ano corrente sem o ano; de outro ano, com ele.
+    const hoje = hojeDasRondas();
+    renderizar([
+      {
+        ...NITEROI,
+        pode_gerir: true,
+        salas_duracao_suspeita: 1,
+        ultima_ronda: "2025-06-01",
+        proxima_ronda: hoje,
+      },
+    ]);
+    const cartao = await screen.findByRole("button", { name: /^Niterói/ });
+    expect(cartao).toHaveTextContent("Fixo · Seg e Qui · Carlos Souza");
+    expect(cartao).toHaveTextContent(
+      `Última ronda 01/06/2025 · próxima ${hoje.slice(8, 10)}/${hoje.slice(5, 7)}`,
+    );
+    expect(cartao).toHaveTextContent("2 ocorrências abertas");
+    expect(cartao).toHaveTextContent("1 sala com duração suspeita");
+    expect(screen.queryByRole("navigation", { name: "Visão das unidades" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(cartao);
+    expect(push).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades/1");
+  });
+
+  it("as sem perfil vêm num grupo depois das demais, com Cadastrar perfil para quem gere", async () => {
+    const user = userEvent.setup();
+    renderizar([
+      unidade(2, "Angra", { pode_gerir: true }),
+      unidade(3, "Búzios"),
+      unidade(4, "Cabo Frio", { ativa: false }),
+      NITEROI,
+    ]);
+    const grupo = await screen.findByRole("region", { name: /Sem perfil · 2/ });
+    expect(within(grupo).getByText("Angra")).toBeInTheDocument();
+    expect(within(grupo).getByText("Búzios")).toBeInTheDocument();
+    // Desativada fica no fim da lista principal, não no grupo.
+    expect(within(grupo).queryByText("Cabo Frio")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Cabo Frio/ })).toHaveTextContent("Unidade desativada");
+    expect(within(grupo).getAllByRole("button", { name: /Cadastrar perfil/ })).toHaveLength(1);
+
+    await user.click(within(grupo).getByRole("button", { name: "Cadastrar perfil de Angra" }));
+    expect(push).toHaveBeenCalledWith("/modulos/gestao-manutencao/unidades/2?perfil=abrir");
+  });
+
+  it("botões de contagem filtram e tocar de novo volta para todas; Duração suspeita só para quem gere", async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderizar([NITEROI, unidade(2, "Macaé")]);
+    await screen.findByRole("button", { name: /^Niterói/ });
+    const resumo = screen.getByRole("group", { name: "Resumo das unidades" });
+    expect(within(resumo).queryByRole("button", { name: /duração suspeita/ })).not.toBeInTheDocument();
+    expect(within(resumo).queryByRole("button", { name: /sem rondas/ })).not.toBeInTheDocument();
+
+    const ocorrencias = within(resumo).getByRole("button", { name: "2 ocorrências abertas" });
+    await user.click(ocorrencias);
+    expect(ocorrencias).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText("Macaé")).not.toBeInTheDocument();
+    await user.click(ocorrencias);
+    expect(ocorrencias).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("Macaé")).toBeInTheDocument();
+    unmount();
+
+    renderizar([{ ...NITEROI, pode_gerir: true, salas_duracao_suspeita: 3 }]);
+    expect(await screen.findByRole("button", { name: "3 duração suspeita" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "0 sem rondas" })).toBeInTheDocument();
+  });
+
+  it("a folha de filtros tem as situações sem botão e conta o filtro aplicado", async () => {
+    const user = userEvent.setup();
+    renderizar([
+      { ...NITEROI, pode_gerir: true, responsavel_valido: false },
+      { ...NITEROI, id: 2, nome: "Macaé", pode_gerir: true, responsavel_valido: true },
+    ]);
+    await screen.findByRole("button", { name: /^Macaé/ });
+    await user.click(screen.getByRole("button", { name: "Filtros" }));
+    await user.click(screen.getByRole("combobox", { name: "Situação" }));
+    await user.click(await screen.findByRole("option", { name: "Sem responsável" }));
+    await user.click(screen.getByRole("button", { name: "Aplicar" }));
+    expect(screen.getByRole("button", { name: "Filtros, 1 ativo" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Macaé/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Niterói/ })).toHaveTextContent("Sem responsável");
+  });
+
+  it("ordenar por ocorrências põe a de mais ocorrências primeiro", async () => {
+    const user = userEvent.setup();
+    renderizar([
+      { ...NITEROI, id: 2, nome: "Angra", ocorrencias_abertas: 1 },
+      { ...NITEROI, ocorrencias_abertas: 5 },
+    ]);
+    await screen.findByRole("button", { name: /^Angra/ });
+    await user.click(screen.getByRole("combobox", { name: "Ordenar" }));
+    await user.click(await screen.findByRole("option", { name: "Ocorrências" }));
+    const nomes = screen.getAllByRole("article").map((cartao) => cartao.textContent?.split("Fixo")[0]);
+    expect(nomes).toEqual(["Niterói", "Angra"]);
   });
 });

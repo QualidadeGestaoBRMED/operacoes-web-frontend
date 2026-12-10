@@ -11,6 +11,7 @@ vi.mock("sonner", () => ({ toast: { info: vi.fn(), success: vi.fn(), error: vi.f
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace, push }),
   useSearchParams: () => new URLSearchParams(busca.atual),
+  usePathname: () => "/modulos/gestao-manutencao/unidades",
 }));
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/gestaoManutencao")>()),
