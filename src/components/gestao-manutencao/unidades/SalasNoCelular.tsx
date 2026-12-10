@@ -14,14 +14,13 @@ import {
 } from "@/hooks/useGestaoManutencao";
 import {
   dataCurta,
-  duracaoLegivel,
   hojeDasRondas,
   horaCurta,
   naOrdemDoRoteiro,
   normalizarBusca,
   rotaDaInspecao,
 } from "@/lib/gestaoManutencao";
-import { ROTA_OCORRENCIAS, rotaDaOcorrencia } from "@/lib/ocorrenciasManutencao";
+import { rotaDaOcorrencia } from "@/lib/ocorrenciasManutencao";
 import { cn } from "@/lib/utils";
 import type { Sala, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
 import { diaDaDataHora } from "../ocorrencias/datasNoCartao";
@@ -208,49 +207,60 @@ function GrupoRecolhido({
   );
 }
 
-function Linha({
-  rotulo,
-  children,
-  href,
-}: {
-  rotulo: string;
-  children: React.ReactNode;
-  href?: string;
-}) {
-  const corpo = (
-    <>
-      <span className="text-[12px] text-muted-foreground">{rotulo}</span>
-      <span className="text-[13.5px] break-words">{children}</span>
-    </>
-  );
-  return href ? (
-    <Link
-      href={href}
-      className="flex items-center justify-between gap-3 py-2.5 focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
-    >
-      <span className="flex min-w-0 flex-col gap-0.5">{corpo}</span>
-      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-    </Link>
-  ) : (
-    <div className="flex flex-col gap-0.5 py-2.5">{corpo}</div>
+/** Um bloco da folha, com o título que diz o que ele é. */
+function Bloco({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="text-[12px] font-semibold text-muted-foreground">{titulo}</h3>
+      {children}
+    </section>
   );
 }
 
+/** Uma linha que abre outra tela: o texto, um detalhe embaixo e a seta. */
+function LinhaQueAbre({
+  href,
+  texto,
+  detalhe,
+}: {
+  href: string;
+  texto: string;
+  detalhe?: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className="flex items-center justify-between gap-3 rounded focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+    >
+      <span className="flex min-w-0 flex-col">
+        <span className="text-[14px] break-words">{texto}</span>
+        {detalhe && <span className="text-[12px] text-muted-foreground">{detalhe}</span>}
+      </span>
+      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </Link>
+  );
+}
+
+const TITULO_DA_PENDENCIA: Record<TipoDePendencia, string> = {
+  ocorrencia: "Ocorrência aberta",
+  nao_conforme: "Não conforme",
+  duracao_suspeita: "Duração suspeita",
+  sem_inspecao: "Sem inspeção recente",
+};
+
 /**
- * A sala tocada (STC-1276): só leitura, em texto neutro. As ocorrências
- * abertas (tocar abre cada uma), a última inspeção numa linha e os
- * equipamentos pelo nome, marcando só o que deu não conforme. Editar fica
- * na outra folha.
+ * A sala tocada (STC-1276), só leitura. Responde se a sala tem algum
+ * problema agora: primeiro o que está pendente ("Nada pendente" quando não
+ * há), depois a última inspeção e os equipamentos. Cada bloco tem um título
+ * que diz o que é. Editar fica na outra folha.
  */
 function FolhaDaSala({
   sala,
-  unidade,
   podeEditar,
   onFechar,
   onEditar,
 }: {
   sala: Sala | null;
-  unidade: UnidadeManutencaoDetalhe;
   podeEditar: boolean;
   onFechar: () => void;
   onEditar: (sala: Sala) => void;
@@ -258,14 +268,7 @@ function FolhaDaSala({
   return (
     <Sheet open={sala !== null} onOpenChange={(aberta) => !aberta && onFechar()}>
       <SheetContent>
-        {sala && (
-          <ConteudoDaFolha
-            sala={sala}
-            unidade={unidade}
-            podeEditar={podeEditar}
-            onEditar={onEditar}
-          />
-        )}
+        {sala && <ConteudoDaFolha sala={sala} podeEditar={podeEditar} onEditar={onEditar} />}
       </SheetContent>
     </Sheet>
   );
@@ -273,12 +276,10 @@ function FolhaDaSala({
 
 function ConteudoDaFolha({
   sala,
-  unidade,
   podeEditar,
   onEditar,
 }: {
   sala: Sala;
-  unidade: UnidadeManutencaoDetalhe;
   podeEditar: boolean;
   onEditar: (sala: Sala) => void;
 }) {
@@ -296,8 +297,9 @@ function ConteudoDaFolha({
   );
   const naoConformes = comNaoConforme.size;
   const pendencias = pendenciasDaSala(sala);
-  // A lista da inspeção traz todas as ocorrências abertas da sala; sem
-  // inspeção (ou antes de ela chegar), o resumo da lista.
+  // A inspeção traz todas as ocorrências abertas da sala; sem ela (ou antes
+  // de ela chegar), o resumo da lista. O não conforme fica na linha da
+  // última inspeção.
   const ocorrencias = inspecao?.ocorrencias_abertas ?? [];
   const outras = pendencias.filter(
     (pendencia) =>
@@ -305,10 +307,9 @@ function ConteudoDaFolha({
       pendencia.tipo === "sem_inspecao" ||
       (pendencia.tipo === "ocorrencia" && ocorrencias.length === 0),
   );
-  const temOcorrencia = pendencias.some((pendencia) => pendencia.tipo === "ocorrencia");
 
   return (
-    <div className="scrollbar-discreta flex flex-col gap-3 overflow-y-auto px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
+    <div className="scrollbar-discreta flex flex-col gap-5 overflow-y-auto px-4 pt-4 pb-[max(env(safe-area-inset-bottom),1rem)]">
       <div className="flex flex-col gap-0.5 pr-8">
         <SheetTitle className="text-[17px] font-semibold">{sala.nome}</SheetTitle>
         <SheetDescription className="text-[12.5px]">
@@ -317,42 +318,60 @@ function ConteudoDaFolha({
         </SheetDescription>
       </div>
 
-      <div className="flex flex-col divide-y divide-border">
-        {ocorrencias.map((ocorrencia) => (
-          <Linha
-            key={ocorrencia.id}
-            rotulo={[
-              ocorrencia.equipamento !== null ? nomeDoEquipamento.get(ocorrencia.equipamento) : null,
-              `aberta ${haQuantoTempo(ocorrencia.aberta_em)}`,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-            href={rotaDaOcorrencia(ocorrencia.id)}
-          >
-            {semPontoFinal(ocorrencia.descricao)}
-          </Linha>
-        ))}
-        {outras.map((pendencia) => (
-          <div key={pendencia.tipo} className="py-2.5 text-[13.5px] break-words">
-            {pendencia.texto}
+      {sala.ativa && pendencias.length === 0 && (
+        <p className="text-[14px] font-medium">Nada pendente</p>
+      )}
+
+      {ocorrencias.length > 0 && (
+        <Bloco
+          titulo={`${ocorrencias.length} ${ocorrencias.length === 1 ? "ocorrência aberta" : "ocorrências abertas"}`}
+        >
+          <div className="flex flex-col gap-3">
+            {ocorrencias.map((ocorrencia) => (
+              <LinhaQueAbre
+                key={ocorrencia.id}
+                href={rotaDaOcorrencia(ocorrencia.id)}
+                texto={semPontoFinal(ocorrencia.descricao)}
+                detalhe={[
+                  ocorrencia.equipamento !== null
+                    ? nomeDoEquipamento.get(ocorrencia.equipamento)
+                    : null,
+                  `registrada em ${dataCurta(ocorrencia.aberta_em)} (${haQuantoTempo(ocorrencia.aberta_em)})`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              />
+            ))}
           </div>
-        ))}
-        {ultima && (
-          <Linha rotulo="Última inspeção" href={rotaDaInspecao(ultima.id)}>
-            {[
+        </Bloco>
+      )}
+
+      {outras.map((pendencia) => (
+        <Bloco key={pendencia.tipo} titulo={TITULO_DA_PENDENCIA[pendencia.tipo]}>
+          <p className="text-[14px] break-words">{pendencia.texto}</p>
+        </Bloco>
+      ))}
+
+      {ultima && (
+        <Bloco titulo="Última inspeção">
+          <LinhaQueAbre
+            href={rotaDaInspecao(ultima.id)}
+            texto={[
               `${dataCurta(ultima.fim)} às ${horaCurta(ultima.fim)}`,
-              inspecao?.duracao_segundos != null && duracaoLegivel(inspecao.duracao_segundos),
               inspecao &&
                 (naoConformes === 0
-                  ? "conforme"
-                  : `${naoConformes} ${naoConformes === 1 ? "não conforme" : "não conformes"}`),
+                  ? "tudo conforme"
+                  : `${naoConformes} ${naoConformes === 1 ? "equipamento não conforme" : "equipamentos não conformes"}`),
             ]
               .filter(Boolean)
               .join(" · ")}
-          </Linha>
-        )}
-        {equipamentos && (
-          <Linha rotulo={`Equipamentos · ${ativos.length}`}>
+          />
+        </Bloco>
+      )}
+
+      {equipamentos && (
+        <Bloco titulo={`Equipamentos (${ativos.length})`}>
+          <p className="text-[14px] break-words">
             {ativos.length === 0
               ? "Nenhum cadastrado"
               : ativos.map((equipamento, indice) => (
@@ -364,25 +383,22 @@ function ConteudoDaFolha({
                     )}
                   </span>
                 ))}
-          </Linha>
-        )}
-      </div>
+          </p>
+        </Bloco>
+      )}
 
-      <div className="flex flex-wrap gap-2 pt-1">
-        {temOcorrencia && (
-          <Button asChild variant="outline" size="sm">
-            <Link href={`${ROTA_OCORRENCIAS}?unidade=${unidade.id}&sala=${sala.id}`}>
-              Ocorrências da sala
-            </Link>
-          </Button>
-        )}
-        {podeEditar && sala.ativa && (
-          <Button type="button" variant="outline" size="sm" onClick={() => onEditar(sala)}>
-            <Pencil aria-hidden className="size-3.5" />
-            Editar
-          </Button>
-        )}
-      </div>
+      {podeEditar && sala.ativa && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          onClick={() => onEditar(sala)}
+        >
+          <Pencil aria-hidden className="size-3.5" />
+          Editar sala
+        </Button>
+      )}
     </div>
   );
 }
@@ -609,7 +625,6 @@ export function SalasNoCelular({ unidade }: { unidade: UnidadeManutencaoDetalhe 
 
       <FolhaDaSala
         sala={aberta}
-        unidade={unidade}
         podeEditar={podeCuidar}
         onFechar={() => setAberta(null)}
         onEditar={abrirDaFolha}
