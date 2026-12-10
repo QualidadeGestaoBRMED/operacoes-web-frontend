@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { CircleCheckBig, ClipboardList, Plus, Repeat, TriangleAlert, X } from "lucide-react";
 import { AlterarPrazoSection } from "@/components/demanda/AlterarPrazoSection";
 import { FiltrosNoCelular } from "@/components/FiltrosNoCelular";
-import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
+import { CardIndicador } from "@/components/CardIndicador";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

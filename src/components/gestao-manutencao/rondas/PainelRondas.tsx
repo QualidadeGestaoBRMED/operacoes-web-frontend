@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarCheck, CalendarClock, CalendarX, CircleDashed, DoorOpen, Eye, Plus, Timer, X } from "lucide-react";
-import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
+import { CardIndicador } from "@/components/CardIndicador";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";

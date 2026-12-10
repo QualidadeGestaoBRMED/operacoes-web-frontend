@@ -2,7 +2,7 @@ import { Clock, Users } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatarHoras, minutosDoFator, rotuloDoFator } from "@/lib/gestaoRHHorasExtras";
 import type { PainelHorasExtras } from "@/types/gestaoRH";
-import { CardIndicador } from "./CardIndicador";
+import { CardIndicador } from "@/components/CardIndicador";
 
 /**
  * Parte do total que o fator representa: "88% do total". Nas pontas não

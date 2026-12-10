@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, CalendarOff, Search, Settings2, Timer } from "lucide-react";
-import { CardIndicador } from "@/components/gestao-rh/CardIndicador";
+import { CardIndicador } from "@/components/CardIndicador";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

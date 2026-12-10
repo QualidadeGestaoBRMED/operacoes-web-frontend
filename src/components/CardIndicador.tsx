@@ -4,10 +4,10 @@ import { cn } from "@/lib/utils";
 
 export type CorCard = "vencido" | "atencao" | "andamento" | "neutro";
 
-// Card de indicador dos painéis de Gestão RH. Mesmo desenho e semáforo dos
+// Card de indicador dos painéis do Atlas (Gestão RH, Manutenção). Mesmo desenho e semáforo dos
 // cards da Matriz de Conformidade (legalizacao/ResumoCards.tsx): card tingido
 // na cor, número grande, ícone.
-const COR_TEXTO: Record<CorCard, string> = {
+export const COR_TEXTO: Record<CorCard, string> = {
   vencido: "text-red-600",
   atencao: "text-amber-700",
   andamento: "text-cyan-700",
