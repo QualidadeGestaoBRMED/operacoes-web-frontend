@@ -792,7 +792,7 @@ Decidido em 26/11 (STC-1157): o card da Manutenção no Gestor de Demandas abre 
 - É uma adição: a câmera do próprio celular continua abrindo o link da etiqueta, como antes.
 - No celular, o botão "Ler QR Code" aparece em três lugares, só para o responsável e só na ronda de hoje:
   - no cartão da ronda prevista de hoje, na tela inicial do técnico ("Para começar, leia o QR Code de qualquer sala.");
-  - na página da ronda antes de começar e, em andamento sem sala aberta, no aviso "Para a próxima sala, leia o QR Code da porta.";
+  - na página da ronda antes de começar e, em andamento sem sala aberta, no aviso "Para a próxima sala, leia o QR Code dela.";
   - abaixo do "Agora", como botão secundário, enquanto uma sala está em inspeção e ainda há salas por fazer.
 - O botão abre a câmera traseira em tela cheia, com a mira. Ao ler a etiqueta de uma sala, vai direto para a página da sala dentro do Atlas aberto. Um QR Code que não é de sala mostra "Este QR Code não é de uma sala do Atlas" por 3 segundos, não abre nada e continua lendo.
 - Vale só o caminho da sala (`/modulos/gestao-manutencao/sala/{código}`), qualquer que seja o domínio do link. O app sempre navega para o caminho interno, nunca para o endereço lido. Assim, a etiqueta impressa com o endereço de produção abre também numa prévia, e um link de fora com esse caminho só leva a uma página do próprio Atlas. Por isso não se compara a origem com a da página.

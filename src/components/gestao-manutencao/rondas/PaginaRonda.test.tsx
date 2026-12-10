@@ -437,7 +437,7 @@ describe("PaginaRonda", () => {
         }),
       );
       renderizar();
-      expect(await screen.findByText(/Para a próxima sala, leia o QR Code da porta/)).toBeInTheDocument();
+      expect(await screen.findByText(/Para a próxima sala, leia o QR Code dela/)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Ler QR Code" })).toBeInTheDocument();
     });
 

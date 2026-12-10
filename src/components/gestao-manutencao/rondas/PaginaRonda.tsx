@@ -527,7 +527,7 @@ export function PaginaRonda({ id }: { id: number }) {
                   <p className="text-[13px]">
                     {avisoDeComeco
                       ? "Para começar, leia o QR Code de qualquer sala."
-                      : "Para a próxima sala, leia o QR Code da porta."}{" "}
+                      : "Para a próxima sala, leia o QR Code dela."}{" "}
                     A ordem abaixo é o roteiro sugerido.
                   </p>
                   <LerQrCode />

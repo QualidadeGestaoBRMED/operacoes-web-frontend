@@ -80,14 +80,14 @@ describe("LerQrCode", () => {
     await userEvent.click(screen.getByRole("button", { name: "Ler QR Code" }));
 
     expect(screen.getByRole("dialog", { name: "Ler QR Code" })).toBeInTheDocument();
-    expect(await screen.findByText("Aponte para a etiqueta na porta da sala")).toBeInTheDocument();
+    expect(await screen.findByText("Aponte para o QR Code da sala")).toBeInTheDocument();
     expect(leitor.criados).toBe(1);
   });
 
   it("ao ler a etiqueta de uma sala, vai para ela e fecha a câmera", async () => {
     render(<LerQrCode />);
     await userEvent.click(screen.getByRole("button", { name: "Ler QR Code" }));
-    await screen.findByText("Aponte para a etiqueta na porta da sala");
+    await screen.findByText("Aponte para o QR Code da sala");
 
     act(() => leitor.aoLer?.({ data: SALA }));
 
@@ -100,7 +100,7 @@ describe("LerQrCode", () => {
   it("um QR Code de fora avisa e não abre nada", async () => {
     render(<LerQrCode />);
     await userEvent.click(screen.getByRole("button", { name: "Ler QR Code" }));
-    await screen.findByText("Aponte para a etiqueta na porta da sala");
+    await screen.findByText("Aponte para o QR Code da sala");
 
     act(() => leitor.aoLer?.({ data: "https://golpe.exemplo.com/pix" }));
 
@@ -156,7 +156,7 @@ describe("LerQrCode", () => {
   it("Esc e o X fecham a câmera e param a leitura", async () => {
     render(<LerQrCode />);
     await userEvent.click(screen.getByRole("button", { name: "Ler QR Code" }));
-    await screen.findByText("Aponte para a etiqueta na porta da sala");
+    await screen.findByText("Aponte para o QR Code da sala");
     expect(screen.getByRole("button", { name: "Fechar" })).toHaveFocus();
 
     await userEvent.keyboard("{Escape}");
@@ -164,7 +164,7 @@ describe("LerQrCode", () => {
     expect(leitor.destroy).toHaveBeenCalled();
 
     await userEvent.click(screen.getByRole("button", { name: "Ler QR Code" }));
-    await screen.findByText("Aponte para a etiqueta na porta da sala");
+    await screen.findByText("Aponte para o QR Code da sala");
     await userEvent.click(screen.getByRole("button", { name: "Fechar" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });

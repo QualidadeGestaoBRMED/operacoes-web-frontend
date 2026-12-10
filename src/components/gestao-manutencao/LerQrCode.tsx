@@ -157,7 +157,7 @@ function Camera({ onFechar }: { onFechar: () => void }) {
             ))}
           </div>
           <p className="absolute inset-x-0 top-[calc(44%+140px)] px-8 text-center text-[15px]">
-            {situacao === "abrindo" ? "Abrindo a câmera..." : "Aponte para a etiqueta na porta da sala"}
+            {situacao === "abrindo" ? "Abrindo a câmera..." : "Aponte para o QR Code da sala"}
           </p>
         </>
       )}
@@ -183,7 +183,7 @@ function Camera({ onFechar }: { onFechar: () => void }) {
           <strong className="mb-1 block text-[15px] text-red-800">
             Este QR Code não é de uma sala do Atlas
           </strong>
-          Nada foi aberto. Aponte para a etiqueta da porta da sala.
+          Nada foi aberto. Aponte para o QR Code da sala.
         </div>
       )}
 
