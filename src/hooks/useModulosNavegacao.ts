@@ -22,6 +22,9 @@ export interface ModuloNavegacao extends ModuloFuturo {
 // sai da lista inteira -- nem link, nem "em breve". A exceção é quem só
 // configura algo do módulo (o catálogo da Manutenção, STC-1173): o módulo
 // fica, marcado soConfiguracao, só para levar até essa configuração.
+// As configurações que têm tela para quem não acessa o módulo.
+const CONFIGURACOES_COM_TELA = ["catalogo"];
+
 export function useModulosNavegacao(): ModuloNavegacao[] {
   const { modulos } = useModulos();
 
@@ -30,7 +33,11 @@ export function useModulosNavegacao(): ModuloNavegacao[] {
       ? modulos.find((modulo) => modulo.codigo === moduloFuturo.codigo)
       : undefined;
     const semAcesso = moduloReal?.tem_acesso === false;
-    const soConfiguracao = semAcesso && (moduloReal?.configuracoes ?? []).length > 0;
+    // Só as configurações que o menu sabe levar: outra qualquer deixaria o
+    // módulo no menu sem destino.
+    const soConfiguracao =
+      semAcesso &&
+      (moduloReal?.configuracoes ?? []).some((item) => CONFIGURACOES_COM_TELA.includes(item));
     if (semAcesso && !soConfiguracao) return [];
     return [
       {

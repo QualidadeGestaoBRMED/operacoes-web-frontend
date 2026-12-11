@@ -313,8 +313,9 @@ export function FormNovaPermissao({
         (escoposDisponiveis.length === 1 ? escoposDisponiveis[0] : "") as EscopoPermissao,
       );
     }
+    // administraRedePadrao: o Setor some da lista quando ele chega depois.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recursoSelecionado, recursos]);
+  }, [recursoSelecionado, recursos, administraRedePadrao]);
 
   useEffect(() => {
     if (!open) setEscopoAntigoRecusado(null);
@@ -615,7 +616,19 @@ export function FormNovaPermissao({
                       setEscopoAntigoRecusado(null);
                     }}
                   >
-                    <SelectTrigger id="p-escopo" className="w-full">
+                    <SelectTrigger
+                      id="p-escopo"
+                      className="w-full"
+                      aria-invalid={!!errors.escopo_tipo}
+                      aria-describedby={
+                        [
+                          errors.escopo_tipo && "p-escopo-erro",
+                          escopoAntigoRecusado && "p-escopo-aviso",
+                        ]
+                          .filter(Boolean)
+                          .join(" ") || undefined
+                      }
+                    >
                       <SelectValue placeholder="Selecionar..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -629,10 +642,12 @@ export function FormNovaPermissao({
                 )}
               />
               {errors.escopo_tipo && (
-                <p className="text-xs text-destructive">{errors.escopo_tipo.message}</p>
+                <p id="p-escopo-erro" role="alert" className="text-xs text-destructive">
+                  {errors.escopo_tipo.message}
+                </p>
               )}
               {escopoAntigoRecusado && (
-                <p className="text-xs text-destructive">
+                <p id="p-escopo-aviso" role="alert" className="text-xs text-destructive">
                   A permissão antiga era &quot;{ROTULO_ESCOPO[escopoAntigoRecusado]}&quot;, que este
                   recurso não aceita mais. Confira o escopo antes de renovar.
                 </p>
