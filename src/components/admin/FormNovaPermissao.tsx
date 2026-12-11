@@ -295,8 +295,10 @@ export function FormNovaPermissao({
       setValue("acao", acoesDisponiveis[0]);
     }
     // O mesmo para o escopo (STC-1172): trocar para um recurso que não aceita
-    // o escopo escolhido o troca pelo primeiro aceito. Vindo de "Renovar",
-    // guarda o antigo para o aviso.
+    // o escopo escolhido limpa o campo, para quem concede escolher; o
+    // primeiro da lista seria o Global, o mais amplo. Se o recurso aceita um
+    // só, ele já vem escolhido. Vindo de "Renovar", guarda o antigo para o
+    // aviso.
     if (
       escopoSelecionado &&
       escoposDisponiveis.length > 0 &&
@@ -305,7 +307,11 @@ export function FormNovaPermissao({
       setEscopoAntigoRecusado(
         valoresIniciais?.escopo_tipo === escopoSelecionado ? escopoSelecionado : null,
       );
-      setValue("escopo_tipo", escoposDisponiveis[0]);
+      // "" e não undefined: com undefined, o campo volta ao valor padrão.
+      setValue(
+        "escopo_tipo",
+        (escoposDisponiveis.length === 1 ? escoposDisponiveis[0] : "") as EscopoPermissao,
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recursoSelecionado, recursos]);
@@ -615,6 +621,9 @@ export function FormNovaPermissao({
                   </Select>
                 )}
               />
+              {errors.escopo_tipo && (
+                <p className="text-xs text-destructive">{errors.escopo_tipo.message}</p>
+              )}
               {escopoAntigoRecusado && (
                 <p className="text-xs text-destructive">
                   A permissão antiga era &quot;{ROTULO_ESCOPO[escopoAntigoRecusado]}&quot;, que este
