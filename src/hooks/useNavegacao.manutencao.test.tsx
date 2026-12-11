@@ -6,7 +6,11 @@ import { useNavegacao } from "./useNavegacao";
 const auth = vi.hoisted(() => ({
   atual: { isAdminOps: false, administraRedePadrao: false },
 }));
-const modulo = vi.hoisted(() => ({ alcance: "completo" as string | undefined }));
+const modulo = vi.hoisted(() => ({
+  alcance: "completo" as string | undefined,
+  configuracoes: undefined as string[] | undefined,
+  temAcesso: undefined as boolean | undefined,
+}));
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({
     user: {},
@@ -19,7 +23,13 @@ vi.mock("@/hooks/useAuth", () => ({
 vi.mock("@/hooks/useModulos", () => ({
   useModulos: () => ({
     modulos: [
-      { codigo: "gestao-manutencao", status: "ativo", alcance: modulo.alcance },
+      {
+        codigo: "gestao-manutencao",
+        status: "ativo",
+        alcance: modulo.alcance,
+        configuracoes: modulo.configuracoes,
+        tem_acesso: modulo.temAcesso,
+      },
     ] as Partial<Modulo>[],
     isLoading: false,
     error: undefined,
@@ -34,6 +44,8 @@ function subitensDaManutencao() {
 beforeEach(() => {
   auth.atual = { isAdminOps: false, administraRedePadrao: false };
   modulo.alcance = "completo";
+  modulo.configuracoes = undefined;
+  modulo.temAcesso = undefined;
 });
 
 describe("Parâmetros de Manutenção no menu (STC-1032)", () => {
@@ -49,6 +61,31 @@ describe("Parâmetros de Manutenção no menu (STC-1032)", () => {
 
   it("quem não é Admin não tem Parâmetros", () => {
     expect(subitensDaManutencao()).toEqual(["Inspeções", "Unidades"]);
+  });
+
+  it("STC-1173: com a permissão do catálogo, quem não é Admin tem o Catálogo", () => {
+    modulo.configuracoes = ["catalogo"];
+    expect(subitensDaManutencao()).toEqual(["Inspeções", "Unidades", "Catálogo"]);
+  });
+
+  it("STC-1173: sem acesso ao módulo, o catálogo leva a Manutenção ao menu só com ele", () => {
+    modulo.configuracoes = ["catalogo"];
+    modulo.temAcesso = false;
+    const { modulos } = renderHook(() => useNavegacao()).result.current;
+    const manutencao = modulos.find((m) => m.codigo === "gestao-manutencao");
+    expect(manutencao?.subitens.map((s) => s.label)).toEqual(["Catálogo"]);
+    expect(manutencao?.rota).toBe("/admin/permissoes/parametros-manutencao");
+  });
+
+  it("STC-1173: sem acesso e sem o catálogo, a Manutenção não aparece", () => {
+    modulo.temAcesso = false;
+    expect(subitensDaManutencao()).toBeUndefined();
+  });
+
+  it("STC-1173: o Admin com o catálogo continua só com Parâmetros", () => {
+    auth.atual = { isAdminOps: true, administraRedePadrao: true };
+    modulo.configuracoes = ["catalogo", "parametros"];
+    expect(subitensDaManutencao()).toEqual(["Inspeções", "Unidades", "Parâmetros"]);
   });
 });
 
