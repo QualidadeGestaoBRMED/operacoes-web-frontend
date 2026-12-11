@@ -22,7 +22,12 @@ export function ExigeAcessoAoModulo({
   const { carregando, temAcesso } = useAcessoAosModulos();
   const { modulos } = useNavegacao();
   const liberado = temAcesso(codigo);
-  const destino = modulos.find((modulo) => modulo.codigo !== codigo)?.rota;
+  // Sem acesso, o próprio módulo só está no menu para quem configura algo
+  // dele (o catálogo da Manutenção, STC-1173): a rota dele leva até lá, fora
+  // das páginas do módulo. Senão, o primeiro outro módulo.
+  const destino =
+    modulos.find((modulo) => modulo.codigo === codigo)?.rota ??
+    modulos.find((modulo) => modulo.codigo !== codigo)?.rota;
 
   useEffect(() => {
     if (!carregando && !liberado && destino) router.replace(destino);

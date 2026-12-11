@@ -607,7 +607,14 @@ export function FormNovaPermissao({
                 control={control}
                 name="escopo_tipo"
                 render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange}>
+                  <Select
+                    value={field.value}
+                    onValueChange={(valor) => {
+                      field.onChange(valor);
+                      // Escolhido o escopo, o aviso da permissão antiga já cumpriu o papel.
+                      setEscopoAntigoRecusado(null);
+                    }}
+                  >
                     <SelectTrigger id="p-escopo" className="w-full">
                       <SelectValue placeholder="Selecionar..." />
                     </SelectTrigger>
