@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -40,16 +40,16 @@ import { nomeExibicao } from "@/lib/utils";
 import type { AcaoPermissao, EscopoPermissao, Rede } from "@/types";
 import { usuariosGerenciaveis } from "./GerenciarUsuarios";
 
-type AcaoKanban = Extract<AcaoPermissao, "visualizar" | "editar">;
+type AcaoDoFormulario = Extract<AcaoPermissao, "visualizar" | "editar" | "configurar">;
 
-// STC-422: este formulário só concede visualizar/editar (nunca os outros
-// valores de PermissaoUsuario.Acao) -- "editar" já implica leitura no
-// backend, então não faz sentido criar também um segundo registro
-// "visualizar". Continua fixo aqui (não vem do catálogo): é um teto do que
-// ESTE formulário sabe conceder, não do que o recurso suporta -- a lista
-// realmente oferecida pro usuário é a interseção com
-// recurso.acoes_suportadas (ver acoesDisponiveis abaixo).
-const ACOES_KANBAN: AcaoKanban[] = ["visualizar", "editar"];
+// STC-422: este formulário concede visualizar, editar e, desde a STC-1172,
+// configurar (o catálogo da manutenção) -- nunca as ações reservadas
+// (criar, aprovar, excluir, restaurar), que nenhum recurso oferece. "editar"
+// já implica leitura no backend, então não faz sentido criar também um
+// segundo registro "visualizar". É um teto do que ESTE formulário sabe
+// conceder: a lista oferecida é a interseção com recurso.acoes_suportadas
+// (ver acoesDisponiveis abaixo).
+const ACOES_DO_FORMULARIO: AcaoDoFormulario[] = ["visualizar", "editar", "configurar"];
 
 const ROTULO_ACAO: Record<AcaoPermissao, string> = {
   visualizar: "Visualizar",
@@ -86,7 +86,7 @@ const schema = z
     // Uma escolha gera exatamente um PermissaoUsuario. "editar" já implica
     // leitura no backend, portanto não há motivo para criar também um
     // segundo registro "visualizar" e arriscar uma concessão parcial.
-    acao: z.enum(["visualizar", "editar"], {
+    acao: z.enum(["visualizar", "editar", "configurar"], {
       error: "Selecione a ação.",
     }),
     escopo_tipo: z.enum(["global", "unidade", "setor", "proprio"], {
@@ -217,7 +217,7 @@ export function FormNovaPermissao({
   // Sem os tipos carregados, o campo não aparece e o envio iria sem tipos,
   // valendo para todos (inclusive o Operacional): bloqueia, como o catálogo.
   const tiposIndisponiveis = ehKanban && (carregandoTipos || Boolean(erroTipos));
-  // Teto ACOES_KANBAN ∩ o que o recurso escolhido realmente suporta -- sem
+  // Teto ACOES_DO_FORMULARIO ∩ o que o recurso escolhido realmente suporta -- sem
   // recurso escolhido ainda, mostra o teto inteiro (mesmo comportamento de
   // antes, quando a lista era só um array fixo).
   // Achado em code review: acoes_suportadas é obrigatório só pro
@@ -227,14 +227,28 @@ export function FormNovaPermissao({
   // campo derrubaria a página inteira com TypeError; `?? []` é a mesma
   // defesa já aplicada a recursos_permissao em useRecursosPermissao().
   const acoesDisponiveis = recursoAtual
-    ? ACOES_KANBAN.filter((acao) =>
+    ? ACOES_DO_FORMULARIO.filter((acao) =>
         (recursoAtual.acoes_suportadas ?? []).includes(acao),
       )
-    : ACOES_KANBAN;
+    : ACOES_DO_FORMULARIO;
+  // Escopos que o recurso aceita (STC-1172): a Gestão de Manutenção e a
+  // Gestão de RH decidem por rede e unidade, e o catálogo da manutenção só
+  // pelo global. Sem a lista (backend anterior), os quatro. Setor não tem
+  // rede: só para quem administra a rede padrão (STC-745).
+  const escoposDisponiveis = (Object.keys(ROTULO_ESCOPO) as EscopoPermissao[])
+    .filter(
+      (escopo) =>
+        !recursoAtual?.escopos_suportados || recursoAtual.escopos_suportados.includes(escopo),
+    )
+    .filter((escopo) => escopo !== "setor" || administraRedePadrao);
+  // "Renovar" de uma permissão com um escopo que o recurso não aceita mais:
+  // o escopo é trocado e o formulário avisa qual era, em vez de reenviar uma
+  // permissão que o backend recusa.
+  const [escopoAntigoRecusado, setEscopoAntigoRecusado] = useState<EscopoPermissao | null>(null);
   // Achado no code review: um recurso real (não hipotético -- é exatamente
   // o "recurso novo cadastrado no backend" que a issue promete suportar sem
-  // PR de frontend) pode não ter nenhuma interseção com ACOES_KANBAN (ex.:
-  // um recurso que só suporta "configurar"). Sem isto, o Select de Ação
+  // PR de frontend) pode não ter nenhuma interseção com ACOES_DO_FORMULARIO
+  // (ex.: um recurso que só suporta uma ação reservada). Sem isto, o Select de Ação
   // ficava vazio mas o valor por baixo (watch("acao")) continuava com o
   // padrão "visualizar" -- silenciosamente inválido pro recurso escolhido,
   // sem bloquear o submit nem avisar quem está concedendo.
@@ -270,7 +284,7 @@ export function FormNovaPermissao({
     // escondido, mas ainda selecionado por baixo, pronto pra ir no submit
     // inválido.
     // acoesDisponiveis.length > 0: quando fica vazio (recurso sem nenhuma
-    // ação em comum com ACOES_KANBAN), não tem valor válido pra setValue --
+    // ação em comum com ACOES_DO_FORMULARIO), não tem valor válido pra setValue --
     // esse caso é bloqueado no submit e avisado na tela (acaoIndisponivel
     // abaixo), não silenciosamente ignorado.
     if (
@@ -280,8 +294,25 @@ export function FormNovaPermissao({
     ) {
       setValue("acao", acoesDisponiveis[0]);
     }
+    // O mesmo para o escopo (STC-1172): trocar para um recurso que não aceita
+    // o escopo escolhido o troca pelo primeiro aceito. Vindo de "Renovar",
+    // guarda o antigo para o aviso.
+    if (
+      escopoSelecionado &&
+      escoposDisponiveis.length > 0 &&
+      !escoposDisponiveis.includes(escopoSelecionado)
+    ) {
+      setEscopoAntigoRecusado(
+        valoresIniciais?.escopo_tipo === escopoSelecionado ? escopoSelecionado : null,
+      );
+      setValue("escopo_tipo", escoposDisponiveis[0]);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recursoSelecionado, recursos]);
+
+  useEffect(() => {
+    if (!open) setEscopoAntigoRecusado(null);
+  }, [open]);
 
   async function aoSubmeter(valores: FormValuesSaida) {
     // Achado numa 3ª rodada de code review: com o catálogo ainda carregando,
@@ -302,7 +333,7 @@ export function FormNovaPermissao({
       return;
     }
     // Achado no code review: um recurso sem nenhuma ação em comum com
-    // ACOES_KANBAN não tinha bloqueio nenhum -- o Select de Ação ficava
+    // ACOES_DO_FORMULARIO não tinha bloqueio nenhum -- o Select de Ação ficava
     // vazio, mas o valor padrão ("visualizar") sobrevivia por baixo e ia
     // pro submit como se o recurso suportasse essa ação. Segunda camada
     // (o botão já fica desabilitado, ver disabled abaixo), mesmo motivo do
@@ -490,6 +521,11 @@ export function FormNovaPermissao({
                 <p className="text-xs text-destructive">
                   Este recurso não suporta nenhuma ação que este formulário pode conceder.
                 </p>
+              ) : acaoSelecionada === "configurar" ? (
+                <p className="text-xs text-muted-foreground">
+                  Configurar libera criar e editar o que o recurso cobre, valendo para todas as
+                  unidades.
+                </p>
               ) : (
                 <p className="text-xs text-muted-foreground">
                   Editar também concede visualização. Lixeira, aprovação e configurações continuam
@@ -570,18 +606,21 @@ export function FormNovaPermissao({
                       <SelectValue placeholder="Selecionar..." />
                     </SelectTrigger>
                     <SelectContent>
-                      {(Object.keys(ROTULO_ESCOPO) as EscopoPermissao[])
-                        // Setor não tem rede: é da rede padrão (STC-745).
-                        .filter((escopo) => escopo !== "setor" || administraRedePadrao)
-                        .map((escopo) => (
-                          <SelectItem key={escopo} value={escopo}>
-                            {ROTULO_ESCOPO[escopo]}
-                          </SelectItem>
-                        ))}
+                      {escoposDisponiveis.map((escopo) => (
+                        <SelectItem key={escopo} value={escopo}>
+                          {ROTULO_ESCOPO[escopo]}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 )}
               />
+              {escopoAntigoRecusado && (
+                <p className="text-xs text-destructive">
+                  A permissão antiga era &quot;{ROTULO_ESCOPO[escopoAntigoRecusado]}&quot;, que este
+                  recurso não aceita mais. Confira o escopo antes de renovar.
+                </p>
+              )}
             </div>
 
             {/* Só aparece o campo relevante pro escopo escolhido -- mesmo
@@ -725,7 +764,7 @@ export function FormNovaPermissao({
                 resolvido (ou tinham falhado em carregar), resultando em
                 modulo: null mesmo pra um recurso válido. acaoIndisponivel:
                 achado em code review -- sem isso, dava pra submeter um
-                recurso sem nenhuma ação em comum com ACOES_KANBAN, mantendo
+                recurso sem nenhuma ação em comum com ACOES_DO_FORMULARIO, mantendo
                 em silêncio o valor padrão ("visualizar") mesmo o Select
                 mostrando vazio. */}
             <Button

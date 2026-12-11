@@ -17,8 +17,16 @@ type AbaParametros = "tipos-equipamento" | "tipos-sala" | "controles-ronda";
  * itens que a ronda verifica, e tipos de sala, com os equipamentos que uma
  * sala nova sugere; e os Controles da ronda (STC-1039). Abas sublinhadas, como os Parâmetros de Gestão RH; a
  * aba inativa só fica escondida, para não perder um filtro em andamento.
+ * soCatalogo: quem tem só a permissão do catálogo (STC-1173) não vê os
+ * Controles da ronda.
  */
-export function ParametrosManutencaoAdmin({ hidden }: { hidden?: boolean }) {
+export function ParametrosManutencaoAdmin({
+  hidden,
+  soCatalogo = false,
+}: {
+  hidden?: boolean;
+  soCatalogo?: boolean;
+}) {
   const [aba, setAba] = useState<AbaParametros>("tipos-equipamento");
   // No celular, nomes curtos que cabem em 360 px sem rolar (STC-1275).
   const ehCelular = useMediaQuery("(max-width: 639px)");
@@ -41,9 +49,11 @@ export function ParametrosManutencaoAdmin({ hidden }: { hidden?: boolean }) {
           <TabsTrigger value="tipos-sala" className={CLASSE_ABA}>
             Tipos de sala
           </TabsTrigger>
-          <TabsTrigger value="controles-ronda" className={CLASSE_ABA}>
-            {ehCelular ? "Controles" : "Controles da ronda"}
-          </TabsTrigger>
+          {!soCatalogo && (
+            <TabsTrigger value="controles-ronda" className={CLASSE_ABA}>
+              {ehCelular ? "Controles" : "Controles da ronda"}
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent
@@ -62,14 +72,16 @@ export function ParametrosManutencaoAdmin({ hidden }: { hidden?: boolean }) {
         >
           <TabelaTiposSala />
         </TabsContent>
-        <TabsContent
-          value="controles-ronda"
-          forceMount
-          hidden={aba !== "controles-ronda"}
-          className="min-h-[26rem] min-w-0 flex-1"
-        >
-          <AbaControlesRonda />
-        </TabsContent>
+        {!soCatalogo && (
+          <TabsContent
+            value="controles-ronda"
+            forceMount
+            hidden={aba !== "controles-ronda"}
+            className="min-h-[26rem] min-w-0 flex-1"
+          >
+            <AbaControlesRonda />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );
