@@ -303,4 +303,14 @@ describe("AbaPrestadores no celular (STC-1276)", () => {
     expect(within(cartao).getByText("falar com a recepção")).toBeInTheDocument();
     expect(within(cartao).queryByRole("link")).not.toBeInTheDocument();
   });
+
+  it("data no contato não vira telefone", async () => {
+    vi.mocked(listarPrestadores).mockResolvedValue([
+      prestador({ id: 1, nome: "Clima Frio", contato: "ramal 10.12.2026" }),
+    ]);
+    renderizar();
+    const cartao = (await screen.findByText("Clima Frio")).closest("li")!;
+    expect(within(cartao).getByText("ramal 10.12.2026")).toBeInTheDocument();
+    expect(within(cartao).queryByRole("link")).not.toBeInTheDocument();
+  });
 });

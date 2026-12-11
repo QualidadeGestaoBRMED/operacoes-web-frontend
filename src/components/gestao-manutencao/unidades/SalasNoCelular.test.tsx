@@ -176,6 +176,27 @@ describe("SalasNoCelular (STC-1276)", () => {
     );
   });
 
+  it("sala com ocorrência sem data da mais antiga vai para o fim das ocorrências", async () => {
+    const semData = sala(9, "Arquivo", {
+      situacao: "ocorrencia_aberta",
+      pendencias: { ...SEM_PENDENCIA, ocorrencias_abertas: 1, ocorrencia_mais_antiga: null },
+    });
+    renderizar([semData, COM_OCORRENCIA_NOVA, COM_OCORRENCIA_ANTIGA]);
+    await screen.findByText("Arquivo");
+    expect(nomesDosCartoes()).toEqual(["Sanitário", "Copa", "Arquivo"]);
+  });
+
+  it("falha nos equipamentos mostra o aviso com Tentar novamente na folha", async () => {
+    const user = userEvent.setup();
+    vi.mocked(listarEquipamentos).mockRejectedValueOnce(new Error("falhou"));
+    renderizar([COM_OCORRENCIA_NOVA]);
+    await user.click(await screen.findByRole("button", { name: /^Copa/ }));
+    const folha = await screen.findByRole("dialog", { name: "Copa" });
+    expect(await within(folha).findByText(/Não foi possível carregar os equipamentos/)).toBeInTheDocument();
+    await user.click(within(folha).getByRole("button", { name: "Tentar novamente" }));
+    expect(await within(folha).findByText("Ar-condicionado")).toBeInTheDocument();
+  });
+
   it("Em dia e Desativadas ficam recolhidos; Ver abre", async () => {
     const user = userEvent.setup();
     renderizar([COM_OCORRENCIA_NOVA, EM_DIA, DESATIVADA]);
