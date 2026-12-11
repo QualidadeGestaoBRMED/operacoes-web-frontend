@@ -2272,6 +2272,86 @@ describe("Gestão de RH e Manutenção na permissão individual (STC-1173)", () 
     expect(within(dialog).getByLabelText(/^escopo/i)).toHaveTextContent(/^global/i);
   });
 
+  it("renovar com escopo recusado num recurso de dois escopos limpa o campo, e escolher um tira o aviso", async () => {
+    simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([MODULO_GESTAO_DEMANDAS, MODULO_MANUTENCAO]);
+    vi.mocked(listarPermissoes).mockResolvedValue([
+      permissaoBase({
+        ativo: false,
+        data_fim: "2026-01-15",
+        recurso: "gestao-manutencao.gestao",
+        acao: "editar",
+        escopo_tipo: "proprio",
+        unidade: null,
+      }),
+    ]);
+    const user = userEvent.setup();
+
+    renderTela();
+    const tabela = within(
+      await screen.findByRole("table", { name: /permissões individuais/i }),
+    );
+    await user.click(await tabela.findByRole("button", { name: "Reativar" }));
+    const dialog = await screen.findByRole("dialog", { name: /renovar permissão/i });
+
+    expect(
+      await within(dialog).findByText(/que este recurso não aceita mais/i),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/^escopo/i)).toHaveTextContent("Selecionar...");
+
+    await user.click(within(dialog).getByLabelText(/^escopo/i));
+    await user.click(await screen.findByRole("option", { name: /uma unidade específica/i }));
+    expect(within(dialog).queryByText(/que este recurso não aceita mais/i)).not.toBeInTheDocument();
+  });
+
+  it("concede a Dados de RH com Editar numa unidade", async () => {
+    simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([
+      MODULO_GESTAO_DEMANDAS,
+      {
+        id: 10,
+        nome: "Gestão RH",
+        codigo: "gestao-rh",
+        descricao: "",
+        status: "ativo",
+        versao: "0.1.0",
+        recursos_permissao: [
+          {
+            id: 30,
+            chave: "gestao-rh.dados",
+            rotulo: "Dados de RH",
+            acoes_suportadas: ["visualizar", "editar"],
+            escopos_suportados: ["global", "unidade"],
+          },
+        ],
+      },
+    ]);
+    vi.mocked(criarPermissao).mockResolvedValue(permissaoBase());
+
+    const { user, dialog } = await escolherRecurso(/dados de rh/i);
+    await user.click(within(dialog).getByLabelText(/pessoa/i));
+    await user.click(await screen.findByRole("option", { name: "Fernanda Lima" }));
+    await user.click(within(dialog).getByLabelText(/^ação/i));
+    await user.click(await screen.findByRole("option", { name: "Editar" }));
+    await user.click(within(dialog).getByLabelText(/^unidade/i));
+    await user.click(await screen.findByRole("option", { name: "Niterói" }));
+    const campoInicio = within(dialog).getByLabelText(/início/i);
+    await user.clear(campoInicio);
+    await user.type(campoInicio, "2026-03-01");
+    await user.click(within(dialog).getByRole("button", { name: /conceder permissão/i }));
+
+    await waitFor(() => {
+      expect(criarPermissao).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recurso: "gestao-rh.dados",
+          acao: "editar",
+          escopo_tipo: "unidade",
+          unidade: UNIDADE_NITEROI.id,
+        }),
+      );
+    });
+  });
+
   it("trocar para um recurso que não aceita o escopo limpa o campo, em vez de escolher o Global", async () => {
     simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
     vi.mocked(listarModulos).mockResolvedValue([
