@@ -2245,7 +2245,7 @@ describe("Gestão de RH e Manutenção na permissão individual (STC-1173)", () 
     expect(screen.queryByRole("option", { name: /só onde a pessoa/i })).not.toBeInTheDocument();
   });
 
-  it("renovar com um escopo que o recurso não aceita mais avisa e troca pelo primeiro aceito", async () => {
+  it("renovar com um escopo que o recurso não aceita mais avisa, e o único aceito vem escolhido", async () => {
     simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
     vi.mocked(listarModulos).mockResolvedValue([MODULO_GESTAO_DEMANDAS, MODULO_MANUTENCAO]);
     vi.mocked(listarPermissoes).mockResolvedValue([
@@ -2270,6 +2270,33 @@ describe("Gestão de RH e Manutenção na permissão individual (STC-1173)", () 
       await within(dialog).findByText(/que este recurso não aceita mais/i),
     ).toBeInTheDocument();
     expect(within(dialog).getByLabelText(/^escopo/i)).toHaveTextContent(/^global/i);
+  });
+
+  it("trocar para um recurso que não aceita o escopo limpa o campo, em vez de escolher o Global", async () => {
+    simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([
+      {
+        ...MODULO_GESTAO_DEMANDAS,
+        recursos_permissao: [
+          {
+            ...MODULO_GESTAO_DEMANDAS.recursos_permissao![0],
+            escopos_suportados: ["global", "unidade", "setor", "proprio"],
+          },
+        ],
+      },
+      MODULO_MANUTENCAO,
+    ]);
+
+    const { user, dialog } = await escolherRecurso(/kanban de demandas/i);
+    await user.click(within(dialog).getByLabelText(/^escopo/i));
+    await user.click(await screen.findByRole("option", { name: /só onde a pessoa/i }));
+    await user.click(within(dialog).getByLabelText(/recurso/i));
+    await user.click(await screen.findByRole("option", { name: /gestão das unidades/i }));
+
+    expect(within(dialog).getByLabelText(/^escopo/i)).toHaveTextContent("Selecionar...");
+    await user.click(within(dialog).getByRole("button", { name: /conceder permissão/i }));
+    expect(await within(dialog).findByText("Selecione o escopo.")).toBeInTheDocument();
+    expect(criarPermissao).not.toHaveBeenCalled();
   });
 
   it("quem tem só a permissão do catálogo entra na seção, sem os Controles da ronda", async () => {
