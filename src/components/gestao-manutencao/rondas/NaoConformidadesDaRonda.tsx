@@ -130,8 +130,10 @@ export function NaoConformidadesDaRonda({
               <li
                 key={ocorrencia.id}
                 className={cn(
-                  "flex flex-col gap-2 rounded-lg border bg-card p-3 sm:flex-row sm:items-center sm:justify-between",
-                  pendente ? "border-red-600/30 border-l-4 border-l-red-600" : "border-border",
+                  "flex flex-col gap-2 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between",
+                  // No celular o pendente é dito em texto; a barra lateral
+                  // fica só no computador.
+                  pendente && "sm:border-red-600/30 sm:border-l-4 sm:border-l-red-600",
                 )}
               >
                 <div className="flex min-w-0 flex-col gap-1">
@@ -140,6 +142,11 @@ export function NaoConformidadesDaRonda({
                   </p>
                   <p className="text-[13px] break-words text-foreground">{ocorrencia.descricao}</p>
                   <SeloStatusOcorrencia status={ocorrencia.status} />
+                  {pendente && (
+                    <p className="text-[12.5px] font-medium text-foreground sm:hidden">
+                      Pendente com o técnico
+                    </p>
+                  )}
                   {ocorrencia.status === "aguardando_validacao" && (
                     <p className="text-[12.5px] text-muted-foreground">
                       Concluída. Esperando a validação de quem gere a unidade.

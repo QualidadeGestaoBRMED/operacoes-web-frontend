@@ -20,6 +20,37 @@ export function dataNoCartao(dia: string, comDiaDaSemana = false): string {
   return comDiaDaSemana ? `${data} ${diaDaSemanaCurto(dia)}` : data;
 }
 
+const NOME_DO_DIA = [
+  "domingo",
+  "segunda-feira",
+  "terça-feira",
+  "quarta-feira",
+  "quinta-feira",
+  "sexta-feira",
+  "sábado",
+];
+
+function diaUTC(iso: string): Date {
+  const [ano, mes, dia] = iso.split("-").map(Number);
+  return new Date(Date.UTC(ano, mes - 1, dia));
+}
+
+/**
+ * Data dos cartões de ronda no celular, em palavras perto de hoje: "hoje",
+ * "ontem", "amanhã" e, até 6 dias antes ou depois, o dia por extenso
+ * ("quinta-feira"). Mais longe, a data: "10/12" no mesmo ano, "10/12/2025"
+ * em outro. O corte é de uma semana porque o nome do dia se repete.
+ */
+export function dataDaRondaNoCartao(dia: string, hoje = hojeDasRondas()): string {
+  const distancia = Math.round((diaUTC(dia).getTime() - diaUTC(hoje).getTime()) / 86_400_000);
+  if (distancia === 0) return "hoje";
+  if (distancia === -1) return "ontem";
+  if (distancia === 1) return "amanhã";
+  if (Math.abs(distancia) <= 6) return NOME_DO_DIA[diaUTC(dia).getUTCDay()];
+  const data = formatarDataISO(dia);
+  return dia.slice(0, 4) === hoje.slice(0, 4) ? data.slice(0, 5) : data;
+}
+
 /** O prazo em palavras: "Venceu ontem", "Venceu há 3 dias", "Vence hoje", "Vence em 6 dias". */
 export function prazoEmPalavras(prazo: string): string {
   const dias = diasAteOPrazo(prazo);
