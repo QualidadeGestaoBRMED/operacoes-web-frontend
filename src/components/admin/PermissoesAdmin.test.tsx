@@ -2245,7 +2245,7 @@ describe("Gestão de RH e Manutenção na permissão individual (STC-1173)", () 
     expect(screen.queryByRole("option", { name: /só onde a pessoa/i })).not.toBeInTheDocument();
   });
 
-  it("renovar com um escopo que o recurso não aceita mais avisa, e o único aceito vem escolhido", async () => {
+  it("renovar com um escopo que o recurso não aceita mais avisa e não escolhe o único aceito", async () => {
     simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
     vi.mocked(listarModulos).mockResolvedValue([MODULO_GESTAO_DEMANDAS, MODULO_MANUTENCAO]);
     vi.mocked(listarPermissoes).mockResolvedValue([
@@ -2269,7 +2269,11 @@ describe("Gestão de RH e Manutenção na permissão individual (STC-1173)", () 
     expect(
       await within(dialog).findByText(/que este recurso não aceita mais/i),
     ).toBeInTheDocument();
-    expect(within(dialog).getByLabelText(/^escopo/i)).toHaveTextContent(/^global/i);
+    // O único aceito é o Global, mais amplo que o antigo: quem concede escolhe.
+    expect(within(dialog).getByLabelText(/^escopo/i)).toHaveTextContent("Selecionar...");
+    await user.click(within(dialog).getByLabelText(/^escopo/i));
+    await user.click(await screen.findByRole("option", { name: /global/i }));
+    expect(within(dialog).queryByText(/que este recurso não aceita mais/i)).not.toBeInTheDocument();
   });
 
   it("renovar com escopo recusado num recurso de dois escopos limpa o campo, e escolher um tira o aviso", async () => {
