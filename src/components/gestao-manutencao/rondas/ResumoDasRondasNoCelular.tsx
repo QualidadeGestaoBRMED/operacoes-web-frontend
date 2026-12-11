@@ -28,6 +28,8 @@ const QUADROS: {
   singular: string;
   plural: string;
   barra: string;
+  /** A barra com o quadro ligado: o cinza claro sumiria entre as apagadas. */
+  barraLigada?: string;
   numero: string;
   frase: string;
 }[] = [
@@ -35,23 +37,24 @@ const QUADROS: {
     valor: "realizada",
     singular: "realizada",
     plural: "realizadas",
-    barra: "bg-emerald-600",
-    numero: "text-emerald-700",
+    barra: "bg-secondary",
+    numero: "text-foreground",
     frase: "Todas as salas inspecionadas",
   },
   {
     valor: "realizada_parcialmente",
     singular: "parcial",
     plural: "parciais",
-    barra: "bg-amber-500",
-    numero: "text-amber-700",
+    barra: "bg-secondary/40",
+    numero: "text-foreground",
     frase: "Com sala que ficou para trás",
   },
   {
     valor: "nao_realizada",
     singular: "não realizada",
     plural: "não realizadas",
-    barra: "bg-red-600",
+    barra: "bg-muted-foreground/20",
+    barraLigada: "bg-muted-foreground/70",
     numero: "text-red-600",
     frase: "Só voltam a valer se remarcadas",
   },
@@ -96,7 +99,9 @@ function Botao({
 /**
  * O topo das Rondas no celular (STC-1214). O painel "Rondas encerradas" mostra
  * o cumprimento e de onde ele vem: realizadas, parciais e não realizadas são
- * partes do mesmo total, numa barra dividida. Os três quadros e os botões
+ * partes do mesmo total, numa barra dividida. Sem cara de semáforo: a barra
+ * fica no azul-petróleo do Atlas e em cinza, e o vermelho fica só no número
+ * de não realizadas, que é o que pede ação. Os três quadros e os botões
  * embaixo (hoje, duração suspeita, validação) filtram a lista, um por vez;
  * tocar de novo volta para todas.
  *
@@ -168,7 +173,9 @@ export function ResumoDasRondasNoCelular({
                       key={quadro.valor}
                       className={cn(
                         "h-full transition-opacity",
-                        quadro.barra,
+                        quadroAtivo?.valor === quadro.valor
+                          ? (quadro.barraLigada ?? quadro.barra)
+                          : quadro.barra,
                         quadroAtivo && quadroAtivo.valor !== quadro.valor && "opacity-25",
                       )}
                       style={{ width: `${(contagem[quadro.valor] / total) * 100}%` }}

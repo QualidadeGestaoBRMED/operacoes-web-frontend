@@ -6,10 +6,9 @@ import { CalendarClock, CalendarX } from "lucide-react";
 import type { OrdemNoCelular } from "@/components/OrdenarNoCelular";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { dataNoCartao } from "@/components/gestao-manutencao/ocorrencias/datasNoCartao";
+import { dataDaRondaNoCartao } from "@/components/gestao-manutencao/ocorrencias/datasNoCartao";
 import { formatarDataISO } from "@/lib/gestaoRH";
 import {
-  horarioDaRonda,
   podeRemarcar,
   ROTULO_ORIGEM_RONDA,
   rotaDaRonda,
@@ -75,12 +74,12 @@ function CartaoDaRonda({
 }) {
   const router = useRouter();
   const ehDeHoje = ronda.data_prevista === hoje;
-  const horario = horarioDaRonda(ronda);
   const suspeitas = ronda.salas_duracao_suspeita ?? 0;
+  // Sem horário: o selo e as salas dizem o andamento, a duração suspeita já é
+  // marcada, e início e fim ficam na tela da ronda.
   const detalhes = [
-    dataNoCartao(ronda.data_prevista, true),
+    dataDaRondaNoCartao(ronda.data_prevista, hoje),
     ronda.responsavel.nome,
-    horario,
     ronda.origem !== "programada" ? ROTULO_ORIGEM_RONDA[ronda.origem] : null,
     ronda.remarcada ? "Remarcada" : null,
   ].filter(Boolean);
@@ -91,11 +90,8 @@ function CartaoDaRonda({
       // O cartão abre a ronda, como a linha da tabela; o teclado chega pelo
       // link do título.
       onClick={() => router.push(rotaDaRonda(ronda.id))}
-      className={cn(
-        "flex cursor-pointer flex-col gap-1.5 rounded-lg border border-border bg-card px-3.5 py-3 transition-colors active:bg-secondary/5",
-        // As de hoje, marcadas na borda.
-        ehDeHoje && "border-l-4 border-l-secondary pl-3",
-      )}
+      // A de hoje se distingue pelo "hoje" em negrito, não pela borda.
+      className="flex cursor-pointer flex-col gap-1.5 rounded-lg border border-border bg-card px-3.5 py-3 transition-colors active:bg-secondary/5"
     >
       <div className="flex items-start gap-2">
         <Link
