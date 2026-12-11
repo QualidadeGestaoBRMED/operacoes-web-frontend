@@ -55,6 +55,16 @@ describe("ExigeAcessoAoModulo (STC-973)", () => {
     expect(replace).toHaveBeenCalledWith("/modulos/gestao-demandas");
   });
 
+  it("STC-1173: sem acesso, mas com o módulo no menu (só a configuração dele), vai para a rota dele", () => {
+    estado.acessos = { legalizacao: false };
+    estado.modulos = [
+      { codigo: "gestao-demandas", rota: "/modulos/gestao-demandas" },
+      { codigo: "legalizacao", rota: "/admin/permissoes/catalogo" },
+    ];
+    abrir();
+    expect(replace).toHaveBeenCalledWith("/admin/permissoes/catalogo");
+  });
+
   it("sem acesso a módulo nenhum, aviso no lugar, sem redirecionar", () => {
     estado.acessos = { legalizacao: false };
     estado.modulos = [];
