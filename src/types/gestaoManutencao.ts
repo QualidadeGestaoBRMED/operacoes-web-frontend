@@ -105,6 +105,19 @@ export interface Sala {
   itens_verificacao: number;
   /** Posição no roteiro sugerido da ronda (STC-1110); as desativadas vêm depois. */
   ordem: number;
+  /** O que a sala tem pendente (STC-1273), para a lista do celular. Pode
+   * faltar numa resposta antiga ou fora da lista. */
+  pendencias?: PendenciasDaSala | null;
+}
+
+export interface PendenciasDaSala {
+  ocorrencias_abertas: number;
+  ocorrencia_mais_antiga: { descricao: string; aberta_em: string } | null;
+  nao_conformes: number;
+  /** "Equipamento identificação · item". */
+  primeiro_nao_conforme: string | null;
+  /** A mais recente nos últimos 30 dias; nula para quem não gere a unidade. */
+  duracao_suspeita: { minutos: number; responsavel: string | null; fim: string } | null;
 }
 
 /** Planta baixa de um andar (STC-1097), sempre imagem. */

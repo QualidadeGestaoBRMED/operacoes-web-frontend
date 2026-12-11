@@ -28,6 +28,7 @@ import { cnpjValido, formatarCnpj } from "@/lib/cnpj";
 import { extrairMensagemErro } from "@/lib/erros";
 import { ordenarPor, proximaOrdenacao, type Ordenacao } from "@/lib/ordenacao";
 import { useAvisoDeEnvio } from "@/hooks/useAvisoDeEnvio";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { cn } from "@/lib/utils";
 import type { Prestador, UnidadeManutencaoDetalhe } from "@/types/gestaoManutencao";
 
@@ -258,6 +259,129 @@ type Edicao = { tipo: "novo" } | { tipo: "editar"; prestador: Prestador };
 
 type Confirmacao = { tipo: "desativar" | "tirar"; prestador: Prestador };
 
+// Um telefone no meio do contato (que é texto livre): 8 dígitos reais ou
+// mais, e que não seja uma data ("10.12.2026", "10/12/2026").
+const TELEFONE = /\+?\(?\d[\d\s().-]{6,}\d/;
+const DATA = /^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}$/;
+
+function telefoneNoContato(contato: string): RegExpExecArray | null {
+  const achado = TELEFONE.exec(contato);
+  if (!achado) return null;
+  const digitos = achado[0].replace(/\D/g, "").length;
+  return digitos >= 8 && !DATA.test(achado[0].trim()) ? achado : null;
+}
+
+/** O contato com o telefone tocável, para ligar do celular (STC-1276). */
+function ContatoComLigar({ contato }: { contato: string }) {
+  const achado = telefoneNoContato(contato);
+  if (!achado) return <>{contato}</>;
+  const numero = achado[0].replace(/[^\d+]/g, "");
+  return (
+    <>
+      {contato.slice(0, achado.index)}
+      <a
+        href={`tel:${numero}`}
+        className="font-medium text-secondary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+      >
+        {achado[0]}
+      </a>
+      {contato.slice(achado.index + achado[0].length)}
+    </>
+  );
+}
+
+/** Prestadores em cartões no celular (STC-1276), com as ações do ⋯. */
+function ListaNoCelular({
+  prestadores,
+  carregando,
+  responsavelId,
+  vazio,
+  menu,
+  onGerarSenha,
+}: {
+  prestadores: Prestador[];
+  carregando: boolean;
+  responsavelId: number | null;
+  vazio: string;
+  menu: (prestador: Prestador) => React.ReactNode;
+  onGerarSenha: (prestador: Prestador) => void;
+}) {
+  if (carregando) {
+    return (
+      <div className="flex flex-col gap-2">
+        {Array.from({ length: 2 }, (_, indice) => (
+          <Skeleton key={indice} className="h-24 w-full rounded-lg" />
+        ))}
+      </div>
+    );
+  }
+  if (prestadores.length === 0) {
+    return <p className="py-8 text-center text-sm font-medium text-muted-foreground">{vazio}</p>;
+  }
+  return (
+    <ul className="flex flex-col gap-2">
+      {prestadores.map((prestador) => (
+        <li
+          key={prestador.id}
+          className={cn(
+            "flex flex-col gap-1 rounded-lg border border-border bg-card px-3 py-2.5",
+            !prestador.ativo && "text-muted-foreground",
+          )}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[14.5px] font-semibold break-words">{prestador.nome}</p>
+              {prestador.id === responsavelId && (
+                <span className="inline-flex rounded-full bg-emerald-600/10 px-2 py-0.5 text-[11.5px] font-semibold text-emerald-800">
+                  Responsável pela ronda
+                </span>
+              )}
+              {!prestador.ativo && (
+                <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[11.5px] font-semibold">
+                  Desativado
+                </span>
+              )}
+            </div>
+            <div className="-mt-1 -mr-1 shrink-0">{menu(prestador)}</div>
+          </div>
+          {prestador.contato && (
+            <p className="text-[13px] break-words">
+              <ContatoComLigar contato={prestador.contato} />
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted-foreground">
+            <button
+              type="button"
+              onClick={() => copiar(prestador.codigo_acesso, "Código copiado.")}
+              aria-label={`Copiar o código ${prestador.codigo_acesso}`}
+              className="inline-flex items-center gap-1.5 rounded font-mono text-[13px] font-semibold tracking-wider text-foreground focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+            >
+              {prestador.codigo_acesso}
+              <Copy aria-hidden className="size-3 opacity-60" />
+            </button>
+            {!prestador.tem_senha && prestador.ativo ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 text-[12.5px]"
+                onClick={() => onGerarSenha(prestador)}
+              >
+                <KeyRound aria-hidden />
+                Gerar senha
+              </Button>
+            ) : (
+              <span className={cn(prestador.bloqueado && "font-semibold text-destructive")}>
+                {textoDaSenha(prestador)}
+              </span>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * Prestadores terceirizados que atendem a unidade (STC-1045). Quem gere a
  * unidade cadastra, gera a senha e passa ao prestador o código e a senha;
@@ -281,6 +405,7 @@ export function AbaPrestadores({
   const [confirmacao, setConfirmacao] = useState<Confirmacao | null>(null);
   const [agindo, setAgindo] = useState(false);
   const [mostrarDesativados, setMostrarDesativados] = useState(false);
+  const ehMobile = useMediaQuery("(max-width: 639px)");
 
   const todosDaUnidade = useMemo(
     () => (prestadores ?? []).filter((p) => p.unidades.includes(unidade.id)),
@@ -345,12 +470,60 @@ export function AbaPrestadores({
     setEdicao(null);
   }
 
+  function menuDoPrestador(prestador: Prestador) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`Ações de ${prestador.nome}`}
+          >
+            <MoreHorizontal aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => setEdicao({ tipo: "editar", prestador })}>
+            Editar
+          </DropdownMenuItem>
+          {prestador.ativo && (
+            <DropdownMenuItem onSelect={() => setSenhaDe(prestador)}>
+              {prestador.tem_senha ? "Gerar outra senha" : "Gerar senha"}
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem
+            onSelect={() =>
+              prestador.ativo
+                ? setConfirmacao({ tipo: "desativar", prestador })
+                : void mudar(
+                    prestador,
+                    { ativo: true },
+                    "Prestador reativado. Gere uma senha nova para ele entrar.",
+                  )
+            }
+          >
+            {prestador.ativo ? "Desativar" : "Reativar"}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="text-destructive"
+            onSelect={() => setConfirmacao({ tipo: "tirar", prestador })}
+          >
+            <UserRoundX aria-hidden />
+            Tirar desta unidade
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <p className="min-w-0 flex-1 text-[13px] text-muted-foreground">
-          O prestador entra pelo QR Code da sala com o código de acesso e a senha. Ele faz a ronda
-          da unidade quando é o responsável no Perfil de manutenção.
+          {ehMobile
+            ? "Entra pelo QR Code da sala com o código e a senha."
+            : "O prestador entra pelo QR Code da sala com o código de acesso e a senha. Ele faz a ronda da unidade quando é o responsável no Perfil de manutenção."}
         </p>
         <Button
           type="button"
@@ -383,6 +556,19 @@ export function AbaPrestadores({
             Tentar novamente
           </Button>
         </div>
+      ) : ehMobile ? (
+        <ListaNoCelular
+          prestadores={daUnidade}
+          carregando={isLoading && !prestadores}
+          responsavelId={responsavelId}
+          vazio={
+            desativados > 0
+              ? "Nenhum prestador ativo atende esta unidade."
+              : "Nenhum prestador atende esta unidade."
+          }
+          menu={menuDoPrestador}
+          onGerarSenha={setSenhaDe}
+        />
       ) : (
         <div className="scrollbar-discreta overflow-x-auto rounded-lg border border-border bg-card">
           <table className="w-full min-w-[760px] table-fixed border-separate border-spacing-0">
@@ -502,50 +688,7 @@ export function AbaPrestadores({
                     <td className="px-3 py-2.5 text-[13px]">
                       {prestador.ativo ? "Ativo" : "Desativado"}
                     </td>
-                    <td className="px-3 py-2.5 text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Ações de ${prestador.nome}`}
-                          >
-                            <MoreHorizontal aria-hidden />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => setEdicao({ tipo: "editar", prestador })}>
-                            Editar
-                          </DropdownMenuItem>
-                          {prestador.ativo && (
-                            <DropdownMenuItem onSelect={() => setSenhaDe(prestador)}>
-                              {prestador.tem_senha ? "Gerar outra senha" : "Gerar senha"}
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuItem
-                            onSelect={() =>
-                              prestador.ativo
-                                ? setConfirmacao({ tipo: "desativar", prestador })
-                                : void mudar(
-                                    prestador,
-                                    { ativo: true },
-                                    "Prestador reativado. Gere uma senha nova para ele entrar.",
-                                  )
-                            }
-                          >
-                            {prestador.ativo ? "Desativar" : "Reativar"}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            className="text-destructive"
-                            onSelect={() => setConfirmacao({ tipo: "tirar", prestador })}
-                          >
-                            <UserRoundX aria-hidden />
-                            Tirar desta unidade
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </td>
+                    <td className="px-3 py-2.5 text-right">{menuDoPrestador(prestador)}</td>
                   </tr>
                 ))
               )}

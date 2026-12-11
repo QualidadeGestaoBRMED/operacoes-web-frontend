@@ -13,6 +13,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   gerarSenhaDoPrestador: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn(() => false) }));
 
 import {
   alterarPrestador,
@@ -21,6 +22,7 @@ import {
   listarPrestadores,
 } from "@/lib/gestaoManutencao";
 import { toast } from "sonner";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 const UNIDADE = {
   id: 1,
@@ -55,6 +57,7 @@ function renderizar(unidade = UNIDADE) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(useMediaQuery).mockReturnValue(false);
   vi.mocked(listarPrestadores).mockResolvedValue([
     prestador({ id: 1, nome: "Clima Frio" }),
     prestador({ id: 2, nome: "Elétrica Sul", unidades: [7], codigo_acesso: "ZZZZ2345" }),
@@ -265,5 +268,49 @@ describe("AbaPrestadores (STC-1045)", () => {
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Desativar" }),
     );
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+});
+
+describe("AbaPrestadores no celular (STC-1276)", () => {
+  beforeEach(() => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+  });
+
+  it("cartões no lugar da tabela, com o telefone tocável e o código para copiar", async () => {
+    vi.mocked(listarPrestadores).mockResolvedValue([
+      prestador({ id: 1, nome: "Clima Frio", contato: "João (21) 99999-1234" }),
+    ]);
+    renderizar({ ...UNIDADE, perfil: { responsavel_prestador: 1 } } as unknown as UnidadeManutencaoDetalhe);
+    const cartao = (await screen.findByText("Clima Frio")).closest("li")!;
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(within(cartao).getByText("Responsável pela ronda")).toBeInTheDocument();
+    expect(within(cartao).getByRole("link", { name: "(21) 99999-1234" })).toHaveAttribute(
+      "href",
+      "tel:21999991234",
+    );
+    expect(within(cartao).getByRole("button", { name: "Copiar o código ABCD2345" })).toBeInTheDocument();
+    expect(within(cartao).getByRole("button", { name: "Gerar senha" })).toBeInTheDocument();
+    expect(within(cartao).getByRole("button", { name: "Ações de Clima Frio" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Novo prestador/ })).toBeInTheDocument();
+  });
+
+  it("contato sem telefone fica como texto", async () => {
+    vi.mocked(listarPrestadores).mockResolvedValue([
+      prestador({ id: 1, nome: "Clima Frio", contato: "falar com a recepção" }),
+    ]);
+    renderizar();
+    const cartao = (await screen.findByText("Clima Frio")).closest("li")!;
+    expect(within(cartao).getByText("falar com a recepção")).toBeInTheDocument();
+    expect(within(cartao).queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("data no contato não vira telefone", async () => {
+    vi.mocked(listarPrestadores).mockResolvedValue([
+      prestador({ id: 1, nome: "Clima Frio", contato: "ramal 10.12.2026" }),
+    ]);
+    renderizar();
+    const cartao = (await screen.findByText("Clima Frio")).closest("li")!;
+    expect(within(cartao).getByText("ramal 10.12.2026")).toBeInTheDocument();
+    expect(within(cartao).queryByRole("link")).not.toBeInTheDocument();
   });
 });

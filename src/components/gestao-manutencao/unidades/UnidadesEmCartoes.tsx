@@ -36,6 +36,32 @@ function dataCurta(dia: string | null): string {
   return dia.slice(0, 4) === hojeDasRondas().slice(0, 4) ? data.slice(0, 5) : data;
 }
 
+/** A linha do perfil do cartão: modelo · frequência · responsável. */
+export function textoDoPerfil(unidade: UnidadeManutencao): string {
+  const perfil = unidade.perfil;
+  if (!perfil) return "Sem perfil de manutenção";
+  return [
+    ROTULO_MODELO[perfil.modelo_atendimento],
+    textoDaFrequencia(perfil),
+    unidade.responsavel?.nome ?? "sem responsável",
+  ].join(" · ");
+}
+
+/** A linha das rondas do cartão. */
+/**
+ * "Última ronda 04/12 · próxima 08/12". Sem próxima, com o perfil ativo,
+ * "sem próxima programada"; sem perfil ativo, só a última (a página já diz
+ * por quê).
+ */
+export function textoDasRondas(unidade: UnidadeManutencao): string {
+  const { ultima_ronda: ultima, proxima_ronda: proxima } = unidade;
+  if (!ultima && !proxima) return "Nenhuma ronda ainda";
+  if (!ultima) return `Próxima ronda ${dataCurta(proxima)}`;
+  const texto = `Última ronda ${dataCurta(ultima)}`;
+  if (proxima) return `${texto} · próxima ${dataCurta(proxima)}`;
+  return unidade.perfil?.ativo ? `${texto} · sem próxima programada` : texto;
+}
+
 /** Mesmo desenho das etiquetas da tabela. */
 function Etiqueta({ texto, atencao = false }: { texto: string; atencao?: boolean }) {
   return (
@@ -88,16 +114,10 @@ function CartaoDaUnidade({
           )}
         </span>
         <span className="text-[12.5px] break-words text-muted-foreground">
-          {perfil
-            ? [
-                ROTULO_MODELO[perfil.modelo_atendimento],
-                textoDaFrequencia(perfil),
-                unidade.responsavel?.nome ?? "sem responsável",
-              ].join(" · ")
-            : "Sem perfil de manutenção"}
+          {textoDoPerfil(unidade)}
         </span>
         <span className="text-[12.5px] text-muted-foreground tabular-nums">
-          Última ronda {dataCurta(unidade.ultima_ronda)} · próxima {dataCurta(unidade.proxima_ronda)}
+          {textoDasRondas(unidade)}
         </span>
         {(unidade.ocorrencias_abertas > 0 || suspeitas > 0) && (
           <span className="flex flex-wrap gap-x-3 text-[12.5px] font-semibold">

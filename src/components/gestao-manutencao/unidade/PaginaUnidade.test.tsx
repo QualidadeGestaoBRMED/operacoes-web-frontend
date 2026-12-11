@@ -13,6 +13,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/modulos/gestao-manutencao/unidades/1",
 }));
 
+vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: vi.fn(() => false) }));
 vi.mock("@/lib/gestaoManutencao", async (original) => ({
   ...(await original<typeof import("@/lib/gestaoManutencao")>()),
   buscarUnidadeManutencao: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock("@/lib/gestaoManutencao", async (original) => ({
   listarTiposEquipamento: vi.fn(),
 }));
 
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import {
   buscarUnidadeManutencao,
   listarPlantas,
@@ -168,5 +170,32 @@ describe("PaginaUnidade", () => {
     renderizar({ perfil: null, ativa: false }, 0, "perfil=abrir");
     await screen.findByRole("heading", { name: "Niterói" });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("PaginaUnidade no celular (STC-1276)", () => {
+  it("sem a planta: as linhas do cartão, o ⋯ e as abas Salas e Prestadores", async () => {
+    vi.mocked(useMediaQuery).mockReturnValue(true);
+    vi.mocked(listarPlantas).mockClear();
+    const user = userEvent.setup();
+    renderizar({ perfil: { ...PERFIL, ativo: false } }, 1);
+    expect(await screen.findByRole("heading", { name: "Niterói" })).toBeInTheDocument();
+    expect(screen.getByText("Fixo · Seg e Qui · Carlos")).toBeInTheDocument();
+    expect(screen.getByText(/^Próxima ronda /)).toBeInTheDocument();
+    expect(screen.getByText(/sem rondas programadas/)).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /Planta/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Salas e equipamentos/, selected: true })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Prestadores/ })).toBeInTheDocument();
+    expect(listarPlantas).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Mais opções de Niterói" }));
+    expect(await screen.findByRole("menuitem", { name: "Ver as rondas" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Ver as ocorrências" })).toHaveAttribute(
+      "href",
+      "/modulos/gestao-manutencao/ocorrencias?unidade=1",
+    );
+    await user.click(screen.getByRole("menuitem", { name: "Perfil de manutenção" }));
+    expect(await screen.findByRole("dialog", { name: "Perfil de manutenção" })).toBeInTheDocument();
+    vi.mocked(useMediaQuery).mockReturnValue(false);
   });
 });
