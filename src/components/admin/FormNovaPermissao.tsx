@@ -297,20 +297,23 @@ export function FormNovaPermissao({
     // O mesmo para o escopo (STC-1172): trocar para um recurso que não aceita
     // o escopo escolhido limpa o campo, para quem concede escolher; o
     // primeiro da lista seria o Global, o mais amplo. Se o recurso aceita um
-    // só, ele já vem escolhido. Vindo de "Renovar", guarda o antigo para o
-    // aviso.
+    // só, ele já vem escolhido, salvo no "Renovar", que guarda o antigo para
+    // o aviso.
     if (
       escopoSelecionado &&
       escoposDisponiveis.length > 0 &&
       !escoposDisponiveis.includes(escopoSelecionado)
     ) {
-      setEscopoAntigoRecusado(
-        valoresIniciais?.escopo_tipo === escopoSelecionado ? escopoSelecionado : null,
-      );
-      // "" e não undefined: com undefined, o campo volta ao valor padrão.
+      const renovando = valoresIniciais?.escopo_tipo === escopoSelecionado;
+      setEscopoAntigoRecusado(renovando ? escopoSelecionado : null);
+      // Renovando, o campo fica vazio mesmo com um escopo só: o único pode ser
+      // o Global, mais amplo que o antigo, e quem concede o escolhe de
+      // propósito. "" e não undefined: com undefined, o campo volta ao padrão.
       setValue(
         "escopo_tipo",
-        (escoposDisponiveis.length === 1 ? escoposDisponiveis[0] : "") as EscopoPermissao,
+        (escoposDisponiveis.length === 1 && !renovando
+          ? escoposDisponiveis[0]
+          : "") as EscopoPermissao,
       );
     }
     // administraRedePadrao: o Setor some da lista quando ele chega depois.
