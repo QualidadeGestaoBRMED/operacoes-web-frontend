@@ -82,6 +82,12 @@ describe("Parâmetros de Manutenção no menu (STC-1032)", () => {
     expect(subitensDaManutencao()).toBeUndefined();
   });
 
+  it("STC-1173: sem acesso, uma configuração sem tela no menu não traz a Manutenção", () => {
+    modulo.temAcesso = false;
+    modulo.configuracoes = ["parametros"];
+    expect(subitensDaManutencao()).toBeUndefined();
+  });
+
   it("STC-1173: o Admin com o catálogo continua só com Parâmetros", () => {
     auth.atual = { isAdminOps: true, administraRedePadrao: true };
     modulo.configuracoes = ["catalogo", "parametros"];

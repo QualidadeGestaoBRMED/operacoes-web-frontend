@@ -2352,6 +2352,44 @@ describe("Gestão de RH e Manutenção na permissão individual (STC-1173)", () 
     });
   });
 
+  it("lista a permissão de Dados de RH com o nome do módulo e revoga", async () => {
+    simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([
+      MODULO_GESTAO_DEMANDAS,
+      {
+        id: 10,
+        nome: "Gestão RH",
+        codigo: "gestao-rh",
+        descricao: "",
+        status: "ativo",
+        versao: "0.1.0",
+        recursos_permissao: [
+          {
+            id: 30,
+            chave: "gestao-rh.dados",
+            rotulo: "Dados de RH",
+            acoes_suportadas: ["visualizar", "editar"],
+            escopos_suportados: ["global", "unidade"],
+          },
+        ],
+      },
+    ]);
+    vi.mocked(listarPermissoes).mockResolvedValue([
+      permissaoBase({ id: 7, recurso: "gestao-rh.dados", acao: "editar" }),
+    ]);
+    vi.mocked(revogarPermissao).mockResolvedValue(permissaoBase({ id: 7, ativo: false }));
+    const user = userEvent.setup();
+
+    renderTela();
+    const tabela = within(await screen.findByRole("table", { name: /permissões individuais/i }));
+    const linha = (await tabela.findByText(/Gestão RH -- Dados de RH/)).closest("tr")!;
+    await user.click(within(linha).getByRole("button", { name: "Revogar" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Revogar" }));
+
+    await waitFor(() => expect(revogarPermissao).toHaveBeenCalledWith(7));
+  });
+
   it("trocar para um recurso que não aceita o escopo limpa o campo, em vez de escolher o Global", async () => {
     simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
     vi.mocked(listarModulos).mockResolvedValue([
