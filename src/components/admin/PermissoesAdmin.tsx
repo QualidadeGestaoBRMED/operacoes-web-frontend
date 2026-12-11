@@ -194,20 +194,31 @@ export function PermissoesAdmin() {
   // Mutuamente exclusivo com isAdminOps na prática (níveis diferentes),
   // mas checado explícito mesmo assim: se algum dia alguém acumular os
   // dois papéis, Admin Ops deve prevalecer (acesso completo).
-  const apenasCatalogo = (isCoordenacaoUnidade || isSetorLeg) && !isAdminOps;
-  const podeAcessar = isAdminOps || isCoordenacaoUnidade || isSetorLeg;
   // Parâmetros de Gestão RH são por rede (STC-907): todo Admin edita os da
   // rede dele; a aba Importação, dentro deles, é só de quem administra a
   // rede própria.
   // Parâmetros de Manutenção: só quem administra a rede própria (o módulo
   // vale só para ela) e com o módulo ativo, como o subitem no menu.
-  const manutencaoAtiva = useModulosNavegacao().some(
-    (modulo) => modulo.codigo === "gestao-manutencao" && modulo.ativo,
+  const manutencao = useModulosNavegacao().find(
+    (modulo) => modulo.codigo === "gestao-manutencao",
   );
+  const manutencaoAtiva = !!manutencao?.ativo;
   const { carregando: carregandoModulos } = useAcessoAosModulos();
-  const comParametrosManutencao = isAdminOps && administraRedePadrao && manutencaoAtiva;
+  // STC-1173: quem tem a permissão individual do Catálogo de Manutenção
+  // entra na Administração só com ele (sem os Controles da ronda, que
+  // continuam do Admin).
+  const comCatalogoManutencao =
+    !isAdminOps && manutencaoAtiva && !!manutencao?.configuracoes?.includes("catalogo");
+  const comCatalogoLegalizacao = isCoordenacaoUnidade || isSetorLeg;
+  const apenasCatalogo = !isAdminOps && (comCatalogoLegalizacao || comCatalogoManutencao);
+  const podeAcessar = isAdminOps || comCatalogoLegalizacao || comCatalogoManutencao;
+  const comParametrosManutencao =
+    (isAdminOps && administraRedePadrao && manutencaoAtiva) || comCatalogoManutencao;
   const abasPermitidas: Aba[] = apenasCatalogo
-    ? ["catalogo-legalizacao"]
+    ? [
+        ...(comCatalogoLegalizacao ? (["catalogo-legalizacao"] as const) : []),
+        ...(comCatalogoManutencao ? (["parametros-manutencao"] as const) : []),
+      ]
     : [
         "usuarios",
         "acessos",
@@ -380,10 +391,10 @@ export function PermissoesAdmin() {
   // resolver, e sem essa checagem um Admin Operações de verdade seria
   // redirecionado por engano no primeiro render.
   useEffect(() => {
-    if (!carregandoAuth && !confirmandoCargo && !podeAcessar) {
+    if (!carregandoAuth && !confirmandoCargo && !carregandoModulos && !podeAcessar) {
       router.replace("/modulos/gestao-demandas");
     }
-  }, [carregandoAuth, confirmandoCargo, podeAcessar, router]);
+  }, [carregandoAuth, confirmandoCargo, carregandoModulos, podeAcessar, router]);
 
   // Aba fora do acesso (Coordenador fora do Catálogo, Admin Operações
   // Especiais fora de Usuários): vale a primeira que ele tem, e a URL
@@ -408,6 +419,13 @@ export function PermissoesAdmin() {
   if (abaEfetiva === "parametros-gestao-rh" && !visitouGestaoRH) setVisitouGestaoRH(true);
   if (abaEfetiva === "acessos" && !visitouAcessos) setVisitouAcessos(true);
   if (abaEfetiva === "parametros-manutencao" && !visitouManutencao) setVisitouManutencao(true);
+
+  // Sem os Controles da ronda, a seção de Manutenção é só o catálogo.
+  function rotuloDaAba(valor: Aba) {
+    return valor === "parametros-manutencao" && comCatalogoManutencao
+      ? "Catálogo de Manutenção"
+      : ROTULO_ABA[valor];
+  }
 
   function nomeUsuario(usuarioId: number) {
     const usuario = usuarios.find((candidato) => candidato.id === usuarioId);
@@ -637,7 +655,9 @@ export function PermissoesAdmin() {
         <div className="flex items-center gap-2.5">
           <ShieldCheck className="size-5 shrink-0 text-secondary" />
           <h1 className="text-lg font-semibold text-foreground">
-            {apenasCatalogo ? ROTULO_ABA["catalogo-legalizacao"] : "Administração"}
+            {apenasCatalogo && abasPermitidas.length === 1
+              ? rotuloDaAba(abasPermitidas[0])
+              : "Administração"}
           </h1>
         </div>
 
@@ -651,7 +671,7 @@ export function PermissoesAdmin() {
           {/* Sem Select nenhum pro Coordenador -- só 1 aba (Catálogo de
               Legalização) faz parte do acesso dele, não tem entre o quê
               escolher. */}
-          {!apenasCatalogo && (
+          {abasPermitidas.length > 1 && (
             <Select
               value={abaEfetiva}
               onValueChange={(valor) => {
@@ -672,7 +692,7 @@ export function PermissoesAdmin() {
               <SelectContent>
                 {abasPermitidas.map((valor) => (
                   <SelectItem key={valor} value={valor}>
-                    {ROTULO_ABA[valor]}
+                    {rotuloDaAba(valor)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -695,7 +715,10 @@ export function PermissoesAdmin() {
       )}
 
       {comParametrosManutencao && visitouManutencao && (
-        <ParametrosManutencaoAdmin hidden={abaEfetiva !== "parametros-manutencao"} />
+        <ParametrosManutencaoAdmin
+          hidden={abaEfetiva !== "parametros-manutencao"}
+          soCatalogo={!isAdminOps}
+        />
       )}
 
       {/* Cada seção reparte a altura disponível proporcional a quantas

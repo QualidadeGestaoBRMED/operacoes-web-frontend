@@ -795,7 +795,7 @@ describe("PermissoesAdmin (STC-266)", () => {
     );
   });
 
-  it("oferece somente uma escolha entre Visualizar e Editar", async () => {
+  it("no Kanban, oferece somente uma escolha entre Visualizar e Editar", async () => {
     simularAuth({
       isAdminOps: true,
       isLoading: false,
@@ -806,7 +806,10 @@ describe("PermissoesAdmin (STC-266)", () => {
     await user.click(
       await screen.findByRole("button", { name: /nova permissão/i }),
     );
-    await user.click(screen.getByLabelText(/^ação/i));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByLabelText(/recurso/i));
+    await user.click(await screen.findByRole("option", { name: /kanban de demandas/i }));
+    await user.click(within(dialog).getByLabelText(/^ação/i));
 
     expect(
       await screen.findByRole("option", { name: "Visualizar" }),
@@ -827,7 +830,7 @@ describe("PermissoesAdmin (STC-266)", () => {
     // Achado no code review: um recurso real (não hipotético -- é
     // exatamente o "recurso novo cadastrado no backend" que a issue
     // promete suportar sem PR de frontend) pode não ter nenhuma interseção
-    // com visualizar/editar (ex.: só suporta "configurar"). Sem bloqueio, o
+    // com o que o formulário concede (ex.: só suporta "excluir"). Sem bloqueio, o
     // Select de Ação ficava vazio mas o valor padrão ("visualizar")
     // sobrevivia por baixo e ia pro submit como se fosse suportado.
     simularAuth({
@@ -842,7 +845,7 @@ describe("PermissoesAdmin (STC-266)", () => {
             id: 3,
             chave: "gestao-demandas.configuracoes",
             rotulo: "Configurações",
-            acoes_suportadas: ["configurar"],
+            acoes_suportadas: ["excluir"],
           },
         ],
       },
@@ -2172,5 +2175,341 @@ describe("Parâmetros de Manutenção na Administração (STC-1032)", () => {
 
     expect(await screen.findByRole("option", { name: "Parâmetros de Gestão RH" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Parâmetros de Manutenção" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Gestão de RH e Manutenção na permissão individual (STC-1173)", () => {
+  const MODULO_MANUTENCAO: Modulo = {
+    id: 9,
+    nome: "Gestão de Manutenção",
+    codigo: "gestao-manutencao",
+    descricao: "",
+    status: "ativo",
+    versao: "0.1.0",
+    recursos_permissao: [
+      {
+        id: 20,
+        chave: "gestao-manutencao.catalogo",
+        rotulo: "Catálogo de Manutenção",
+        acoes_suportadas: ["configurar"],
+        escopos_suportados: ["global"],
+      },
+      {
+        id: 21,
+        chave: "gestao-manutencao.gestao",
+        rotulo: "Gestão das unidades",
+        acoes_suportadas: ["editar"],
+        escopos_suportados: ["global", "unidade"],
+      },
+    ],
+  };
+
+  beforeEach(() => {
+    vi.mocked(listarTiposEquipamento).mockResolvedValue([]);
+    vi.mocked(listarTiposSala).mockResolvedValue([]);
+  });
+
+  async function escolherRecurso(rotulo: RegExp) {
+    const user = userEvent.setup();
+    renderTela();
+    await user.click(await screen.findByRole("button", { name: /nova permissão/i }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByLabelText(/recurso/i));
+    await user.click(await screen.findByRole("option", { name: rotulo }));
+    return { user, dialog };
+  }
+
+  it("o Catálogo de Manutenção só oferece Configurar, em escopo Global", async () => {
+    simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([MODULO_GESTAO_DEMANDAS, MODULO_MANUTENCAO]);
+
+    const { user, dialog } = await escolherRecurso(/catálogo de manutenção/i);
+
+    expect(within(dialog).getByText(/configurar libera criar e editar/i)).toBeInTheDocument();
+    await user.click(within(dialog).getByLabelText(/^escopo/i));
+    expect(await screen.findByRole("option", { name: /^global/i })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /uma unidade específica/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /só onde a pessoa/i })).not.toBeInTheDocument();
+  });
+
+  it("a Gestão das unidades aceita Global e Unidade, sem Setor nem Próprio", async () => {
+    simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([MODULO_GESTAO_DEMANDAS, MODULO_MANUTENCAO]);
+
+    const { user, dialog } = await escolherRecurso(/gestão das unidades/i);
+
+    await user.click(within(dialog).getByLabelText(/^escopo/i));
+    expect(await screen.findByRole("option", { name: /^global/i })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /uma unidade específica/i })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /um setor específico/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /só onde a pessoa/i })).not.toBeInTheDocument();
+  });
+
+  it("renovar com um escopo que o recurso não aceita mais avisa e não escolhe o único aceito", async () => {
+    simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([MODULO_GESTAO_DEMANDAS, MODULO_MANUTENCAO]);
+    vi.mocked(listarPermissoes).mockResolvedValue([
+      permissaoBase({
+        ativo: false,
+        data_fim: "2026-01-15",
+        recurso: "gestao-manutencao.catalogo",
+        acao: "configurar",
+        escopo_tipo: "unidade",
+      }),
+    ]);
+    const user = userEvent.setup();
+
+    renderTela();
+    const tabela = within(
+      await screen.findByRole("table", { name: /permissões individuais/i }),
+    );
+    await user.click(await tabela.findByRole("button", { name: "Reativar" }));
+    const dialog = await screen.findByRole("dialog", { name: /renovar permissão/i });
+
+    expect(
+      await within(dialog).findByText(/que este recurso não aceita mais/i),
+    ).toBeInTheDocument();
+    // O único aceito é o Global, mais amplo que o antigo: quem concede escolhe.
+    expect(within(dialog).getByLabelText(/^escopo/i)).toHaveTextContent("Selecionar...");
+    await user.click(within(dialog).getByLabelText(/^escopo/i));
+    await user.click(await screen.findByRole("option", { name: /global/i }));
+    expect(within(dialog).queryByText(/que este recurso não aceita mais/i)).not.toBeInTheDocument();
+  });
+
+  it("renovar com escopo recusado num recurso de dois escopos limpa o campo, e escolher um tira o aviso", async () => {
+    simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([MODULO_GESTAO_DEMANDAS, MODULO_MANUTENCAO]);
+    vi.mocked(listarPermissoes).mockResolvedValue([
+      permissaoBase({
+        ativo: false,
+        data_fim: "2026-01-15",
+        recurso: "gestao-manutencao.gestao",
+        acao: "editar",
+        escopo_tipo: "proprio",
+        unidade: null,
+      }),
+    ]);
+    const user = userEvent.setup();
+
+    renderTela();
+    const tabela = within(
+      await screen.findByRole("table", { name: /permissões individuais/i }),
+    );
+    await user.click(await tabela.findByRole("button", { name: "Reativar" }));
+    const dialog = await screen.findByRole("dialog", { name: /renovar permissão/i });
+
+    expect(
+      await within(dialog).findByText(/que este recurso não aceita mais/i),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/^escopo/i)).toHaveTextContent("Selecionar...");
+
+    await user.click(within(dialog).getByLabelText(/^escopo/i));
+    await user.click(await screen.findByRole("option", { name: /uma unidade específica/i }));
+    expect(within(dialog).queryByText(/que este recurso não aceita mais/i)).not.toBeInTheDocument();
+  });
+
+  it("concede a Dados de RH com Editar numa unidade", async () => {
+    simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([
+      MODULO_GESTAO_DEMANDAS,
+      {
+        id: 10,
+        nome: "Gestão RH",
+        codigo: "gestao-rh",
+        descricao: "",
+        status: "ativo",
+        versao: "0.1.0",
+        recursos_permissao: [
+          {
+            id: 30,
+            chave: "gestao-rh.dados",
+            rotulo: "Dados de RH",
+            acoes_suportadas: ["visualizar", "editar"],
+            escopos_suportados: ["global", "unidade"],
+          },
+        ],
+      },
+    ]);
+    vi.mocked(criarPermissao).mockResolvedValue(permissaoBase());
+
+    const { user, dialog } = await escolherRecurso(/dados de rh/i);
+    await user.click(within(dialog).getByLabelText(/pessoa/i));
+    await user.click(await screen.findByRole("option", { name: "Fernanda Lima" }));
+    await user.click(within(dialog).getByLabelText(/^ação/i));
+    await user.click(await screen.findByRole("option", { name: "Editar" }));
+    await user.click(within(dialog).getByLabelText(/^unidade/i));
+    await user.click(await screen.findByRole("option", { name: "Niterói" }));
+    const campoInicio = within(dialog).getByLabelText(/início/i);
+    await user.clear(campoInicio);
+    await user.type(campoInicio, "2026-03-01");
+    await user.click(within(dialog).getByRole("button", { name: /conceder permissão/i }));
+
+    await waitFor(() => {
+      expect(criarPermissao).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recurso: "gestao-rh.dados",
+          acao: "editar",
+          escopo_tipo: "unidade",
+          unidade: UNIDADE_NITEROI.id,
+        }),
+      );
+    });
+  });
+
+  it("lista a permissão de Dados de RH com o nome do módulo e revoga", async () => {
+    simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([
+      MODULO_GESTAO_DEMANDAS,
+      {
+        id: 10,
+        nome: "Gestão RH",
+        codigo: "gestao-rh",
+        descricao: "",
+        status: "ativo",
+        versao: "0.1.0",
+        recursos_permissao: [
+          {
+            id: 30,
+            chave: "gestao-rh.dados",
+            rotulo: "Dados de RH",
+            acoes_suportadas: ["visualizar", "editar"],
+            escopos_suportados: ["global", "unidade"],
+          },
+        ],
+      },
+    ]);
+    vi.mocked(listarPermissoes).mockResolvedValue([
+      permissaoBase({ id: 7, recurso: "gestao-rh.dados", acao: "editar" }),
+    ]);
+    vi.mocked(revogarPermissao).mockResolvedValue(permissaoBase({ id: 7, ativo: false }));
+    const user = userEvent.setup();
+
+    renderTela();
+    const tabela = within(await screen.findByRole("table", { name: /permissões individuais/i }));
+    const linha = (await tabela.findByText(/Gestão RH -- Dados de RH/)).closest("tr")!;
+    await user.click(within(linha).getByRole("button", { name: "Revogar" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await user.click(within(dialog).getByRole("button", { name: "Revogar" }));
+
+    await waitFor(() => expect(revogarPermissao).toHaveBeenCalledWith(7));
+  });
+
+  it("trocar para um recurso que não aceita o escopo limpa o campo, em vez de escolher o Global", async () => {
+    simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([
+      {
+        ...MODULO_GESTAO_DEMANDAS,
+        recursos_permissao: [
+          {
+            ...MODULO_GESTAO_DEMANDAS.recursos_permissao![0],
+            escopos_suportados: ["global", "unidade", "setor", "proprio"],
+          },
+        ],
+      },
+      MODULO_MANUTENCAO,
+    ]);
+
+    const { user, dialog } = await escolherRecurso(/kanban de demandas/i);
+    await user.click(within(dialog).getByLabelText(/^escopo/i));
+    await user.click(await screen.findByRole("option", { name: /só onde a pessoa/i }));
+    await user.click(within(dialog).getByLabelText(/recurso/i));
+    await user.click(await screen.findByRole("option", { name: /gestão das unidades/i }));
+
+    expect(within(dialog).getByLabelText(/^escopo/i)).toHaveTextContent("Selecionar...");
+    await user.click(within(dialog).getByRole("button", { name: /conceder permissão/i }));
+    expect(await within(dialog).findByText("Selecione o escopo.")).toBeInTheDocument();
+    expect(criarPermissao).not.toHaveBeenCalled();
+  });
+
+  it("quem tem só a permissão do catálogo entra na seção, sem os Controles da ronda", async () => {
+    simularAuth({ isAdminOps: false, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([
+      MODULO_GESTAO_DEMANDAS,
+      { ...MODULO_MANUTENCAO, configuracoes: ["catalogo"] },
+    ]);
+    mockSetPathname("/admin/permissoes/parametros-manutencao");
+
+    renderTela();
+
+    expect(
+      await screen.findByRole("heading", { name: "Catálogo de Manutenção" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Equipamentos e estrutura" })).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Tipos de sala" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Controles da ronda" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Seção")).not.toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("sem acesso ao módulo, o catálogo também abre a seção", async () => {
+    simularAuth({ isAdminOps: false, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([
+      MODULO_GESTAO_DEMANDAS,
+      { ...MODULO_MANUTENCAO, tem_acesso: false, configuracoes: ["catalogo"] },
+    ]);
+    mockSetPathname("/admin/permissoes/parametros-manutencao");
+
+    renderTela();
+
+    expect(
+      await screen.findByRole("heading", { name: "Catálogo de Manutenção" }),
+    ).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("não redireciona antes de a lista de módulos dizer se há o catálogo", async () => {
+    simularAuth({ isAdminOps: false, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockReturnValue(new Promise(() => {}));
+    mockSetPathname("/admin/permissoes/parametros-manutencao");
+
+    renderTela();
+
+    await new Promise((resolver) => setTimeout(resolver, 50));
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("sem a permissão do catálogo, quem não é Admin continua redirecionado", async () => {
+    simularAuth({ isAdminOps: false, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([MODULO_GESTAO_DEMANDAS, MODULO_MANUTENCAO]);
+    mockSetPathname("/admin/permissoes/parametros-manutencao");
+
+    renderTela();
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/modulos/gestao-demandas"));
+  });
+
+  it("Coordenador com o catálogo da Manutenção escolhe entre os dois catálogos", async () => {
+    simularAuth({
+      isAdminOps: false,
+      isCoordenacaoUnidade: true,
+      isLoading: false,
+    } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([
+      MODULO_GESTAO_DEMANDAS,
+      { ...MODULO_MANUTENCAO, configuracoes: ["catalogo"] },
+    ]);
+    const user = userEvent.setup();
+
+    renderTela();
+    expect(await screen.findByRole("heading", { name: "Administração" })).toBeInTheDocument();
+    await user.click(await screen.findByLabelText("Seção"));
+
+    expect(await screen.findByRole("option", { name: "Catálogo de Legalização" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Catálogo de Manutenção" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Usuários" })).not.toBeInTheDocument();
+  });
+
+  it("o Admin continua vendo os Controles da ronda", async () => {
+    simularAuth({ isAdminOps: true, isLoading: false } as ReturnType<typeof useAuth>);
+    vi.mocked(listarModulos).mockResolvedValue([
+      MODULO_GESTAO_DEMANDAS,
+      { ...MODULO_MANUTENCAO, configuracoes: ["catalogo", "parametros"] },
+    ]);
+    mockSetPathname("/admin/permissoes/parametros-manutencao");
+
+    renderTela();
+
+    expect(await screen.findByRole("tab", { name: "Controles da ronda" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Seção")).toHaveTextContent("Parâmetros de Manutenção");
   });
 });

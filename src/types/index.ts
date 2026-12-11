@@ -71,6 +71,9 @@ export interface RecursoPermissao {
   chave: string;
   rotulo: string;
   acoes_suportadas: AcaoPermissao[];
+  /** Escopos que o módulo do recurso sabe aplicar (STC-1172). Ausente no
+   * backend anterior: os quatro. */
+  escopos_suportados?: EscopoPermissao[];
 }
 
 export interface Modulo {
@@ -88,6 +91,9 @@ export interface Modulo {
    * que é dela ("proprios") ou só os documentos de que é responsável, em que
    * só comenta e anexa evidência ("responsavel"). Ausente: o módulo inteiro. */
   alcance?: "completo" | "proprios" | "responsavel" | null;
+  /** Partes do módulo que a pessoa configura (STC-1172), ex.: "catalogo" e
+   * "parametros" na Gestão de Manutenção. Ausente ou vazio: nenhuma. */
+  configuracoes?: string[];
 }
 
 export type VisibilidadePadrao = "admin" | "unidade" | "setor" | "todos" | "opex";

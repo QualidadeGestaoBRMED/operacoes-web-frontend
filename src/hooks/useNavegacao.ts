@@ -63,6 +63,9 @@ export function useNavegacao() {
   // (sem rota configurada, ou status "em_breve"/"inativo") fica bloqueado.
   const modulosNavegacao = useModulosNavegacao();
   const { carregando, temAcesso } = useAcessoAosModulos();
+  const catalogoNaManutencao = !!modulosNavegacao
+    .find((modulo) => modulo.codigo === "gestao-manutencao")
+    ?.configuracoes?.includes("catalogo");
   const soOsPropriosNaLegalizacao = veSoOsProprios(useAlcanceNoModulo("legalizacao"));
   const soOsPropriosNaManutencao = veSoOsProprios(useAlcanceNoModulo("gestao-manutencao"));
 
@@ -110,6 +113,18 @@ export function useNavegacao() {
         },
       ];
     }
+    // STC-1173: com a permissão individual do catálogo, a mesma seção, só
+    // com o catálogo.
+    if (codigo === "gestao-manutencao" && !isAdminOps && catalogoNaManutencao) {
+      return [
+        ...base,
+        {
+          label: "Catálogo",
+          rota: "/admin/permissoes/parametros-manutencao",
+          curto: "Catálogo",
+        },
+      ];
+    }
     if (codigo === "gestao-rh" && isAdminOps) {
       return [
         ...base,
@@ -131,15 +146,27 @@ export function useNavegacao() {
       .filter((modulo) => modulo.ativo)
       // rota as string: useModulosNavegacao só marca ativo=true quando a
       // rota também está preenchida (ver ModuloNavegacao.ativo).
-      .map((modulo) => ({
-        codigo: modulo.codigo as string,
-        nome: modulo.nome,
-        nomeCurto: modulo.nomeCurto ?? modulo.nome,
-        rota: modulo.rota as string,
-        icon: modulo.icon,
-        subitens: subitensDoModulo(modulo.codigo, modulo.subitens ?? []),
-        grupo: modulo.grupo,
-      })),
+      .flatMap((modulo) => {
+        // Quem só configura algo do módulo (STC-1173) não tem as páginas
+        // dele: só o subitem da configuração, que vira também a rota.
+        const subitens = subitensDoModulo(
+          modulo.codigo,
+          modulo.soConfiguracao ? [] : (modulo.subitens ?? []),
+        );
+        const rota = modulo.soConfiguracao ? subitens[0]?.rota : modulo.rota;
+        if (!rota) return [];
+        return [
+          {
+            codigo: modulo.codigo as string,
+            nome: modulo.nome,
+            nomeCurto: modulo.nomeCurto ?? modulo.nome,
+            rota,
+            icon: modulo.icon,
+            subitens,
+            grupo: modulo.grupo,
+          },
+        ];
+      }),
   ];
   // Enquanto a lista de módulos não chega, nenhum módulo no menu, em vez de
   // mostrar um que depois some.

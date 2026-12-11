@@ -5,6 +5,10 @@ import { MODULOS_FUTUROS, type ModuloFuturo } from "@/config/modulos-futuros";
 
 export interface ModuloNavegacao extends ModuloFuturo {
   ativo: boolean;
+  // O que a pessoa configura no módulo (Modulo.configuracoes, STC-1173).
+  configuracoes?: string[];
+  // Sem acesso ao módulo, mas com alguma configuração dele.
+  soConfiguracao?: boolean;
 }
 
 // STC-423: cruza o mapeamento local (codigo/rota -- só o que o frontend já
@@ -15,7 +19,12 @@ export interface ModuloNavegacao extends ModuloFuturo {
 // o link, por decisão da própria issue.
 //
 // STC-973: módulo a que a pessoa não tem acesso (`tem_acesso: false`, STC-972)
-// sai da lista inteira -- nem link, nem "em breve".
+// sai da lista inteira -- nem link, nem "em breve". A exceção é quem só
+// configura algo do módulo (o catálogo da Manutenção, STC-1173): o módulo
+// fica, marcado soConfiguracao, só para levar até essa configuração.
+// As configurações que têm tela para quem não acessa o módulo.
+const CONFIGURACOES_COM_TELA = ["catalogo"];
+
 export function useModulosNavegacao(): ModuloNavegacao[] {
   const { modulos } = useModulos();
 
@@ -23,11 +32,19 @@ export function useModulosNavegacao(): ModuloNavegacao[] {
     const moduloReal = moduloFuturo.codigo
       ? modulos.find((modulo) => modulo.codigo === moduloFuturo.codigo)
       : undefined;
-    if (moduloReal?.tem_acesso === false) return [];
+    const semAcesso = moduloReal?.tem_acesso === false;
+    // Só as configurações que o menu sabe levar: outra qualquer deixaria o
+    // módulo no menu sem destino.
+    const soConfiguracao =
+      semAcesso &&
+      (moduloReal?.configuracoes ?? []).some((item) => CONFIGURACOES_COM_TELA.includes(item));
+    if (semAcesso && !soConfiguracao) return [];
     return [
       {
         ...moduloFuturo,
         ativo: !!moduloFuturo.rota && moduloReal?.status === "ativo",
+        ...(moduloReal?.configuracoes ? { configuracoes: moduloReal.configuracoes } : {}),
+        ...(soConfiguracao ? { soConfiguracao } : {}),
       },
     ];
   });
