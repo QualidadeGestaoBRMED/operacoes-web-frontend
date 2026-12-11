@@ -318,7 +318,11 @@ function ConteudoDaFolha({
   onEditar: (sala: Sala) => void;
 }) {
   const ultima = sala.ultima_inspecao;
-  const { inspecao } = useInspecao(ultima?.id ?? null);
+  const {
+    inspecao,
+    mensagemErro: erroDaInspecao,
+    recarregar: recarregarInspecao,
+  } = useInspecao(ultima?.id ?? null);
   const {
     equipamentos,
     mensagemErro: erroDosEquipamentos,
@@ -396,6 +400,19 @@ function ConteudoDaFolha({
           </Bloco>
         );
       })}
+
+      {ultima && erroDaInspecao && !inspecao && (
+        <p className="text-[13px] text-muted-foreground">
+          Não foi possível carregar a última inspeção.{" "}
+          <button
+            type="button"
+            onClick={recarregarInspecao}
+            className="font-medium text-secondary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+          >
+            Tentar novamente
+          </button>
+        </p>
+      )}
 
       {ultima && (
         <Bloco titulo="Última inspeção">

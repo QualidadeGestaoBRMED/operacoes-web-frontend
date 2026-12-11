@@ -159,7 +159,10 @@ function Abas({
   // `useMediaQuery` nasce false: com a unidade já em cache, as abas montam
   // antes de ele corrigir. A media query lida aqui evita buscar as plantas
   // nesse primeiro render no celular.
-  const celular = ehCelular || window.matchMedia(QUERY_CELULAR).matches;
+  // O componente só monta no cliente (depois da unidade chegar pelo SWR); a
+  // guarda cobre um render no servidor, se um dia houver.
+  const celular =
+    ehCelular || (typeof window !== "undefined" && window.matchMedia(QUERY_CELULAR).matches);
   const { plantas } = usePlantas(celular ? null : unidade.id);
   // ?aba=salas (vindo do painel da sala na Planta das unidades) abre em
   // Salas. Sem ela, sem planta, também; decidido uma vez, quando as plantas
@@ -169,7 +172,7 @@ function Abas({
   useEffect(() => {
     if (aba === null && plantas) setAba(plantas.length > 0 ? "planta" : "salas");
   }, [aba, plantas]);
-  const ativa = ehCelular ? (aba === "prestadores" ? "prestadores" : "salas") : (aba ?? "planta");
+  const ativa = celular ? (aba === "prestadores" ? "prestadores" : "salas") : (aba ?? "planta");
   // "Marcar na planta" do aviso de sala cadastrada (STC-1113).
   const [marcarNaPlanta, setMarcarNaPlanta] = useState<Sala | null>(null);
 
@@ -183,7 +186,7 @@ function Abas({
         variant="line"
         className="h-11 w-full justify-start gap-4 rounded-none border-b border-border bg-transparent px-4 sm:px-7"
       >
-        {!ehCelular && (
+        {!celular && (
           <TabsTrigger value="planta" className={CLASSE_ABA}>
             <MapPinned aria-hidden className="size-3.5" />
             Planta
@@ -204,7 +207,7 @@ function Abas({
           descarta a sala nova em cadastro nem o andar e o zoom da planta. */}
       {/* Ativa em coluna flexível, para a planta vazia ocupar a altura que
           sobra; a inativa fica escondida pelo atributo `hidden`. */}
-      {!ehCelular && (
+      {!celular && (
         <TabsContent
           value="planta"
           forceMount
@@ -224,7 +227,7 @@ function Abas({
         hidden={ativa !== "salas"}
         className="px-4 py-4 sm:px-7"
       >
-        {ehCelular ? (
+        {celular ? (
           <SalasNoCelular unidade={unidade} />
         ) : (
           // Sem `onIrParaPerfil`: o aviso de perfil fica só no cabeçalho.

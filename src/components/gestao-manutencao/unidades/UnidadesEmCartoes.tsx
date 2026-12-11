@@ -48,8 +48,18 @@ export function textoDoPerfil(unidade: UnidadeManutencao): string {
 }
 
 /** A linha das rondas do cartão. */
+/**
+ * "Última ronda 04/12 · próxima 08/12". Sem próxima, com o perfil ativo,
+ * "sem próxima programada"; sem perfil ativo, só a última (a página já diz
+ * por quê).
+ */
 export function textoDasRondas(unidade: UnidadeManutencao): string {
-  return `Última ronda ${dataCurta(unidade.ultima_ronda)} · próxima ${dataCurta(unidade.proxima_ronda)}`;
+  const { ultima_ronda: ultima, proxima_ronda: proxima } = unidade;
+  if (!ultima && !proxima) return "Nenhuma ronda ainda";
+  if (!ultima) return `Próxima ronda ${dataCurta(proxima)}`;
+  const texto = `Última ronda ${dataCurta(ultima)}`;
+  if (proxima) return `${texto} · próxima ${dataCurta(proxima)}`;
+  return unidade.perfil?.ativo ? `${texto} · sem próxima programada` : texto;
 }
 
 /** Mesmo desenho das etiquetas da tabela. */
