@@ -882,6 +882,11 @@ describe("Rondas no celular (STC-1214)", () => {
     expect(suspeitas).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByRole("link", { name: /10\/11\/2026/ })).toBeInTheDocument();
 
+    // Sem semáforo: só o número de não realizadas em vermelho (STC-1277).
+    const naoRealizadas = screen.getByRole("button", { name: "1 não realizada" });
+    expect(within(naoRealizadas).getByText("1")).toHaveClass("text-red-600");
+    const quadros = within(screen.getByRole("group", { name: "Filtrar pela situação" })).getAllByRole("button");
+    for (const quadro of quadros) expect(quadro.innerHTML).not.toMatch(/emerald|amber/);
     await user.click(screen.getByRole("button", { name: "1 não realizada" }));
     expect(validar).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByText("1 ronda")).toBeInTheDocument();
@@ -899,12 +904,15 @@ describe("Rondas no celular (STC-1214)", () => {
     expect(titulos).toEqual(["13/11/2026", "13/11/2026", "12/11/2026", "12/11/2026", "11/11/2026", "10/11/2026", "09/11/2026"]);
 
     const emAndamento = screen.getByRole("progressbar", { name: "Salas finalizadas" }).closest("li")!;
-    expect(emAndamento).toHaveTextContent("hoje · Carlos Souza · desde 08:12");
+    expect(emAndamento).toHaveTextContent("hoje · Carlos Souza");
+    // Sem horário e sem a barra lateral no cartão (STC-1277).
+    expect(emAndamento).not.toHaveTextContent("desde");
+    expect(emAndamento.className).not.toMatch(/border-l-4/);
     expect(emAndamento).toHaveTextContent("1 de 4 salas");
     // Só a não realizada que pode ser remarcada tem o botão no cartão.
     const remarcar = screen.getByRole("button", { name: "Remarcar" });
     const manual = remarcar.closest("li")!;
-    expect(manual).toHaveTextContent("12/11/2026 qui · Carlos Souza · Fora da programação");
+    expect(manual).toHaveTextContent("ontem · Carlos Souza · Fora da programação");
     await user.click(remarcar);
     expect(screen.getByTestId("remarcar")).toHaveTextContent("3");
     expect(push).not.toHaveBeenCalled();

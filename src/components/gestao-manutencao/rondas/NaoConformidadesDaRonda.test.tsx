@@ -68,6 +68,10 @@ describe("NaoConformidadesDaRonda (STC-1155)", () => {
     ]);
     expect(screen.getByRole("heading", { name: /Não conformidades\s*1 em aberto/ })).toBeInTheDocument();
     expect(within(itens[0]).getByRole("button", { name: "Concluir" })).toBeInTheDocument();
+    // No celular, o pendente em texto, sem a barra lateral (STC-1277).
+    expect(within(itens[0]).getByText("Pendente com o técnico")).toBeInTheDocument();
+    expect(itens[0].className).not.toMatch(/(^|\s)border-l-4/);
+    expect(within(itens[1]).queryByText("Pendente com o técnico")).not.toBeInTheDocument();
     expect(within(itens[1]).queryByRole("button", { name: "Concluir" })).not.toBeInTheDocument();
     expect(within(itens[1]).getByText(/Esperando a validação/)).toBeInTheDocument();
     expect(within(itens[2]).queryByRole("button", { name: "Concluir" })).not.toBeInTheDocument();
