@@ -143,6 +143,8 @@ function ModalPerfil({
   );
 }
 
+const QUERY_CELULAR = "(max-width: 639px)";
+
 function Abas({
   unidade,
   onAbrirPerfil,
@@ -154,7 +156,11 @@ function Abas({
   ehCelular: boolean;
 }) {
   // No celular a planta nem é buscada (a imagem pode passar de 6 MB).
-  const { plantas } = usePlantas(ehCelular ? null : unidade.id);
+  // `useMediaQuery` nasce false: com a unidade já em cache, as abas montam
+  // antes de ele corrigir. A media query lida aqui evita buscar as plantas
+  // nesse primeiro render no celular.
+  const celular = ehCelular || window.matchMedia(QUERY_CELULAR).matches;
+  const { plantas } = usePlantas(celular ? null : unidade.id);
   // ?aba=salas (vindo do painel da sala na Planta das unidades) abre em
   // Salas. Sem ela, sem planta, também; decidido uma vez, quando as plantas
   // chegam, para não trocar a aba de quem já escolheu.
@@ -264,7 +270,7 @@ export function PaginaUnidade({
   // ?perfil=abrir ("Cadastrar perfil" da lista no celular) já abre o perfil,
   // uma vez, e só para quem gere a unidade ativa: o mesmo de quem vê o aviso.
   const [pedidoDaUrlAtendido, setPedidoDaUrlAtendido] = useState(false);
-  const ehCelular = useMediaQuery("(max-width: 639px)");
+  const ehCelular = useMediaQuery(QUERY_CELULAR);
   // Quem tem uma unidade só chega direto aqui: voltar para a lista o traria
   // de volta.
   const comVolta = !noSeletor && (unidades?.length ?? 0) > 1;

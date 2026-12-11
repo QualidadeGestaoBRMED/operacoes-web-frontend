@@ -319,7 +319,11 @@ function ConteudoDaFolha({
 }) {
   const ultima = sala.ultima_inspecao;
   const { inspecao } = useInspecao(ultima?.id ?? null);
-  const { equipamentos } = useEquipamentosDaSala(sala.id);
+  const {
+    equipamentos,
+    mensagemErro: erroDosEquipamentos,
+    recarregar: recarregarEquipamentos,
+  } = useEquipamentosDaSala(sala.id);
   const ativos = (equipamentos ?? []).filter((equipamento) => equipamento.ativo);
   const nomeDoEquipamento = new Map(
     ativos.map((equipamento) => [equipamento.id, equipamento.tipo_equipamento_nome]),
@@ -407,6 +411,27 @@ function ConteudoDaFolha({
               .filter(Boolean)
               .join(" · ")}
           />
+        </Bloco>
+      )}
+
+      {!equipamentos && erroDosEquipamentos && (
+        <Bloco titulo="Equipamentos">
+          <p className="text-[14px]">
+            Não foi possível carregar os equipamentos.{" "}
+            <button
+              type="button"
+              onClick={recarregarEquipamentos}
+              className="font-medium text-secondary underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-secondary focus-visible:outline-none"
+            >
+              Tentar novamente
+            </button>
+          </p>
+        </Bloco>
+      )}
+
+      {!equipamentos && !erroDosEquipamentos && (
+        <Bloco titulo="Equipamentos">
+          <Skeleton aria-label="Carregando os equipamentos" className="h-5 w-48" />
         </Bloco>
       )}
 
@@ -537,8 +562,10 @@ export function SalasNoCelular({ unidade }: { unidade: UnidadeManutencaoDetalhe 
     .toSorted((a, b) => {
       const porTipo = ORDEM.indexOf(a.pendencias[0].tipo) - ORDEM.indexOf(b.pendencias[0].tipo);
       if (porTipo !== 0 || a.pendencias[0].tipo !== "ocorrencia") return porTipo;
-      const aberturaA = a.sala.pendencias?.ocorrencia_mais_antiga?.aberta_em ?? "";
-      const aberturaB = b.sala.pendencias?.ocorrencia_mais_antiga?.aberta_em ?? "";
+      // Sem a data da mais antiga, vai para o fim das ocorrências.
+      const aberturaA = a.sala.pendencias?.ocorrencia_mais_antiga?.aberta_em;
+      const aberturaB = b.sala.pendencias?.ocorrencia_mais_antiga?.aberta_em;
+      if (!aberturaA || !aberturaB) return (aberturaA ? 0 : 1) - (aberturaB ? 0 : 1);
       return aberturaA.localeCompare(aberturaB);
     })
     .map(({ sala }) => sala);

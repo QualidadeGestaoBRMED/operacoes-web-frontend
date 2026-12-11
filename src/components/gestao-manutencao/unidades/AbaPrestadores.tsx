@@ -259,12 +259,21 @@ type Edicao = { tipo: "novo" } | { tipo: "editar"; prestador: Prestador };
 
 type Confirmacao = { tipo: "desativar" | "tirar"; prestador: Prestador };
 
-// Um telefone no meio do contato (que é texto livre): 8 dígitos ou mais.
+// Um telefone no meio do contato (que é texto livre): 8 dígitos reais ou
+// mais, e que não seja uma data ("10.12.2026", "10/12/2026").
 const TELEFONE = /\+?\(?\d[\d\s().-]{6,}\d/;
+const DATA = /^\d{1,2}[./-]\d{1,2}[./-]\d{2,4}$/;
+
+function telefoneNoContato(contato: string): RegExpExecArray | null {
+  const achado = TELEFONE.exec(contato);
+  if (!achado) return null;
+  const digitos = achado[0].replace(/\D/g, "").length;
+  return digitos >= 8 && !DATA.test(achado[0].trim()) ? achado : null;
+}
 
 /** O contato com o telefone tocável, para ligar do celular (STC-1276). */
 function ContatoComLigar({ contato }: { contato: string }) {
-  const achado = TELEFONE.exec(contato);
+  const achado = telefoneNoContato(contato);
   if (!achado) return <>{contato}</>;
   const numero = achado[0].replace(/[^\d+]/g, "");
   return (
