@@ -192,9 +192,18 @@ describe("SalasNoCelular (STC-1276)", () => {
     renderizar([COM_OCORRENCIA_NOVA]);
     await user.click(await screen.findByRole("button", { name: /^Copa/ }));
     const folha = await screen.findByRole("dialog", { name: "Copa" });
-    expect(await within(folha).findByText(/Não foi possível carregar os equipamentos/)).toBeInTheDocument();
-    await user.click(within(folha).getByRole("button", { name: "Tentar novamente" }));
+    const aviso = await within(folha).findByText(/Não foi possível carregar os equipamentos/);
+    await user.click(within(aviso).getByRole("button", { name: "Tentar novamente" }));
     expect(await within(folha).findByText("Ar-condicionado")).toBeInTheDocument();
+  });
+
+  it("falha na última inspeção mostra o aviso com Tentar novamente na folha", async () => {
+    const user = userEvent.setup();
+    renderizar([COM_OCORRENCIA_NOVA]);
+    await user.click(await screen.findByRole("button", { name: /^Copa/ }));
+    const folha = await screen.findByRole("dialog", { name: "Copa" });
+    const aviso = await within(folha).findByText(/Não foi possível carregar a última inspeção/);
+    expect(within(aviso).getByRole("button", { name: "Tentar novamente" })).toBeInTheDocument();
   });
 
   it("Em dia e Desativadas ficam recolhidos; Ver abre", async () => {

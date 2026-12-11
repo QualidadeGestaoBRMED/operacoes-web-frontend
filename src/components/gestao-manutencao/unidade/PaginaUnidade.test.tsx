@@ -181,7 +181,7 @@ describe("PaginaUnidade no celular (STC-1276)", () => {
     renderizar({ perfil: { ...PERFIL, ativo: false } }, 1);
     expect(await screen.findByRole("heading", { name: "Niterói" })).toBeInTheDocument();
     expect(screen.getByText("Fixo · Seg e Qui · Carlos")).toBeInTheDocument();
-    expect(screen.getByText(/^Última ronda — · próxima/)).toBeInTheDocument();
+    expect(screen.getByText(/^Próxima ronda /)).toBeInTheDocument();
     expect(screen.getByText(/sem rondas programadas/)).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /Planta/ })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Salas e equipamentos/, selected: true })).toBeInTheDocument();
